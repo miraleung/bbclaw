@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Baby Editor</title>
+
+    <link rel="stylesheet" href="../assets/style.css">
+
+    <style>
+
+body {
+  margin: 0;
+  background:#0f1117;
+  color:#f5f5f5;
+  min-height:100vh;
+}
+
+.baby-title {
+
+    text-align:center;
+
+    font-size:42px;
+
+    font-weight:900;
+
+    margin:25px 0 20px;
+
+    color:#ffd166;
+
+    letter-spacing:2px;
+
+    font-family:
+        "Comic Sans MS",
+        "Comic Neue",
+        "Nunito",
+        Arial,
+        sans-serif;
+
+
+    text-shadow:
+        0 3px 8px rgba(0,0,0,0.4);
+
+}
+
+
+.baby-title span {
+
+    display:inline-block;
+
+    animation:
+        wiggle 2s infinite;
+
+}
+
+
+@keyframes wiggle {
+
+    0%,100% {
+        transform:rotate(0deg);
+    }
+
+    25% {
+        transform:rotate(-8deg);
+    }
+
+    75% {
+        transform:rotate(8deg);
+    }
+
+}
+
+        .toolbar {
+          position: fixed;
+          top: 12px;
+          right: 12px;
+          z-index: 1000;
+        }
+
+        #settingsButton {
+          font-size: 28px;
+          cursor: pointer;
+        }
+
+        #settings {
+          margin-top: 10px;
+          padding: 16px;
+          background: #252a36;
+          color: #ffffff
+            border-radius: 16px;
+          box-shadow: 0 4px 16px rgba(0,0,0,.15);
+          min-width: 260px;
+        }
+
+        #settings select,
+        #settings input {
+
+          background:#151922;
+
+          color:white;
+
+          border:1px solid #444;
+
+          border-radius:8px;
+
+          padding:8px;
+
+        }
+
+        #settings label {
+          display: block;
+          margin-top: 12px;
+          margin-bottom: 4px;
+          font-weight: bold;
+        }
+
+        #settings select,
+        #settings input[type=range] {
+          width: 100%;
+        }
+
+        .editor {
+
+          background: #181824;
+          color: #ffffff;
+
+          min-height:70vh;
+          padding:35px;
+
+          border-radius:35px;
+
+          font-size:72px;
+          font-weight:900;
+
+          line-height:1.45;
+
+          outline:none;
+
+          white-space:pre-wrap;
+          word-break:break-word;
+
+          caret-color:#ffd166;
+
+          /* subtle depth */
+          box-shadow:
+              0 12px 40px rgba(0,0,0,0.45),
+              inset 0 0 0 2px rgba(255,255,255,0.04);
+
+          /* Baby-friendly fonts */
+          font-family:
+            "Comic Sans MS",
+          "Chalkboard SE",
+          "Comic Neue",
+          "Nunito",
+          "Arial Rounded MT Bold",
+          Arial,
+          sans-serif;
+
+
+/* ======================================================
+   Mobile-friendly overrides
+   Keeps original desktop styling unchanged
+====================================================== */
+
+@media (max-width: 600px) {
+
+
+    body {
+        padding-bottom: 80px;
+        overflow-x: hidden;
+    }
+
+
+    .container {
+        width: 100%;
+        padding: 10px;
+    }
+
+
+    .baby-title {
+
+        font-size: 30px;
+
+        margin:
+            15px 0 15px;
+
+    }
+
+
+    /* Move settings slightly inward */
+    .toolbar {
+
+        top: 8px;
+        right: 8px;
+
+    }
+
+
+    #settingsButton {
+
+        font-size:24px;
+
+        width:45px;
+        height:45px;
+
+    }
+
+
+    #settings {
+
+        width:
+            min(90vw,300px);
+
+        padding:12px;
+
+    }
+
+
+    #settings select,
+    #settings input {
+
+        font-size:16px;
+
+        padding:10px;
+
+    }
+
+
+    /*
+       Scale editor text down only on phones.
+       Desktop keeps your original 72px.
+    */
+    .editor {
+
+        min-height:
+            calc(100vh - 140px);
+
+        padding:
+            20px;
+
+        border-radius:
+            20px;
+
+        font-size:
+            clamp(32px, 10vw, 60px);
+
+        line-height:
+            1.35;
+
+    }
+
+
+    .back-button {
+
+        bottom:15px;
+
+        left:15px;
+
+        padding:
+            10px 16px;
+
+        font-size:15px;
+
+    }
+
+}
+
+
+/* Extra-small phones */
+@media (max-width: 380px) {
+
+
+    .baby-title {
+
+        font-size:26px;
+
+    }
+
+
+    .editor {
+
+        padding:15px;
+
+        font-size:32px;
+
+    }
+
+}
+
+    </style>
+
+  </head>
+
+<body>
+
+<div class="toolbar">
+
+    <button
+        id="settingsButton"
+        type="button"
+        aria-label="Settings">
+        ⚙️
+    </button>
+
+    <div
+        id="settings"
+        class="hidden">
+
+        <label for="language">
+            Language
+        </label>
+
+        <select id="language">
+
+            <option value="en">
+                English
+            </option>
+
+            <option value="fr">
+            Français
+            </option>
+
+            <option value="zhBoth">
+            中文 - 拼音 + 粤语
+            </option>
+
+            <option value="zhPinyin">
+            中文 - 拼音
+            </option>
+
+            <option value="zhCantonese">
+            中文 - 粤语
+            </option>
+        </select>
+
+        <div style="display:none">
+          <label for="voice"> Voice </label>
+          <select id="voice"> </select>
+        </div>
+
+        <label for="size">
+            Text Size
+        </label>
+
+        <input
+            id="size"
+            type="range"
+            min="24"
+            max="120"
+            value="72">
+
+    </div>
+
+</div>
+
+<div class="container">
+<div class="baby-title">
+
+    <span>🦒</span>
+    Baby Word Garden
+    <span>🦞</span>
+
+</div>
+
+    <div
+        id="editor"
+        class="editor"
+        contenteditable="true"
+        spellcheck="false"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off">
+
+    </div>
+
+</div>
+
+<script src="../assets/app.js"></script>
+<script src="app.js"></script>
+
+</body>
+<button
+    class="back-button"
+    onclick="window.location.href='../index.html'">
+    ← 🏠 Back
+</button>
+</html>

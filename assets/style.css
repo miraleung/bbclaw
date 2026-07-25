@@ -1,0 +1,156 @@
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #fff8ed;
+  color: #333;
+}
+
+
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 30px;
+}
+
+
+h1 {
+  text-align: center;
+  font-size: 48px;
+}
+
+
+.subtitle {
+  text-align:center;
+  font-size:24px;
+}
+
+
+.app-grid {
+  display:grid;
+  grid-template-columns: repeat(auto-fit,minmax(250px,1fr));
+  gap:25px;
+  margin-top:40px;
+}
+
+
+.app-card {
+  display:block;
+  background:white;
+  border-radius:25px;
+  padding:30px;
+  text-decoration:none;
+  color:#333;
+  box-shadow:0 5px 20px rgba(0,0,0,.15);
+  transition:.2s;
+}
+
+
+.app-card:hover {
+  transform:scale(1.05);
+}
+
+
+button,
+select,
+input {
+  font-size:22px;
+  padding:10px;
+  border-radius:12px;
+  border:2px solid #ddd;
+}
+
+
+.hidden {
+  display:none;
+}
+
+#locked {
+
+    height:100vh;
+
+    background:#0f1117;
+
+}
+
+
+#unlockInput {
+
+    opacity:0;
+
+    position:absolute;
+
+}
+
+
+.back-button {
+
+    position:fixed;
+
+    top:18px;
+
+    left:18px;
+
+    z-index:1000;
+
+    background:#252a36;
+
+    color:#ffffff;
+
+    border:2px solid rgba(255,255,255,0.15);
+
+    border-radius:18px;
+
+    padding:10px 18px;
+
+    font-size:22px;
+
+    font-weight:900;
+
+    cursor:pointer;
+
+    font-family:
+        "Comic Sans MS",
+        "Comic Neue",
+        "Nunito",
+        Arial,
+        sans-serif;
+
+
+    box-shadow:
+        0 5px 15px rgba(0,0,0,0.35);
+
+}
+
+
+.back-button:hover {
+
+    background:#343b4d;
+
+}
+
+.speaking-word {
+
+    background:#ffd166;
+
+    color:#111;
+
+    border-radius:8px;
+
+    padding:0 6px;
+
+}
+
+.speaking-syllable {
+
+    background:#ffd166;
+
+    color:#111;
+
+    border-radius:8px;
+
+    padding:0 4px;
+
+    transition:
+        background .2s;
+
+}
