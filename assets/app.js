@@ -202,3 +202,66 @@ if (unlockInput) {
     }
   );
 };
+
+// ------------------------------------------------------
+// Triple tap opens mobile keyboard
+// ------------------------------------------------------
+
+let tapCount = 0;
+let tapTimer = null;
+
+const hiddenKeyboardInput =
+    document.createElement("input");
+
+hiddenKeyboardInput.type = "text";
+
+hiddenKeyboardInput.style.opacity = "0.01";
+hiddenKeyboardInput.style.position = "fixed";
+hiddenKeyboardInput.style.bottom = "0";
+hiddenKeyboardInput.style.left = "0";
+hiddenKeyboardInput.style.width = "1px";
+hiddenKeyboardInput.style.height = "1px";
+
+document.body.appendChild(
+    hiddenKeyboardInput
+);
+
+
+document.addEventListener(
+    "pointerup",
+    () => {
+
+        tapCount++;
+
+
+        clearTimeout(
+            tapTimer
+        );
+
+
+        tapTimer =
+            setTimeout(
+                () => {
+
+                    tapCount = 0;
+
+                },
+                600
+            );
+
+
+        if(tapCount === 3) {
+
+            tapCount = 0;
+
+
+            hiddenKeyboardInput.focus();
+
+
+            // iOS sometimes needs a real selection
+            hiddenKeyboardInput.click();
+
+        }
+
+    }
+);
