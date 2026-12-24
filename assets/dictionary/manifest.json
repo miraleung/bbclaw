@@ -1,0 +1,44 @@
+[
+  {
+    "pair": "en-fr",
+    "headwords": 83175,
+    "senses": 112620,
+    "source": "https://download.wikdict.com/dictionaries/sqlite/2_2026-06/en-fr.sqlite3",
+    "source_sha256": "3908275d1c0fea866e681d5e065c25e4fd2c39a6d3d3dd23b48f351eb0e286a2"
+  },
+  {
+    "pair": "en-zh",
+    "headwords": 25416,
+    "senses": 36131,
+    "source": "https://download.wikdict.com/dictionaries/sqlite/2_2026-06/en-zh.sqlite3",
+    "source_sha256": "16cf69dc8037a8d4dc6bde260142bf0181f9ff0a008d457f26452f1d80ca5ecd"
+  },
+  {
+    "pair": "fr-en",
+    "headwords": 127093,
+    "senses": 146624,
+    "source": "https://download.wikdict.com/dictionaries/sqlite/2_2026-06/fr-en.sqlite3",
+    "source_sha256": "888cc187b8e079de64e9ac2777157f3e86d3802c3b215c6813550db35a6ad196"
+  },
+  {
+    "pair": "fr-zh",
+    "headwords": 18633,
+    "senses": 21193,
+    "source": "https://download.wikdict.com/dictionaries/sqlite/2_2026-06/fr-zh.sqlite3",
+    "source_sha256": "4a3de3bdb6316100266ae83d288d094126a07d249bad92622c31f1bf8341d4b6"
+  },
+  {
+    "pair": "zh-en",
+    "headwords": 135827,
+    "senses": 136236,
+    "source": "https://download.wikdict.com/dictionaries/sqlite/2_2026-06/zh-en.sqlite3",
+    "source_sha256": "1b739df174e7657544439288a76cd78f0606c0541d4cd07cb941ae8f44344785"
+  },
+  {
+    "pair": "zh-fr",
+    "headwords": 127300,
+    "senses": 127604,
+    "source": "https://download.wikdict.com/dictionaries/sqlite/2_2026-06/zh-fr.sqlite3",
+    "source_sha256": "dc5bc5e93616a4a651f42035d5addbd66e2806df5e9e5e125fa20c270c81bea3"
+  }
+]

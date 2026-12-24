@@ -1,267 +1,266 @@
-//
-// Shared Baby Apps utilities
-//
-
-const BabyApps = {
-
-
-    // ----------------------------
-    // Storage helpers
-    // ----------------------------
-
-    save(key, value) {
-
-        localStorage.setItem(
-            "babyApps_" + key,
-            JSON.stringify(value)
-        );
-
-    },
-
-
-    load(key, fallback = null) {
-
-        const value =
-            localStorage.getItem(
-                "babyApps_" + key
-            );
-
-        return value
-            ? JSON.parse(value)
-            : fallback;
-
-    },
-
-
-    // ----------------------------
-    // Speech voices
-    // ----------------------------
-
-    voices: [],
-
-
-    loadVoices() {
-
-        BabyApps.voices =
-            speechSynthesis.getVoices();
-
-    },
-
-
-    getVoices() {
-
-        return BabyApps.voices;
-
-    },
-
-
-    // ----------------------------
-    // Speech
-    // ----------------------------
-
-    speak(
-        text,
-        language = "en-US",
-        voiceURI = null
-    ) {
-
-        if (!text || !text.trim())
-            return;
-
-
-        if (!BabyApps.voices.length) {
-
-            BabyApps.loadVoices();
-
-        }
-
-
-        speechSynthesis.cancel();
-
-
-        const utterance =
-            new SpeechSynthesisUtterance(
-                text
-            );
-
-
-        utterance.lang =
-            language;
-
-
-        const voice =
-            BabyApps.voices.find(
-                v =>
-                v.voiceURI === voiceURI
-            );
-
-
-        if (voice) {
-
-            utterance.voice =
-                voice;
-
-        }
-
-
-        // Better for babies / language learning
-
-        utterance.rate =
-            0.85;
-
-        utterance.pitch =
-            1.0;
-
-        utterance.volume =
-            1.0;
-
-
-        speechSynthesis.speak(
-            utterance
-        );
-
+/* Shared browser-only helpers; speech is queued and never cancels a previous word. */
+window.BabyApps = (() => {
+  const synth = window.speechSynthesis;
+  const tasks = [];
+  let running = false,
+    active = null,
+    generation = 0;
+  const save = (key, value) => {
+    try {
+      localStorage.setItem("babyApps_" + key, JSON.stringify(value));
+    } catch {}
+  };
+  const load = (key, fallback = null) => {
+    try {
+      return JSON.parse(localStorage.getItem("babyApps_" + key)) ?? fallback;
+    } catch {
+      return fallback;
     }
-
-};
-
-
-// Load voices when browser provides them
-
-BabyApps.loadVoices();
-
-
-speechSynthesis.onvoiceschanged =
-    () => {
-
-        BabyApps.loadVoices();
-
-    };
-
-const unlockInput =
-    document.getElementById("unlockInput");
-
-
-const content =
-    document.getElementById("content");
-
-
-async function hashText(text) {
-
-    const data =
-        new TextEncoder()
-        .encode(text);
-
-
-    const hash =
-        await crypto.subtle.digest(
-            "SHA-256",
-            data
-        );
-
-
-    return Array.from(
-        new Uint8Array(hash)
-    )
-    .map(
-        b => b.toString(16).padStart(2,"0")
-    )
-    .join("");
-
-}
-
-
-// SHA-256 hash of the password
-const unlockHash =
-"56965e2a1a995c74da500088947af11dfa27951cc350d0b97d0633075969c31b";
-
-
-if (unlockInput) {
-  unlockInput.addEventListener(
-    "input",
-    async () => {
-
-      const hash =
-        await hashText(
-          unlockInput.value
-        );
-
-
-      if(hash === unlockHash) {
-
-        document
-          .getElementById("locked")
-          .remove();
-
-
-        content.classList.remove(
-          "hidden"
-        );
-
+  };
+  const getVoices = () => synth?.getVoices() || [];
+  async function pump() {
+    if (running) return;
+    running = true;
+    while (tasks.length) {
+      const job = tasks.shift(),
+        token = generation;
+      if (!synth || !window.SpeechSynthesisUtterance) {
+        job.end?.();
+        job.resolve(false);
+        continue;
       }
-
+      let ok = true;
+      for (const item of job.items) {
+        if (token !== generation) break;
+        const success = await new Promise((resolve) => {
+          const utterance = new SpeechSynthesisUtterance(item.text);
+          const lang = item.lang || "en-CA",
+            voices = getVoices();
+          const same = (v) =>
+            v.lang.replaceAll("_", "-").toLowerCase() === lang.toLowerCase();
+          const cantonese = /^zh-HK|^yue/i.test(lang);
+          const suitable = (v) =>
+            cantonese
+              ? /^yue|^zh[-_]HK/i.test(v.lang)
+              : v.lang.slice(0, 2) === lang.slice(0, 2);
+          const chosen =
+            voices.find((v) => v.voiceURI === item.voiceURI && suitable(v)) ||
+            voices.find(same) ||
+            voices.find(suitable);
+          if (chosen) utterance.voice = chosen;
+          utterance.lang = lang;
+          utterance.rate = load("rate", 0.85);
+          utterance.onstart = () => job.start?.();
+          const finish = (value) => {
+            if (active?.utterance === utterance) active = null;
+            resolve(value);
+          };
+          utterance.onend = () => finish(true);
+          utterance.onerror = () => finish(false);
+          active = { utterance, finish };
+          synth.speak(utterance);
+        });
+        ok = ok && success;
+        if (!success) break;
+      }
+      job.end?.();
+      job.resolve(ok);
     }
+    running = false;
+  }
+  function speakSequence(items, callbacks = {}) {
+    return new Promise((resolve) => {
+      tasks.push({ items, ...callbacks, resolve });
+      pump();
+    });
+  }
+  const speak = (text, lang = "en-CA", voiceURI = null, callbacks = {}) =>
+    speakSequence([{ text: String(text), lang, voiceURI }], callbacks);
+  function stop() {
+    generation++;
+    tasks.splice(0).forEach((j) => {
+      j.end?.();
+      j.resolve(false);
+    });
+    const previous = active;
+    synth?.cancel();
+    previous?.finish(false);
+  }
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === "text") node.textContent = value;
+      else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value);
+    }
+    for (const child of [].concat(children)) node.append(child);
+    return node;
+  }
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    save("theme", theme);
+  }
+  setTheme(load("theme", "light"));
+  const labels = { en: "English", fr: "Français", zh: "中文" };
+  function languageSelect(id = "displayLanguage") {
+    const select = el("select", { id, "aria-label": "Language" });
+    for (const [key, label] of Object.entries(labels))
+      select.append(el("option", { value: key, text: label }));
+    select.value = load("displayLanguage", "en");
+    select.addEventListener("change", () =>
+      save("displayLanguage", select.value),
+    );
+    return select;
+  }
+  function shell({ title, icon, subtitle, help, settings }) {
+    document.title = title + " · Baby Apps";
+    const header = el("header", { class: "app-header" }, [
+      el("a", {
+        href: "../index.html",
+        class: "home-link",
+        "aria-label": "All apps",
+        text: "⌂",
+      }),
+      el("div", { class: "header-brand" }, [
+        el("span", { class: "eyebrow", text: "BABY APPS" }),
+        el("span", { text: icon + " " + title }),
+      ]),
+      el("button", {
+        class: "icon-button",
+        "aria-label": "Settings and help",
+        text: "⚙",
+        onclick: () => dialog.showModal(),
+      }),
+    ]);
+    const dialog = el("dialog", { class: "settings-dialog" });
+    const theme = el("button", {
+      text: "☀ / ☾  Switch light / dark",
+      onclick: () =>
+        setTheme(
+          document.documentElement.dataset.theme === "dark" ? "light" : "dark",
+        ),
+    });
+    const rate = el("input", {
+      type: "range",
+      min: ".5",
+      max: "1.2",
+      step: ".05",
+      value: load("rate", 0.85),
+      id: "speechRate",
+    });
+    rate.oninput = () => save("rate", Number(rate.value));
+    dialog.append(
+      el("div", { class: "section-heading" }, [
+        el("h2", { text: "Grown-up corner" }),
+        el("button", {
+          "aria-label": "Close settings",
+          text: "✕",
+          onclick: () => dialog.close(),
+        }),
+      ]),
+      theme,
+      el("label", { for: "speechRate", text: "Speaking speed" }),
+      rate,
+    );
+    if (settings) dialog.append(settings);
+    dialog.append(
+      el("h3", { text: "How to play" }),
+      el("p", { text: help }),
+      el("p", {
+        class: "muted",
+        text: "Speech uses voices installed on your device. For offline speech, download voices in your device settings. Tap Stop if you want to clear the speaking queue.",
+      }),
+      el("button", { text: "■ Stop speaking", onclick: stop }),
+    );
+    const main = el("main", { class: "app-main" }, [
+      el("div", { class: "intro" }, [
+        el("p", { class: "eyebrow", text: "A LITTLE PLAY. A BIG DISCOVERY." }),
+        el("h1", { text: title }),
+        el("p", { class: "subtitle", text: subtitle }),
+      ]),
+    ]);
+    document.body.append(header, main, dialog);
+    return { main, dialog };
+  }
+  function status(message) {
+    const target = document.getElementById("status");
+    if (target) target.textContent = message;
+  }
+  function voiceLang(lang) {
+    return lang === "zh"
+      ? load("chineseVoice", "mandarin") === "cantonese"
+        ? "zh-HK"
+        : "zh-CN"
+      : lang === "fr"
+        ? "fr-CA"
+        : "en-CA";
+  }
+  function chineseSetting() {
+    const box = el("div");
+    const select = el("select", { id: "chineseVoice" });
+    select.append(
+      el("option", { value: "mandarin", text: "Mandarin 普通话" }),
+      el("option", { value: "cantonese", text: "Cantonese 粤语" }),
+    );
+    select.value = load("chineseVoice", "mandarin");
+    select.onchange = () => save("chineseVoice", select.value);
+    box.append(
+      el("label", { for: "chineseVoice", text: "Chinese speaking voice" }),
+      select,
+    );
+    return box;
+  }
+  synth?.getVoices();
+  synth?.addEventListener("voiceschanged", () =>
+    document.dispatchEvent(new Event("babyvoiceschanged")),
   );
-};
+  window.addEventListener("pagehide", stop);
+  // Keep the existing password and URL access behavior. Never steal focus from an input.
+  const unlockInput = document.getElementById("unlockInput");
+  if (unlockInput) {
+    let revision = 0;
+    unlockInput.addEventListener("input", async () => {
+      const current = ++revision;
+      if (!crypto.subtle) {
+        status("Open this page with HTTPS or localhost to unlock.");
+        return;
+      }
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(unlockInput.value),
+      );
+      const hash = Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, "0"),
+      ).join("");
+      if (
+        current === revision &&
+        hash ===
+          "56965e2a1a995c74da500088947af11dfa27951cc350d0b97d0633075969c31b"
+      ) {
+        document.getElementById("locked").remove();
+        document.getElementById("content").hidden = false;
+      }
+    });
+  }
+  return {
+    save,
+    load,
+    getVoices,
+    speak,
+    speakSequence,
+    stop,
+    el,
+    setTheme,
+    shell,
+    languageSelect,
+    chineseSetting,
+    voiceLang,
+    status,
+  };
+})();
 
-// ------------------------------------------------------
-// Triple tap opens mobile keyboard
-// ------------------------------------------------------
-
-let tapCount = 0;
-let tapTimer = null;
-
-const hiddenKeyboardInput =
-    document.createElement("input");
-
-hiddenKeyboardInput.type = "text";
-
-hiddenKeyboardInput.style.opacity = "0.01";
-hiddenKeyboardInput.style.position = "fixed";
-hiddenKeyboardInput.style.bottom = "0";
-hiddenKeyboardInput.style.left = "0";
-hiddenKeyboardInput.style.width = "1px";
-hiddenKeyboardInput.style.height = "1px";
-
-document.body.appendChild(
-    hiddenKeyboardInput
-);
-
-
-document.addEventListener(
-    "pointerup",
-    () => {
-
-        tapCount++;
-
-
-        clearTimeout(
-            tapTimer
-        );
-
-
-        tapTimer =
-            setTimeout(
-                () => {
-
-                    tapCount = 0;
-
-                },
-                600
-            );
-
-
-        if(tapCount === 3) {
-
-            tapCount = 0;
-
-
-            hiddenKeyboardInput.focus();
-
-
-            // iOS sometimes needs a real selection
-            hiddenKeyboardInput.click();
-
-        }
-
-    }
-);
+// Cache the app shell; OCR files are cached locally as they are first used.
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  const script = document.currentScript.src;
+  navigator.serviceWorker.register(new URL("../sw.js", script)).catch(() => {});
+}

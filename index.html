@@ -1,69 +1,242 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Baby Apps</title>
-
-    <link rel="stylesheet" href="assets/style.css">
-
-</head>
-
-<body>
-
-
-<div id="locked">
-
-    <input
-        id="unlockInput"
-        type="password"
-        autocomplete="off"
-        autofocus
-    >
-
-</div>
-
-
-
-<div id="content" class="hidden">
-
-
-    <div class="container">
-
-        <h1>Baby Apps</h1>
-
-        <p class="subtitle">
-            Simple learning tools for babies and toddlers
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#236b57" />
+    <title>Baby Apps · Little things, big discoveries</title>
+    <link rel="stylesheet" href="assets/style.css" />
+  </head>
+  <body>
+    <div id="locked" class="lock-page">
+      <main class="panel lock-card">
+        <div class="lock-art" aria-hidden="true">🌱</div>
+        <p class="eyebrow">WELCOME TO BABY APPS</p>
+        <h1>Let’s grow<br />and play.</h1>
+        <p class="muted">
+          A little learning world for curious little people. Grown-ups, enter
+          your password to begin.
         </p>
-
-
-        <div class="app-grid">
-
-
-            <a class="app-card" href="baby_editor/index.html">
-
-                <h2>📝 Baby Editor</h2>
-
-                <p>
-                    A large text editor that speaks words while your child types.
-                </p>
-
-            </a>
-
-
-        </div>
-
+        <label for="unlockInput">Password</label
+        ><input
+          id="unlockInput"
+          type="password"
+          autocomplete="off"
+          aria-describedby="status"
+        />
+        <p class="status" id="status" role="status">
+          Tap the box to open your keyboard.
+        </p>
+      </main>
     </div>
-
-
-</div>
-
-
-
-<script src="assets/app.js"></script>
-
-
-</body>
+    <div id="content" hidden>
+      <header class="app-header">
+        <div class="header-brand">
+          <span class="eyebrow">A WORLD OF LITTLE DISCOVERIES</span
+          ><span>🌱 Baby Apps</span>
+        </div>
+        <button id="themeToggle" aria-label="Switch light and dark mode">
+          ☀ / ☾
+        </button>
+      </header>
+      <main class="home-main">
+        <div class="home-hero">
+          <div class="hero-art" aria-hidden="true">🌻 🦒 🎈</div>
+          <p class="eyebrow">MADE FOR LITTLE HANDS & BIG IMAGINATIONS</p>
+          <h1>What shall we<br />discover today?</h1>
+          <p class="subtitle">
+            A playful place to make music, meet words,<br />count, create, and
+            try something new.
+          </p>
+        </div>
+        <div class="section-heading">
+          <h2>Choose an adventure</h2>
+          <span class="tag">AGES 2–5 · PLAY TOGETHER</span>
+        </div>
+        <nav class="app-grid" aria-label="Learning apps">
+          <a
+            class="app-card"
+            href="baby_editor/index.html"
+            style="--card-bg: #faecd4"
+            ><span class="card-icon" aria-hidden="true">📝</span>
+            <h2>Word Garden</h2>
+            <p>Type a little. Hear a word.</p>
+            <span class="card-foot"
+              >WORDS · LISTEN & LEARN <span aria-hidden="true">↗</span></span
+            ></a
+          ><a
+            class="app-card"
+            href="baby_music/index.html"
+            style="--card-bg: #e5dff5"
+            ><span class="card-icon" aria-hidden="true">🎹</span>
+            <h2>Little Piano</h2>
+            <p>Make a melody with your fingers.</p>
+            <span class="card-foot"
+              >MUSIC · PLAY & EXPLORE <span aria-hidden="true">↗</span></span
+            ></a
+          ><a
+            class="app-card"
+            href="baby_emoji/index.html"
+            style="--card-bg: #f9e3c7"
+            ><span class="card-icon" aria-hidden="true">🦁</span>
+            <h2>Emoji Safari</h2>
+            <p>Meet a new friend with every letter.</p>
+            <span class="card-foot"
+              >LETTERS · DISCOVER & SAY <span aria-hidden="true">↗</span></span
+            ></a
+          ><a
+            class="app-card"
+            href="baby_pictogram/index.html"
+            style="--card-bg: #e0ede2"
+            ><span class="card-icon" aria-hidden="true">🎨</span>
+            <h2>Picture Words</h2>
+            <p>Turn a word into a little picture.</p>
+            <span class="card-foot"
+              >PICTURES · LOOK & NAME <span aria-hidden="true">↗</span></span
+            ></a
+          ><a
+            class="app-card"
+            href="baby_translate/index.html"
+            style="--card-bg: #deebef"
+            ><span class="card-icon" aria-hidden="true">🌍</span>
+            <h2>Word Bridge</h2>
+            <p>One idea. Three ways to say it.</p>
+            <span class="card-foot"
+              >LANGUAGES · SHARE & SPEAK
+              <span aria-hidden="true">↗</span></span
+            ></a
+          ><a
+            class="app-card"
+            href="baby_camera/index.html"
+            style="--card-bg: #f3e1e9"
+            ><span class="card-icon" aria-hidden="true">📷</span>
+            <h2>Camera Explorer</h2>
+            <p>Find the words hiding in a picture.</p>
+            <span class="card-foot"
+              >CAMERA · CAPTURE & READ <span aria-hidden="true">↗</span></span
+            ></a
+          ><a
+            class="app-card"
+            href="baby_math/index.html"
+            style="--card-bg: #f6ebc7"
+            ><span class="card-icon" aria-hidden="true">🔢</span>
+            <h2>Number Playground</h2>
+            <p>Little blocks. Wonderful discoveries.</p>
+            <span class="card-foot"
+              >NUMBERS · COUNT & EXPLORE
+              <span aria-hidden="true">↗</span></span
+            ></a
+          ><a
+            class="app-card"
+            href="baby_programming/index.html"
+            style="--card-bg: #e2e6f6"
+            ><span class="card-icon" aria-hidden="true">🤖</span>
+            <h2>Robot Workshop</h2>
+            <p>Build a plan. Bring your robot to life.</p>
+            <span class="card-foot"
+              >CODING · BUILD & PLAY <span aria-hidden="true">↗</span></span
+            ></a
+          >
+          <a class="app-card" href="baby_geometry/index.html"
+            ><span class="card-icon" aria-hidden="true">🔷</span>
+            <h2>Shape Studio</h2>
+            <p>Build shapes. Count corners. Turn them around.</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_long_division/index.html"
+            ><span class="card-icon" aria-hidden="true">🏭</span>
+            <h2>Sharing Factory</h2>
+            <p>Big numbers become little fair shares.</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_fractions/index.html"
+            ><span class="card-icon" aria-hidden="true">🍕</span>
+            <h2>Pizza Picnic</h2>
+            <p>Equal slices make a whole lot of sense.</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_high_school_math/index.html"
+            ><span class="card-icon" aria-hidden="true">🌱</span>
+            <h2>Graph Garden</h2>
+            <p>Find a place. Grow a pattern. Follow a rule.</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_algebra/index.html"
+            ><span class="card-icon" aria-hidden="true">⚖️</span>
+            <h2>Mystery Balance</h2>
+            <p>What is hiding in the mystery box?</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_calculus/index.html"
+            ><span class="card-icon" aria-hidden="true">🎢</span>
+            <h2>Change Playground</h2>
+            <p>Watch a change. Zoom in. Add tiny pieces.</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_physics/index.html"
+            ><span class="card-icon" aria-hidden="true">🛝</span>
+            <h2>Motion Lab</h2>
+            <p>Roll, race, and discover what makes things move.</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_logic/index.html"
+            ><span class="card-icon" aria-hidden="true">💡</span>
+            <h2>Light Lab</h2>
+            <p>Build a rule that switches on a light.</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_quantum/index.html"
+            ><span class="card-icon" aria-hidden="true">✨</span>
+            <h2>Quantum Garden</h2>
+            <p>Explore chances and waves that join together.</p>
+            <span class="card-foot">DISCOVER · PLAY TOGETHER ↗</span></a
+          ><a class="app-card" href="baby_multivariable/index.html"
+            ><span class="card-icon" aria-hidden="true">🏔️</span>
+            <h2>Hill Explorer</h2>
+            <p>Move across and up. Find the steepest way.</p>
+            <span class="card-foot">BIGGER IDEAS · LITTLE STEPS ↗</span></a
+          ><a class="app-card" href="baby_differentials/index.html"
+            ><span class="card-icon" aria-hidden="true">🐾</span>
+            <h2>Tiny Steps</h2>
+            <p>Can a tiny step predict the next place?</p>
+            <span class="card-foot">BIGGER IDEAS · LITTLE STEPS ↗</span></a
+          ><a class="app-card" href="baby_linear_algebra/index.html"
+            ><span class="card-icon" aria-hidden="true">🪄</span>
+            <h2>Shape Machine</h2>
+            <p>Stretch, turn, and transform a whole picture.</p>
+            <span class="card-foot">BIGGER IDEAS · LITTLE STEPS ↗</span></a
+          ><a class="app-card" href="baby_statistics/index.html"
+            ><span class="card-icon" aria-hidden="true">📊</span>
+            <h2>Data Garden</h2>
+            <p>Gather little clues. Find the middle.</p>
+            <span class="card-foot">BIGGER IDEAS · LITTLE STEPS ↗</span></a
+          ><a class="app-card" href="baby_vectors/index.html"
+            ><span class="card-icon" aria-hidden="true">🏹</span>
+            <h2>Arrow Adventure</h2>
+            <p>Put arrows together to find your way.</p>
+            <span class="card-foot">BIGGER IDEAS · LITTLE STEPS ↗</span></a
+          ><a class="app-card" href="baby_complex_numbers/index.html"
+            ><span class="card-icon" aria-hidden="true">🧭</span>
+            <h2>Turning Numbers</h2>
+            <p>A number can turn a corner.</p>
+            <span class="card-foot">BIGGER IDEAS · LITTLE STEPS ↗</span></a
+          ><a class="app-card" href="baby_combinatorics/index.html"
+            ><span class="card-icon" aria-hidden="true">👕</span>
+            <h2>Outfit Factory</h2>
+            <p>Mix and match. Count every possibility.</p>
+            <span class="card-foot">BIGGER IDEAS · LITTLE STEPS ↗</span></a
+          ><a class="app-card" href="baby_differential_equations/index.html"
+            ><span class="card-icon" aria-hidden="true">🌿</span>
+            <h2>Growing Garden</h2>
+            <p>A little growing rule changes everything.</p>
+            <span class="card-foot">BIGGER IDEAS · LITTLE STEPS ↗</span></a
+          >
+        </nav>
+        <footer class="home-footer">
+          <span>🌱 Small steps. Happy discoveries.</span
+          ><span>Big buttons · Three languages · Made for play</span>
+        </footer>
+      </main>
+    </div>
+    <script src="assets/app.js"></script>
+    <script src="assets/home.js"></script>
+    <script>
+      document.getElementById("themeToggle").onclick = () =>
+        BabyApps.setTheme(
+          document.documentElement.dataset.theme === "dark" ? "light" : "dark",
+        );
+    </script>
+  </body>
 </html>

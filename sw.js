@@ -1,0 +1,120 @@
+/* Same-origin assets only. Translation requests and photos are never cached here. */
+const CACHE = "baby-apps-v11";
+const CORE = [
+  "./",
+  "./index.html",
+  "./baby_differential_equations/app.js",
+  "./baby_differential_equations/index.html",
+  "./baby_long_division/app.js",
+  "./baby_long_division/index.html",
+  "./baby_high_school_math/app.js",
+  "./baby_high_school_math/index.html",
+  "./baby_programming/app.js",
+  "./baby_programming/index.html",
+  "./baby_programming/style.css",
+  "./baby_calculus/app.js",
+  "./baby_calculus/index.html",
+  "./baby_multivariable/app.js",
+  "./baby_multivariable/index.html",
+  "./baby_geometry/app.js",
+  "./baby_geometry/index.html",
+  "./baby_linear_algebra/app.js",
+  "./baby_linear_algebra/index.html",
+  "./baby_statistics/app.js",
+  "./baby_statistics/index.html",
+  "./baby_algebra/app.js",
+  "./baby_algebra/index.html",
+  "./baby_fractions/app.js",
+  "./baby_fractions/index.html",
+  "./baby_camera/app.js",
+  "./baby_camera/index.html",
+  "./baby_camera/style.css",
+  "./baby_logic/app.js",
+  "./baby_logic/index.html",
+  "./baby_combinatorics/app.js",
+  "./baby_combinatorics/index.html",
+  "./baby_music/app.js",
+  "./baby_music/index.html",
+  "./baby_music/style.css",
+  "./baby_physics/app.js",
+  "./baby_physics/index.html",
+  "./baby_editor/app.js",
+  "./baby_editor/index.html",
+  "./baby_editor/style.css",
+  "./baby_differentials/app.js",
+  "./baby_differentials/index.html",
+  "./baby_math/app.js",
+  "./baby_math/index.html",
+  "./baby_math/style.css",
+  "./baby_translate/app.js",
+  "./baby_translate/index.html",
+  "./baby_complex_numbers/app.js",
+  "./baby_complex_numbers/index.html",
+  "./baby_quantum/app.js",
+  "./baby_quantum/index.html",
+  "./baby_vectors/app.js",
+  "./baby_vectors/index.html",
+  "./baby_emoji/app.js",
+  "./baby_emoji/index.html",
+  "./baby_pictogram/app.js",
+  "./baby_pictogram/index.html",
+  "./assets/lesson-kit.js",
+  "./assets/picture-app.js",
+  "./assets/home.js",
+  "./assets/dictionary.js",
+  "./assets/app.js",
+  "./assets/translation.js",
+  "./assets/lessons.css",
+  "./assets/style.css",
+  "./assets/vocabulary.js",
+  "./assets/vendor/pinyin-pro.js",
+];
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)));
+  self.skipWaiting();
+});
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("baby-apps-") && key !== CACHE)
+            .map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  ),
+);
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== "GET" || url.origin !== self.location.origin)
+    return;
+  const root = new URL("./", self.location.href).pathname;
+  if (
+    !url.pathname.startsWith(root) ||
+    !(
+      /\.(?:js|css|html|gz|json)$/.test(url.pathname) ||
+      url.pathname.endsWith("/")
+    )
+  )
+    return;
+  event.respondWith(
+    caches.match(event.request).then(
+      (cached) =>
+        cached ||
+        fetch(event.request).then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(
+              caches
+                .open(CACHE)
+                .then((cache) => cache.put(event.request, copy)),
+            );
+          }
+          return response;
+        }),
+    ),
+  );
+});

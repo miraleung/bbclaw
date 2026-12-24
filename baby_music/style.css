@@ -1,0 +1,128 @@
+.music-stage {
+  background: linear-gradient(135deg, var(--soft), var(--surface));
+  padding: 32px 20px 20px;
+  border-radius: 28px;
+  border: 1px solid var(--line);
+}
+.music-friends {
+  text-align: center;
+  font-size: 54px;
+  letter-spacing: 24px;
+  margin: 8px 0 30px;
+}
+.piano {
+  position: relative;
+  display: flex;
+  height: 260px;
+  border: 8px solid #29443c;
+  border-radius: 22px;
+  background: #29443c;
+  touch-action: none;
+  user-select: none;
+  gap: 3px;
+  isolation: isolate;
+}
+.piano-key {
+  border: 0;
+  transition:
+    background 0.08s,
+    transform 0.08s;
+  font-size: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 15px 0;
+  touch-action: none;
+  border-radius: 6px 6px 12px 12px;
+  min-height: 0;
+}
+.piano-key.white {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: #fffdf4;
+  color: #29443c;
+  box-shadow: inset 0 -8px #dce2d9;
+}
+.piano-key.black {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  height: 60%;
+  width: 7.3%;
+  background: #29443c;
+  color: white;
+  box-shadow: inset 0 -6px #172c25;
+  border: 1px solid #52685d;
+  border-radius: 0 0 10px 10px;
+}
+.piano-key.playing {
+  background: var(--note-color) !important;
+  transform: translateY(3px);
+  box-shadow: inset 0 -3px #0002;
+}
+.piano-key small {
+  font-size: 12px;
+  opacity: 0.6;
+}
+.note-orb {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--yellow);
+  color: #29443c;
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  font-weight: 800;
+  margin: 0 auto 22px;
+}
+.song-steps {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.song-steps span {
+  background: var(--soft);
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 800;
+}
+.song-steps .active {
+  background: var(--yellow);
+  color: #223d3a;
+}
+@media (max-width: 600px) {
+  .piano {
+    height: 220px;
+    border-width: 5px;
+    gap: 2px;
+  }
+  .music-stage {
+    padding: 20px 8px;
+  }
+  .piano-key {
+    font-size: 15px;
+  }
+  .piano-key small {
+    font-size: 10px;
+  }
+  .music-friends {
+    font-size: 38px;
+    letter-spacing: 12px;
+  }
+}
+.piano-key.next-note {
+  outline: 4px solid #e69e27;
+  outline-offset: -5px;
+  background: #fff0b5 !important;
+}
+.piano-key.next-note:before {
+  content: "👇";
+  font-size: 28px;
+  position: absolute;
+  top: 64%;
+}

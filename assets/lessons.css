@@ -1,0 +1,329 @@
+.discovery-prompt {
+  max-width: 850px;
+  margin: 0 auto 22px;
+  font-size: clamp(21px, 3vw, 29px);
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.4;
+}
+.discovery-stage {
+  position: relative;
+  background: linear-gradient(155deg, var(--soft), var(--surface));
+  border: 2px solid var(--line);
+  border-radius: 30px;
+  padding: 26px;
+  min-height: 300px;
+  overflow: hidden;
+}
+.lesson-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 20px 0;
+}
+.lesson-slider {
+  flex: 1;
+  min-width: 180px;
+  max-width: 320px;
+  background: var(--surface);
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.lesson-slider label {
+  margin: 0 0 10px;
+  display: flex;
+  justify-content: space-between;
+}
+.lesson-slider output {
+  background: var(--soft);
+  padding: 1px 10px;
+  border-radius: 8px;
+}
+.lesson-slider input {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--accent);
+}
+.lesson-svg {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  overflow: visible;
+}
+.lesson-svg text {
+  font-family: inherit;
+  fill: var(--ink);
+}
+.lesson-svg .grid-line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.lesson-svg .axis {
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+.grownup-math {
+  margin-top: 20px;
+}
+.grownup-math summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 18px;
+  min-height: 44px;
+}
+.grownup-math > p {
+  margin-top: 16px;
+  color: var(--muted);
+}
+.math-detail {
+  font-size: 21px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lesson-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  font-size: 25px;
+}
+.lesson-equation {
+  font-size: clamp(28px, 5vw, 46px);
+  font-weight: 900;
+  text-align: center;
+  margin: 20px 0;
+}
+.lesson-baskets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.lesson-basket {
+  padding: 16px;
+  min-width: 100px;
+  max-width: 200px;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 22px;
+  text-align: center;
+}
+.lesson-basket strong {
+  display: block;
+  margin-bottom: 12px;
+}
+.lesson-progress {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.lesson-progress span {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.lesson-progress .current {
+  background: var(--yellow);
+  color: #223d3a;
+}
+.fraction-pizza {
+  width: min(330px, 100%);
+  margin: auto;
+}
+.fraction-pizza path {
+  cursor: pointer;
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+.fraction-pizza path:focus {
+  outline: none;
+  stroke: #d8921d;
+  stroke-width: 6;
+}
+.coordinate-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  max-width: 460px;
+  margin: auto;
+}
+.coordinate-grid button {
+  aspect-ratio: 1;
+  min-height: 40px;
+  padding: 0;
+  font-size: 23px;
+}
+.gate-board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.gate-inputs {
+  display: grid;
+  gap: 12px;
+}
+.gate {
+  padding: 26px;
+  background: var(--surface);
+  border: 3px solid var(--accent);
+  border-radius: 20px;
+  font-size: 24px;
+  font-weight: 900;
+}
+.gate-lamp {
+  font-size: 72px;
+  border-radius: 50%;
+  padding: 14px;
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.gate-lamp.on {
+  filter: none;
+  opacity: 1;
+  background: #f5cb6155;
+}
+.truth-table {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 450px;
+  margin: 20px auto;
+}
+.truth-table th,
+.truth-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.truth-table tr.active {
+  background: var(--soft);
+}
+.probability-row {
+  display: grid;
+  grid-template-columns: 100px 1fr 65px;
+  gap: 12px;
+  align-items: center;
+  margin: 22px 0;
+  font-weight: 800;
+}
+.probability-track {
+  height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.probability-fill {
+  height: 100%;
+  background: #83c4c7;
+  transition: width 0.2s;
+}
+.probability-row:nth-child(2) .probability-fill {
+  background: #e9b76e;
+}
+.lesson-note {
+  text-align: center;
+  color: var(--muted);
+  margin: 16px 0;
+}
+.challenge-result {
+  text-align: center;
+  font-size: 25px;
+  font-weight: 800;
+  color: var(--accent);
+}
+@media (max-width: 600px) {
+  .discovery-stage {
+    padding: 16px;
+    min-height: 230px;
+    border-radius: 24px;
+  }
+  .lesson-controls {
+    gap: 10px;
+  }
+  .lesson-slider {
+    min-width: 130px;
+    padding: 12px;
+  }
+  .lesson-slider label {
+    font-size: 14px;
+  }
+  .lesson-svg {
+    min-height: 220px;
+  }
+  .gate-board {
+    gap: 10px;
+  }
+  .gate {
+    padding: 18px;
+    font-size: 19px;
+  }
+  .gate-lamp {
+    font-size: 55px;
+  }
+  .probability-row {
+    grid-template-columns: 70px 1fr 48px;
+    gap: 8px;
+    font-size: 14px;
+  }
+}
+.outfit-grid {
+  display: grid;
+  gap: 12px;
+  max-width: 650px;
+  margin: auto;
+}
+.outfit-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px;
+}
+.outfit-card > span {
+  font-size: 40px;
+  width: 65px;
+}
+.outfit-card.found {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.outfit-card small {
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .outfit-grid {
+    gap: 5px;
+  }
+  .outfit-card {
+    padding: 8px 3px;
+  }
+  .outfit-card > span {
+    width: 42px;
+    font-size: 31px;
+  }
+}
+.balance-pans {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.balance-pans .lesson-basket {
+  min-width: 0;
+  max-width: none;
+  padding: 12px;
+}
+.balance-beam {
+  min-height: 0 !important;
+  height: 100px;
+  max-height: 100px;
+}
+.balance-pans .lesson-dots {
+  font-size: 23px;
+  gap: 4px;
+}
+.lesson-controls>*{max-width:100%;min-width:0}.lesson-controls select{white-space:normal}.lesson-slider{min-width:130px}:root[data-theme="dark"] .lesson-svg [stroke="#236b57"]{stroke:#a5dfb5}:root[data-theme="dark"] .lesson-svg [fill="#236b57"]{fill:#a5dfb5}

@@ -1,0 +1,424 @@
+(() => {
+  const B = BabyApps,
+    V = BabyVocabulary,
+    E = B.el,
+    isEmoji = document.body.dataset.pictureMode === "emoji";
+  const lang = B.languageSelect(),
+    category = E("select", { "aria-label": "Category" });
+  category.append(E("option", { value: "All", text: "All discoveries" }));
+  V.categories.forEach((c) =>
+    category.append(E("option", { value: c, text: c })),
+  );
+  const { main } = B.shell({
+    title: isEmoji ? "Emoji Safari" : "Picture Words",
+    icon: isEmoji ? "🦁" : "🎨",
+    subtitle: isEmoji
+      ? "One little letter. A whole world of friends."
+      : "Type a word and see what appears.",
+    help: isEmoji
+      ? "Tap a letter or type one to meet words beginning with that letter. Tap any picture to see and hear its name. Change language for English, French, or Chinese; Chinese letters use pinyin. Categories help you explore. Repeatedly tap a letter to cycle through its friends."
+      : "Type an English, French, or Chinese word, or pinyin, and tap Find. A phrase can become a row of pictures. Tap a picture to hear its name. Unknown words are marked with a question mark rather than an invented picture. Browse categories to discover more. No hidden shortcuts.",
+    settings: B.chineseSetting(),
+  });
+  const input = E("input", {
+    type: "search",
+    placeholder: isEmoji
+      ? "Type a letter or word…"
+      : "Try butterfly, papillon, 蝴蝶…",
+    "aria-label": isEmoji ? "Letter or word" : "Word to turn into a picture",
+    autocapitalize: "off",
+    autocomplete: "off",
+  });
+  const art = E("span", { class: "big-emoji", text: "🦁" }),
+    word = E("p", { class: "word-display", text: "lion" }),
+    pinyin = E("p", { class: "pinyin" }),
+    other = E("p", { class: "muted", style: "text-align:center" });
+  const hero = E(
+    "section",
+    { class: "panel picture-hero", "aria-label": "Selected picture" },
+    [art, word, pinyin, other],
+  );
+  const result = E("div", { class: "controls center" }),
+    grid = E("div", { class: "tile-grid" }),
+    status = E("p", { id: "status", class: "status", role: "status" });
+  const favorites = new Set(B.load("favoriteWords", []));
+  let favoritesOnly = false,
+    visibleList = [],
+    pageIndex = 0;
+  const pageSize = 24;
+  const pager = E("nav", {
+    class: "picture-pager",
+    "aria-label": "Picture pages",
+  });
+  const favorite = E("button", {
+    "aria-label": "Save favorite word",
+    onclick: () => {
+      if (favorites.has(selected.en)) favorites.delete(selected.en);
+      else favorites.add(selected.en);
+      B.save("favoriteWords", [...favorites]);
+      updateFavorite();
+      if (favoritesOnly) render();
+    },
+  });
+  function updateFavorite() {
+    favorite.textContent = favorites.has(selected.en)
+      ? "★ Saved"
+      : "☆ Save word";
+    favorite.setAttribute("aria-pressed", String(favorites.has(selected.en)));
+  }
+  let selected = V.lookup("lion")[0],
+    lastLetter = "",
+    cycle = 0;
+  function say(w) {
+    B.speak(w[lang.value], B.voiceLang(lang.value));
+  }
+  function show(w, speak = true) {
+    selected = w;
+    updateFavorite();
+    art.textContent = w.emoji;
+    art.classList.remove("pop");
+    void art.offsetWidth;
+    art.classList.add("pop");
+    word.textContent = w[lang.value];
+    pinyin.textContent = lang.value === "zh" ? V.pinyin(w.zh) : "";
+    other.textContent = [w.en, w.fr, w.zh]
+      .filter((t) => t !== w[lang.value])
+      .join(" · ");
+    if (speak) say(w);
+  }
+  hero.append(
+    E("div", { class: "controls center" }, [
+      E("button", { text: "🔊 Listen", onclick: () => say(selected) }),
+      favorite,
+      E("button", {
+        text: "🎲 Surprise me",
+        onclick: () => {
+          const list = entries();
+          if (list.length) show(list[Math.floor(Math.random() * list.length)]);
+          else B.status("Save a word first, or choose All words.");
+        },
+      }),
+    ]),
+  );
+  function entries() {
+    return V.words.filter(
+      (w) =>
+        (category.value === "All" || w.category === category.value) &&
+        (!favoritesOnly || favorites.has(w.en)),
+    );
+  }
+  function render(list = entries()) {
+    visibleList = list;
+    pageIndex = 0;
+    renderPage();
+    B.status(
+      list.length
+        ? list.length + " pictures to explore."
+        : "No pictures here yet. Try another category or save some favorite words.",
+    );
+  }
+  function renderPage() {
+    const list = visibleList.slice(
+      pageIndex * pageSize,
+      (pageIndex + 1) * pageSize,
+    );
+    grid.replaceChildren(
+      ...list.map((w) =>
+        E(
+          "button",
+          {
+            class: "picture-tile",
+            "aria-label": w[lang.value],
+            onclick: () => show(w),
+          },
+          [
+            E("span", { text: w.emoji, "aria-hidden": "true" }),
+            E("strong", { text: w[lang.value] }),
+          ],
+        ),
+      ),
+    );
+    pager.replaceChildren();
+    if (visibleList.length > pageSize) {
+      const previous = E("button", {
+        text: "← Previous",
+        onclick: () => {
+          pageIndex--;
+          renderPage();
+        },
+      });
+      const next = E("button", {
+        text: "Next pictures →",
+        onclick: () => {
+          pageIndex++;
+          renderPage();
+        },
+      });
+      previous.disabled = pageIndex === 0;
+      next.disabled = (pageIndex + 1) * pageSize >= visibleList.length;
+      pager.append(
+        previous,
+        E("span", {
+          role: "status",
+          text:
+            pageIndex + 1 + " / " + Math.ceil(visibleList.length / pageSize),
+        }),
+        next,
+      );
+    }
+  }
+  function letter(value) {
+    const n = V.normalize(value);
+    const list = entries().filter((w) =>
+      V.normalize(
+        lang.value === "zh" ? V.pinyin(w.zh) : w[lang.value],
+      ).startsWith(n),
+    );
+    render(list);
+    if (list.length) {
+      cycle = n === lastLetter ? (cycle + 1) % list.length : 0;
+      show(list[cycle]);
+      lastLetter = n;
+    } else B.status("No match yet. Try a different letter or category.");
+  }
+  function find() {
+    const text = input.value.trim();
+    result.replaceChildren();
+    if (!text) {
+      render();
+      return;
+    }
+    if (isEmoji && [...text].length === 1) {
+      letter(text);
+      return;
+    }
+    const matches = V.lookup(text);
+    const found = matches.length ? matches : V.lookupPinyin(text);
+    if (found.length) {
+      render(found);
+      show(found[0]);
+      return;
+    }
+    if (isEmoji) {
+      const partial = entries().filter((w) =>
+        [...w.aliases, w.fr, w.zh].some((value) =>
+          V.normalize(value).includes(V.normalize(text)),
+        ),
+      );
+      if (partial.length) {
+        render(partial);
+        return;
+      }
+    }
+    const tokens = text.split(/\s+/);
+    let known = 0;
+    for (const token of tokens) {
+      const w = V.lookup(token)[0] || V.lookupPinyin(token)[0];
+      if (w) {
+        known++;
+        result.append(
+          E("button", { class: "picture-tile", onclick: () => show(w) }, [
+            E("span", { text: w.emoji }),
+            E("strong", { text: w[lang.value] }),
+          ]),
+        );
+      } else
+        result.append(
+          E("div", { class: "picture-tile" }, [
+            E("span", { text: "❓" }),
+            E("strong", { text: token }),
+          ]),
+        );
+    }
+    render(known ? [] : entries());
+    B.status(
+      known
+        ? "Pictures for " +
+            known +
+            " of " +
+            tokens.length +
+            " words. Question marks mean a word is not in our vocabulary."
+        : "That word is not in our vocabulary yet. Explore the pictures below.",
+    );
+  }
+  const form = E("form", { class: "controls" }, [
+    input,
+    E("button", { class: "primary", type: "submit", text: "✨ Find" }),
+    lang,
+    category,
+  ]);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    find();
+  };
+  const favoritesFilter = E("button", {
+    text: "☆ Favorites",
+    "aria-pressed": "false",
+    onclick: () => {
+      favoritesOnly = !favoritesOnly;
+      favoritesFilter.setAttribute("aria-pressed", String(favoritesOnly));
+      favoritesFilter.textContent = favoritesOnly
+        ? "★ Favorites · show all"
+        : "☆ Favorites";
+      render();
+    },
+  });
+  form.classList.add("picture-search");
+  main.append(form, hero, result, status);
+  if (isEmoji) {
+    const alphabet = E("div", {
+      class: "alphabet-grid",
+      "aria-label": "Alphabet",
+    });
+    for (const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+      alphabet.append(
+        E("button", {
+          text: c,
+          onclick: () => {
+            input.value = c;
+            letter(c);
+          },
+        }),
+      );
+    main.append(alphabet);
+    input.oninput = find;
+    document.addEventListener("keydown", (e) => {
+      if (
+        e.target.matches("input,textarea,select") ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      )
+        return;
+      if (/^[a-zàâçéèêëîïôùûü]$/i.test(e.key)) {
+        input.value = e.key;
+        letter(e.key);
+      }
+    });
+  }
+  main.append(
+    E("div", { class: "section-heading" }, [
+      E("h2", { text: "A world of pictures" }),
+      E("span", { class: "tag", text: V.words.length + " WORDS" }),
+    ]),
+    E("div", { class: "controls" }, [favoritesFilter]),
+    grid,
+    pager,
+  );
+  let challenge = null,
+    answered = false,
+    stars = 0;
+  const quizPrompt = E("p", {
+    class: "quiz-prompt",
+    role: "status",
+    text: "Listen, look, and find a friend.",
+  });
+  const choices = E("div", { class: "quiz-choices" });
+  const reward = E("span", { class: "tag", text: "0 discoveries" });
+  const quiz = E(
+    "section",
+    { class: "panel listening-game", "aria-label": "Listening game" },
+    [
+      E("div", { class: "section-heading" }, [
+        E("h2", { text: "👂 Listen & find" }),
+        reward,
+      ]),
+      quizPrompt,
+      E("div", { class: "controls center" }, [
+        E("button", {
+          class: "primary",
+          text: "▶ New round",
+          onclick: newRound,
+        }),
+        E("button", {
+          text: "🔊 Hear again",
+          onclick: () => {
+            if (challenge) say(challenge);
+            else newRound();
+          },
+        }),
+      ]),
+      choices,
+    ],
+  );
+  main.insertBefore(quiz, main.querySelector(".section-heading"));
+  function newRound() {
+    B.stop();
+    answered = false;
+    const seen = new Set();
+    const pool = entries().filter((w) => {
+      if (seen.has(w.emoji)) return false;
+      seen.add(w.emoji);
+      return true;
+    });
+    if (pool.length < 3) {
+      quizPrompt.textContent =
+        "Choose a category with at least three different pictures.";
+      choices.replaceChildren();
+      challenge = null;
+      return;
+    }
+    const sample = [];
+    while (sample.length < 3)
+      sample.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    challenge = sample[Math.floor(Math.random() * sample.length)];
+    quizPrompt.textContent = "Find: " + challenge[lang.value];
+    choices.replaceChildren(
+      ...sample.map((w) =>
+        E(
+          "button",
+          {
+            class: "quiz-choice",
+            "aria-label": w[lang.value],
+            onclick: (event) => {
+              if (answered) return;
+              if (w === challenge) {
+                answered = true;
+                stars++;
+                reward.textContent = stars + " discoveries";
+                event.currentTarget.classList.add("correct");
+                quizPrompt.textContent = "🌟 You found it! " + w[lang.value];
+                show(w, false);
+                say(w);
+              } else {
+                quizPrompt.textContent =
+                  "Have another look. Find: " + challenge[lang.value];
+                event.currentTarget.classList.add("try-again");
+              }
+            },
+          },
+          [
+            E("span", { text: w.emoji, "aria-hidden": "true" }),
+            E("small", { text: w[lang.value] }),
+          ],
+        ),
+      ),
+    );
+    say(challenge);
+  }
+  function resetQuiz() {
+    challenge = null;
+    choices.replaceChildren();
+    quizPrompt.textContent = "Listen, look, and find a friend.";
+  }
+  category.onchange = () => {
+    resetQuiz();
+    lastLetter = "";
+    render();
+  };
+  lang.addEventListener("change", () => {
+    resetQuiz();
+    lastLetter = "";
+    cycle = 0;
+    show(selected, false);
+    render();
+  });
+  const help = main.parentNode.querySelector("dialog");
+  help.append(
+    E("p", {
+      text: "Save words with the star and find them again in Favorites. Surprise me picks a word from your category. Listen & find gives you three different pictures; tap the word you hear. A retry costs nothing. New round starts another puzzle. Browse with Previous and Next pictures.",
+    }),
+  );
+  show(selected, false);
+  render();
+})();
