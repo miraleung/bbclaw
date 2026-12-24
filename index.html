@@ -9,6 +9,7 @@
   </head>
   <body>
     <div id="locked" class="lock-page">
+      <!-- Original welcome screen retained for reuse.
       <main class="panel lock-card">
         <div class="lock-art" aria-hidden="true">🌱</div>
         <p class="eyebrow">WELCOME TO BABY APPS</p>
@@ -28,6 +29,9 @@
           Tap the box to open your keyboard.
         </p>
       </main>
+      -->
+      <input id="unlockInput" type="password" class="blank-unlock" aria-label="Password" autocomplete="off" />
+      <span id="status" role="status"></span>
     </div>
     <div id="content" hidden>
       <header class="app-header">
@@ -40,7 +44,7 @@
         </button>
       </header>
       <main class="home-main">
-        <div class="home-hero">
+        <!-- <div class="home-hero">
           <div class="hero-art" aria-hidden="true">🌻 🦒 🎈</div>
           <p class="eyebrow">MADE FOR LITTLE HANDS & BIG IMAGINATIONS</p>
           <h1>What shall we<br />discover today?</h1>
@@ -53,6 +57,7 @@
           <h2>Choose an adventure</h2>
           <span class="tag">AGES 2–5 · PLAY TOGETHER</span>
         </div>
+        -->
         <nav class="app-grid" aria-label="Learning apps">
           <a
             class="app-card"
@@ -231,6 +236,7 @@
       </main>
     </div>
     <script src="assets/app.js"></script>
+    <script src="assets/catalog.js"></script>
     <script src="assets/home.js"></script>
     <script>
       document.getElementById("themeToggle").onclick = () =>

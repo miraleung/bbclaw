@@ -91,5 +91,6 @@
       render();
     }),
   );
+  LessonKit.drag(graph,(px,py)=>{LessonKit.setRange(ui,"Gold across",Math.round((px-300)/34)-a);LessonKit.setRange(ui,"Gold up",Math.round((180-py)/25)-b);});
   render();
 })();

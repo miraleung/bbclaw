@@ -45,7 +45,7 @@
   let favoritesOnly = false,
     visibleList = [],
     pageIndex = 0;
-  const pageSize = 24;
+  const pageSize = 6;
   const pager = E("nav", {
     class: "picture-pager",
     "aria-label": "Picture pages",
@@ -70,7 +70,14 @@
     lastLetter = "",
     cycle = 0;
   function say(w) {
-    B.speak(w[lang.value], B.voiceLang(lang.value));
+    if (!isEmoji) return B.speak(w[lang.value], B.voiceLang(lang.value));
+    const languages = ["en","fr","zh"];
+    const first = languages.indexOf(lang.value);
+    B.stop();
+    return B.speakSequence(languages.map((_, i) => {
+      const language = languages[(first + i) % 3];
+      return {text: w[language], lang: B.voiceLang(language)};
+    }));
   }
   function show(w, speak = true) {
     selected = w;
@@ -252,7 +259,7 @@
     find();
   };
   const favoritesFilter = E("button", {
-    text: "☆ Favorites",
+    text: "☆ Favorites",type:"button",
     "aria-pressed": "false",
     onclick: () => {
       favoritesOnly = !favoritesOnly;
@@ -419,6 +426,14 @@
       text: "Save words with the star and find them again in Favorites. Surprise me picks a word from your category. Listen & find gives you three different pictures; tap the word you hear. A retry costs nothing. New round starts another puzzle. Browse with Previous and Next pictures.",
     }),
   );
+  const games = E("dialog", {class:"settings-dialog"}, [quiz, E("button",{text:"Done",onclick:()=>games.close()})]);
+  document.body.append(games);
+  main.querySelector(".section-heading").remove();
+  form.append(favoritesFilter, E("button",{type:"button",text:"Listen & find",onclick:()=>games.showModal()}));
+  main.querySelectorAll(".controls:empty").forEach(node=>{if(node!==result)node.remove()});
+  hero.after(grid,pager);
+  main.append(result,status);
+  art.onclick=()=>show(selected);
   show(selected, false);
   render();
 })();

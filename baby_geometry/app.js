@@ -5,7 +5,7 @@
     icon: "🔷",
     subtitle: "Little corners. Wonderful shapes.",
     prompt: "How many corners can you count?",
-    help: "Slide Corners to build a shape. Turn it around or make it bigger. Tap Count corners to visit every corner. A square remains a square when you turn it. Try matching the target shape.",
+    help: "Tap the shape to add a corner. Tap a corner to remove it. Drag the middle to move or drag a corner to turn and resize. Turn it around or make it bigger. Tap Count corners to visit every corner. A square remains a square when you turn it. Try matching the target shape.",
     explanation:
       "These are regular polygons: all sides and angles are equal. Rotation and size changes preserve the number of vertices. Each interior angle is (n − 2) × 180° / n. The drawing uses a common radius, so a four-corner shape is a square.",
   });
@@ -13,7 +13,7 @@
     angle = 0,
     radius = 110,
     count = 0,
-    target = 3;
+    target = 3, centerX=300, centerY=175;
   const drawing = svg("A regular polygon with labeled corners");
   ui.stage.append(drawing);
   const names = {
@@ -28,7 +28,7 @@
     drawing.replaceChildren();
     const points = Array.from({ length: n }, (_, i) => {
       const a = (((i / n) * 360 - 90 + angle) * Math.PI) / 180;
-      return [300 + radius * Math.cos(a), 175 + radius * Math.sin(a)];
+      return [centerX + radius * Math.cos(a), centerY + radius * Math.sin(a)];
     });
     shape(drawing, "polygon", {
       points: points.map((p) => p.join(",")).join(" "),
@@ -40,7 +40,7 @@
       shape(drawing, "circle", {
         cx: x,
         cy: y,
-        r: i < count ? 13 : 9,
+        r: i < count ? 16 : 14,
         fill: i < count ? "#f5cb61" : "#fff",
         stroke: "#236b57",
         "stroke-width": 3,
@@ -49,8 +49,8 @@
         drawing,
         "text",
         {
-          x: x + (x - 300) * 0.2,
-          y: y + (y - 175) * 0.2 + 6,
+          x: x + (x - centerX) * 0.2,
+          y: y + (y - centerY) * 0.2 + 6,
           "text-anchor": "middle",
           "font-size": 20,
         },
@@ -70,26 +70,8 @@
   });
   ui.stage.append(result);
   ui.controls.append(
-    slider("Corners", 3, 8, n, (v) => {
-      n = v;
-      count = 0;
-      render();
-    }),
-    slider(
-      "Turn",
-      0,
-      360,
-      0,
-      (v) => {
-        angle = v;
-        render();
-      },
-      15,
-    ),
-    slider("Size", 60, 130, radius, (v) => {
-      radius = v;
-      render();
-    }),
+    E("button",{text:"− Corner",onclick:()=>change(-1)}),
+    E("button",{text:"+ Corner",onclick:()=>change(1)}),
     E("button", {
       text: "👆 Count corners",
       onclick: () => {
@@ -115,5 +97,26 @@
       },
     }),
   );
+  function change(delta){n=Math.max(3,Math.min(8,n+delta));count=0;render()}
+  let grip, start;
+  LessonKit.drag(drawing,(x,y,e)=>{
+    if(e.type==="pointerdown"){
+      grip=e.target.tagName==="circle"?"corner":"body";
+      start={x,y,cx:centerX,cy:centerY,angle,theta:Math.atan2(y-centerY,x-centerX)};
+      return;
+    }
+    if(grip==="corner"){
+      radius=Math.max(45,Math.min(125,Math.hypot(x-centerX,y-centerY)));
+      angle=start.angle+(Math.atan2(y-centerY,x-centerX)-start.theta)*180/Math.PI;
+    }else{
+      centerX=Math.max(135,Math.min(465,start.cx+x-start.x));
+      centerY=Math.max(135,Math.min(225,start.cy+y-start.y));
+    }
+    render();
+  });
+  drawing.onpointerup=e=>{
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
+    if(start && Math.hypot(p.x-start.x,p.y-start.y)<5)change(grip==="corner"?-1:1);
+  };
   render();
 })();

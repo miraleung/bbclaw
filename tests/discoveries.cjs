@@ -28,9 +28,9 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     );
     assert.equal(errors.length, 0, errors.join("\n"));
   }
-  console.log("PASS all 25 apps load at phone width");
+  console.log("PASS standalone apps load at phone width");
   await visit("geometry");
-  await slide("Corners", 6);
+  await page.getByRole("button",{name:"+ Corner",exact:true}).click({clickCount:2});
   assert.match(
     await page.locator(".discovery-prompt").textContent(),
     /6 sides/,
@@ -195,7 +195,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     "PASS mathematical models, truth tables, interference, and edge cases",
   );
   await visit("pictogram");
-  assert.equal(await page.locator(".tile-grid > button").count(), 24);
+  assert.equal(await page.locator(".tile-grid > button").count(), 6);
   await page.getByRole("button", { name: "Save favorite word" }).click();
   await page.getByRole("button", { name: "Favorites", exact: false }).click();
   assert.equal(await page.locator(".tile-grid > button").count(), 1);
@@ -206,6 +206,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       .getAttribute("aria-pressed"),
     "true",
   );
+  await page.getByRole("button",{name:"Listen & find",exact:true}).click();
   await page.getByRole("button", { name: "New round", exact: false }).click();
   assert.equal(await page.locator(".quiz-choice").count(), 3);
   const prompt = await page.locator(".quiz-prompt").textContent();
@@ -263,7 +264,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     document.getElementById("locked").remove();
     document.getElementById("content").hidden = false;
   });
-  assert.equal(await page.locator(".app-card").count(), 25);
+  assert.equal(await page.locator(".app-card").count(), 26 + await page.evaluate(()=>Object.keys(PlayCatalog).length));
   await page.getByRole("searchbox", { name: "Find an app" }).fill("quantum");
   assert.equal(await page.locator(".app-card:visible").count(), 1);
   await page.getByRole("searchbox", { name: "Find an app" }).fill("");

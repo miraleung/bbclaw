@@ -16,9 +16,9 @@
     icon: "🎹",
     subtitle: "Tap a rainbow key. Make a happy little melody.",
     settings,
-    help: "Play with fingers or use A S D F G H J K for the white notes C D E F G A B C. W E T Y U play the black notes. Hold several notes together for a chord. Try the star song, then copy its notes. Changing octave makes the piano higher or lower. Choose one of three songs. Teach me lights the next key and waits until you play it. No hidden shortcuts.",
+    help: "Dots mark notes in the selected key and scale. Play with fingers or use A S D F G H J K for the white notes C D E F G A B C. W E T Y U play the black notes. Hold several notes together for a chord. Try the star song, then copy its notes. Changing octave makes the piano higher or lower. Choose one of three songs. Teach me lights the next key and waits until you play it. No hidden shortcuts.",
   });
-  const names = [
+  const pitchClasses = [
     "C",
     "C♯",
     "D",
@@ -33,6 +33,15 @@
     "B",
     "C",
   ];
+  const names=Array.from({length:49},(_,i)=>pitchClasses[i%12]);
+  function menu(label,choices) {
+    const node=E("select",{"aria-label":label});
+    choices.forEach(([value,text])=>node.append(E("option",{value,text})));
+    return node;
+  }
+  const span=menu("Keyboard range",[[2,"Two octaves"],[4,"Four octaves"]]);
+  const tonic=menu("Key",pitchClasses.slice(0,12).map((name,i)=>[i,"Key of "+name]));
+  const scale=menu("Scale",[["major","Major"],["minor","Natural minor"]]);
   const keys = [
     "a",
     "w",
@@ -100,7 +109,7 @@
       sounds.set(id, { osc, gain, note });
       buttons[note].classList.add("playing");
       orb.textContent = names[note];
-      orb.style.background = colors[note];
+      orb.style.background = colors[note%12];
     } catch {
       B.status("Audio is unavailable in this browser.");
     }
@@ -122,13 +131,13 @@
       "button",
       {
         class: "piano-key " + (black ? "black" : "white"),
-        "aria-label": name + ", keyboard " + keys[i].toUpperCase(),
-        style: "--note-color:" + colors[i],
+        "aria-label": name + ", keyboard " + (keys[i] || "").toUpperCase(),
+        style: "--note-color:" + colors[i%12],
       },
-      [E("span", { text: name }), E("small", { text: keys[i].toUpperCase() })],
+      [E("span", { text: name }), E("small", { text: (keys[i] || "").toUpperCase() })],
     );
-    if (black) key.style.left = (white / 8) * 100 - 3.65 + "%";
-    else white++;
+    key.dataset.white=white;
+    if (!black) white++;
     key.onpointerdown = (e) => {
       e.preventDefault();
       key.setPointerCapture(e.pointerId);
@@ -152,6 +161,21 @@
     buttons.push(key);
     piano.append(key);
   });
+  function layout(){
+    const limit=Number(span.value)*12;
+    const whites=limit*7/12+1;
+    const degrees=scale.value==="major"?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10];
+    buttons.forEach((key,i)=>{
+      key.hidden=i>limit;
+      key.classList.toggle("scale-note",degrees.includes((i-Number(tonic.value)+12)%12));
+      if(key.classList.contains("black")){
+        key.style.width=(60/whites)+"%";
+        key.style.left=(100*(key.dataset.white-0.3)/whites)+"%";
+      }
+    });
+  }
+  [span,tonic,scale].forEach(node=>node.onchange=layout);
+  layout();
   document.addEventListener("keydown", (e) => {
     if (
       e.target.matches("input,select,textarea") ||
@@ -260,6 +284,7 @@
     next();
   }
   main.append(
+    E("div",{class:"controls center"},[span,tonic,scale]),
     E("div", { class: "music-stage" }, [orb, piano]),
     E("div", { class: "controls center" }, [
       songChoice,

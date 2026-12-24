@@ -156,7 +156,14 @@
     E("div", { class: "controls center" }, [
       runButton,
       stopButton,
-      E("button", { text: "↺ Reset world", onclick: reset }),
+      E("button", { text: "↺ Reset world", onclick: () => {
+        const {start, goal, walls, stars} = initial();
+        Object.assign(project, {start, goal, walls, stars});
+        paint.value = "none";
+        persist();
+        reset();
+        B.status("World restored.");
+      } }),
     ]),
     E("div", { class: "controls" }, [paint]),
     E("p", {
@@ -216,9 +223,13 @@
     ]),
     E("div", { class: "controls" }, [template]),
     tabs,
-    targetCaption,
-    palette,
     code,
+    E("button", {text:"Clear program", onclick:()=>{
+      stop();
+      project.code = Object.fromEntries(Object.keys(events).map(key=>[key, []]));
+      selectEvent("start"); persist(); reset();
+      B.status("Program cleared.");
+    }}),
     E("div", { class: "controls" }, [
       functionName,
       E("button", { text: "+ Function", onclick: addFunction }),
@@ -241,6 +252,8 @@
       projectInput,
     ]),
   ]);
+  worldPanel.append(targetCaption,palette);
+  settings.append(functionName.parentElement, editorPanel.querySelector(".program-files"));
   main.append(
     E("div", { class: "workshop" }, [worldPanel, editorPanel]),
     status,

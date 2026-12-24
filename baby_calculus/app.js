@@ -131,5 +131,6 @@
     });
     shape(graph, "circle", { cx: px(t), cy: py(f(t)), r: 7, fill: "#f5cb61" });
   }
+  LessonKit.drag(graph,(px,py)=>{LessonKit.setRange(ui,"Time",(px-60)/115);});
   render();
 })();

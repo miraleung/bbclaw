@@ -749,3 +749,45 @@ button:disabled {
 .home-hero h1 {
   font-size: clamp(40px, 6vw, 64px);
 }
+#locked {background:white;min-height:100dvh}
+#locked .blank-unlock {position:fixed;inset:0;width:100%;height:100%;opacity:0;cursor:text}
+#locked #status {position:relative}
+.home-link {width:auto;padding:0 14px;font-size:18px;font-weight:bold}
+.app-header {height:62px;padding:6px 18px}
+.app-header .eyebrow,.app-main>.intro,.home-footer {display:none}
+.app-main,.home-main {padding:12px 18px;max-width:1120px}
+.panel {padding:15px}
+.controls,.section-heading {margin:8px 0}
+.app-main .status {margin:5px auto;min-height:0}
+.app-main .alphabet-grid {display:flex;overflow-x:auto;margin:6px 0;gap:4px}
+.alphabet-grid button {flex:0 0 45px}
+.app-main .picture-hero {display:grid;grid-template-columns:auto 1fr;align-items:center;text-align:center;padding:8px 18px;max-width:640px;margin:auto}
+.picture-hero .big-emoji {grid-row:span 4;font-size:84px;line-height:1}
+.picture-hero p,.picture-hero .controls {margin:2px}
+.picture-hero .word-display {font-size:32px}
+.picture-search input {flex-basis:180px}
+.picture-search select {flex:0 1 auto}
+.app-main .tile-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
+.app-main .picture-tile {padding:6px;min-width:0;overflow-wrap:anywhere}
+.picture-pager {margin:4px}
+.icon-art {width:1em;height:1em;vertical-align:-.12em}
+.home-main .app-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.home-main .app-card {min-height:0;padding:16px;border-radius:20px}
+.home-main .app-card h2 {font-size:21px;margin:2px}
+.home-main .card-foot,.home-main .subject-label,.home-main .app-card p {display:none}
+.home-main .app-card .card-icon {font-size:40px}
+.home-main .home-discovery {margin:0 0 8px}
+[hidden] {display:none!important}
+@media(max-width:600px){.home-main .app-grid,.app-main .tile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.home-main .app-card{padding:8px}.home-main .app-card h2{font-size:15px}}
+
+@media (hover:hover) and (prefers-reduced-motion:no-preference){.app-card:hover .card-icon,.book-cover:hover img{animation:card-wiggle .48s ease-in-out}}
+@keyframes card-wiggle{25%{transform:rotate(-7deg) translateY(-2px)}65%{transform:rotate(5deg)}85%{transform:rotate(-2deg)}}
+.app-card:nth-child(5n+1){--card-bg:#ffe4b8}.app-card:nth-child(5n+2){--card-bg:#e7def9}.app-card:nth-child(5n+3){--card-bg:#cbe9e6}.app-card:nth-child(5n+4){--card-bg:#ffdfdf}
+.app-main .intro{display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
+@font-face{font-family:"Baby Emoji";src:url(vendor/emoji/noto-color-emoji.woff2) format("woff2");font-display:swap}
+body {font-family:"Trebuchet MS",Arial,"Baby Emoji",sans-serif}
+.card-icon,.big-emoji,.picture-tile>span,.quiz-choice>span {font-family:"Baby Emoji","Apple Color Emoji",sans-serif}
+.practice-link {text-decoration:none;display:grid;place-items:center;min-height:44px}
+@media(min-width:700px){.app-main:has(.camera-preview){display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:12px}.app-main:has(.camera-preview)>.panel{margin:0!important}.app-main:has(.camera-preview) .tile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){.app-card:hover{animation:card-nudge .4s ease-out}}
+@keyframes card-nudge{25%{transform:translate(-2px,-2px) rotate(-.7deg)}65%{transform:translate(2px,-2px) rotate(.6deg)}}

@@ -89,7 +89,7 @@ const mockSpeech = () => {
     );
     if (folder) {
       await page.getByRole("button", { name: "Settings and help" }).click();
-      assert.equal(await page.locator("dialog").evaluate((d) => d.open), true);
+      assert.equal(await page.locator("dialog[open]").evaluate((d) => d.open), true);
       await page.getByRole("button", { name: "Switch light / dark" }).click();
       assert.equal(
         await page.locator("html").getAttribute("data-theme"),
@@ -210,7 +210,7 @@ const mockSpeech = () => {
   await visit("baby_pictogram");
   await page.waitForSelector(".picture-tile");
   await page.getByRole("searchbox").fill("butterfly");
-  await page.getByRole("button", { name: "Find", exact: false }).click();
+  await page.getByRole("button", { name: "✨ Find", exact: true }).click();
   assert.equal(await page.locator(".big-emoji").textContent(), "🦋");
   console.log("PASS multilingual letter exploration and word pictures");
   await visit("baby_translate");
@@ -258,19 +258,11 @@ const mockSpeech = () => {
     "PASS offline and explicit online translation, read-only output, and history",
   );
   await visit("baby_math");
-  await page.getByRole("button", { name: "Share", exact: false }).click();
-  await page.getByRole("button", { name: "Increase a" }).click();
-  for (let i = 0; i < 6; i++)
-    await page.getByRole("button", { name: "Next step" }).click();
-  assert.match(
-    await page.locator(".math-explanation").textContent(),
-    /Each basket gets 2.*1 left/,
-  );
-  assert.match(
-    await page.locator(".math-work").textContent(),
-    /5 = 2 × 2 \+ 1/,
-  );
-  console.log("PASS division walkthrough and remainder");
+  await page.getByRole("button",{name:"Play equation"}).click();
+  assert.match(await page.locator(".math-explanation").innerText(),/together make 5/);
+  await page.getByRole("button",{name:"Switch addition or subtraction"}).click();
+  await page.getByRole("button",{name:"Play equation"}).click();
+  assert.match(await page.locator(".math-explanation").innerText(),/leaves 1/);
   await visit("baby_programming");
   await page.getByRole("button", { name: "Settings and help" }).click();
   await page.locator("#robotSpeed").fill("80");

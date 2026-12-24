@@ -1,0 +1,1 @@
+Chinese stroke outlines and medians from Hanzi Writer Data / Make Me a Hanzi, derived from Arphic Technology fonts. The selected character data is redistributed under the Arphic Public License in ARPHICPL.txt.

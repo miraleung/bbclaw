@@ -259,3 +259,16 @@
 .world-cell .direction {
   font-size: 10px;
 }
+@media(min-width:640px){
+.workshop {grid-template-columns:1fr 1fr;gap:12px}
+.workshop .panel {padding:10px}
+.robot-world {width:min(34dvh,100%);margin:auto}
+.world-score,.robot-bubble,.palette-caption {margin:2px;min-height:0}
+.robot-controls,.event-tabs,.block-palette {display:flex;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;gap:4px;margin:5px 0}
+.block-palette button {min-width:84px;min-height:50px;padding:4px}
+.robot-controls {justify-content:center}
+.code-container {max-height:48dvh}
+.world-score {font-size:14px}
+.workshop .controls {justify-content:center}
+}
+@media(min-width:640px){.robot-world{width:min(31dvh,100%)}.workshop .controls{margin:3px}.workspace-caption{display:none}.robot-controls{margin:2px}.workshop .controls button{padding:6px 9px;min-height:44px}.workshop .panel{padding:8px}}

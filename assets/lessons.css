@@ -327,3 +327,24 @@
   gap: 4px;
 }
 .lesson-controls>*{max-width:100%;min-width:0}.lesson-controls select{white-space:normal}.lesson-slider{min-width:130px}:root[data-theme="dark"] .lesson-svg [stroke="#236b57"]{stroke:#a5dfb5}:root[data-theme="dark"] .lesson-svg [fill="#236b57"]{fill:#a5dfb5}
+.discovery-stage {padding:10px;min-height:0}
+.discovery-prompt,.lesson-equation {margin:5px auto;font-size:clamp(18px,3vw,28px)}
+.lesson-svg {height:min(40dvh,360px);touch-action:none}
+.lesson-controls {gap:7px;margin:8px 0}
+.lesson-slider {padding:5px 12px}
+.lesson-slider label {margin:0}
+.grownup-math {margin-top:5px;padding:8px 16px}
+.coordinate-grid {max-width:min(43dvh,420px)}
+.challenge-result {margin:3px}
+@media(min-width:700px){
+.app-main:has(.discovery-stage) {display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,29%);gap:8px 12px;align-items:start}
+.discovery-prompt {grid-column:1/-1}
+.discovery-stage {grid-column:1;grid-row:2/5;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.lesson-controls {grid-column:2;grid-row:2;margin:0;align-items:stretch}
+.lesson-controls>* {flex:1 1 95px}.lesson-slider {max-width:none}
+.app-main:has(.discovery-stage)>.controls,.grownup-math {grid-column:2;margin:0}
+.grownup-math[open] {max-height:32dvh;overflow:auto}
+.outfit-grid {width:100%;gap:5px}.outfit-card {padding:5px}.outfit-card>span{font-size:29px}
+.discovery-stage .lesson-svg {height:min(48dvh,380px)}
+.truth-table th,.truth-table td{padding:4px}
+}

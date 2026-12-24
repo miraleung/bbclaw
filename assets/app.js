@@ -119,7 +119,10 @@ window.BabyApps = (() => {
         href: "../index.html",
         class: "home-link",
         "aria-label": "All apps",
-        text: "⌂",
+        text: "← Back",
+        onclick: (event) => {
+          if (new URL(location.href).searchParams.has("practice") && document.referrer.startsWith(location.origin+"/") || document.referrer === new URL("../index.html", location.href).href || document.referrer === new URL("../", location.href).href) { event.preventDefault(); history.back(); }
+        },
       }),
       el("div", { class: "header-brand" }, [
         el("span", { class: "eyebrow", text: "BABY APPS" }),
@@ -179,6 +182,10 @@ window.BabyApps = (() => {
         el("p", { class: "subtitle", text: subtitle }),
       ]),
     ]);
+    const appId=location.pathname.match(/baby_([a-z_]+)\//)?.[1];
+    if(appId){
+      header.insertBefore(el("a",{class:"button practice-link",href:"../play/index.html?practice="+appId,text:"✦ Games"}),header.lastChild);
+    }
     document.body.append(header, main, dialog);
     return { main, dialog };
   }
@@ -217,7 +224,10 @@ window.BabyApps = (() => {
   window.addEventListener("pagehide", stop);
   // Keep the existing password and URL access behavior. Never steal focus from an input.
   const unlockInput = document.getElementById("unlockInput");
-  if (unlockInput) {
+  if (unlockInput && history.state?.libraryOpen) {
+    document.getElementById("locked").remove();
+    document.getElementById("content").hidden = false;
+  } else if (unlockInput) {
     let revision = 0;
     unlockInput.addEventListener("input", async () => {
       const current = ++revision;
@@ -237,6 +247,7 @@ window.BabyApps = (() => {
         hash ===
           "56965e2a1a995c74da500088947af11dfa27951cc350d0b97d0633075969c31b"
       ) {
+        history.replaceState({ ...history.state, libraryOpen: true }, "");
         document.getElementById("locked").remove();
         document.getElementById("content").hidden = false;
       }

@@ -100,5 +100,6 @@
       0.05,
     ),
   );
+  LessonKit.drag(graph,(px,py)=>{LessonKit.setRange(ui,"Step size",(px-60)/150-x);});
   render();
 })();

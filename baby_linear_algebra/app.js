@@ -165,5 +165,6 @@
     );
     ui.math.textContent = `Matrix: [${a.toFixed(2)}, ${b.toFixed(2)}; ${c.toFixed(2)}, ${d.toFixed(2)}]\nDeterminant = ${(a * d - b * c).toFixed(2)}. Area scale = ${Math.abs(a * d - b * c).toFixed(2)}.`;
   }
+  LessonKit.drag(graph,(px,py)=>{if(mode==="stretch"){LessonKit.setRange(ui,"Across stretch",(px-300)/75);LessonKit.setRange(ui,"Up stretch",(190-py)/75)}else if(mode==="turn")LessonKit.setRange(ui,"Turn degrees",(Math.atan2(190-py,px-300)*180/Math.PI+360)%360);else if(mode==="shear")LessonKit.setRange(ui,"Slant",(px-375)/50);});
   render();
 })();

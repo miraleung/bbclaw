@@ -93,5 +93,18 @@ window.LessonKit = (() => {
       ),
     );
   }
-  return { B, E, create, slider, select, svg, shape, dots };
+  function drag(graph, update) {
+    function move(e) {
+      const point = new DOMPoint(e.clientX,e.clientY).matrixTransform(graph.getScreenCTM().inverse());
+      update(point.x,point.y,e);
+    }
+    graph.onpointerdown=e=>{graph.setPointerCapture(e.pointerId);move(e)};
+    graph.onpointermove=e=>{if(graph.hasPointerCapture(e.pointerId))move(e)};
+  }
+  function setRange(ui,label,value) {
+    const input=[...ui.controls.querySelectorAll("input")].find(node=>node.getAttribute("aria-label")===label);
+    input.value=value;
+    input.dispatchEvent(new Event("input"));
+  }
+  return { drag,setRange,B, E, create, slider, select, svg, shape, dots };
 })();

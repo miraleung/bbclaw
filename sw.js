@@ -1,7 +1,22 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v11";
+const CACHE = "baby-apps-v12";
 const CORE = [
   "./",
+  "./assets/catalog.js",
+  "./play/experiments.js",
+  "./play/app.js",
+  "./play/hands.js",
+  "./play/labs.js",
+  "./play/strokes.json",
+  "./play/index.html",
+  "./play/style.css",
+  "./baby_reader/app.js",
+  "./baby_reader/index.html",
+  "./baby_reader/style.css",
+  "./assets/books/classics.js",
+  "./assets/books/tales.js",
+  "./assets/books/library.js",
+  "./assets/vendor/emoji/noto-color-emoji.woff2",
   "./index.html",
   "./baby_differential_equations/app.js",
   "./baby_differential_equations/index.html",
@@ -70,7 +85,14 @@ const CORE = [
   "./assets/vendor/pinyin-pro.js",
 ];
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)));
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE);
+    await cache.addAll(CORE);
+    const response=await fetch("./assets/books/images.json");
+    if(!response.ok)throw Error("Book illustration index unavailable");
+    const paths=await response.json();
+    for(let i=0;i<paths.length;i+=20)await cache.addAll(paths.slice(i,i+20).map(p=>"./assets/books/"+p));
+  })());
   self.skipWaiting();
 });
 self.addEventListener("activate", (event) =>
@@ -95,13 +117,13 @@ self.addEventListener("fetch", (event) => {
   if (
     !url.pathname.startsWith(root) ||
     !(
-      /\.(?:js|css|html|gz|json)$/.test(url.pathname) ||
+      /\.(?:js|css|html|gz|json|webp|svg|woff2)$/.test(url.pathname) ||
       url.pathname.endsWith("/")
     )
   )
     return;
   event.respondWith(
-    caches.match(event.request).then(
+    caches.match(event.request, {ignoreSearch:url.pathname.endsWith("/play/index.html")}).then(
       (cached) =>
         cached ||
         fetch(event.request).then((response) => {

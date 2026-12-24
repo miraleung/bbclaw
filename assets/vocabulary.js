@@ -1,7 +1,10 @@
 /* Shared, deliberately curated vocabulary. Unknown words are never presented as translations. */
 window.BabyVocabulary = (() => {
   const groups = {
-    Animals: `🐜|ant|fourmi|蚂蚁
+    Animals: `🦫|beaver|castor|海狸
+🦣|mammoth|mammouth|猛犸象
+🦤|dodo|dodo|渡渡鸟
+🐜|ant|fourmi|蚂蚁
 🐻|bear|ours|熊
 🐱|cat|chat|猫
 🐶|dog|chien|狗
@@ -65,7 +68,10 @@ window.BabyVocabulary = (() => {
 🦢|swan|cygne|天鹅
 🦭|seal|phoque|海豹
 🦥|sloth|paresseux|树懒`,
-    Food: `🍎|apple|pomme|苹果
+    Food: `🥟|dumpling|ravioli chinois|饺子
+🫔|tamale|tamal|玉米粽
+🥠|fortune cookie|biscuit chinois|幸运饼干
+🍎|apple|pomme|苹果
 🍌|banana|banane|香蕉
 🍊|orange|orange|橙子
 🍐|pear|poire|梨

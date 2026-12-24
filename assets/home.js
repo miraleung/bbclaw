@@ -1,6 +1,11 @@
 (() => {
-  const cards = [...document.querySelectorAll(".app-card")],
-    E = BabyApps.el;
+  const E=BabyApps.el,nav=document.querySelector(".app-grid");
+  const catalog={reader:{title:"Story Shelf",icon:"📚",category:"Words"},...PlayCatalog};
+  for(const [id,app] of Object.entries(catalog)){
+    const path=id==="reader"?"baby_reader/index.html":"play/index.html?app="+id;
+    nav.append(E("a",{class:"app-card",href:path,"data-id":id},[E("span",{class:"card-icon","aria-hidden":true,text:app.icon}),E("h2",{text:app.title})]));
+  }
+  const cards=[...nav.children];
   const subjects = {
     editor: ["Words", "Writing"],
     emoji: ["Words", "Alphabet"],
@@ -34,7 +39,7 @@
   let group = "All";
   cards.forEach((card) => {
     const slug = card.getAttribute("href").split("/")[0].replace("baby_", "");
-    const [category, subject] = subjects[slug] || ["All", ""];
+    const [category, subject] = subjects[slug] || [catalog[card.dataset.id].category,card.dataset.id.replaceAll("_"," ")];
     card.dataset.group = category;
     card.dataset.subject = subject;
     const tag = E("span", { class: "subject-label", text: subject });
@@ -47,6 +52,9 @@
     }),
     tabs = E("div", { class: "home-filters", "aria-label": "App categories" }),
     count = E("p", { class: "small-note", role: "status" });
+  let page=0;
+  const previous=E("button",{text:"← Previous",onclick:()=>{page--;filter()}}),next=E("button",{text:"Next →",onclick:()=>{page++;filter()}});
+  nav.after(E("nav",{class:"controls center","aria-label":"App pages"},[previous,next]));
   function filter() {
     const text = search.value.trim().toLowerCase();
     let n = 0;
@@ -56,10 +64,11 @@
         !(card.textContent + " " + card.dataset.subject)
           .toLowerCase()
           .includes(text);
-      if (!card.hidden) n++;
+      if (!card.hidden) {card.hidden=Math.floor(n/6)!==page;n++}
     });
+    previous.disabled=page===0;next.disabled=(page+1)*6>=n;
     count.textContent = n
-      ? n + " adventures to explore"
+      ? "Page "+(page+1)+" of "+Math.ceil(n/6)
       : "No matching apps. Try another subject.";
   }
   for (const [key, label] of Object.entries({
@@ -68,6 +77,7 @@
     Numbers: "🔢 Numbers & shapes",
     Science: "🔬 Science",
     Coding: "🤖 Coding",
+    Arts:"🎨 Make",
     Music: "🎹 Music",
   }))
     tabs.append(
@@ -75,7 +85,7 @@
         text: label,
         "aria-pressed": key === group,
         onclick: (event) => {
-          group = key;
+          group = key;page=0;
           [...tabs.children].forEach((b) =>
             b.setAttribute("aria-pressed", String(b === event.currentTarget)),
           );
@@ -83,8 +93,7 @@
         },
       }),
     );
-  search.oninput = filter;
-  const nav = document.querySelector(".app-grid");
+  search.oninput = ()=>{page=0;filter()};
   nav.before(E("div", { class: "home-discovery" }, [search, tabs, count]));
   filter();
 })();

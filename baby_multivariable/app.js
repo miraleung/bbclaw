@@ -99,5 +99,6 @@
       0.25,
     ),
   );
+  LessonKit.drag(graph,(px,py)=>{LessonKit.setRange(ui,"Across",(px-300)/48); LessonKit.setRange(ui,"Up",(180-py)/48);});
   render();
 })();
