@@ -51,6 +51,7 @@ window.BabyApps = (() => {
           utterance.lang = lang;
           utterance.rate = load("rate", 0.85);
           utterance.onstart = () => job.start?.();
+          utterance.onboundary = (event) => job.boundary?.(event);
           const finish = (value) => {
             if (active?.utterance === utterance) active = null;
             resolve(value);

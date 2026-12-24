@@ -1,6 +1,6 @@
 # Baby Apps
 
-Twenty-five separate, browser-based learning apps for ages 2–5, linked from `index.html`. No build or server dependencies are needed.
+Browser-based learning apps, games and a multilingual story reader, linked from `index.html`. Serve the files directly without a build step. See [the continuation checkpoint](CHECKPOINT.md) for the latest reader changes and remaining curriculum work.
 
 Run locally:
 
@@ -16,7 +16,7 @@ Open `http://localhost:8000`. On a phone, serve over HTTPS for camera access and
 - **Picture Words:** words or short collections of words become pictures from the shared vocabulary.
 - **Word Bridge:** curated offline word/phrase translations, separate read-only outputs, speech, and browser-local history. Unlisted text can be sent explicitly to MyMemory using “Try online.” There are no background translation requests; the public service can fail or reach its daily quota.
 - **Camera Explorer:** live capture and photo selection, on-device OCR for simplified/traditional Chinese and printed pinyin, local pinyin generation, ambiguous-pinyin suggestions, and corrected-text translation. Photos never leave the browser. An explicit online action sends only recognized/edited Chinese text. Pinyin alone cannot uniquely identify arbitrary Chinese words.
-- **Number Playground:** animated addition, subtraction, multiplication, and division, with pictures/blocks, every step of the working, remainders, and two difficulty levels of practice puzzles.
+- **Number Playground:** replayable addition and subtraction with tappable towers and the result on the right. Sharing Factory provides division practice.
 - **Robot Workshop:** a programmable grid-world game with loops, conditions, variables, functions, movement, speech, game events, a world editor, saved projects, JSON import/export, examples, and three empty-plan challenge worlds. Parent guidance is appropriate for the advanced blocks. Runs have a 500-block safety limit and a 100-iteration while-loop limit.
 
 Every app includes help/settings, light/dark mode, and touch-friendly layouts. Settings and history are stored only in this browser. English/French detection uses vocabulary and accent clues; ambiguous or unknown Latin text follows the editor's chosen English/French default. Chinese detection uses characters. This is not a general-purpose language detector or offline sentence translator.
@@ -70,4 +70,4 @@ Start the HTTP server on port 8000 first, or set `BABY_APPS_URL` to another loca
 
 ## Vendored assets
 
-Runtime libraries are local: pinyin-pro (MIT), Tesseract.js and Tesseract.js-core (Apache-2.0), and Tesseract fast English/Chinese recognition data (Apache-2.0). Versions, origins, and licenses are in `assets/vendor/README.md` and adjacent license files. The reader is loaded only by Camera Explorer.
+Runtime libraries are local: pinyin-pro (MIT), Tesseract.js and Tesseract.js-core (Apache-2.0), and Tesseract fast English/Chinese recognition data (Apache-2.0). Versions, origins, and licenses are in `assets/vendor/README.md` and adjacent license files. The OCR engine is loaded only by Camera Explorer.
