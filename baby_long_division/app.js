@@ -20,7 +20,7 @@
     "See the answer",
   ];
   const progress = E("div", { class: "lesson-progress" }),
-    baskets = E("div", { class: "lesson-baskets" }),
+    baskets = E("div", { class: "lesson-baskets sharing-baskets" }),
     working = E("p", { class: "lesson-equation" });
   ui.stage.append(progress, working, baskets);
   const next = E("button", {
@@ -31,6 +31,7 @@
       render();
     },
   });
+  baskets.onclick = () => next.click();
   function render() {
     const tens = Math.floor(n / 10),
       ones = n % 10,
@@ -41,9 +42,14 @@
       r = available % d;
     progress.replaceChildren(
       ...labels.map((label, i) =>
-        E("span", {
+        E("button", {
+          "aria-pressed": i === step,
           class: i === step ? "current" : "",
-          text: i + 1 + ". " + label,
+          text: label,
+          onclick: () => {
+            step = i;
+            render();
+          },
         }),
       ),
     );
@@ -73,7 +79,7 @@
         );
       if (step < 3)
         baskets.append(
-          E("div", { class: "lesson-basket" }, [
+          E("div", { class: "lesson-basket waiting-blocks" }, [
             E("strong", {
               text: step === 1 ? "Waiting to share" : "Unpacked singles",
             }),

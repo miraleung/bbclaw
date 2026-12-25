@@ -348,3 +348,52 @@
 .discovery-stage .lesson-svg {height:min(48dvh,380px)}
 .truth-table th,.truth-table td{padding:4px}
 }
+@media(min-width:700px) and (max-height:740px){
+  .app-main:has(.discovery-stage) {grid-template-columns:minmax(0,1.65fr) minmax(275px,1fr);gap:4px 8px}
+  .discovery-prompt {font-size:20px;line-height:1.2}
+  .lesson-controls {gap:4px}
+  .lesson-controls>* {flex-basis:115px}
+  .lesson-controls .lesson-slider {padding:4px 6px;min-width:0}
+  .lesson-slider label,.lesson-slider output {font-size:14px}
+  .lesson-slider input {min-height:35px}
+  .app-main .grownup-math summary {font-size:15px;line-height:1.3}
+  .discovery-stage .lesson-svg {height:34dvh}
+  .discovery-stage .challenge-result,.lesson-equation {font-size:20px}
+  .discovery-stage .outfit-card {min-height:44px;padding:2px}
+  .outfit-card>span {font-size:23px}
+  .lesson-basket {padding:6px}
+  .lesson-note,.probability-row {margin:5px 0}
+}
+
+.lesson-progress button {
+  padding-inline: 8px;
+  font-size: 14px;
+}
+.sharing-baskets, .balance-pans, .balance-beam {
+  cursor: pointer;
+}
+.sharing-baskets .waiting-blocks {
+  flex: 1 0 100%;
+  max-width: none;
+  grid-column: 1/-1;
+}
+@media (min-width: 700px) and (max-height: 740px) {
+  .lesson-progress { gap: 4px; }
+  .sharing-baskets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+    gap: 5px;
+  }
+  .sharing-baskets .lesson-basket {
+    min-width: 0;
+    max-width: none;
+    padding: 6px;
+  }
+  .sharing-baskets .lesson-basket strong {
+    margin-bottom: 4px;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .sharing-baskets .lesson-basket p { margin: 3px 0; font-size: 15px; }
+  .sharing-baskets .lesson-dots { gap: 1px; font-size: 12px; }
+}

@@ -26,6 +26,7 @@
       render();
     },
   });
+  graph.onclick = () => next.click();
   function reset() {
     tick = 0;
     render();
@@ -71,8 +72,8 @@
     next.disabled = tick === steps;
     ui.say(
       mode === "grow"
-        ? "A bigger plant adds more each time."
-        : "As the amount shrinks, it loses less each time.",
+        ? "Tap a plant to grow it. A bigger plant adds more each time."
+        : "Tap a plant to watch it fade. A smaller plant loses less each time.",
     );
     ui.math.textContent = `dy/dt = ${k}y; y(0) = ${initial}\nΔt = ${dt.toFixed(3)}, t = ${t.toFixed(3)}\nEuler approximation = ${approx.toFixed(5)}\nExact value = ${exact.toFixed(5)}\nAbsolute error = ${Math.abs(exact - approx).toFixed(5)}`;
   }

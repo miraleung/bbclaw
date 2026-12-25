@@ -4,7 +4,7 @@
     title: "Motion Lab",
     icon: "🛝",
     subtitle: "Two sleds. One ramp. A fair little race.",
-    prompt: "Will the heavy sled or the light sled arrive first?",
+    prompt: "Tap a sled to race. Drag the end of the ramp to tilt it.",
     help: "Change the ramp angle, gravity, friction, and the blue sled’s mass. Race a blue sled against a one-kilogram orange sled. Both use the same ramp and friction. Reset or change a control to start again.",
     explanation:
       "Ideal sliding sleds on a ramp: a = g max(0, sin θ − μ cos θ). Both sleds have the same friction coefficient. With no air resistance, mass cancels from the acceleration, so the different masses arrive together. Static and kinetic friction are represented by one simplified coefficient. This is a sliding model, not a rolling-ball model.",
@@ -52,6 +52,14 @@
         stroke: "#83a794",
         "stroke-width": 8,
       });
+      shape(drawing, "circle", {
+        cx: 530,
+        cy: y + drop,
+        r: 15,
+        fill: "#f1c568",
+        stroke: "#7a8056",
+        "stroke-width": 3,
+      });
       const x = 60 + 470 * ratio,
         yy = y + drop * ratio;
       shape(drawing, "rect", {
@@ -83,6 +91,34 @@
     last = now;
     if (!render()) frame = requestAnimationFrame(tick);
   }
+  function race() {
+    reset();
+    if (acceleration() === 0) {
+      result.textContent =
+        "The sleds stay still. Try a steeper ramp or less friction.";
+      return;
+    }
+    last = 0;
+    frame = requestAnimationFrame(tick);
+  }
+  let ramp = null;
+  LessonKit.drag(drawing, (x, y, e) => {
+    if (e.type === "pointerdown") {
+      ramp =
+        x > 455
+          ? Number(y > 125 + 190 * Math.sin((angle * Math.PI) / 180))
+          : null;
+      if (ramp === null) race();
+    }
+    if (ramp !== null) {
+      const sine = Math.max(0, Math.min(1, (y - 65 - 120 * ramp) / 190));
+      LessonKit.setRange(
+        ui,
+        "Ramp angle",
+        Math.round((Math.asin(sine) * 180) / Math.PI),
+      );
+    }
+  });
   ui.controls.append(
     slider("Ramp angle", 5, 45, angle, (v) => {
       angle = v;
@@ -117,16 +153,7 @@
     E("button", {
       class: "primary",
       text: "▶ Race the sleds",
-      onclick: () => {
-        reset();
-        if (acceleration() === 0) {
-          result.textContent =
-            "The sleds stay still. Try a steeper ramp or less friction.";
-          return;
-        }
-        last = 0;
-        frame = requestAnimationFrame(tick);
-      },
+      onclick: race,
     }),
     E("button", { text: "↺ Reset", onclick: reset }),
   );

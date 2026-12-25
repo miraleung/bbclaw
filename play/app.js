@@ -1,14 +1,14 @@
 (() => {
  const B=BabyApps,E=B.el,query=new URLSearchParams(location.search);
  const id=query.get("app")||query.get("practice")||"algorithms",course=PlayCatalog[id];
- const {main}=B.shell({title:course?.title||((document.referrer&&sessionStorage.getItem("exerciseTitle"))||id.replaceAll("_"," "))+" games",icon:course?.icon||"✦",help:"Choose any chapter. Play by tapping the pieces. The answer starts face up. Hide solutions for a guessing game, then flip the card whenever you like."});
+ const {main}=B.shell({title:course?.title||(id==="linear_algebra"?"Shape Machine":(document.referrer&&sessionStorage.getItem("exerciseTitle"))||id.replaceAll("_"," "))+" games",icon:course?.icon||"✦",help:"Choose any chapter. Play by tapping the pieces. The answer starts face up. Hide solutions for a guessing game, then flip the card whenever you like."});
  const select=(label,items,change)=>{const s=E("select",{"aria-label":label});items.forEach((name,i)=>s.append(E("option",{value:i,text:name})));s.onchange=()=>change(Number(s.value));return s};
  const shuffle=items=>{const a=items.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
  const row=E("div",{class:"controls"}),stage=E("section",{class:"game-board"}),side=E("aside",{class:"answer-panel"}),feedback=E("p",{class:"feedback",role:"status"});
  let answer="",hide=false,flipped=false,chapter=0,round=0;
  const card=E("button",{class:"answer-card",onclick:()=>{flipped=!flipped;displayAnswer()}}),toggle=E("button",{text:"Hide solutions",onclick:()=>{hide=!hide;flipped=false;displayAnswer()}});
  function displayAnswer(){const shown=hide===flipped;card.replaceChildren(E("small",{text:shown?"Solution":"Solution · face down"}),E("strong",{text:shown?answer:"Tap to flip ↻"}));card.setAttribute("aria-expanded",String(shown));toggle.textContent=hide?"Show solutions":"Hide solutions";toggle.setAttribute("aria-pressed",String(hide))}
- function solution(text){answer=text;flipped=false;displayAnswer()}
+ function solution(text){answer=text;displayAnswer()}
  side.append(card,toggle);
  main.append(row,E("div",{class:"game-spread"},[stage,side]),feedback);
  const next=E("button",{text:"New game ↻",onclick:()=>{round++;render()}});
@@ -27,11 +27,41 @@
  const chapters=[...(course?.chapters||[]),...experiments];
  if(!chapters.length){stage.textContent="Choose a game from the library.";side.hidden=true;return}
  let kind=0;
- row.append(select("Chapter",chapters.map(c=>c.name),n=>{chapter=n;round=0;render()}));
+ function openChapter(n){
+   chapter=n;round=0;chapterMenu.value=n;
+   const url=new URL(location.href);url.searchParams.set("chapter",chapters[n].name);history.replaceState(history.state,"",url);
+   render();
+ }
+ const chapterMenu=select("Chapter",chapters.map(c=>c.name),openChapter);
+ chapter=Math.max(0,chapters.findIndex(c=>c.name===query.get("chapter")));chapterMenu.value=chapter;
  const modes=select("Game",["Build the path","Find the missing piece","Find the start"],n=>{kind=n;render()});
- row.append(modes,next,listen);
+ const picker=E("dialog",{class:"chapter-picker","aria-label":"Find a chapter"});
+ const search=E("input",{type:"search",placeholder:"Find a chapter…","aria-label":"Search chapters",oninput:()=>paintChapters(0)});
+ const tiles=E("div",{class:"chapter-tiles"});
+ const count=E("span",{role:"status"});
+ let sheet=0;
+ const previous=E("button",{text:"← Previous",onclick:()=>paintChapters(sheet-1)});
+ const more=E("button",{text:"Next →",onclick:()=>paintChapters(sheet+1)});
+ const browse=E("button",{text:"▦ Chapters","aria-haspopup":"dialog",onclick:()=>{
+   search.value="";paintChapters(Math.floor(chapter/6));picker.showModal();
+ }});
+ function paintChapters(index){
+   const filter=search.value.trim().toLowerCase();
+   const shown=chapters.map((c,i)=>[c,i]).filter(([c])=>c.name.toLowerCase().includes(filter));
+   const pages=Math.ceil(shown.length/6);
+   sheet=Math.min(index,Math.max(0,pages-1));
+   tiles.replaceChildren(...shown.slice(sheet*6,sheet*6+6).map(([c,i])=>E("button",{
+     text:c.name,"aria-current":i===chapter?"true":"false",onclick:()=>{openChapter(i);picker.close();chapterMenu.focus()}
+   })));
+   count.textContent=pages?(sheet+1)+" / "+pages:"No matching chapter";
+   previous.disabled=sheet===0;more.disabled=sheet+1>=pages;
+ }
+ picker.append(E("div",{class:"controls"},[search,E("button",{text:"Close",onclick:()=>picker.close()})]),
+   tiles,E("div",{class:"controls center"},[previous,count,more]));
+ main.append(picker);
+ row.append(chapterMenu,browse,modes,next,listen);
  function render(){
-   B.stop();stage.replaceChildren();feedback.textContent="";const c=chapters[chapter];modes.hidden=!!c.play;
+   B.stop();flipped=false;stage.replaceChildren();feedback.textContent="";const c=chapters[chapter];modes.hidden=!!c.play;
    if(c.play){c.play(api,round);return}
    const steps=c.steps.slice();stage.append(E("p",{class:"concept",text:c.name}));
    if(kind===1||kind===2){

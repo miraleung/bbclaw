@@ -14,6 +14,8 @@
     sy = 1,
     angle = 45,
     k = 0.5;
+  const games = E("a",{class:"button primary",href:"../play/index.html?practice=linear_algebra",text:"Play with matrices →"});
+  ui.controls.prepend(games);
   const graph = svg("Original and transformed shape");
   ui.stage.append(graph);
   const stretchX = slider(

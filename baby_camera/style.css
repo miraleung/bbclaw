@@ -46,3 +46,4 @@
   height: 12px;
   accent-color: var(--accent);
 }
+@media(min-width:700px) and (max-height:740px){.camera-preview {min-height:128px}.camera-hint {padding:4px;font-size:38px}.camera-preview video,.camera-preview img{max-height:23dvh}.app-main:has(.camera-preview) .panel{padding:10px}}

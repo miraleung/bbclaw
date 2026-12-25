@@ -71,18 +71,26 @@
       " flowers · Sorted heights: " +
       sorted.slice(0, 30).join(", ") +
       (n > 30 ? " …" : "");
-    ui.say("Some heights appear more often. Which bar is tallest?");
+    ui.say("Tap a column to plant a flower of that height.");
     ui.math.textContent = `n = ${n}\nMean = ${mean.toFixed(4)}; median = ${median}\nPopulation variance = ${variance.toFixed(4)}\nMinimum = ${sorted[0]}; maximum = ${sorted[n - 1]}`;
   }
+  function plant(n) {
+    data = [...data, n].slice(-100);
+    render();
+  }
+  graph.onclick = (e) => {
+    const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+      graph.getScreenCTM().inverse(),
+    );
+    const n = 1 + Math.floor((point.x - 55) / 80);
+    if (n >= 1 && n <= 6) plant(n);
+  };
   for (let n = 1; n <= 6; n++)
     ui.controls.append(
       E("button", {
         text: "🌷 " + n,
         "aria-label": "Add height " + n,
-        onclick: () => {
-          data = [...data, n].slice(-100);
-          render();
-        },
+        onclick: () => plant(n),
       }),
     );
   ui.controls.append(

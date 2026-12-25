@@ -104,3 +104,4 @@
 .original-passage summary {
   cursor: pointer;
 }
+@media(min-width:700px) and (max-height:740px){.book-cover img,.book-cover .fable-scene{height:15dvh}.book-cover{padding:5px 10px}.book-shelf{gap:6px}.book-spread {padding:10px}}

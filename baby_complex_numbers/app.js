@@ -57,7 +57,7 @@
     ui.say(
       turns && turns % 4 === 0
         ? "Four quarter-turns bring the direction home!"
-        : "A quarter-turn changes the direction. Try it!",
+        : "Drag the gold point. Try a quarter-turn.",
     );
     ui.math.textContent =
       "z = " +
@@ -68,6 +68,13 @@
       Math.hypot(re, im).toFixed(3) +
       "\nThe drawing uses fixed unit spacing, so doubling makes the arrow twice as long.";
   }
+  LessonKit.drag(graph, (x, y) => {
+    const snap = (n) => Math.max(-4, Math.min(4, Math.round(n * 4) / 4));
+    re = snap((x - 300) / 30);
+    im = snap((180 - y) / 30);
+    turns = 0;
+    render();
+  });
   ui.controls.append(
     E("button", {
       class: "primary",

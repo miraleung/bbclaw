@@ -791,3 +791,18 @@ body {font-family:"Trebuchet MS",Arial,"Baby Emoji",sans-serif}
 @media(min-width:700px){.app-main:has(.camera-preview){display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:12px}.app-main:has(.camera-preview)>.panel{margin:0!important}.app-main:has(.camera-preview) .tile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){.app-card:hover{animation:card-nudge .4s ease-out}}
 @keyframes card-nudge{25%{transform:translate(-2px,-2px) rotate(-.7deg)}65%{transform:translate(2px,-2px) rotate(.6deg)}}
+@media(min-width:700px) and (max-height:740px){
+  .app-main {padding:6px 12px}
+  .app-header {height:54px}
+  .app-header .home-link,.app-header .icon-button {height:44px}
+  .app-main button,.app-main select,.app-main input:not([type=range]),.app-main .button {min-height:44px;padding:5px 10px}
+  .app-main .controls {gap:5px;margin:4px 0}
+  .app-main .picture-hero {max-width:100%;padding:4px 10px}
+  .app-main .picture-hero .pinyin:empty,.app-main .status:empty {display:none}
+  .app-main .picture-hero .controls {flex-wrap:nowrap}
+  .app-main .picture-tile {min-height:76px;padding:4px}
+  .app-main .picture-tile span {font-size:35px}
+  .picture-search select {min-width:0}
+  .app-main .picture-search input {min-width:110px;flex-basis:110px}
+  .app-main .history-list {max-height:14dvh;overflow:auto}
+}

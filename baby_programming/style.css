@@ -272,3 +272,13 @@
 .workshop .controls {justify-content:center}
 }
 @media(min-width:640px){.robot-world{width:min(31dvh,100%)}.workshop .controls{margin:3px}.workspace-caption{display:none}.robot-controls{margin:2px}.workshop .controls button{padding:6px 9px;min-height:44px}.workshop .panel{padding:8px}}
+@media(min-width:700px) and (max-height:740px){
+  .robot-bubble {font-size:16px;min-height:24px;margin:0}
+  .workshop .block-palette button {min-height:48px;padding:2px}
+  .workshop .block-palette button span{font-size:17px}
+  .workshop .world-score,.workshop .palette-caption {margin:0}
+  .workshop .section-heading .tag {display:none}
+  .workshop .controls button {font-size:14px;padding:4px 6px}
+  .code-container {max-height:38dvh}
+}
+@media(min-width:700px) and (max-height:660px){.workshop {gap:6px}.robot-world{width:min(28dvh,100%)}}

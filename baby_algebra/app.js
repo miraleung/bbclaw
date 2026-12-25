@@ -63,6 +63,11 @@
         render();
       },
     });
+  pans.onclick = beam.onclick = () => {
+    if (a) remove.click();
+    else if (k > 1) share.click();
+    else open.click();
+  };
   function render() {
     pans.replaceChildren(
       E("div", { class: "lesson-basket" }, [
@@ -84,10 +89,14 @@
       revealed
         ? "🌟 The box holds " + hidden + " apples!"
         : a
-          ? "Take away the same loose apples from both sides."
+          ? "Tap the apples to take one away from each side."
           : k > 1
-            ? "Now share " + rhs + " apples equally between " + k + " boxes."
-            : "One box equals " + rhs + " apples. You solved the mystery!",
+            ? "Tap a pan to share " +
+              rhs +
+              " apples equally between " +
+              k +
+              " boxes."
+            : "One box equals " + rhs + " apples. Tap to open it!",
     );
     ui.math.textContent =
       k +

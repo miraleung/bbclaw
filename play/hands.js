@@ -53,7 +53,7 @@ Hands.bricks=({E,row,stage,solution,feedback,select})=>{
    guide.textContent=free?"Choose a brick color. Tap a space to build.":remaining?"Snap a brick onto the glowing spot.":"★ Your model is complete!";
  }
  function start(i){plan=plans[names[i]];free=names[i]==="Free build";board=Array(30).fill(0);solution(free?"Build any shape you imagine.":plan.map(r=>[...r].map(x=>({"1":"🟥","2":"🟨","3":"🟦",".":"⬜"})[x]).join("")).join("\n"));paint()}
- row.append(select("Building guide",names,start),select("Free build color",["Coral brick","Gold brick","Blue brick"],i=>ink=i+1),E("button",{text:"Take apart",onclick:()=>{board.fill(0);paint()}}));stage.append(guide,grid);start(0);
+ row.append(E("a",{class:"button",href:"?app=cad&chapter=Build+from+a+blueprint",text:"Build in 3D"}),select("Building guide",names,start),select("Free build color",["Coral brick","Gold brick","Blue brick"],i=>ink=i+1),E("button",{text:"Take apart",onclick:()=>{board.fill(0);paint()}}));stage.append(guide,grid);start(0);
 };
 Hands.alphabet=({E,B,row,stage,solution,select,feedback,shuffle})=>{
  let language="en",letter="A",puzzle=false;
@@ -73,25 +73,147 @@ Hands.alphabet=({E,B,row,stage,solution,select,feedback,shuffle})=>{
  row.append(lang,select("Letter game",["Meet letters","Find the first letter"],i=>{puzzle=!!i;render()}),E("button",{text:"Another word",onclick:render}));stage.after(letters);stage.parentNode.parentNode.append(letters);render();
 };
 Hands.hanzi=async({B,E,row,stage,solution,select,feedback})=>{
- const words=[["山","⛰️","高山"],["水","💧","水滴"],["木","🌳","木材"],["火","🔥","火焰"],["日","☀️","日光"],["月","🌙","月球"],["雨","🌧️","雨量"],["田","🌾","田野"],["河","🏞️","河流"],["林","🌲","森林"],["植","🌱","植物"],["物","🌿","生物"],["光","🔆","光线"],["能","🔋","能量"],["量","⚖️","测量"],["科","🔬","科学"],["学","📚","学习"],["察","🔎","观察"],["环","🌍","环境"],["境","🏞️","环境"],["温","🌡️","温度"],["度","📏","角度"],["流","🌊","流动"],["想","💭","想象"]];
- const svg=LessonKit.svg("Trace the highlighted stroke from the green dot");svg.setAttribute("viewBox","0 0 1024 1024");const title=E("h2");stage.append(title,svg);
+ const groups={
+   "起步汉字":[
+     ["山", "⛰️", "高山"],
+     ["水", "💧", "水滴"],
+     ["木", "🌳", "木材"],
+     ["火", "🔥", "火焰"],
+     ["日", "☀️", "日光"],
+     ["月", "🌙", "月球"],
+     ["雨", "🌧️", "雨量"],
+     ["田", "🌾", "田野"],
+     ["河", "🏞️", "河流"],
+     ["林", "🌲", "森林"],
+     ["植", "🌱", "植物"],
+     ["物", "🌿", "生物"],
+     ["光", "🔆", "光线"],
+     ["能", "🔋", "能量"],
+     ["量", "⚖️", "测量"],
+     ["科", "🔬", "科学"],
+     ["学", "📚", "学习"],
+     ["察", "🔎", "观察"],
+     ["环", "🌍", "环境"],
+     ["境", "🏞️", "环境"],
+     ["温", "🌡️", "温度"],
+     ["度", "📏", "角度"],
+     ["流", "🌊", "流动"],
+     ["想", "💭", "想象"]
+   ],
+   "自然与环境":[
+     ["风", "🌬️", "微风", "微风吹动树叶。"],
+     ["云", "☁️", "云朵", "云朵遮住了太阳。"],
+     ["雪", "❄️", "雪花", "雪花落在手套上。"],
+     ["根", "🌱", "树根", "树根从土里吸收水分。"],
+     ["芽", "🌿", "发芽", "豆子发芽了。"],
+     ["叶", "🍃", "树叶", "秋天的树叶变黄了。"],
+     ["种", "🌰", "种子", "把种子埋进湿土里。"],
+     ["森", "🌲", "森林", "松鼠住在森林里。"],
+     ["蝴", "🦋", "蝴蝶", "这只蝴蝶停在花上。"],
+     ["蜂", "🐝", "蜜蜂", "蜜蜂从花上采蜜。"],
+     ["鸟", "🦜", "鸟巢", "鸟巢藏在树枝之间。"],
+     ["湖", "🌊", "湖泊", "雨水流进湖泊。"],
+     ["球", "🌎", "地球", "地球绕着太阳转。"],
+     ["岸", "🏞️", "河岸", "芦苇长在河岸旁边。"]
+   ],
+   "科学与发明":[
+     ["磁", "🧲", "磁铁", "磁铁能吸住一些金属。"],
+     ["电", "💡", "电路", "合上开关，电路接通了。"],
+     ["力", "⚖️", "力量", "用更大的力量可以推动箱子。"],
+     ["验", "🔬", "实验", "我们用实验来检验猜想。"],
+     ["观", "🔎", "观察", "我们观察豆苗长高了多少。"],
+     ["测", "📏", "测量", "用尺子测量桌子的长度。"],
+     ["角", "📐", "角度", "两条边张开，角度变大。"],
+     ["形", "🔺", "图形", "三角形是一种有三条边的图形。"],
+     ["数", "🔢", "数字", "用数字记录每天的温度。"],
+     ["反", "🪞", "反射", "镜子会反射光。"],
+     ["热", "🌡️", "热量", "热量从较热的物体传向较冷的物体。"],
+     ["蒸", "🌫️", "蒸发", "晒过的湿衣服变干，是因为水蒸发了。"],
+     ["凝", "💧", "凝结", "水蒸气遇冷，可以凝结成小水滴。"],
+     ["色", "🌈", "颜色", "雨后的彩虹有不同的颜色。"],
+     ["轮", "🛞", "车轮", "圆圆的车轮可以滚动。"],
+     ["器", "🛠️", "机器", "这台机器把纸裁成小方块。"],
+     ["向", "🧭", "方向", "指南针能帮我们辨认方向。"],
+     ["声", "🎵", "声音", "风吹过窗边，发出轻轻的声音。"]
+   ],
+   "社区与生活":[
+     ["桥", "🌉", "桥梁", "桥梁把河的两岸连起来。"],
+     ["站", "🚉", "车站", "爷爷在车站等公共汽车。"],
+     ["医", "🏥", "医院", "医院里有许多照顾病人的人。"],
+     ["洁", "🧹", "清洁", "我们一起清洁教室。"],
+     ["路", "🚌", "路线", "地图上画着公交车的路线。"],
+     ["城", "🏙️", "城市", "城市里有许多条街道。"],
+     ["管", "🚰", "水管", "水沿着水管流进房子里。"],
+     ["校", "🏫", "学校", "学校里有一片小花园。"],
+     ["市", "🛒", "市场", "我们在市场买了新鲜蔬菜。"],
+     ["护", "🛡️", "保护", "我们可以保护小鸟的家。"],
+     ["骑", "🚲", "骑车", "她戴上头盔去骑车。"],
+     ["道", "🛣️", "道路", "穿过道路前，要先看两边。"]
+   ],
+   "阅读与表达":[
+     ["描", "🎨", "描写", "作者用几句话描写了下雨的样子。"],
+     ["议", "💬", "讨论", "我们一起讨论故事的结尾。"],
+     ["记", "📝", "记录", "他把观察到的变化记录下来。"],
+     ["读", "📖", "阅读", "阅读时，我猜接下来会发生什么。"],
+     ["故", "🎭", "故事", "奶奶讲了一个关于小狐狸的故事。"],
+     ["象", "✨", "想象", "请想象自己站在月球上。"],
+     ["疑", "🤔", "疑问", "我有一个疑问：鱼为什么能在水里呼吸？"],
+     ["信", "🫶", "信任", "他们互相帮助，慢慢建立了信任。"],
+     ["类", "🗂️", "分类", "我们按形状给积木分类。"],
+     ["解", "🧩", "解释", "请解释你为什么选了这一块拼图。"],
+     ["表", "🗣️", "表达", "他用自己的话表达想法。"],
+     ["结", "🧠", "结论", "根据记录，我们得出了结论。"],
+     ["章", "📚", "章节", "每个章节都有不同的内容。"],
+     ["词", "📔", "词语", "我从故事里学会了一个新词语。"]
+   ]
+ };
+ const topics=Object.keys(groups);
+ let words=groups[topics[0]];
+ const svg=LessonKit.svg("Trace the highlighted stroke from the green dot");svg.setAttribute("viewBox","0 0 1024 1024");const title=E("h2"),example=E("p",{lang:"zh-CN"});stage.append(title,svg,example);
  let data;try{const res=await fetch("strokes.json");if(!res.ok)throw Error();data=await res.json()}catch{feedback.textContent="Character data could not load. Reload to try again.";return}
  let idx=0,stroke=0,path=[];
  function draw(){
-   const [ch,icon,w]=words[idx],s=data[ch];title.textContent=icon+" "+w+" · "+BabyVocabulary.pinyin(w);
+   const [ch,icon,w,sentence]=words[idx],s=data[ch];title.textContent=icon+" "+w+" · "+BabyVocabulary.pinyin(w);
+   example.textContent=sentence||"";example.hidden=!sentence;
    svg.replaceChildren();const g=LessonKit.shape(svg,"g",{transform:"translate(0 900) scale(1 -1)"});
    s.strokes.forEach((d,i)=>LessonKit.shape(g,"path",{d,fill:i<stroke?"#367c69":i===stroke?"#ebba62":"#d8dfdb"}));
    if(stroke<s.medians.length){const [x,y]=s.medians[stroke][0];LessonKit.shape(g,"circle",{cx:x,cy:y,r:25,fill:"#21896d"});}
    feedback.textContent=stroke===s.strokes.length?"★ 写好了！":"从绿点开始，顺着金色笔画写。";
    solution(ch+" · "+w+" · "+s.strokes.length+" 笔");
  }
- LessonKit.drag(svg,(x,y,e)=>{if(e.type==="pointerdown")path=[];path.push([x,900-y]);if(path.length>1){const prev=path.at(-2);LessonKit.shape(svg,"line",{x1:prev[0],y1:900-prev[1],x2:x,y2:y,stroke:"#4887a3","stroke-width":23,"stroke-linecap":"round"})}});
- svg.onpointerup=()=>{
+ function sample(x,y){
+   const next=[x,900-y],previous=path.at(-1);
+   if(previous){
+     const count=Math.max(1,Math.ceil(Math.hypot(x-previous[0],next[1]-previous[1])/28));
+     for(let i=1;i<count;i++)path.push(previous.map((p,k)=>p+(next[k]-p)*i/count));
+     LessonKit.shape(svg,"line",{x1:previous[0],y1:900-previous[1],x2:x,y2:y,stroke:"#4887a3","stroke-width":23,"stroke-linecap":"round"});
+   }
+   path.push(next);
+ }
+ LessonKit.drag(svg,(x,y,e)=>{
+   if(e.type==="pointerdown")path=[];
+   if(stroke<data[words[idx][0]].strokes.length)sample(x,y);
+ });
+ svg.onpointercancel=()=>{path=[];draw()};
+ svg.onpointerup=e=>{
    const median=data[words[idx][0]].medians[stroke];if(!median||!path.length)return;
+   const point=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+   sample(point.x,point.y);
    const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);let cursor=0;
    const follows=median.every(p=>{while(cursor<path.length&&dist(path[cursor],p)>115)cursor++;return cursor<path.length});
    if(follows&&dist(path[0],median[0])<115&&dist(path.at(-1),median.at(-1))<115)stroke++;
-   draw();
+   path=[];draw();
  };
- row.append(select("选择汉字",words.map(w=>w[1]+" "+w[0]+" · "+w[2]),i=>{idx=i;stroke=0;draw()}),E("button",{text:"再写一次",onclick:()=>{stroke=0;draw()}}),E("button",{text:"🔊 读一读",onclick:()=>B.speak(words[idx][2],"zh-CN")}));draw();
+ const characters=E("select",{"aria-label":"选择汉字","lang":"zh-CN"});
+ function reset(){stroke=0;path=[];draw()}
+ characters.onchange=()=>{idx=Number(characters.value);reset()};
+ function topic(i){
+   words=groups[topics[i]];idx=0;
+   characters.replaceChildren(...words.map(([ch,icon,w],j)=>E("option",{value:j,text:icon+" "+ch+" · "+w})));
+   reset();
+ }
+ row.append(select("选择主题",topics,topic),characters,
+   E("button",{text:"再写一次",onclick:reset}),
+   E("button",{text:"🔊 读一读",onclick:()=>{B.stop();B.speak(words[idx][3]||words[idx][2],"zh-CN")}}));
+ topic(0);
 };
