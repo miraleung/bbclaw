@@ -18,6 +18,16 @@ window.BabyApps = (() => {
     }
   };
   const getVoices = () => synth?.getVoices() || [];
+  const localeTag = (lang) => lang.replaceAll("_", "-").toLowerCase();
+  const isCantonese = (tag) =>
+    /^yue(?:-|$)|^zh-(?:yue|(?:hant-)?(?:hk|mo))(?:-|$)/.test(tag);
+  function voiceMatches(voice, lang) {
+    const requested = localeTag(lang), available = localeTag(voice.lang);
+    if (isCantonese(requested)) return isCantonese(available);
+    if (/^(?:zh|cmn)(?:-|$)/.test(requested))
+      return /^(?:zh|cmn)(?:-|$)/.test(available) && !isCantonese(available);
+    return requested.split("-")[0] === available.split("-")[0];
+  }
   async function pump() {
     if (running) return;
     running = true;
@@ -32,21 +42,18 @@ window.BabyApps = (() => {
       let ok = true;
       for (const item of job.items) {
         if (token !== generation) break;
+        const lang = item.lang || "en-CA";
+        const voices = getVoices().filter((v) => voiceMatches(v, lang));
+        const chosen =
+          voices.find((v) => v.voiceURI === item.voiceURI) ||
+          voices.find((v) => localeTag(v.lang) === localeTag(lang)) ||
+          voices[0];
+        if (isCantonese(localeTag(lang)) && !chosen) {
+          ok = false;
+          continue;
+        }
         const success = await new Promise((resolve) => {
           const utterance = new SpeechSynthesisUtterance(item.text);
-          const lang = item.lang || "en-CA",
-            voices = getVoices();
-          const same = (v) =>
-            v.lang.replaceAll("_", "-").toLowerCase() === lang.toLowerCase();
-          const cantonese = /^zh-HK|^yue/i.test(lang);
-          const suitable = (v) =>
-            cantonese
-              ? /^yue|^zh[-_]HK/i.test(v.lang)
-              : v.lang.slice(0, 2) === lang.slice(0, 2);
-          const chosen =
-            voices.find((v) => v.voiceURI === item.voiceURI && suitable(v)) ||
-            voices.find(same) ||
-            voices.find(suitable);
           if (chosen) utterance.voice = chosen;
           utterance.lang = lang;
           utterance.rate = load("rate", 0.85);
@@ -211,10 +218,34 @@ window.BabyApps = (() => {
       el("option", { value: "cantonese", text: "Cantonese 粤语" }),
     );
     select.value = load("chineseVoice", "mandarin");
-    select.onchange = () => save("chineseVoice", select.value);
+    const availability = el("p", { class: "muted", role: "status" });
+    function update() {
+      availability.hidden = select.value !== "cantonese" ||
+        getVoices().some((voice) => voiceMatches(voice, "zh-HK"));
+      availability.textContent = availability.hidden ? "" :
+        "Choose a Cantonese voice in your device’s speech settings to hear Cantonese here.";
+    }
+    select.onchange = () => {
+      save("chineseVoice", select.value);
+      update();
+      document.dispatchEvent(new Event("babychinesevoicechanged"));
+    };
+    document.addEventListener("babyvoiceschanged", update);
+    function sync() {
+      select.value = load("chineseVoice", "mandarin");
+      update();
+    }
+    window.addEventListener("pageshow", sync);
+    window.addEventListener("storage", (event) => {
+      if (event.key !== "babyApps_chineseVoice") return;
+      sync();
+      document.dispatchEvent(new Event("babychinesevoicechanged"));
+    });
+    update();
     box.append(
       el("label", { for: "chineseVoice", text: "Chinese speaking voice" }),
       select,
+      availability,
     );
     return box;
   }
@@ -258,6 +289,7 @@ window.BabyApps = (() => {
     save,
     load,
     getVoices,
+    voiceMatches,
     speak,
     speakSequence,
     stop,

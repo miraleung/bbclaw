@@ -251,6 +251,7 @@
 }
 .robot-world {
   grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
 }
 .world-cell {
   min-width: 0 !important;
@@ -272,6 +273,11 @@
 .workshop .controls {justify-content:center}
 }
 @media(min-width:640px){.robot-world{width:min(31dvh,100%)}.workshop .controls{margin:3px}.workspace-caption{display:none}.robot-controls{margin:2px}.workshop .controls button{padding:6px 9px;min-height:44px}.workshop .panel{padding:8px}}
+@media (min-width: 640px) {
+  .world-cell {font-size:clamp(14px,3dvh,30px)}
+  .world-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.5fr);gap:4px}
+  .workshop .world-actions button {min-width:0;font-size:14px;line-height:1.12;padding:4px}
+}
 @media(min-width:700px) and (max-height:740px){
   .robot-bubble {font-size:16px;min-height:24px;margin:0}
   .workshop .block-palette button {min-height:48px;padding:2px}
@@ -287,3 +293,9 @@
 .plan-panel .event-tabs {margin-block:4px}
 .plan-panel .code-container {background:var(--soft);border-radius:12px}
 .plan-panel .section-heading button {font-size:14px;padding:5px 10px}
+.robot-projects {max-width:min(680px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.robot-test-maps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.robot-test-maps button {display:grid;justify-items:center;gap:4px;padding:7px;min-width:0}
+.robot-test-maps .test-passed {background:#c5e6cc;color:#24513b}
+.robot-test-maps .test-retry {background:#f8dbc5;color:#623b31}
+.robot-project-hint {background:#fff0be;color:#3a4938;line-height:1.35;padding:8px;font-size:14px;text-align:start}

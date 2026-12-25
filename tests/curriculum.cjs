@@ -218,6 +218,74 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
               .querySelectorAll(".experiment-tray")[1]
               .querySelectorAll("button")[1]
               .click();
+          } else if (board.querySelector(".paired-science-board")) {
+            const run = () => {
+              for (let i = 0; i < 3; i++)
+                board.querySelector(".paired-science-run").click();
+              if (
+                board.querySelectorAll(".paired-science-log button").length !==
+                3
+              )
+                throw Error(opt.text + " did not record three trials");
+              const claim = answer().split("\n")[0];
+              [...board.querySelectorAll(".paired-science-claims button")]
+                .find((b) => b.textContent === claim)
+                .click();
+              if (document.documentElement.scrollHeight > innerHeight + 1)
+                throw Error(
+                  opt.text + " exceeds the tablet viewport after three trials",
+                );
+            };
+            run();
+            if (
+              !document
+                .querySelector(".feedback")
+                .textContent.startsWith("Good catch")
+            )
+              throw Error(
+                opt.text + " treated a confounded test as conclusive",
+              );
+            board.querySelector(".paired-science-reset").click();
+            board.querySelectorAll(".paired-science-setting")[1].click();
+            run();
+          } else if (board.querySelector(".writing-project-stage")) {
+            const press = (pattern) =>
+              [...board.querySelectorAll("button")]
+                .find((b) => pattern.test(b.textContent))
+                .click();
+            const measure = () => {
+              if (document.documentElement.scrollHeight > innerHeight + 1)
+                throw Error(opt.text + " exceeds the tablet viewport");
+            };
+            for (const name of answer()
+              .split(".\n")[0]
+              .slice(5)
+              .split(" and ")) {
+              [...board.querySelectorAll(".writing-note-cards button")]
+                .find((b) => b.querySelector("small").textContent === name)
+                .click();
+              press(/^Keep this note$/);
+              measure();
+            }
+            press(/^Open your draft/);
+            for (let i = 0; i < 4; i++) {
+              board.querySelectorAll(".writing-sections button")[i].click();
+              const line = answer().split("\n")[1];
+              [...board.querySelectorAll(".writing-lines button")]
+                .find((b) => b.textContent === line)
+                .click();
+              measure();
+            }
+            press(/^Get reader feedback/);
+            const revision = answer().split("\n")[0];
+            [...board.querySelectorAll(".writing-lines button")]
+              .find((b) => b.textContent === revision)
+              .click();
+            measure();
+            press(/^Open the finished page/);
+            if (!board.querySelector("textarea").value.includes(revision))
+              throw Error(opt.text + " did not apply the revision");
+            measure();
           } else if (board.querySelector(".dossier-clues")) {
             board
               .querySelectorAll(".dossier-clues button")
@@ -485,7 +553,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         return count;
       });
     }
-    assert.equal(solved, 254);
+    assert.equal(solved, 260);
     await page.goto(base + "/play/index.html?app=alphabet");
     await page
       .getByLabel("Letter game")

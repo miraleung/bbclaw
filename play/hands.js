@@ -246,6 +246,6 @@ Hands.hanzi=async({B,E,row,stage,solution,select,feedback})=>{
  },fromPicture?.zh);
  row.append(topicsMenu,characters,shelf,
    E("button",{text:"再写一次",onclick:reset}),
-   E("button",{text:"🔊 读一读",onclick:()=>{B.stop();B.speak(words[idx][3]||words[idx][2],"zh-CN")}}));
+   E("button",{text:"🔊 读一读",onclick:()=>{B.stop();B.speak(words[idx][3]||words[idx][2],B.voiceLang("zh"))}}));
  topic(0);if(fromPicture)shelf.click();
 };

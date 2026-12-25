@@ -19,6 +19,8 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         value: {
           getVoices: () => [
             { name: "French test voice", lang: "fr-FR", voiceURI: "fr-1" },
+            { name: "Mandarin test voice", lang: "zh-CN", voiceURI: "zh-1" },
+            { name: "Cantonese test voice", lang: "yue-HK", voiceURI: "yue-1" },
           ],
           addEventListener() {},
           cancel() {},
@@ -65,6 +67,27 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.equal(await page.evaluate(() => pending.lang), "zh-CN");
     await page.evaluate(() => pending.onend());
     assert.match(await page.evaluate(() => pending.text), /^一天/);
+    await page.getByRole("button", { name: "Settings and help" }).click();
+    const dialect = page.getByLabel("Chinese speaking voice");
+    const narrator = page.getByLabel("Story narrator");
+    assert.equal(await dialect.inputValue(), "mandarin");
+    await narrator.selectOption("zh-1");
+    await dialect.selectOption("cantonese");
+    assert.deepEqual(
+      await narrator
+        .locator("option")
+        .evaluateAll((options) => options.map((option) => option.value)),
+      ["", "yue-1"],
+    );
+    await narrator.selectOption("yue-1");
+    await dialect.selectOption("mandarin");
+    assert.equal(await narrator.inputValue(), "zh-1");
+    await dialect.selectOption("cantonese");
+    assert.equal(await narrator.inputValue(), "yue-1");
+    await page.getByRole("button", { name: "Close settings" }).click();
+    await page.getByRole("button", { name: "▶ Continue", exact: true }).click();
+    assert.equal(await page.evaluate(() => pending.voice.voiceURI), "yue-1");
+    assert.match(await page.evaluate(() => pending.text), /^一天/);
     const counts = await page.evaluate(() =>
       Object.fromEntries(
         ["en", "fr", "zh"].map((l) => [
@@ -81,7 +104,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       false,
     );
     console.log(
-      "PASS curated shelves, French verse phrasing, word boundaries, phrase fallback, pause and resume, Chinese source passages and sentence advancement",
+      "PASS curated shelves, word and phrase highlights, pause/resume, and independent Cantonese and Mandarin narrators",
     );
   } finally {
     await browser.close();

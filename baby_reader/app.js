@@ -5,6 +5,7 @@
     title: "Story Shelf",
     icon: "📚",
     help: "Choose a cover. Tap a word to start there. Import a UTF-8 Markdown file with a # title and --- between pages. Put a picture on a page with ![description](data:image/png;base64,...). JSON backups restore your imported stories. Reading position lasts until you leave the reader.",
+    settings: B.chineseSetting(),
   });
   const lang = B.languageSelect(),
     level = E("select", { "aria-label": "Reading level" });
@@ -299,7 +300,7 @@
       const ok = await B.speak(
         chunk.replace(/\n/g, " "),
         B.voiceLang(lang.value),
-        B.load("readerVoice." + lang.value),
+        B.load(voiceKey()),
         {
           boundary: (event) => {
             if (
@@ -323,7 +324,9 @@
         playing = false;
         play.textContent = "▶ Try reading";
         message.textContent =
-          "A speech voice for this language is unavailable.";
+          B.voiceLang(lang.value) === "zh-HK"
+            ? "A Cantonese voice is unavailable. Add one in your device’s speech settings."
+            : "A speech voice for this language is unavailable.";
         return;
       }
       word = after;
@@ -486,13 +489,12 @@
     E("button", { text: "My books", onclick: () => manage.showModal() }),
   );
   const voiceMenu = E("select", { id: "readerVoice" });
+  const voiceKey = () =>
+    "readerVoice." + (B.voiceLang(lang.value) === "zh-HK" ? "yue" : lang.value);
   function voices() {
     const locale = B.voiceLang(lang.value);
-    const available = B.getVoices().filter((v) =>
-      v.lang
-        .toLowerCase()
-        .replaceAll("_", "-")
-        .startsWith(locale.slice(0, 2).toLowerCase()),
+    const available = B.getVoices().filter((voice) =>
+      B.voiceMatches(voice, locale),
     );
     voiceMenu.replaceChildren(
       E("option", { value: "", text: "Device default" }),
@@ -500,16 +502,27 @@
         E("option", { value: v.voiceURI, text: v.name + " · " + v.lang }),
       ),
     );
-    voiceMenu.value = B.load("readerVoice." + lang.value, "");
+    const stored = B.load(voiceKey(), "");
+    voiceMenu.value = available.some((voice) => voice.voiceURI === stored)
+      ? stored
+      : "";
   }
-  voiceMenu.onchange = () =>
-    B.save("readerVoice." + lang.value, voiceMenu.value);
+  voiceMenu.onchange = () => B.save(voiceKey(), voiceMenu.value);
   dialog.append(
     E("label", { for: "readerVoice", text: "Story narrator" }),
     voiceMenu,
   );
   lang.addEventListener("change", voices);
   document.addEventListener("babyvoiceschanged", voices);
+  document.addEventListener("babychinesevoicechanged", () => {
+    if (lang.value !== "zh") return;
+    if (playing) {
+      stop();
+      play.textContent = "▶ Continue";
+    }
+    voices();
+  });
+  window.addEventListener("pageshow", voices);
   voices();
   showShelf();
   refresh().catch(() => {

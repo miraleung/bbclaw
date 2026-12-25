@@ -13,6 +13,7 @@
           id.replaceAll("_", " ")) + " games",
     icon: course?.icon || "✦",
     help: "Choose any chapter. Play by tapping the pieces. The answer starts face up. Hide solutions for a guessing game, then flip the card whenever you like.",
+    settings: ["hanzi", "mandarin"].includes(id) ? B.chineseSetting() : null,
   });
   const select = (label, items, change) => {
     const s = E("select", { "aria-label": label });
@@ -79,7 +80,7 @@
     text: "🔊 Listen",
     onclick: () => {
       B.stop();
-      B.speak(stage.innerText, id === "mandarin" ? "zh-CN" : "en-CA");
+      B.speak(stage.innerText, id === "mandarin" ? B.voiceLang("zh") : "en-CA");
     },
   });
   function choose(title, choices, correct, why) {

@@ -785,7 +785,7 @@ button:disabled {
 .app-card:nth-child(5n+1){--card-bg:#ffe4b8}.app-card:nth-child(5n+2){--card-bg:#e7def9}.app-card:nth-child(5n+3){--card-bg:#cbe9e6}.app-card:nth-child(5n+4){--card-bg:#ffdfdf}
 .app-main .intro{display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
 @font-face{font-family:"Baby Emoji";src:url(vendor/emoji/noto-color-emoji.woff2) format("woff2");font-display:swap}
-body {font-family:"Trebuchet MS",Arial,"Baby Emoji",sans-serif}
+body {font-family:"Trebuchet MS",Arial,system-ui,"Baby Emoji",sans-serif}
 .card-icon,.big-emoji,.picture-tile>span,.quiz-choice>span {font-family:"Baby Emoji","Apple Color Emoji",sans-serif}
 .practice-link {text-decoration:none;display:grid;place-items:center;min-height:44px}
 @media(min-width:700px){.app-main:has(.camera-preview){display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:12px}.app-main:has(.camera-preview)>.panel{margin:0!important}.app-main:has(.camera-preview) .tile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

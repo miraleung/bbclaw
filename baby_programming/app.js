@@ -22,7 +22,7 @@
     icon: "🤖",
     subtitle: "Little blocks of code. Big robot adventures.",
     settings,
-    help: "Play together: tap a block to add it to the selected event. For loops repeat a number of times. While loops repeat while their condition is true. If/else chooses a path. Tap Add inside or Else to choose where new blocks go. Variables store numbers. Functions collect reusable blocks; create one below the editor. Run starts your plan. Arrow buttons or arrow keys run their matching events to make games. Stars add to score; reaching the flag wins. Paint walls, stars, and the goal to design your own game. Projects save in this browser and can be exported/imported. Runs stop after 500 blocks to catch endless loops. The three challenge worlds begin with an empty Start plan: reach the flag using movement, then try a turn or a loop. Arrow controls still work for exploring. No hidden shortcuts.",
+    help: "Play together: tap a block to add it to the selected event. For loops repeat a number of times. While loops repeat while their condition is true. If/else chooses a path. Tap Add inside or Else to choose where new blocks go. Variables store numbers. Functions collect reusable blocks; create one below the editor. Run starts your plan. Arrow buttons or arrow keys run their matching events to make games. Stars add to score; reaching the flag wins. Paint walls, stars, and the goal to design your own game. Projects save in this browser and can be exported/imported. Runs stop after 500 blocks to catch endless loops. Use Test plan to check one program across several maps. Try a loop with the Flag not reached condition. Arrow controls still work for exploring. No hidden shortcuts.",
   });
   const events = {
     start: "▶ Start",
@@ -111,15 +111,11 @@
     targetLabel = "Start",
     running = false,
     runId = 0,
-    budget = 0,
     executing = null;
-  let robot = project.start,
-    direction = 0,
-    stars = new Set(project.stars),
-    vars = { score: 0, counter: 0 },
-    steps = 0;
-  const directions = [1, 8, -1, -8],
-    arrows = ["→", "↓", "←", "↑"];
+  let simulation = RobotEngine.stateFor(project),
+    testMap = null;
+  const currentWorld = () => (testMap ? { ...project, ...testMap } : project);
+  const arrows = ["→", "↓", "←", "↑"];
   const grid = E("div", { class: "robot-world", "aria-label": "Robot world" }),
     score = E("span"),
     position = E("span"),
@@ -153,9 +149,10 @@
     E("div", { class: "world-score" }, [score, position]),
     grid,
     bubble,
-    E("div", { class: "controls center" }, [
+    E("div", { class: "controls world-actions" }, [
       runButton,
       stopButton,
+      E("button", { text: "Test plan", onclick: () => projectTests.show() }),
       E("button", {
         text: "↺ Reset world",
         onclick: () => {
@@ -248,6 +245,8 @@
           text: "Restore original map",
           onclick: () => {
             const { start, goal, walls, stars } = initial();
+            testMap = null;
+            paint.disabled = false;
             Object.assign(project, { start, goal, walls, stars });
             paint.value = "none";
             persist();
@@ -278,25 +277,29 @@
     E("div", { class: "workshop" }, [worldPanel, editorPanel]),
     status,
   );
+  const projectTests = RobotProjects.open(
+    E,
+    () => project.code,
+    (map) => {
+      testMap = map;
+      paint.value = "none";
+      paint.disabled = !!map;
+      reset();
+      if (map) B.status("Test map ready. Run your plan to see each step.");
+    },
+    () => Boolean(testMap),
+  );
   function persist() {
     B.save("robotProject", project);
   }
-  function ahead() {
-    const next = robot + directions[direction];
-    if (next < 0 || next >= 64) return -1;
-    if (
-      (direction === 0 && robot % 8 === 7) ||
-      (direction === 2 && robot % 8 === 0)
-    )
-      return -1;
-    return project.walls.includes(next) ? -1 : next;
-  }
   function draw() {
+    const { robot, direction, stars, vars, steps } = simulation;
+    const world = currentWorld();
     score.textContent = "⭐ " + vars.score + " · Counter " + vars.counter;
     position.textContent = "Steps " + steps;
     grid.replaceChildren(
       ...Array.from({ length: 64 }, (_, i) => {
-        const wall = project.walls.includes(i),
+        const wall = world.walls.includes(i),
           isRobot = robot === i;
         const cell = E(
           "button",
@@ -315,7 +318,7 @@
                   ? "wall"
                   : stars.has(i)
                     ? "star"
-                    : i === project.goal
+                    : i === world.goal
                       ? "goal"
                       : "empty"),
             onclick: () => interactCell(i),
@@ -328,7 +331,7 @@
                   ? "🧱"
                   : stars.has(i)
                     ? "⭐"
-                    : i === project.goal
+                    : i === world.goal
                       ? "🏁"
                       : " ",
             }),
@@ -343,6 +346,7 @@
     );
   }
   function interactCell(i) {
+    const { robot } = simulation;
     if (paint.value !== "none") {
       paintCell(i);
       return;
@@ -360,7 +364,7 @@
     );
   }
   function paintCell(i) {
-    if (running || paint.value === "none") return;
+    if (running || testMap || paint.value === "none") return;
     project.walls = project.walls.filter((n) => n !== i);
     project.stars = project.stars.filter((n) => n !== i);
     if (paint.value === "wall" && i !== project.start && i !== project.goal)
@@ -382,11 +386,7 @@
   }
   function reset() {
     stop();
-    robot = project.start;
-    direction = 0;
-    vars = { score: 0, counter: 0 };
-    stars = new Set(project.stars);
-    steps = 0;
+    simulation = RobotEngine.stateFor(currentWorld());
     bubble.textContent = "Ready for an adventure!";
     draw();
   }
@@ -413,6 +413,7 @@
     blocked: "Wall ahead",
     star: "Standing on a star",
     goal: "At the flag",
+    untilGoal: "Flag not reached",
     score: "Score ≥ number",
     counter: "Counter < number",
     coin: "Coin flip",
@@ -659,124 +660,49 @@
       tree(project.code[activeEvent], eventName(activeEvent)),
     );
   }
-  function condition(block) {
-    switch (block.condition) {
-      case "clear":
-        return ahead() !== -1;
-      case "blocked":
-        return ahead() === -1;
-      case "star":
-        return project.stars.includes(robot);
-      case "goal":
-        return robot === project.goal;
-      case "score":
-        return vars.score >= Number(block.value);
-      case "counter":
-        return vars.counter < Number(block.value);
-      case "coin":
-        return Math.random() < 0.5;
-      case "always":
-        return true;
-      default:
-        return false;
-    }
-  }
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  async function execute(list, id, depth = 0) {
-    if (depth > 24)
-      throw Error("Too many nested function calls. Try a smaller plan.");
-    for (const block of list) {
-      if (id !== runId) throw Error("stopped");
-      if (++budget > 500)
-        throw Error(
-          "We reached 500 blocks. Check for a loop that never finishes.",
-        );
-      executing = block;
-      renderCode();
-      await sleep(Number(speed.value));
-      if (id !== runId) throw Error("stopped");
-      if (block.type === "repeat") {
-        for (
-          let i = 0;
-          i < Math.max(0, Math.min(100, Number(block.value) || 0));
-          i++
-        )
-          await execute(block.children || [], id, depth + 1);
-      } else if (block.type === "while") {
-        let turns = 0;
-        while (condition(block)) {
-          if (++turns > 100)
-            throw Error(
-              "This while loop repeated 100 times. Check its condition.",
-            );
-          await execute(block.children || [], id, depth + 1);
-          if (id !== runId) throw Error("stopped");
-        }
-      } else if (block.type === "if")
-        await execute(
-          condition(block) ? block.children || [] : block.otherwise || [],
-          id,
-          depth + 1,
-        );
-      else if (block.type === "call") {
-        if (!block.fn?.startsWith("fn_") || !project.code[block.fn])
-          throw Error("Add a function and choose it in the Call block.");
-        await execute(project.code[block.fn], id, depth + 1);
-      } else if (block.type === "set" || block.type === "change") {
-        const key = block.variable === "score" ? "score" : "counter";
-        vars[key] = Math.max(
-          -999,
-          Math.min(
-            999,
-            (block.type === "change" ? vars[key] : 0) +
-              (Number(block.value) || 0),
-          ),
-        );
-      } else if (block.type === "say") {
-        bubble.textContent = String(block.value);
-        B.speak(String(block.value), "en-CA");
-      } else if (block.type === "wait")
-        await sleep(Math.max(0, Math.min(3, Number(block.value) || 0)) * 1000);
-      else if (block.type === "sound") B.speak("Ding!", "en-CA");
-      else if (["right", "left"].includes(block.type))
-        direction = (direction + (block.type === "right" ? 1 : 3)) % 4;
-      else if (
-        ["move", "north", "south", "west", "east"].includes(block.type)
-      ) {
-        const absolute = { east: 0, south: 1, west: 2, north: 3 };
-        if (block.type in absolute) direction = absolute[block.type];
-        const next = ahead();
-        if (next === -1) {
-          bubble.textContent = "Oops, a wall! Try another way.";
-          await execute(project.code.bump, id, depth + 1);
-        } else {
-          robot = next;
-          steps++;
-          if (stars.has(robot)) {
-            stars.delete(robot);
-            vars.score++;
-            bubble.textContent = "A star! Well done!";
-            await execute(project.code.star, id, depth + 1);
-          }
-          if (robot === project.goal)
-            bubble.textContent = "🏁 You made it! Your robot reached the flag!";
-        }
-      }
-      draw();
-    }
-  }
   async function runEvent(event, fresh = false) {
     if (running) return;
     if (fresh) reset();
     running = true;
     runButton.disabled = true;
     const id = ++runId;
-    budget = 0;
+    const random = testMap ? RobotEngine.repeatableRandom() : Math.random;
     try {
-      await execute(project.code[event] || [], id);
-      if (id === runId) B.status("Plan finished. Try your next adventure!");
+      for (const action of RobotEngine.run(
+        currentWorld(),
+        simulation,
+        event,
+        random,
+      )) {
+        switch (action.kind) {
+          case "block":
+            executing = action.block;
+            renderCode();
+            await sleep(Number(speed.value));
+            break;
+          case "wait":
+            await sleep(action.duration);
+            break;
+          case "say":
+            bubble.textContent = action.text;
+            B.speak(action.text, "en-CA");
+            break;
+          case "sound":
+            B.speak("Ding!", "en-CA");
+            break;
+          case "notice":
+            bubble.textContent = action.text;
+            break;
+          case "frame":
+            draw();
+            break;
+        }
+        if (id !== runId) return;
+      }
+      B.status("Plan finished. Try your next adventure!");
     } catch (error) {
-      if (error.message !== "stopped") B.status(error.message);
+      if (id === runId) B.status(error.message);
     } finally {
       if (id === runId) {
         running = false;
@@ -824,6 +750,8 @@
       if (!valid(data)) throw Error();
       stop();
       project = data;
+      testMap = null;
+      paint.disabled = false;
       selectEvent("start");
       persist();
       reset();
@@ -838,6 +766,8 @@
   const block = (type, extra = {}) => ({ type, ...extra });
   template.onchange = () => {
     if (template.value === "none") return;
+    testMap = null;
+    paint.disabled = false;
     stop();
     project = initial();
     if (template.value === "dance") {

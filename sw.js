@@ -1,5 +1,5 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v18";
+const CACHE = "baby-apps-v20";
 const CORE = [
   "./",
   "./assets/catalog.js",
@@ -21,6 +21,8 @@ const CORE = [
   "./play/virtual-memory.js",
   "./play/journal.js",
   "./play/arguments.js",
+  "./play/writing-project.js",
+  "./play/science-projects.js",
   "./play/app.js",
   "./play/study-paths.js",
   "./play/hands.js",
@@ -62,6 +64,8 @@ const CORE = [
   "./baby_high_school_math/app.js",
   "./baby_high_school_math/index.html",
   "./baby_programming/app.js",
+  "./baby_programming/engine.js",
+  "./baby_programming/projects.js",
   "./baby_programming/index.html",
   "./baby_programming/style.css",
   "./baby_calculus/app.js",

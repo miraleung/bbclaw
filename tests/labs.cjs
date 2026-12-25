@@ -283,7 +283,155 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await fits("30-block program");
     await page.getByRole("button", { name: "Clear program" }).click();
     await page.locator(".code-empty").waitFor();
+    const testPlan = page.getByRole("button", { name: "Test plan" });
+    const robotChecks = page.getByRole("dialog", {
+      name: "Robot project checks",
+    });
+    const runTests = robotChecks.getByRole("button", {
+      name: "Run all three tests",
+    });
+    await testPlan.click();
+    assert.equal(
+      await robotChecks
+        .locator(".robot-project-hint")
+        .getAttribute("aria-expanded"),
+      "true",
+    );
+    await runTests.click();
+    assert.match(await robotChecks.getByRole("status").innerText(), /1 of 3/);
+    await robotChecks.getByRole("button", { name: "Close" }).click();
+    await page
+      .locator(".block-palette")
+      .getByRole("button", { name: /While loop/ })
+      .click();
+    await page
+      .getByLabel("condition", { exact: true })
+      .selectOption("untilGoal");
+    await page
+      .getByRole("button", { name: /Add to While loop inside/ })
+      .click();
+    await add.click();
+    await testPlan.click();
+    await runTests.click();
+    assert.match(await robotChecks.getByRole("status").innerText(), /3 of 3/);
+    assert.match(
+      await robotChecks
+        .getByRole("button", { name: "Try Already at the flag" })
+        .innerText(),
+      /0 moves/,
+    );
+    await robotChecks
+      .getByRole("button", { name: "Try Short hallway" })
+      .click();
+    await page.getByRole("button", { name: "Row 3, column 1: robot" }).click();
+    await page
+      .getByRole("button", { name: "Row 3, column 3: robot" })
+      .waitFor();
+    assert.ok(await page.getByLabel("World paint tool").isDisabled());
+    await testPlan.click();
+    await robotChecks.getByRole("button", { name: "Back to my map" }).click();
+    await page
+      .getByRole("button", { name: "Row 8, column 1: robot" })
+      .waitFor();
+    await page.reload();
+    await page
+      .getByRole("button", { name: "Row 8, column 1: robot" })
+      .waitFor();
+    assert.equal(
+      await page.getByLabel("condition", { exact: true }).inputValue(),
+      "untilGoal",
+    );
+
+    const step = {
+      type: "if",
+      condition: "clear",
+      children: [{ type: "move" }],
+      otherwise: [{ type: "right" }],
+    };
+    const loop = (block) => ({
+      type: "while",
+      condition: "untilGoal",
+      children: [block],
+    });
+    const importCode = async (start, functions = {}) => {
+      const project = await page.evaluate(() => BabyApps.load("robotProject"));
+      project.code = { ...project.code, start, ...functions };
+      await page.getByLabel("Import robot project").setInputFiles({
+        name: "robot.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(project)),
+      });
+      await page.waitForFunction(
+        (saved) => JSON.stringify(BabyApps.load("robotProject").code) === saved,
+        JSON.stringify(project.code),
+      );
+    };
+    const closeChecks = () =>
+      robotChecks.getByRole("button", { name: "Close" }).click();
+    const projectChoice = robotChecks.getByLabel("Robot project", {
+      exact: true,
+    });
+    await importCode([loop(step)]);
+    await testPlan.click();
+    await projectChoice.selectOption({ label: "Follow a turning path" });
+    await runTests.click();
+    assert.match(await robotChecks.getByRole("status").innerText(), /3 of 3/);
+    await projectChoice.selectOption({
+      label: "Collect every star with one reusable step",
+    });
+    await runTests.click();
+    assert.match(await robotChecks.getByRole("status").innerText(), /0 of 3/);
+    assert.match(
+      await robotChecks
+        .getByRole("button", { name: "Try Two corners" })
+        .innerText(),
+      /Call the same function at least twice/,
+    );
+    await closeChecks();
+    await importCode([loop({ type: "call", fn: "fn_step" })], {
+      fn_step: [step],
+    });
+    await testPlan.click();
+    await runTests.click();
+    assert.match(await robotChecks.getByRole("status").innerText(), /3 of 3/);
+    await closeChecks();
+
+    await chapter("writing", "Explain a ramp result");
+    const note = (name) =>
+      board.locator(".writing-note-cards").getByRole("button", { name });
+    await note("Trial log").click();
+    await button("Keep this note").click();
+    await note("Start marks").click();
+    await button("Keep this note").click();
+    await button("Open your draft →").click();
+    for (const part of ["Finding", "Measurements", "Inference", "Next test"]) {
+      await button(part).click();
+      await button((await answer.innerText()).split("\n")[1]).click();
+    }
+    await button("Get reader feedback →").click();
+    await button((await answer.innerText()).split("\n")[0]).click();
+    await button("Open the finished page →").click();
+    const writing = page.getByRole("textbox", {
+      name: "Your finished writing",
+    });
+    await writing.fill("We can race the sleds on the same floor.");
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      button("Save my page").click(),
+    ]);
+    assert.equal(download.suggestedFilename(), "my-writing.txt");
+    await page.reload();
+    assert.equal(
+      await writing.inputValue(),
+      "We can race the sleds on the same floor.",
+    );
+    await writing.fill("");
+    await page.reload();
+    assert.equal(await writing.inputValue(), "");
+    await fits("finished writing project");
+
     await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto(base + "/baby_programming/index.html");
     await fits("robot workshop in portrait");
     await chapter("cad", "Build from a blueprint");
     await fits("brick board in portrait");
@@ -307,6 +455,23 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       .getByLabel("选择主题")
       .selectOption({ label: "阅读与表达" });
     assert.match(await cachedPage.locator(".game-board").innerText(), /描写/);
+    await cachedPage.goto(
+      base + "/play/index.html?app=physics&chapter=Make+the+ramp+race+fair",
+    );
+    await cachedPage.locator(".paired-science-run").click();
+    assert.equal(
+      await cachedPage.locator(".paired-science-log button").count(),
+      1,
+    );
+    await cachedPage.goto(base + "/baby_programming/index.html");
+    await cachedPage.getByRole("button", { name: "Test plan" }).click();
+    await cachedPage
+      .getByRole("button", { name: "Run all three tests" })
+      .click();
+    assert.match(
+      await cachedPage.locator(".robot-projects [role=status]").innerText(),
+      /1 of 3/,
+    );
     await offline.close();
 
     assert.deepEqual(errors, []);

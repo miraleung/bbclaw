@@ -10,6 +10,27 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await p.addInitScript(() => {
       if (location.pathname === "/index.html")
         history.replaceState({ libraryOpen: true }, "");
+      window.testVoices = [
+        { lang: "zh-CN", name: "Mandarin", voiceURI: "zh" },
+        { lang: "yue-HK", name: "Cantonese", voiceURI: "yue" },
+      ];
+      window.spoken = [];
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) {
+          this.text = text;
+        }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        value: {
+          getVoices: () => window.testVoices,
+          addEventListener() {},
+          cancel() {},
+          speak(utterance) {
+            window.spoken.push([utterance.lang, utterance.voice?.voiceURI]);
+            queueMicrotask(utterance.onend);
+          },
+        },
+      });
     });
     await p.goto(base + "/index.html");
     assert.equal(
@@ -44,6 +65,11 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       assert.equal(await piano.locator(".playing").count(), 0);
     }
     await p.goto(base + "/play/index.html?app=hanzi");
+    await p.getByRole("button", { name: "Settings and help" }).click();
+    await p.getByLabel("Chinese speaking voice").selectOption("cantonese");
+    await p.getByRole("button", { name: "Close settings" }).click();
+    await p.getByRole("button", { name: "🔊 读一读" }).click();
+    assert.deepEqual(await p.evaluate(() => spoken.at(-1)), ["zh-HK", "yue"]);
     await p.getByRole("button", { name: "查词" }).click();
     const d = p.getByRole("dialog", { name: "汉语词典" });
     await d.getByLabel("查词").fill("人");
@@ -53,9 +79,33 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       .first()
       .waitFor();
     assert.match(await d.locator(".pinyin").first().textContent(), /rén/);
+    await d.getByRole("button", { name: "读 人", exact: true }).first().click();
+    assert.deepEqual(await p.evaluate(() => spoken.at(-1)), ["zh-HK", "yue"]);
+    await p.goto(base + "/play/index.html?app=mandarin");
+    await p.getByRole("button", { name: "听完整句子" }).click();
+    assert.deepEqual(await p.evaluate(() => spoken.at(-1)), ["zh-HK", "yue"]);
+    await p.goto(base + "/baby_emoji/index.html");
+    await p.getByLabel("Language").selectOption("zh");
+    await p.getByRole("button", { name: "🔊 Listen", exact: true }).click();
+    assert.deepEqual(
+      await p.evaluate(() => spoken.slice(-3).map(([locale]) => locale)),
+      ["zh-HK", "en-CA", "fr-CA"],
+    );
+    const fallback = await p.evaluate(async () => {
+      testVoices.pop();
+      spoken.length = 0;
+      return [
+        await BabyApps.speakSequence([
+          { text: "你好", lang: "zh-HK" },
+          { text: "Hello", lang: "en-CA" },
+        ]),
+        spoken,
+      ];
+    });
+    assert.deepEqual(fallback, [false, [["en-CA", undefined]]]);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS scrollable home, Mandarin overlays and toggle, second-octave keyboard, local Chinese dictionary",
+      "PASS scrollable home, pinyin toggle, second-octave keyboard, and Cantonese speech across Chinese activities",
     );
   } finally {
     await b.close();

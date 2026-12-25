@@ -395,6 +395,15 @@ window.StudyPaths = {
   ],
   writing: [
     [
+      "From notebook to finished page",
+      "Find the evidence",
+      "Build a warrant",
+      "Write a playground proposal",
+      "Write a picnic recommendation",
+      "Explain a ramp result",
+      "Tell the paper boat story",
+    ],
+    [
       "Build a supported argument",
       "Claims",
       "Find the evidence",
@@ -436,6 +445,7 @@ window.StudyPaths = {
       "Photosynthesis",
       "Trace matter through a plant",
       "Fair plant growth experiment",
+      "Compare the sprouts’ light",
       "Separate growth from movement",
     ],
     [
@@ -662,6 +672,7 @@ window.StudyPaths = {
       "Distinguish speed from acceleration",
       "Net force",
       "Control resistance on a ramp",
+      "Make the ramp race fair",
     ],
   ],
   logic: [["Switches and outputs", "AND", "XOR", "Draw the truth table"]],
