@@ -32,6 +32,39 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     });
     await page.goto(base + "/play/index.html?app=computers");
     const subjects = await page.evaluate(() => Object.keys(Experiments));
+    const missing = await page.evaluate(() =>
+      Object.entries(StudyPaths).flatMap(([id, paths]) => {
+        const names = [
+          ...(PlayCatalog[id]?.chapters || []),
+          ...(Experiments[id] || []),
+        ].map((chapter) => chapter.name);
+        return paths.flatMap(([, ...steps]) =>
+          steps.filter((step) => !names.includes(step)),
+        );
+      }),
+    );
+    assert.deepEqual(missing, []);
+    await page.goto(base + "/play/index.html?app=algorithms");
+    await page.getByRole("button", { name: "▦ Chapters" }).click();
+    await page
+      .getByRole("button", { name: "Study paths", exact: true })
+      .click();
+    await page
+      .getByLabel("Study path")
+      .selectOption({ label: "Flow and matching" });
+    await page
+      .getByRole("button", { name: "Undo part of a route", exact: true })
+      .click();
+    assert.equal(
+      new URL(page.url()).searchParams.get("chapter"),
+      "Undo part of a route",
+    );
+    await page.getByRole("button", { name: "B", exact: true }).click();
+    await page.getByRole("button", { name: "C", exact: true }).click();
+    await page.getByRole("button", { name: "A", exact: true }).click();
+    await page.getByRole("button", { name: "D", exact: true }).click();
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
     let solved = 0;
     for (const subject of subjects) {
       await page.goto(base + "/play/index.html?app=" + subject);
@@ -209,6 +242,65 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
             [...board.querySelectorAll(".courthouse-map button")]
               .find((b) => b.lastChild.textContent === answer().split("\n")[0])
               .click();
+          } else if (board.querySelector(".flow-network")) {
+            function tap(letter) {
+              [...board.querySelectorAll(".flow-stop")]
+                .find((n) => n.lastChild.textContent === letter)
+                .dispatchEvent(new MouseEvent("click"));
+            }
+            const won = () =>
+              document.querySelector(".feedback").textContent.startsWith("★");
+            for (let i = 0; i < 12 && !won(); i++) {
+              const hint = answer().split("\n")[0];
+              if (hint.startsWith("Keep ")) {
+                hint
+                  .match(/^Keep (.+) with S/)[1]
+                  .split(", ")
+                  .filter((s) => s !== "S")
+                  .forEach(tap);
+              } else {
+                hint
+                  .match(/S → ([A-DT](?: → [A-DT])*)/)[1]
+                  .split(" → ")
+                  .forEach(tap);
+              }
+            }
+          } else if (board.querySelector(".schedule-actors")) {
+            for (const actor of answer().split("\n")[0].split(" → ")) {
+              [...board.querySelectorAll(".schedule-actor")]
+                .find(
+                  (node) => node.querySelector("strong").textContent === actor,
+                )
+                .click();
+            }
+          } else if (board.querySelector(".mesh-board")) {
+            for (let r = 0; r < 3; r++) {
+              const letter = answer().match(/^Clip corner ([A-F])/)[1];
+              board
+                .querySelector('[aria-label="Corner ' + letter + '"]')
+                .dispatchEvent(new MouseEvent("click"));
+            }
+          } else if (board.querySelector(".model-selection-board")) {
+            const goal = answer().match(/^Try (.+)\. Checking error/)[1];
+            [...board.querySelectorAll(".fit-models button")]
+              .find((b) => b.textContent === goal)
+              .click();
+            [...board.querySelectorAll("button")]
+              .find((b) =>
+                ["Inspect holdouts", "Show checking dots"].includes(
+                  b.textContent,
+                ),
+              )
+              .click();
+            [...board.querySelectorAll("button")]
+              .find((b) => b.textContent === "Use this model on new dots")
+              .click();
+            if (
+              ![...board.querySelectorAll(".fit-models button")].every(
+                (b) => b.disabled,
+              )
+            )
+              throw Error("Test results must keep the model choice locked");
           } else continue;
           if (!document.querySelector(".feedback").textContent.startsWith("★"))
             throw Error(opt.text + " failed");
@@ -217,7 +309,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         return count;
       });
     }
-    assert.equal(solved, 190);
+    assert.equal(solved, 214);
     await page.goto(base + "/play/index.html?app=alphabet");
     await page
       .getByLabel("Letter game")

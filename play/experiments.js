@@ -51,7 +51,7 @@ window.Experiments=(()=>{
  }
  // Plot actual coordinates before and after each machine. The dot travels on tap.
  const linear=[
- ["Vectors","Walk across, then up"],["Matrix columns","Move the red unit arrow"],["Matrix multiplication","Stretch, then turn left"],["Order matters","Turn left, then stretch"],["Determinant","Count the new floor tiles"],["Eigenvectors","Find a line that stays put"],["Eigenvalues","Stretch along a steady line"],["Rank","Flatten a house onto the floor"],["Null space","Find a walk that disappears"],["Inverse","Undo a stretch"],["Projection","Drop the dot onto the floor"],["Change of basis","Measure with bigger footsteps"],["Singular values","Find the longest stretch"],["Power iteration","Watch a direction settle"],["Least squares","Find the closest point on the floor"],["Jordan shear","Repeat a sideways slide"]
+ ["Vectors","Walk across, then up"],["Matrix columns","Move the red unit arrow"],["Matrix multiplication","Stretch, then turn left"],["Order matters","Turn left, then stretch"],["Determinant","Count the new floor tiles"],["Eigenvectors","Find a line that stays put"],["Eigenvalues","Stretch along a steady line"],["Rank","Flatten a house onto the floor"],["Null space","Find a walk that disappears"],["Inverse","Undo a stretch"],["Projection","Drop the dot onto the floor"],["Coordinates in a different basis","Measure with bigger footsteps"],["Singular values","Find the longest stretch"],["Power iteration","Watch a direction settle"],["Least squares","Find the closest point on the floor"],["Jordan shear","Repeat a sideways slide"]
  ];
  linear.forEach(([name,action],index)=>register("linear_algebra",name,({E,stage,choose})=>{
    const a=rand(2,3),b=rand(1,2),x=b,y=1;

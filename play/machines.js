@@ -209,7 +209,7 @@
     goal: (s) => s.every((v) => v === 3),
     idea: "Both tasks acquire resources in the same order. Neither can hold the pan while waiting for the spoon.",
   }));
-  chapter("systems", "Copy on write", (round) => {
+  chapter("systems", "Copy the page on its first write", (round) => {
     const target = 2 + (round % 2);
     return {
       start: [1, 1, true],

@@ -178,3 +178,38 @@
 .courthouse-map button {display:grid;gap:3px;background:var(--soft);min-height:70px}
 .courthouse-map button[aria-pressed=true] {background:#ffdc8d;color:#31463b}
 .courthouse-map span {font-size:clamp(26px,5dvh,44px)}
+.game-board .flow-network {height:min(33dvh,310px);background:var(--soft);border-radius:16px}
+.flow-stop {cursor:pointer}
+.flow-stop circle {fill:#fff6e3;stroke:#6f8274;stroke-width:2}
+.flow-stop text {fill:#253f36;pointer-events:none}
+.flow-stop.selected circle {fill:#ffcc78;stroke:#8b5634;stroke-width:3}
+.flow-stop.reachable circle {fill:#acddd0;stroke:#276e5a;stroke-width:3}
+.flow-stop:focus-visible circle {stroke:#644ca9;stroke-width:4}
+.flow-readout {font-weight:700}
+.chapter-picker-top {justify-content:space-between}
+.chapter-picker .study-paths select {width:100%}
+.study-path-steps {display:grid;gap:4px;padding-inline-start:26px;margin-block:8px 4px}
+.study-path-steps button {width:100%;min-height:44px;text-align:start;background:var(--soft)}
+.study-path-steps button[aria-current=step] {border-color:var(--accent)}
+.chapter-picker input[type=search] {width:100%}
+.schedule-actor {display:grid;align-content:center;justify-items:center;gap:3px}
+.schedule-actor span {font-size:clamp(25px,5dvh,50px)}
+.schedule-counts {font-size:14px;font-weight:700}
+.schedule-trace {min-height:24px}
+.game-board .mesh-board {height:min(36dvh,330px);background:var(--soft);border-radius:16px}
+.mesh-board [role=button] {cursor:pointer}
+.mesh-board [role=button]:focus-visible circle {stroke:#734b9b;stroke-width:4}
+.mesh-readout {font-weight:750}
+.game-board .model-selection-board {height:min(32dvh,275px);background:var(--soft);border-radius:16px}
+.model-selection-board [role=button] {cursor:pointer}
+.model-selection-board [role=button]:focus-visible {stroke:#7a4585;stroke-width:5}
+.model-selection-score {font-size:14px;font-weight:700}
+@media (max-height:680px){
+  .game-board:has(.model-selection-board) .controls {margin:0}
+  .game-board:has(.model-selection-board) {gap:5px}
+}
+@media (min-width:700px) and (max-height:680px){
+  .game-board .model-selection-board {height:29dvh}
+  .fit-models button {flex:1 1 0;min-width:0;font-size:14px}
+}
+.flow-stop circle.board-touch-area,.mesh-board circle.board-touch-area {fill:transparent;stroke:none;pointer-events:all}

@@ -184,7 +184,53 @@
     onclick: () => {
       search.value = "";
       paintChapters(Math.floor(chapter / 6));
+      if (!pathsPanel.hidden) paintPath(Number(pathMenu.value));
       picker.showModal();
+    },
+  });
+  const paths = window.StudyPaths[id] || [];
+  const pathsPanel = E("div", { class: "study-paths", hidden: "" });
+  const allChapters = E("div", {}, [
+    search,
+    tiles,
+    E("div", { class: "controls center" }, [previous, count, more]),
+  ]);
+  const pathMenu = select(
+    "Study path",
+    paths.map(([title]) => title),
+    paintPath,
+  );
+  const pathSteps = E("ol", { class: "study-path-steps" });
+  pathsPanel.append(pathMenu, pathSteps);
+  function paintPath(index) {
+    const [, ...names] = paths[index];
+    pathSteps.replaceChildren(
+      ...names.map((name) => {
+        const position = chapters.findIndex((c) => c.name === name);
+        const button = E("button", {
+          text: name,
+          "aria-current": position === chapter ? "step" : "false",
+          onclick: () => {
+            openChapter(position);
+            picker.close();
+            chapterMenu.focus();
+          },
+        });
+        button.disabled = position < 0;
+        return E("li", {}, [button]);
+      }),
+    );
+  }
+  const switchView = E("button", {
+    text: "Study paths",
+    "aria-pressed": "false",
+    onclick: () => {
+      const show = pathsPanel.hidden;
+      pathsPanel.hidden = !show;
+      allChapters.hidden = show;
+      switchView.textContent = show ? "All chapters" : "Study paths";
+      switchView.setAttribute("aria-pressed", String(show));
+      if (show) paintPath(Number(pathMenu.value));
     },
   });
   function paintChapters(index) {
@@ -214,12 +260,12 @@
     more.disabled = sheet + 1 >= pages;
   }
   picker.append(
-    E("div", { class: "controls" }, [
-      search,
+    E("div", { class: "controls chapter-picker-top" }, [
+      ...(paths.length ? [switchView] : []),
       E("button", { text: "Close", onclick: () => picker.close() }),
     ]),
-    tiles,
-    E("div", { class: "controls center" }, [previous, count, more]),
+    allChapters,
+    pathsPanel,
   );
   main.append(picker);
   row.append(chapterMenu, browse, modes, next, listen);
