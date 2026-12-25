@@ -369,6 +369,63 @@ window.BabyVocabulary = (() => {
   };
   for (const [category, data] of Object.entries(extraGroups))
     groups[category] = groups[category] ? groups[category] + "\n" + data : data;
+  groups["Explore & investigate"] = `🔬|microscope slide|lame de microscope|载玻片
+🔭|eyepiece|oculaire|目镜
+🧲|magnetic pole|pôle magnétique|磁极
+🪞|reflection|réflexion|反射
+🌈|spectrum|spectre|光谱
+🌡️|temperature reading|relevé de température|温度读数
+⏱️|time interval|intervalle de temps|时间间隔
+📏|measurement|mesure|测量
+⚖️|counterweight|contrepoids|配重
+🪵|beam|poutre|横梁
+🌉|bridge deck|tablier de pont|桥面
+🏗️|support column|colonne de soutien|支柱
+🛞|axle|essieu|车轴
+🧱|foundation|fondation|地基
+🪜|rung|barreau|梯级
+🌱|seedling|plantule|幼苗
+🍃|leaf vein|nervure de feuille|叶脉
+🌵|spine|épine|刺
+🍄|fungus|champignon|真菌
+🌷|petal|pétale|花瓣
+🌻|pollen|pollen|花粉
+🐛|larva|larve|幼虫
+🦋|life cycle|cycle de vie|生命周期
+🐚|spiral|spirale|螺旋
+🫁|lung|poumon|肺
+🫀|heartbeat|battement de cœur|心跳
+🦴|skeleton|squelette|骨骼
+🩻|radiograph|radiographie|X光片
+🧠|memory|mémoire|记忆
+🖥️|display screen|écran d’affichage|显示屏
+⌨️|space bar|barre d’espace|空格键
+🖱️|mouse pointer|pointeur de souris|鼠标指针
+🔌|connector|connecteur|连接器
+📡|signal|signal|信号
+📂|directory|répertoire|目录
+📨|message|message|消息
+🗃️|index card|fiche|索引卡
+🕸️|network|réseau|网络
+🧩|pattern|motif|图案
+📐|right angle|angle droit|直角
+🔺|vertex|sommet|顶点
+🟪|square face|face carrée|正方形面
+🎲|cube|cube|立方体
+⚪|sphere|sphère|球体
+🪙|diameter|diamètre|直径
+🎼|staff|portée|五线谱
+🎻|bow|archet|琴弓
+🎹|piano key|touche de piano|琴键
+🥁|drumhead|peau de tambour|鼓面
+📖|paragraph|paragraphe|段落
+📝|draft|brouillon|草稿
+💬|dialogue|dialogue|对话
+📚|source|source|资料来源
+🔎|observation|observation|观察
+🏛️|courtroom|salle d’audience|法庭
+📜|written rule|règle écrite|书面规则
+💡|prediction|prévision|预测`;
   const words = Object.entries(groups).flatMap(([category, data]) =>
     data
       .trim()

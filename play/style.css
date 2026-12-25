@@ -107,3 +107,22 @@
 .chapter-tiles button[aria-current="true"] {border:2px solid var(--accent)}
 .chapter-tiles button:nth-child(3n+2):not([aria-current="true"]) {background:#ffe4b8;color:#344338}
 .chapter-tiles button:nth-child(3n):not([aria-current="true"]) {background:#e7def9;color:#373258}
+.character-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:10px 0}
+.character-grid button{font-size:1.65rem;min-height:48px;background:var(--soft)}
+.job-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.job-tiles button{display:grid;align-content:center;gap:3px;min-height:54px;background:var(--soft)}
+.job-tiles button[aria-pressed=true]{background:#ffdd8c;color:#343928}
+.job-bench{cursor:pointer;background:#376d68;color:white;font-weight:bold;border-radius:14px;padding:12px}
+.guest-track{font-size:clamp(20px,3vw,34px);background:var(--soft);border-radius:14px}
+.guest-shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:8px solid #b98250;gap:5px}
+.guest-shelf button{display:grid;gap:4px;background:var(--soft)}.guest-shelf b{font-size:44px}
+.game-board .coordinate-lab {height:min(38dvh,350px);background:var(--soft);border-radius:18px;cursor:crosshair}
+.job-tiles button{touch-action:none;position:relative;cursor:grab}
+.job-tiles button:active{cursor:grabbing}
+.witness-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.witness-page button{display:grid;gap:6px;align-content:center;background:var(--soft);min-height:64px}
+.witness-page button[aria-pressed=true]{outline:3px solid #d3952e}
+.spell-tiles{display:flex;justify-content:center;gap:4px;flex-wrap:wrap}
+.spell-tiles button{min-width:44px;background:var(--soft)}
+.word-tiles{font-size:clamp(16px,2.5vw,24px);font-weight:bold}
+.game-board:has(.spell-tiles) .alphabet-picture{font-size:clamp(48px,9dvh,80px)}

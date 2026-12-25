@@ -4,6 +4,106 @@
     tau = 2 * Math.PI;
   const models = [
     [
+      "calculus",
+      "Recover the antiderivative",
+      "Match the height of a tank filled by a steady stream.",
+      "Flow",
+      ["Slow", "Medium", "Fast"],
+      "Initial level",
+      ["Empty", "Quarter full"],
+      (x, a, b) => ((a + 1) * x) / 4 + b / 4,
+      "Integrating a constant flow gives a straight line. The initial condition selects one member of the family of antiderivatives.",
+    ],
+    [
+      "calculus",
+      "Accumulating a changing rate",
+      "Fit the distance curve for a cart whose speed rises steadily.",
+      "Acceleration",
+      ["Gentle", "Strong"],
+      "Initial speed",
+      ["Stopped", "Moving"],
+      (x, a, b) => ((a + 1) * x * x) / 4 + (b * x) / 3,
+      "The area under v(t) = v₀ + at gives displacement v₀t + at²/2.",
+    ],
+    [
+      "differentials",
+      "Taylor remainder",
+      "Match the gap left after a local straight-line prediction.",
+      "Power",
+      ["Square", "Cube", "Fourth"],
+      "Scale",
+      ["Half", "One"],
+      (x, a, b) => ((b + 1) / 2) * x ** (a + 2),
+      "These curves have zero value and slope at the origin. Their first nonzero power controls how quickly the linearization error shrinks.",
+    ],
+    [
+      "multivariable",
+      "Slice a bowl",
+      "Trace the cross section where a plane cuts a bowl.",
+      "Crosswise offset",
+      ["Center", "Half", "One"],
+      "Bowl width",
+      ["Wide", "Narrow"],
+      (x, a, b) => ((b + 1) * (2 * x - 1) ** 2 + (a / 2) ** 2) / 3,
+      "Holding one coordinate fixed in an elliptic paraboloid leaves a one-dimensional quadratic slice.",
+    ],
+    [
+      "differential_equations",
+      "Approach equilibrium",
+      "Fit a cooling curve as it approaches room temperature.",
+      "Cooling rate",
+      ["Slow", "Medium", "Fast"],
+      "Room level",
+      ["Low", "High"],
+      (x, a, b) => b * 0.3 + (1 - b * 0.3) * Math.exp(-(a + 1) * 2 * x),
+      "Newton cooling makes the rate proportional to the difference from the ambient temperature.",
+    ],
+    [
+      "quantum",
+      "Position probability",
+      "Match the bands where a particle in a box is likely to be found.",
+      "Mode",
+      ["One", "Two", "Three"],
+      "Window",
+      ["Full box", "First half"],
+      (x, a, b) => Math.sin((Math.PI * (a + 1) * x) / (b + 1)) ** 2,
+      "The graph shows relative probability density, the square of the standing-wave amplitude. Different modes have different internal nodes.",
+    ],
+    [
+      "algebra",
+      "Absolute value valley",
+      "Move and steepen the V-shaped path.",
+      "Corner",
+      ["Left", "Middle", "Right"],
+      "Steepness",
+      ["Gentle", "Steep"],
+      (x, a, b) => ((b + 1) * Math.abs(x - (a + 1) / 4)) / 2,
+      "Absolute value measures distance from the corner. Its two linear sides have equal and opposite slopes.",
+    ],
+    [
+      "fractions",
+      "A fraction of a ramp",
+      "Fit the height gained from zero to one whole step.",
+      "Numerator",
+      ["One", "Two", "Three"],
+      "Denominator",
+      ["Three", "Four", "Five"],
+      (x, a, b) => ((a + 1) * x) / (b + 3),
+      "The rise for one whole step is the numerator divided by the denominator. Equivalent fractions give the same slope.",
+    ],
+    [
+      "combinatorics",
+      "Coin trial tree",
+      "Match the chance that every coin in a row lands heads.",
+      "Number of tosses",
+      ["One", "Two", "Three"],
+      "Event",
+      ["All heads", "At least one tail"],
+      (x, a, b) => (b ? 1 - x ** (a + 1) : x ** (a + 1)),
+      "Independent branches multiply. The complement of all heads is at least one tail; their probabilities sum to one.",
+    ],
+
+    [
       "physical",
       "Wavelength",
       "Match the spacing between crests.",
@@ -262,18 +362,29 @@
           );
           feedback.textContent = win
             ? "★ The model matches!"
-            : "Tap the plot: left half changes " +
-              labelA.toLowerCase() +
-              ", right half changes " +
-              labelB.toLowerCase() +
-              ".";
+            : "Grab the blue curve and bring it to the gold marks.";
         }
-        g.onclick = (e) => {
-          const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(
-            g.getScreenCTM().inverse(),
+        // Fit several touched positions together. A single crossing can match
+        // many curves; dragging through a second location disambiguates them.
+        let samples = [];
+        LessonKit.drag(g, (gx, gy, event) => {
+          const x = Math.max(0, Math.min(1, (gx - 30) / 440));
+          const y = (130 - gy) / 105;
+          if (event.type === "pointerdown") samples = [];
+          samples.push([x, y]);
+          if (samples.length > 30) samples.shift();
+          const error = ([a, b]) =>
+            samples.reduce(
+              (sum, [at, height]) => sum + (f(at, a, b) - height) ** 2,
+              0,
+            );
+          const nearest = parameters.reduce(
+            (best, p) => (error(p) < error(best) ? p : best),
+            config,
           );
-          cards[p.x < 250 ? 0 : 1].click();
-        };
+          [config[0], config[1]] = nearest;
+          paint();
+        });
         tray.classList.add("wave-parameters");
         tray.append(...cards);
         stage.append(E("h2", { text: goal }), g, tray);

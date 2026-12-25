@@ -160,6 +160,16 @@
         stroke: "#236b57",
         "stroke-width": 3,
       });
+      g.onclick = (e) => {
+        const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+          g.getScreenCTM().inverse(),
+        );
+        LessonKit.setRange(
+          ui,
+          "Across",
+          Math.max(0, Math.min(5, Math.round((point.x - 60) / 90))),
+        );
+      };
       stage.append(
         g,
         E("p", {

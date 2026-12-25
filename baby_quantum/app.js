@@ -4,7 +4,8 @@
     title: "Quantum Garden",
     icon: "✨",
     subtitle: "Little waves. Surprising chances.",
-    prompt: "Mix. Turn a wave. Mix again. Watch the chances change.",
+    prompt:
+      "Tap blue to mix. Drag the gold arrow around its center, then mix again.",
     help: "Start with the blue outcome. Mix splits the amplitudes. Turn wave changes the phase of the gold amplitude. Mix again lets amplitudes interfere. Peek measures and leaves one outcome. Try H, H: blue is certain. Try H, a 180° turn, H: gold is certain. Reset starts a fresh experiment.",
     explanation:
       "A qubit has two complex amplitudes α and β, with |α|² + |β|² = 1. Their squared magnitudes give measurement probabilities. H maps (α,β) to ((α+β)/√2,(α−β)/√2). A phase operation multiplies β by eⁱθ. Relative phase changes interference when H is applied again. Measurement samples one outcome and collapses this model to that basis state. This is a classical simulation of one ideal qubit, not hardware and not a complete model of quantum physics.",
@@ -41,13 +42,13 @@
       );
       const angle = (Math.atan2(state[i][1], state[i][0]) * 180) / Math.PI;
       waves.append(
-        E("div", { class: "lesson-basket" }, [
+        E("div", { class: "lesson-basket", "data-wave": i }, [
           E("strong", { text: label + " wave" }),
           E("span", {
             class: "amplitude-arrow",
             style:
               "display:block;font-size:58px;transform:rotate(" +
-              angle +
+              -angle +
               "deg);opacity:" +
               (p < 1e-10 ? 0.15 : 1),
             text: "→",
@@ -76,24 +77,63 @@
       "; P(gold) = " +
       magnitude(state[1]).toFixed(4);
   }
+  let phaseDrag = null;
+  waves.style.touchAction = "none";
+  waves.onpointerdown = (e) => {
+    const piece = e.target.closest("[data-wave]");
+    if (!piece) return;
+    if (piece.dataset.wave === "0") {
+      mix();
+      return;
+    }
+    if (magnitude(state[1]) < 1e-10) {
+      outcome.textContent = "Mix first to wake the gold arrow.";
+      return;
+    }
+    const box = piece.querySelector(".amplitude-arrow").getBoundingClientRect();
+    phaseDrag = {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      r: Math.sqrt(magnitude(state[1])),
+    };
+    waves.setPointerCapture(e.pointerId);
+  };
+  waves.onpointermove = (e) => {
+    if (!phaseDrag || !waves.hasPointerCapture(e.pointerId)) return;
+    const { x, y, r } = phaseDrag,
+      rad = Math.atan2(y - e.clientY, e.clientX - x);
+    state[1] = [r * Math.cos(rad), r * Math.sin(rad)];
+    changed();
+  };
+  waves.onpointerup = () => {
+    if (phaseDrag) {
+      history.push("Aim gold");
+      phaseDrag = null;
+      render();
+    }
+  };
+  waves.onpointercancel = () => {
+    phaseDrag = null;
+  };
   function changed() {
     counts = [0, 0];
     outcome.textContent = "";
     render();
   }
+  function mix() {
+    const [a, b] = state;
+    state = [
+      [(a[0] + b[0]) / Math.SQRT2, (a[1] + b[1]) / Math.SQRT2],
+      [(a[0] - b[0]) / Math.SQRT2, (a[1] - b[1]) / Math.SQRT2],
+    ];
+    history.push("H");
+    changed();
+  }
   ui.controls.append(
     E("button", {
       class: "primary",
       text: "🌊 Mix waves · H",
-      onclick: () => {
-        const [a, b] = state;
-        state = [
-          [(a[0] + b[0]) / Math.SQRT2, (a[1] + b[1]) / Math.SQRT2],
-          [(a[0] - b[0]) / Math.SQRT2, (a[1] - b[1]) / Math.SQRT2],
-        ];
-        history.push("H");
-        changed();
-      },
+      onclick: mix,
     }),
     slider("Wave turn", 0, 360, phase, (v) => (phase = v), 15),
     E("button", {

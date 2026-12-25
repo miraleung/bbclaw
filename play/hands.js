@@ -17,7 +17,7 @@ Hands.drawing=({B,E,row,stage,solution,feedback,select})=>{
  canvas.onpointermove=e=>{if(current?.id!==e.pointerId)return;current.points.push(point(e));canvas.lastChild.setAttribute("points",current.points.join(" "))};
  const save=()=>B.save("paintStrokes",strokes);
  canvas.onlostpointercapture=()=>{current=null;save()};
- const prompts=[["Draw a snail","🐌"],["Draw a house","🏠"],["Draw a tree","🌳"],["Draw a butterfly","🦋"],["Draw a sun","☀️"],["Draw a boat","⛵"]];
+ const prompts=[["Draw a snail","🐌"],["Draw a house","🏠"],["Draw a tree","🌳"],["Draw a butterfly","🦋"],["Draw a sun","☀️"],["Draw a boat","⛵"],["Mirror a wing","🦋 · Draw a center line. Give the second wing the same outline, facing the other way."],["Draw near and far","🌳 · Draw two trees. Make the farther tree smaller and higher on the page."],["Show an overlap","🍊🍐 · Draw one fruit in front. Stop the back fruit’s outline where the front one covers it."],["Build an outline","🐈 · Start with an oval body and a circle head. Join them into one outline."],["Show light and shadow","☀️ 🧊 · Put a sun on one side of a cube. Shade the face pointing away."],["Draw a repeating pattern","🍃 · Repeat a leaf and a dot. Change the spacing while keeping their order."]];
  const pick=i=>{solution(prompts[i][1]);feedback.textContent=prompts[i][0]};
  row.append(select("Drawing idea",prompts.map(p=>p[0]),pick),select("Brush width",["Medium brush","Thin brush","Wide brush"],i=>width=[12,5,26][i]),E("button",{text:"Undo",onclick:()=>{if(strokes.length)redo.push(strokes.pop());paint();save()}}),E("button",{text:"Redo",onclick:()=>{if(redo.length)strokes.push(redo.pop());paint();save()}}),E("button",{text:"Fresh paper",onclick:()=>{if(strokes.length){redo=strokes.slice().reverse();strokes=[];paint();save()}}}),E("button",{text:"Save picture",onclick:()=>{
    const paper=canvas.cloneNode(true);paper.setAttribute("xmlns","http://www.w3.org/2000/svg");paper.setAttribute("style","background:white");const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(paper)],{type:"image/svg+xml"}));E("a",{download:"my-drawing.svg",href:url}).click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -32,13 +32,23 @@ Hands.clock=({E,row,stage,solution,select,feedback,next})=>{
    clock.replaceChildren();LessonKit.shape(clock,"circle",{cx:160,cy:160,r:150,fill:"#fff6d8",stroke:"#dcb55c","stroke-width":4});
    const end=(num,len)=>[160+len*Math.sin(num*Math.PI/6),160-len*Math.cos(num*Math.PI/6)];
    for(let i=1;i<=12;i++){const [x,y]=end(i,122);LessonKit.shape(clock,"text",{x,y:y+9,"text-anchor":"middle","font-size":27,style:"fill:#294c55"},i)}
-   [[hours+minutes/60,73,"#407d96",12],[minutes/5,107,"#e48363",7]].forEach(([n,len,color,w])=>{const [x,y]=end(n,len);LessonKit.shape(clock,"line",{x1:160,y1:160,x2:x,y2:y,stroke:color,"stroke-width":w,"stroke-linecap":"round"})});
+   [[hours+minutes/60,73,"#407d96",12],[minutes/5,107,"#e48363",7]].forEach(([n,len,color,w])=>{const [x,y]=end(n,len);LessonKit.shape(clock,"line",{x1:160,y1:160,x2:x,y2:y,stroke:color,"stroke-width":w,"stroke-linecap":"round","data-hand":len===73?0:1})});
    time.textContent=format(hours,minutes);feedback.textContent=(hours===targetH&&minutes===targetM)?"★ The hands match!":"Choose a hand, then tap or drag it around the clock.";
  }
  function challenge(){const start=1+Math.floor(Math.random()*12);targetM=level===0?0:level===1?[15,30,45][Math.floor(Math.random()*3)]:5*Math.floor(Math.random()*12);targetH=level===3?start%12+1:start;
+   if(level>=4){
+     const startM=5*Math.floor(Math.random()*12);
+     const change=level===4?25:level===5?-35:95;
+     const sum=(start*60+startM+change+720)%720;
+     targetH=Math.floor(sum/60)||12;targetM=sum%60;
+     hours=start;minutes=startM;
+     goal.textContent=format(start,startM)+" · "+Math.abs(change)+" minutes "+(change<0?"earlier":"later");
+     solution(format(targetH,targetM)+" · Count "+Math.abs(change)/5+" five-minute steps "+(change<0?"back":"forward")+". Move the short hand when you cross 12.");draw();return;
+   }
    goal.textContent=level===3?"One hour after "+format(start,targetM):"Make "+format(targetH,targetM);solution(format(targetH,targetM)+" · Short hand near "+targetH+". Long hand on "+(targetM/5||12)+".");draw()}
- LessonKit.drag(clock,(x,y)=>{const angle=(Math.atan2(x-160,160-y)+2*Math.PI)%(2*Math.PI),number=Math.round(angle*6/Math.PI)%12;if(hand===0)hours=number||12;else minutes=number*5;draw()});
- row.append(select("Clock chapter",["Hours","Quarter hours","Five minutes","One hour later"],n=>{level=n;challenge()}),select("Move hand",["Short hour hand","Long minute hand"],n=>hand=n),E("button",{text:"New time",onclick:challenge}));
+ LessonKit.drag(clock,(x,y,e)=>{if(e.type==="pointerdown"&&e.target.hasAttribute("data-hand")){hand=Number(e.target.dataset.hand);handMenu.value=hand}const angle=(Math.atan2(x-160,160-y)+2*Math.PI)%(2*Math.PI),number=Math.round(angle*6/Math.PI)%12;if(hand===0)hours=number||12;else minutes=number*5;draw()});
+ const handMenu=select("Move hand",["Short hour hand","Long minute hand"],n=>hand=n);
+ row.append(select("Clock chapter",["Hours","Quarter hours","Five minutes","One hour later","Travel forward","Count backward","Cross an hour"],n=>{level=n;challenge()}),handMenu,E("button",{text:"New time",onclick:challenge}));
  stage.append(goal,clock,time);challenge();
 };
 Hands.bricks=({E,row,stage,solution,feedback,select})=>{
@@ -56,21 +66,33 @@ Hands.bricks=({E,row,stage,solution,feedback,select})=>{
  row.append(E("a",{class:"button",href:"?app=cad&chapter=Build+from+a+blueprint",text:"Build in 3D"}),select("Building guide",names,start),select("Free build color",["Coral brick","Gold brick","Blue brick"],i=>ink=i+1),E("button",{text:"Take apart",onclick:()=>{board.fill(0);paint()}}));stage.append(guide,grid);start(0);
 };
 Hands.alphabet=({E,B,row,stage,solution,select,feedback,shuffle})=>{
- let language="en",letter="A",puzzle=false;
+ let language="en",letter="A",puzzle=0;
  const lang=select("Alphabet language",["English","Français"],i=>{language=i?"fr":"en";render()}),letters=E("div",{class:"letter-rail"});
  const first=w=>BabyVocabulary.normalize(w[language]).charAt(0).toUpperCase();
  const speak=s=>{B.stop();B.speak(s,B.voiceLang(language))};
  function render(){
-   const words=BabyVocabulary.words.filter(w=>first(w)===letter),word=shuffle(words)[0];
+   const words=BabyVocabulary.words.filter(w=>first(w)===letter),word=shuffle(puzzle===2?words.filter(w=>[...w[language]].length<=9):words)[0];
    const fallback={fr:{W:["🛤️","wagon"],X:["🎶","xylophone"],Y:["🛥️","yacht"]},en:{X:["🎶","xylophone"]}};
    const [icon,label]=word?[word.emoji,word[language]]:fallback[language]?.[letter]||["🔤",letter];
    const pieces=shuffle([letter,...shuffle([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter(c=>c!==letter)).slice(0,2)]);
    stage.replaceChildren(E("button",{class:"alphabet-picture",text:icon,onclick:()=>speak(label)}),E("h2",{text:puzzle?label:letter+" "+letter.toLowerCase()+" · "+label}));
-   if(puzzle)stage.append(E("div",{class:"choices"},pieces.map(c=>E("button",{text:c,onclick:()=>{feedback.textContent=c===letter?"★ "+letter+" · "+label:"Try another letter.";speak(c)}}))));
+   if(puzzle===2){
+     const glyphs=[...label.toLocaleUpperCase(language)].filter(c=>/\p{L}/u.test(c)),placed=[];
+     const paper=E("output",{class:"word-tiles"});
+     const pool=E("div",{class:"spell-tiles"});
+     function paintWord(){paper.textContent=glyphs.map((ch,i)=>placed[i]||"＿").join(" ")}
+     for(const ch of shuffle(glyphs))pool.append(E("button",{text:ch,onclick:e=>{
+       if(ch!==glyphs[placed.length]){feedback.textContent=language==="fr"?"Écoute le mot, puis regarde la lettre suivante.":"Listen and look for the next letter.";return}
+       placed.push(ch);e.currentTarget.disabled=true;paintWord();
+       if(placed.length===glyphs.length){feedback.textContent="★ "+label;speak(label)}
+     }}));
+     stage.append(paper,pool);paintWord();
+   }
+   if(puzzle===1)stage.append(E("div",{class:"choices"},pieces.map(c=>E("button",{text:c,onclick:()=>{feedback.textContent=c===letter?"★ "+letter+" · "+label:"Try another letter.";speak(c)}}))));
    solution(letter+" · "+label);feedback.textContent="";
  }
  for(const c of "ABCDEFGHIJKLMNOPQRSTUVWXYZ")letters.append(E("button",{text:c,onclick:()=>{letter=c;render();speak(c)}}));
- row.append(lang,select("Letter game",["Meet letters","Find the first letter"],i=>{puzzle=!!i;render()}),E("button",{text:"Another word",onclick:render}));stage.after(letters);stage.parentNode.parentNode.append(letters);render();
+ row.append(lang,select("Letter game",["Meet letters","Find the first letter","Build the word"],i=>{puzzle=i;render()}),E("button",{text:"Another word",onclick:render}));stage.after(letters);stage.parentNode.parentNode.append(letters);render();
 };
 Hands.hanzi=async({B,E,row,stage,solution,select,feedback})=>{
  const groups={
@@ -174,7 +196,7 @@ Hands.hanzi=async({B,E,row,stage,solution,select,feedback})=>{
  let idx=0,stroke=0,path=[];
  function draw(){
    const [ch,icon,w,sentence]=words[idx],s=data[ch];title.textContent=icon+" "+w+" · "+BabyVocabulary.pinyin(w);
-   example.textContent=sentence||"";example.hidden=!sentence;
+   example.textContent=sentence||[s.simplified?"简体："+s.simplified:"",s.meaning].filter(Boolean).join(" · ");example.hidden=!example.textContent;example.lang=sentence?"zh-CN":"en";
    svg.replaceChildren();const g=LessonKit.shape(svg,"g",{transform:"translate(0 900) scale(1 -1)"});
    s.strokes.forEach((d,i)=>LessonKit.shape(g,"path",{d,fill:i<stroke?"#367c69":i===stroke?"#ebba62":"#d8dfdb"}));
    if(stroke<s.medians.length){const [x,y]=s.medians[stroke][0];LessonKit.shape(g,"circle",{cx:x,cy:y,r:25,fill:"#21896d"});}
@@ -212,8 +234,18 @@ Hands.hanzi=async({B,E,row,stage,solution,select,feedback})=>{
    characters.replaceChildren(...words.map(([ch,icon,w],j)=>E("option",{value:j,text:icon+" "+ch+" · "+w})));
    reset();
  }
- row.append(select("选择主题",topics,topic),characters,
+ const topicsMenu=select("选择主题",topics,topic);
+ const linkedWord=new URLSearchParams(location.search).get("word");
+ const fromPicture=linkedWord&&BabyVocabulary.words.find(w=>w.zh===linkedWord);
+ const shelf=characterShelf(E,(ch,model)=>{
+   data[ch]=model;
+   const entry=fromPicture?.zh.includes(ch)?[ch,fromPicture.emoji,fromPicture.zh]:Object.values(groups).flat().find(item=>item[0]===ch)||[ch,"",ch];
+   words=[entry];idx=0;topicsMenu.selectedIndex=-1;
+   characters.replaceChildren(E("option",{value:0,text:ch}));
+   reset();
+ },fromPicture?.zh);
+ row.append(topicsMenu,characters,shelf,
    E("button",{text:"再写一次",onclick:reset}),
    E("button",{text:"🔊 读一读",onclick:()=>{B.stop();B.speak(words[idx][3]||words[idx][2],"zh-CN")}}));
- topic(0);
+ topic(0);if(fromPicture)shelf.click();
 };

@@ -1,5 +1,5 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v14";
+const CACHE = "baby-apps-v15";
 const CORE = [
   "./",
   "./assets/catalog.js",
@@ -11,9 +11,16 @@ const CORE = [
   "./play/machines.js",
   "./play/solids.js",
   "./play/waves.js",
+  "./play/workshop.js",
+  "./play/points.js",
+  "./play/beam.js",
+  "./play/counterexamples.js",
+  "./play/memory-lab.js",
   "./play/arguments.js",
   "./play/app.js",
   "./play/hands.js",
+  "./play/character-shelf.js",
+  "./play/hanzi/index.json",
   "./play/labs.js",
   "./play/strokes.json",
   "./play/index.html",
@@ -97,6 +104,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
     await cache.addAll(CORE);
+    for(let start=0;start<100;start+=10)await cache.addAll(Array.from({length:10},(_,n)=>"./play/hanzi/"+(start+n)+".json"));
     const response=await fetch("./assets/books/images.json");
     if(!response.ok)throw Error("Book illustration index unavailable");
     const paths=await response.json();

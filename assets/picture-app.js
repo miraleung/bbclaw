@@ -32,7 +32,7 @@
   const art = E("span", { class: "big-emoji", text: "🦁" }),
     word = E("p", { class: "word-display", text: "lion" }),
     pinyin = E("p", { class: "pinyin" }),
-    other = E("p", { class: "muted", style: "text-align:center" });
+    other = E("a", { class: "muted", style: "text-align:center", title:"Trace the Chinese word" });
   const hero = E(
     "section",
     { class: "panel picture-hero", "aria-label": "Selected picture" },
@@ -91,6 +91,8 @@
     other.textContent = [w.en, w.fr, w.zh]
       .filter((t) => t !== w[lang.value])
       .join(" · ");
+    other.href="../play/index.html?"+new URLSearchParams({app:"hanzi",word:w.zh});
+    other.setAttribute("aria-label","Trace "+w.zh+" · "+w.en+" · "+w.fr);
     if (speak) say(w);
   }
   hero.append(
