@@ -1,10 +1,10 @@
 # Baby Apps continuation
 
-Serve the site with `python3 -m http.server 8000`. Tap the blank launcher and enter the existing password to reach the app library. The previous curriculum checkpoint is `90f6004`. The app library shows every matching card in one scrollable grid.
+Serve the site with `python3 -m http.server 8000`. Tap the blank launcher and enter the existing password to reach the app library. The previous curriculum checkpoint is `e11a15a`. The app library shows every matching card in one scrollable grid.
 
 ## Play and learn
 
-- The shared game runner has 575 selectable chapters, including 24 added in this checkpoint. Open **Chapters** for searchable cards, or jump directly to a lesson with `/play/index.html?app=linear_algebra&chapter=Eigenvector+hunt`.
+- The shared game runner has 615 selectable chapters, including 40 added in this checkpoint. Open **Chapters** for searchable cards, or jump directly to a lesson with `/play/index.html?app=linear_algebra&chapter=Eigenvector+hunt`.
 - Shape Machine has editable matrix multiplication, signed area, eigenvectors, largest compass-direction stretch, kernel, change of basis, and orthogonal projection. Longer explanations and examples sit in the solution cards. Cards are revealed initially. **Hide solutions** turns them face down for new games.
 - New games use graph roads, editable pixel images, score thresholds, step-by-step state machines, isometric brick construction, plotted curves, or evidence cards. The exercises include worked solutions from the current round. They cover topics such as spanning trees, image filters, consistent snapshots, copy-on-write, Boolean solid operations, and the structure of an argument.
 - Chinese writing opens with 82 themed examples. **万字字库** opens the 10,000-character shelf. Search by character or Mandarin pinyin. Some entries are traditional or rare. The reference includes 9,664 English definitions. All 100 stroke packs are available offline after the service worker finishes installing. The Chinese words in Emoji Safari and Picture Words link to their tracing models. Science, nature, community, and reading topics include example sentences and Mandarin playback. Stroke data credits are in `play/NOTICE.txt`.
@@ -26,12 +26,19 @@ Number Playground’s teaching sequence draws on joining blocks and separating a
 
 ## Study paths
 
-Open **Chapters → Study paths** to find 76 sequences across the subject courses, Mandarin and the standalone math and programming games. Every step opens directly. **All chapters** restores search and the full list.
+Open **Chapters → Study paths** to find 89 sequences across the subject courses, Mandarin and the standalone math and programming games. Every step opens directly. **All chapters** restores search and the full list.
 
 - **Flow and matching** starts with routing pieces along capacity limits. Later chapters let children undo an earlier route using a backwards residual edge, find a cut that proves the maximum, and assign helpers to jobs. [MIT network flows and matching](https://ocw.mit.edu/courses/18-200-principles-of-discrete-applied-mathematics-spring-2024/mit18_200_s24_lec11-12.pdf)
 - **Schedule two workers** lets children reproduce a lost update or stale read, then compare the number of schedules that reach each outcome. [CS2023 parallel and distributed computing](https://csed.acm.org/knowledge-areas-parallel-and-distributed-computing-pd-cs2013-version/)
 - **Break a shape into triangles** progresses to concave polygons and builds a mesh by peeling off triangles. The CAD and algorithms variants compare seam length and show a minimum-length construction.
 - **Choose a model that works on new data** compares the training error and checking error of different curves. Children can inspect left-out dots, compare ridge penalties and lock a model before opening the final test set. [Stanford validation and cross-validation notes](https://web.stanford.edu/class/archive/stats/stats202/stats202.1162/content/lec10-condensed.pdf)
+
+## Physiology, operating systems, graphics and circuits
+
+- **Body Explorers** models how changing chest volume affects pressure and air movement. Kidney activities separate filtration from reabsorption and show how returning water changes waste concentration in a toy nephron. [NHLBI breathing](https://www.nhlbi.nih.gov/health/lungs/body-controls-breathing) · [NIDDK kidney function](https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work)
+- **Task Kitchen** follows the same virtual address in two processes, distinguishes cached translations from page faults, and saves a dirty page before reusing its frame. The journal activities compare a partial disk write, an uncommitted log, and repeatable recovery of a committed transfer. [Stanford virtual memory](https://web.stanford.edu/~ouster/cgi-bin/cs140-spring18/lecture.php?topic=vm)
+- **Picture Projector** connects camera distance to image size, shows how triangle corners contribute color to a pixel, and lets children compare affine interpolation with perspective correction. Depth and layer activities use actual pixel values. [UC Davis rasterization](https://www.youtube.com/watch?v=cQY3WTKRI7I) · [W3C compositing](https://www.w3.org/TR/compositing-1/)
+- **Circuit Garden** lets children change resistors on a bridge and compare voltages and currents. They can then match a two-terminal circuit under two loads and find the load with the highest power. [MIT equivalent circuits](https://circuits.mit.edu/_static/F24/handouts/lec04a/lec04a.pdf)
 
 ## New investigations
 
@@ -63,4 +70,4 @@ Speech uses the selected device voice. Word events drive the highlight. Voices w
 
 Run `tests/browser.cjs`, `tests/discoveries.cjs`, `tests/reader.cjs`, `tests/play.cjs`, `tests/labs.cjs`, `tests/curriculum.cjs` and `tests/pinyin.cjs` with Node and Playwright while the static server is running. Set `BABY_APPS_URL` if serving on a port other than 8000. The lab suite exercises direct manipulation, solved states, and offline navigation after the cache is installed.
 
-The complete school-to-research curriculum is still open. The current paths provide a sequence through selected concepts. More sustained projects and subject coverage are needed, particularly in physiology, electronics, operating systems, and graphics. Verify real English, French, and Mandarin playback and touch behavior on the family's tablet. The automated reader suite uses simulated voice events.
+The complete school-to-research curriculum is still open. The current paths provide a sequence through selected concepts. More sustained projects and subject coverage are needed, including longer biological and physical investigations, systems design, and sustained writing projects. Verify real English, French, and Mandarin playback and touch behavior on the family's tablet. The automated reader suite uses simulated voice events.

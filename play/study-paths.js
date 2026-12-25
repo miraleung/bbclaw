@@ -125,6 +125,13 @@ window.StudyPaths = {
   ],
   vision: [
     [
+      "From distance to a pixel",
+      "Estimate distance from a known size",
+      "Sampling ambiguity",
+      "Find a partially covered pixel",
+      "Disambiguate an object from two views",
+    ],
+    [
       "Clean up a picture",
       "Pixels",
       "Threshold",
@@ -142,6 +149,21 @@ window.StudyPaths = {
     ],
   ],
   graphics: [
+    [
+      "From camera to texture",
+      "Move a toy toward the camera",
+      "Keep the image size during a dolly zoom",
+      "Sample the inside of a triangle",
+      "Interpolate colour from three corners",
+      "Follow a texture into the distance",
+      "Why perspective correction bends the weights",
+    ],
+    [
+      "Order and visibility",
+      "Test every draw order with a depth buffer",
+      "Mix translucent layers in order",
+      "Why two transparent layers do not commute",
+    ],
     [
       "From a shape to a pixel",
       "Vertices",
@@ -162,6 +184,12 @@ window.StudyPaths = {
   ],
   cad: [
     [
+      "View an assembly",
+      "Compare parallel and perspective views",
+      "Orthographic shadow",
+      "Inspect layered depth",
+    ],
+    [
       "Build up, cut away",
       "Extrusion",
       "Build from a blueprint",
@@ -179,6 +207,21 @@ window.StudyPaths = {
     ],
   ],
   systems: [
+    [
+      "Visit a memory address",
+      "Memory pages",
+      "Same address, different page",
+      "Try the translation cache",
+      "Bring a page in from disk",
+      "Save a dirty page before reuse",
+    ],
+    [
+      "Keep a change through a crash",
+      "Files",
+      "See a torn update",
+      "Recover a committed transfer",
+      "Compare crash boundaries",
+    ],
     [
       "Who gets to work?",
       "Scheduling",
@@ -215,6 +258,14 @@ window.StudyPaths = {
   ],
   electricity: [
     [
+      "Read voltages and currents",
+      "Test resistance with the same source",
+      "Balance a resistor bridge",
+      "Match two node voltages",
+      "Match a two-terminal circuit",
+      "Find the load that gets the most power",
+    ],
+    [
       "Follow a current",
       "Closed loop",
       "Series switches",
@@ -230,6 +281,12 @@ window.StudyPaths = {
     ],
   ],
   web: [
+    [
+      "See how layers stack",
+      "Rendering",
+      "Paint layers",
+      "Build a stacking order",
+    ],
     [
       "Build and check a page",
       "HTML",
@@ -249,6 +306,12 @@ window.StudyPaths = {
   ],
   backend: [
     [
+      "Save the result of a transaction",
+      "Transactions",
+      "Atomic transfer",
+      "Retry after a crash halfway through",
+    ],
+    [
       "A request from start to finish",
       "Request and reply",
       "Join service replies",
@@ -266,6 +329,12 @@ window.StudyPaths = {
     ],
   ],
   linux: [
+    [
+      "Pages and files that survive",
+      "Separate mapping and write permission",
+      "Reference counting with open files",
+      "Ignore an uncommitted journal entry",
+    ],
     [
       "Find and open a file",
       "Directories",
@@ -380,6 +449,22 @@ window.StudyPaths = {
   ],
   medicine: [
     [
+      "How breathing moves air",
+      "Breathing",
+      "Pull the diaphragm down",
+      "Follow the air back out",
+      "Pressure before air moves",
+      "A drop reaches the lungs",
+    ],
+    [
+      "Follow water through a kidney",
+      "Kidneys",
+      "Filter small molecules",
+      "Recover useful molecules",
+      "Compare urine concentration",
+      "Follow the blood and tube routes",
+    ],
+    [
       "How oxygen gets around",
       "Breathing",
       "A drop reaches the lungs",
@@ -416,6 +501,12 @@ window.StudyPaths = {
     ],
   ],
   physical: [
+    [
+      "Pressure and flow",
+      "Compare two airway widths",
+      "Energy",
+      "Account for energy after a drop",
+    ],
     [
       "Measure motion",
       "Inertia",

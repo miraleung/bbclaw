@@ -301,15 +301,191 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
               )
             )
               throw Error("Test results must keep the model choice locked");
+          } else if (board.querySelector(".respiration-board")) {
+            const tap = (label) =>
+              board
+                .querySelector('[aria-label="' + label + '"]')
+                .dispatchEvent(new MouseEvent("click"));
+            tap("Move diaphragm");
+            if (opt.text.startsWith("Pressure before")) tap("Airway width");
+            tap("Move air one beat");
+            if (opt.text.startsWith("Compare two")) {
+              [...board.querySelectorAll("button")]
+                .find((b) => b.textContent === "Prepare next trial")
+                .click();
+              tap("Move diaphragm");
+              for (let i = 0; i < 4; i++) tap("Move air one beat");
+            }
+          } else if (board.querySelector(".nephron-board")) {
+            const button = (label) =>
+              board.querySelector('[aria-label="' + label + '"]');
+            const destination = (label) =>
+              [...board.querySelectorAll("button")].find(
+                (b) => b.textContent === label,
+              );
+            for (const [name, count] of [
+              ["Water", 5],
+              ["Sugar", 2],
+              ["Waste", 2],
+            ]) {
+              for (let i = 0; i < count; i++) {
+                button(name + " in blood").click();
+                destination("↓ Filter here").click();
+              }
+            }
+            if (!destination("Continue along the tube").hidden) {
+              destination("Continue along the tube").click();
+              const water = Number(answer().match(/Return (\d+) water/)[1]);
+              for (const [name, count, send] of [
+                ["Sugar", 2, "↶ Return to blood"],
+                ["Water", water, "↶ Return to blood"],
+                ["Waste", 2, "↓ Send out"],
+                ["Water", 5 - water, "↓ Send out"],
+              ]) {
+                for (let i = 0; i < count; i++) {
+                  button(name + " in tube").click();
+                  destination(send).click();
+                }
+              }
+            }
+          } else if (board.querySelector(".memory-ticket")) {
+            const hit = () =>
+              document.querySelector(".feedback").textContent.startsWith("★");
+            for (let i = 0; i < 40 && !hit(); i++) {
+              const hint = answer().split("\n")[0];
+              if (hint === "Tap the next address.")
+                board.querySelector(".memory-ticket").click();
+              else if (hint === "Tap the cached translation.")
+                board.querySelector(".memory-actions button").click();
+              else if (hint === "Tap Save dirty page.")
+                [...board.querySelectorAll("button")]
+                  .find((b) => b.textContent.includes("Save dirty"))
+                  .click();
+              else if (hint.startsWith("Tap page")) {
+                const match = hint.match(/^Tap page (\d) under (.+)\.$/);
+                board
+                  .querySelector(
+                    '[aria-label="' + match[2] + " " + match[1] + '"]',
+                  )
+                  .click();
+              } else {
+                const letter = hint.match(/^Tap frame ([A-D])/)[1];
+                board
+                  .querySelector('[aria-label="Frame ' + letter + '"]')
+                  .click();
+              }
+            }
+            if (
+              opt.text.includes("dirty") &&
+              !board
+                .querySelector(".memory-result")
+                .textContent.includes("1 saves")
+            )
+              throw Error("Missing writeback");
+          } else if (board.querySelector(".journal-grid")) {
+            const byClass = (s) => board.querySelector(s).click();
+            if (opt.text === "See a torn update") {
+              byClass(".journal-counter");
+              byClass(".journal-crash");
+            } else if (opt.text === "Ignore an uncommitted journal entry") {
+              byClass(".journal-log");
+              byClass(".journal-crash");
+              byClass(".journal-recover");
+            } else {
+              if (opt.text === "Compare crash boundaries") {
+                byClass(".journal-crash");
+                byClass(".journal-recover");
+                byClass(".journal-repeat");
+              }
+              byClass(".journal-log");
+              byClass(".journal-mark");
+              byClass(".journal-counter");
+              byClass(".journal-crash");
+              byClass(".journal-recover");
+              const once = board.querySelector(".journal-status").textContent;
+              byClass(".journal-recover");
+              if (once !== board.querySelector(".journal-status").textContent)
+                throw Error("Redo should be idempotent");
+            }
+          } else if (board.querySelector(".raster-board")) {
+            const target = answer().match(/^Try ([A-H][1-6])/)[1];
+            board
+              .querySelector('[aria-label="Pixel ' + target + '"]')
+              .dispatchEvent(new MouseEvent("click"));
+          } else if (board.querySelector(".paint-stack")) {
+            const names = answer()
+              .match(/^(?:Tap|Draw) (.+?)\./)[1]
+              .split(", ");
+            for (const name of names)
+              board
+                .querySelector('.paint-stack [aria-label="' + name + '"]')
+                .click();
+          } else if (board.querySelector(".projection-model")) {
+            if (opt.text.includes("dolly"))
+              board
+                .querySelector('[aria-label="Change camera zoom"]')
+                .dispatchEvent(new MouseEvent("click"));
+            const target = answer().match(/^Tap distance (\d)/)[1];
+            board
+              .querySelector('[aria-label="Distance ' + target + '"]')
+              .dispatchEvent(new MouseEvent("click"));
+          } else if (board.querySelector(".circuit-diagram")) {
+            const goal = answer()
+              .match(/^Set resistors 1–5 to (.+) Ω/)[1]
+              .split(", ")
+              .map(Number);
+            for (const [i, ohm] of goal.entries()) {
+              const knob = board.querySelector(
+                '[aria-label="Resistor ' + (i + 1) + '"]',
+              );
+              for (
+                let j = 0;
+                j < 6 && !knob.textContent.includes(ohm + " Ω");
+                j++
+              )
+                knob.dispatchEvent(new MouseEvent("click"));
+            }
+          } else if (board.querySelector(".load-tray")) {
+            const solutionLine = answer().split("\n")[0];
+            const chooseLoad = (n) =>
+              [...board.querySelectorAll(".load-tray button")]
+                .find((b) => b.textContent === n + " Ω")
+                .click();
+            if (solutionLine.startsWith("Tap"))
+              chooseLoad(Number(solutionLine.match(/Tap (\d+)/)[1]));
+            else {
+              const [source, resistor] = board.querySelectorAll(
+                ".equivalent-box button",
+              );
+              const target = solutionLine.match(/resistance to (\d+)/)[1];
+              for (let i = 0; i < 3 && !source.textContent.includes("4 V"); i++)
+                source.click();
+              for (
+                let i = 0;
+                i < 4 && !resistor.textContent.includes(target + " Ω");
+                i++
+              )
+                resistor.click();
+              chooseLoad(1);
+              chooseLoad(8);
+            }
           } else continue;
           if (!document.querySelector(".feedback").textContent.startsWith("★"))
             throw Error(opt.text + " failed");
+          const newBoards =
+            ".respiration-board,.nephron-board,.memory-ticket,.journal-grid,.raster-board,.paint-stack,.projection-model,.circuit-diagram,.load-tray";
+          if (
+            board.querySelector(newBoards) &&
+            document.documentElement.scrollHeight > innerHeight + 1
+          ) {
+            throw Error(opt.text + " exceeds the tablet viewport when solved");
+          }
           count++;
         }
         return count;
       });
     }
-    assert.equal(solved, 214);
+    assert.equal(solved, 254);
     await page.goto(base + "/play/index.html?app=alphabet");
     await page
       .getByLabel("Letter game")

@@ -1,5 +1,5 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v17";
+const CACHE = "baby-apps-v18";
 const CORE = [
   "./",
   "./assets/catalog.js",
@@ -7,6 +7,8 @@ const CORE = [
   "./play/matrix.js",
   "./play/routes.js",
   "./play/pixels.js",
+  "./play/rasterizer.js",
+  "./play/camera-model.js",
   "./play/evidence.js",
   "./play/machines.js",
   "./play/solids.js",
@@ -16,6 +18,8 @@ const CORE = [
   "./play/beam.js",
   "./play/counterexamples.js",
   "./play/memory-lab.js",
+  "./play/virtual-memory.js",
+  "./play/journal.js",
   "./play/arguments.js",
   "./play/app.js",
   "./play/study-paths.js",
@@ -30,10 +34,12 @@ const CORE = [
   "./play/mesh.js",
   "./play/model-selection.js",
   "./play/logic-workbench.js",
+  "./play/nodal-circuits.js",
   "./play/fair-tests.js",
   "./play/dossier.js",
   "./play/budget.js",
   "./play/body-court.js",
+  "./play/physiology.js",
   "./assets/pinyin-guide.js",
   "./assets/mandarin/words.json",
   "./play/labs.js",

@@ -213,3 +213,60 @@
   .fit-models button {flex:1 1 0;min-width:0;font-size:14px}
 }
 .flow-stop circle.board-touch-area,.mesh-board circle.board-touch-area {fill:transparent;stroke:none;pointer-events:all}
+.game-board .respiration-board {height:min(39dvh,290px);background:var(--soft);border-radius:13px}
+.respiration-board [role=button] {cursor:pointer}
+.respiration-board [role=button]:focus-visible {outline:2px solid #654691}
+.organ-readout {font-size:clamp(13px,2vw,18px);font-weight:700}
+.organ-beats:empty {display:none}
+.nephron-board {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.kidney-chamber {display:grid;grid-template-rows:auto 1fr auto;gap:4px;background:var(--soft);padding:4px;border-radius:12px}
+.kidney-chamber>button {font-size:13px;line-height:1.15}
+.kidney-pieces {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
+.game-board .kidney-pieces button {padding-inline:0;min-width:0;font-size:14px}
+.kidney-pieces [aria-pressed=true] {background:#ffde91;color:#303b32}
+.kidney-legend {font-size:14px}
+.memory-maps,.memory-frames {display:grid;gap:5px}
+.memory-maps {grid-template-columns:repeat(2,minmax(0,1fr))}
+.memory-map {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:var(--soft);padding:4px;border-radius:10px}
+.memory-map strong {grid-column:1/-1}
+.memory-frames {grid-template-columns:repeat(4,minmax(0,1fr))}
+.memory-frames button {display:grid;justify-items:center;align-content:center;gap:3px}
+.game-board .memory-map button,.game-board .memory-frames button {padding-inline:2px;font-size:14px}
+.memory-ticket {color:#263c35;background:#f5d48b}
+.game-board .memory-lit {background:#bce4c6;color:#293a33;box-shadow:inset 0 0 0 2px #54936a}
+.memory-actions {display:flex;justify-content:center;gap:4px;flex-wrap:wrap}
+.memory-actions button,.memory-result {font-size:14px}
+.journal-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.journal-grid button {display:grid;justify-items:center;align-content:center;gap:4px}
+.journal-counter span {color:var(--accent);font-size:18px;overflow-wrap:anywhere}
+.journal-status {font-size:15px;font-weight:700}
+.game-board .raster-board {height:min(35dvh,290px);background:var(--soft);border-radius:13px}
+.raster-board [role=button] {cursor:crosshair}
+.raster-board [data-picked],.raster-board [role=button]:focus-visible rect {stroke:#6e448b;stroke-width:3}
+.raster-swatch {width:56px;height:30px;align-self:center;border-radius:8px;border:2px solid var(--line)}
+.pixel-readout {font-weight:700;min-height:21px;font-size:14px}
+.paint-stack,.paint-pair,.paint-stages {display:flex;justify-content:center;gap:5px;flex-wrap:wrap}
+.paint-stack button {flex:1;display:grid;justify-items:center;gap:3px}
+.paint-card {background:var(--paint);color:#1b302b;border-radius:8px;padding:4px 8px}
+.paint-pixel {width:min(18dvh,96px);height:min(11dvh,66px);border:2px solid var(--line);border-radius:10px}
+.paint-stages {min-height:29px}
+.paint-stages span {font-size:13px;border-bottom:3px solid;padding:3px}
+.game-board .projection-model {height:min(42dvh,330px);background:var(--soft);border-radius:16px}
+.projection-model [role=button] {cursor:pointer}
+.projection-model [role=button]:focus-visible {outline:2px solid #704e8d}
+.projection-readout {font-size:15px;font-weight:700}
+.game-board .circuit-diagram {height:min(38dvh,305px);background:var(--soft);border-radius:14px}
+.circuit-diagram [role=button] {cursor:pointer}
+.circuit-diagram [role=button]:focus-visible rect {stroke:#66458c;stroke-width:5}
+.circuit-result,.circuit-target {font-weight:700;font-size:15px}
+.circuit-target:empty {display:none}
+.equivalent-box button {background:var(--soft);min-height:65px;font-size:20px}
+.load-readings p {flex:1}
+@media (min-width:700px) and (max-height:740px) {
+  .game-board:has(.memory-maps) {gap:4px}
+  .memory-result {line-height:1.25}
+}
+@media (min-width:700px) and (max-height:740px) {
+  .game-board:has(.nephron-board) {gap:4px}
+  .game-board:has(.nephron-board) .organ-readout {font-size:14px}
+}
