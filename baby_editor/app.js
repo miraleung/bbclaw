@@ -72,6 +72,7 @@
     role: "status",
     text: "Tap to type. Finish a word with a space.",
   });
+  const pronunciation=E("div",{class:"pinyin editor-pronunciation"});
   main.append(
     E("div", { class: "controls" }, [
       E("span", { class: "tag", text: "🗣 ENGLISH · FRANÇAIS · 中文" }),
@@ -84,7 +85,7 @@
         },
       }),
     ]),
-    wrap,
+    wrap,pronunciation,
     E("div", { class: "editor-caption" }, [
       E("span", { text: "🌱 Every little word is a new discovery." }),
       E("span", { text: "Space to speak · Tap a word to repeat" }),
@@ -116,6 +117,7 @@
     lastComposition = null;
   const tracked = new Set();
   function paint() {
+    pronunciation.textContent=PinyinGuide.reading(editor.value);
     mirror.replaceChildren();
     if (
       current?.valid &&

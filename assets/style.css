@@ -806,3 +806,14 @@ body {font-family:"Trebuchet MS",Arial,"Baby Emoji",sans-serif}
   .app-main .picture-search input {min-width:110px;flex-basis:110px}
   .app-main .history-list {max-height:14dvh;overflow:auto}
 }
+:root:not([data-pinyin="off"]) [data-reading]::after {
+  content:attr(data-reading) / "";
+  display:block;
+  font:500 clamp(11px,1.4vw,15px)/1.2 system-ui,sans-serif;
+  letter-spacing:normal;
+  text-transform:none;
+  overflow-wrap:anywhere;
+}
+:root[data-pinyin="off"] .pinyin,.pinyin:empty {display:none}
+.book-text span[data-reading]{display:inline-block;text-align:center;vertical-align:bottom}
+.editor-pronunciation{max-height:4.5em;overflow:auto}

@@ -195,7 +195,7 @@ Hands.hanzi=async({B,E,row,stage,solution,select,feedback})=>{
  let data;try{const res=await fetch("strokes.json");if(!res.ok)throw Error();data=await res.json()}catch{feedback.textContent="Character data could not load. Reload to try again.";return}
  let idx=0,stroke=0,path=[];
  function draw(){
-   const [ch,icon,w,sentence]=words[idx],s=data[ch];title.textContent=icon+" "+w+" · "+BabyVocabulary.pinyin(w);
+   const [ch,icon,w,sentence]=words[idx],s=data[ch];title.textContent=icon+" "+w;
    example.textContent=sentence||[s.simplified?"简体："+s.simplified:"",s.meaning].filter(Boolean).join(" · ");example.hidden=!example.textContent;example.lang=sentence?"zh-CN":"en";
    svg.replaceChildren();const g=LessonKit.shape(svg,"g",{transform:"translate(0 900) scale(1 -1)"});
    s.strokes.forEach((d,i)=>LessonKit.shape(g,"path",{d,fill:i<stroke?"#367c69":i===stroke?"#ebba62":"#d8dfdb"}));

@@ -87,6 +87,7 @@
     void art.offsetWidth;
     art.classList.add("pop");
     word.textContent = w[lang.value];
+    word.toggleAttribute("data-own-reading",lang.value==="zh");
     pinyin.textContent = lang.value === "zh" ? V.pinyin(w.zh) : "";
     other.textContent = [w.en, w.fr, w.zh]
       .filter((t) => t !== w[lang.value])

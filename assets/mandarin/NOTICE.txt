@@ -1,0 +1,5 @@
+CC-CEDICT, community-maintained Chinese-English dictionary, published by MDBG.
+Source: https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+Original CEDICT copyright 1997, 1998 Paul Andrew Denisowski.
+This adaptation is licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); full text in ../dictionary/LICENSE.txt.
+The original entries were converted to JSON, reordered into simplified/traditional/pinyin/gloss fields, and pinyin tone numbers converted to marks.
