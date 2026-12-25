@@ -1,122 +1,287 @@
 (() => {
-  const { E, create, slider, svg, shape } = LessonKit;
+  const { E, create, svg, shape, drag } = LessonKit;
   const ui = create({
     title: "Shape Studio",
     icon: "🔷",
-    subtitle: "Little corners. Wonderful shapes.",
-    prompt: "How many corners can you count?",
-    help: "Tap the shape to add a corner. Tap a corner to remove it. Drag the middle to move or drag a corner to turn and resize. Turn it around or make it bigger. Tap Count corners to visit every corner. A square remains a square when you turn it. Try matching the target shape.",
+    prompt: "Pull a corner. Tap an edge to add one.",
+    help: "Drag a dot to move one corner. Drag the middle to move the whole shape. Tap an edge to add a corner, or tap a dot to take one away. Play shape puzzles or use the keyboard to move focused corners.",
     explanation:
-      "These are regular polygons: all sides and angles are equal. Rotation and size changes preserve the number of vertices. Each interior angle is (n − 2) × 180° / n. The drawing uses a common radius, so a four-corner shape is a square.",
+      "A vertex is where two sides meet. A simple polygon has a boundary that does not cross itself. Moving a vertex changes its sides, angles, and area. Moving every vertex by the same amount preserves all three. Shaded area is measured using the shoelace formula.",
   });
-  let n = 4,
-    angle = 0,
-    radius = 110,
-    count = 0,
-    target = 3, centerX=300, centerY=175;
-  const drawing = svg("A regular polygon with labeled corners");
-  ui.stage.append(drawing);
-  const names = {
-    3: "triangle",
-    4: "square",
-    5: "pentagon",
-    6: "hexagon",
-    7: "heptagon",
-    8: "octagon",
-  };
-  function render() {
-    drawing.replaceChildren();
-    const points = Array.from({ length: n }, (_, i) => {
-      const a = (((i / n) * 360 - 90 + angle) * Math.PI) / 180;
-      return [centerX + radius * Math.cos(a), centerY + radius * Math.sin(a)];
-    });
-    shape(drawing, "polygon", {
-      points: points.map((p) => p.join(",")).join(" "),
-      fill: "#91c8af",
-      stroke: "#236b57",
-      "stroke-width": 5,
-    });
-    points.forEach(([x, y], i) => {
-      shape(drawing, "circle", {
-        cx: x,
-        cy: y,
-        r: i < count ? 16 : 14,
-        fill: i < count ? "#f5cb61" : "#fff",
-        stroke: "#236b57",
-        "stroke-width": 3,
-      });
-      shape(
-        drawing,
-        "text",
-        {
-          x: x + (x - centerX) * 0.2,
-          y: y + (y - centerY) * 0.2 + 6,
-          "text-anchor": "middle",
-          "font-size": 20,
-        },
-        i + 1,
+  const names = [
+    "",
+    "",
+    "",
+    "triangle",
+    "quadrilateral",
+    "pentagon",
+    "hexagon",
+    "heptagon",
+    "octagon",
+  ];
+  const regular = (n) =>
+    Array.from({ length: n }, (_, i) => {
+      const angle = (i / n - 0.375) * 2 * Math.PI;
+      return [300 + 110 * Math.cos(angle), 174 + 110 * Math.sin(angle)].map(
+        Math.round,
       );
     });
-    ui.say("A " + names[n] + " has " + n + " sides and " + n + " corners.");
-    ui.math.textContent =
-      "Interior angle: " +
-      (((n - 2) * 180) / n).toFixed(1) +
-      "°. Turning the shape does not change its identity.";
-  }
+  let points = regular(4),
+    target = 3,
+    count = 0,
+    gesture;
+  const drawing = svg("Move a corner or tap an edge to reshape the polygon");
+  drawing.classList.add("shape-workbench");
+  drawing.setAttribute("role", "group");
   const result = E("p", {
     class: "challenge-result",
     role: "status",
     text: "Can you make a triangle?",
   });
-  ui.stage.append(result);
+  ui.stage.append(drawing, result);
+
+  const cross = (a, b, c) =>
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const area = (vertices) =>
+    vertices.reduce((sum, a, i) => {
+      const b = vertices[(i + 1) % vertices.length];
+      return sum + (a[0] * b[1] - a[1] * b[0]) / 2;
+    }, 0);
+  function intersects(a, b, c, d) {
+    const straddles = (p, q, r, s) => cross(p, q, r) * cross(p, q, s) <= 0;
+    const overlap = [0, 1].every(
+      (i) =>
+        Math.max(Math.min(a[i], b[i]), Math.min(c[i], d[i])) <=
+        Math.min(Math.max(a[i], b[i]), Math.max(c[i], d[i])),
+    );
+    return overlap && straddles(a, b, c, d) && straddles(c, d, a, b);
+  }
+  function valid(vertices) {
+    if (Math.abs(area(vertices)) < 180) return false;
+    const n = vertices.length;
+    for (let i = 0; i < n; i++) {
+      const a = vertices[i],
+        b = vertices[(i + 1) % n];
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 12) return false;
+      for (let j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue;
+        if (intersects(a, b, vertices[j], vertices[(j + 1) % n])) return false;
+      }
+    }
+    return true;
+  }
+  function update(vertices) {
+    if (!valid(vertices)) return;
+    points = vertices;
+    count = 0;
+    render();
+  }
+  function corner(i, x, y) {
+    const clone = points.slice();
+    clone[i] = [Math.max(20, Math.min(580, x)), Math.max(20, Math.min(340, y))];
+    update(clone);
+  }
+  function remove(i) {
+    if (points.length > 3) update(points.filter((_, j) => j !== i));
+  }
+  function insert(i) {
+    if (points.length === 8) return;
+    const a = points[i],
+      b = points[(i + 1) % points.length];
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      length = Math.hypot(dx, dy);
+    const bump = Math.min(34, length / 3) * Math.sign(area(points));
+    const center = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    for (const direction of [1, -1]) {
+      const next = [
+        center[0] + ((direction * dy) / length) * bump,
+        center[1] - ((direction * dx) / length) * bump,
+      ];
+      if (next[0] < 20 || next[0] > 580 || next[1] < 20 || next[1] > 340)
+        continue;
+      const clone = points.slice();
+      clone.splice(i + 1, 0, next);
+      if (valid(clone)) {
+        update(clone);
+        return;
+      }
+    }
+  }
+  function render() {
+    drawing.replaceChildren();
+    shape(drawing, "polygon", {
+      points: points.map((p) => p.join(",")).join(" "),
+      class: "shape-body",
+      fill: "#9ccebb",
+      stroke: "#236b57",
+      "stroke-width": 5,
+    });
+    points.forEach(([x, y], i) => {
+      const [nx, ny] = points[(i + 1) % points.length];
+      const mx = (x + nx) / 2,
+        my = (y + ny) / 2;
+      shape(drawing, "line", {
+        x1: x,
+        y1: y,
+        x2: nx,
+        y2: ny,
+        stroke: "transparent",
+        "stroke-width": 25,
+        "data-edge": i,
+        class: "shape-edge",
+      });
+      if (points.length < 8) {
+        shape(drawing, "circle", {
+          cx: mx,
+          cy: my,
+          r: 12,
+          fill: "#e7eee7",
+          "data-edge": i,
+          class: "shape-edge",
+        });
+        shape(
+          drawing,
+          "text",
+          {
+            x: mx,
+            y: my + 6,
+            "text-anchor": "middle",
+            "font-size": 19,
+            style: "pointer-events:none",
+          },
+          "+",
+        );
+      }
+    });
+    points.forEach(([x, y], i) => {
+      const dot = shape(drawing, "circle", {
+        cx: x,
+        cy: y,
+        r: 17,
+        "data-corner": i,
+        fill: i < count ? "#f5cb61" : "#fff",
+        stroke: "#236b57",
+        "stroke-width": 3,
+        tabindex: 0,
+        role: "button",
+        "aria-label": "Corner " + (i + 1),
+      });
+      shape(
+        drawing,
+        "text",
+        {
+          x,
+          y: y + 5,
+          "text-anchor": "middle",
+          "font-size": 14,
+          style: "pointer-events:none;fill:#263e36",
+        },
+        i + 1,
+      );
+      dot.onkeydown = (e) => {
+        if (["Backspace", "Delete", "Enter", " "].includes(e.key)) {
+          e.preventDefault();
+          remove(i);
+        } else {
+          const offset = {
+            ArrowLeft: [-8, 0],
+            ArrowRight: [8, 0],
+            ArrowUp: [0, -8],
+            ArrowDown: [0, 8],
+          }[e.key];
+          if (!offset) return;
+          e.preventDefault();
+          corner(i, x + offset[0], y + offset[1]);
+        }
+        drawing
+          .querySelectorAll("[data-corner]")
+          [Math.min(i, points.length - 1)]?.focus();
+      };
+    });
+    const n = points.length;
+    ui.say("Your " + names[n] + " has " + n + " sides and " + n + " corners.");
+    ui.math.textContent =
+      "Interior angles add up to " +
+      (n - 2) * 180 +
+      "°.\nArea ≈ " +
+      Math.round(Math.abs(area(points))) +
+      " square drawing units.";
+    result.textContent =
+      n === target
+        ? "🌟 You made a " + names[target] + "!"
+        : "Can you make a " + names[target] + "?";
+  }
+  drag(drawing, (x, y, event) => {
+    if (event.type === "pointerdown") {
+      gesture = null;
+      const corner = event.target.dataset.corner,
+        edge = event.target.dataset.edge;
+      if (
+        corner === undefined &&
+        edge === undefined &&
+        !event.target.classList.contains("shape-body")
+      )
+        return;
+      gesture = { x, y, corner, edge, original: points, moved: false };
+      return;
+    }
+    if (!gesture) return;
+    const dx = x - gesture.x,
+      dy = y - gesture.y;
+    gesture.moved ||= Math.hypot(dx, dy) > 6;
+    if (!gesture.moved) return;
+    if (gesture.corner !== undefined) {
+      const i = Number(gesture.corner);
+      corner(i, gesture.original[i][0] + dx, gesture.original[i][1] + dy);
+    } else {
+      const xs = gesture.original.map((p) => p[0]),
+        ys = gesture.original.map((p) => p[1]);
+      const mx = Math.max(
+        20 - Math.min(...xs),
+        Math.min(580 - Math.max(...xs), dx),
+      );
+      const my = Math.max(
+        20 - Math.min(...ys),
+        Math.min(340 - Math.max(...ys), dy),
+      );
+      update(gesture.original.map(([px, py]) => [px + mx, py + my]));
+    }
+  });
+  drawing.onpointercancel = () => {
+    gesture = null;
+  };
+  drawing.onpointerup = () => {
+    if (gesture && !gesture.moved) {
+      if (gesture.corner !== undefined) remove(Number(gesture.corner));
+      else if (gesture.edge !== undefined) insert(Number(gesture.edge));
+    }
+    gesture = null;
+  };
+  const change = (n) => {
+    points = regular(Math.max(3, Math.min(8, n)));
+    count = 0;
+    render();
+  };
   ui.controls.append(
-    E("button",{text:"− Corner",onclick:()=>change(-1)}),
-    E("button",{text:"+ Corner",onclick:()=>change(1)}),
+    E("button", { text: "− Corner", onclick: () => change(points.length - 1) }),
+    E("button", { text: "+ Corner", onclick: () => change(points.length + 1) }),
     E("button", {
       text: "👆 Count corners",
       onclick: () => {
-        count = (count % n) + 1;
+        count = (count % points.length) + 1;
         render();
+        LessonKit.B.stop();
         LessonKit.B.speak(String(count));
-      },
-    }),
-    E("button", {
-      text: "✓ Check my shape",
-      onclick: () => {
-        result.textContent =
-          n === target
-            ? "🌟 You made a " + names[target] + "!"
-            : "Try " + target + " corners.";
       },
     }),
     E("button", {
       text: "🎲 New shape puzzle",
       onclick: () => {
-        target = 3 + Math.floor(Math.random() * 6);
-        result.textContent = "Can you make a " + names[target] + "?";
+        target = target === 8 ? 3 : target + 1;
+        render();
       },
     }),
   );
-  function change(delta){n=Math.max(3,Math.min(8,n+delta));count=0;render()}
-  let grip, start;
-  LessonKit.drag(drawing,(x,y,e)=>{
-    if(e.type==="pointerdown"){
-      grip=e.target.tagName==="circle"?"corner":"body";
-      start={x,y,cx:centerX,cy:centerY,angle,theta:Math.atan2(y-centerY,x-centerX)};
-      return;
-    }
-    if(grip==="corner"){
-      radius=Math.max(45,Math.min(125,Math.hypot(x-centerX,y-centerY)));
-      angle=start.angle+(Math.atan2(y-centerY,x-centerX)-start.theta)*180/Math.PI;
-    }else{
-      centerX=Math.max(135,Math.min(465,start.cx+x-start.x));
-      centerY=Math.max(135,Math.min(225,start.cy+y-start.y));
-    }
-    render();
-  });
-  drawing.onpointerup=e=>{
-    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(drawing.getScreenCTM().inverse());
-    if(start && Math.hypot(p.x-start.x,p.y-start.y)<5)change(grip==="corner"?-1:1);
-  };
   render();
 })();

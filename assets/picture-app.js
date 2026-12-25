@@ -32,7 +32,11 @@
   const art = E("span", { class: "big-emoji", text: "🦁" }),
     word = E("p", { class: "word-display", text: "lion" }),
     pinyin = E("p", { class: "pinyin" }),
-    other = E("a", { class: "muted", style: "text-align:center", title:"Trace the Chinese word" });
+    other = E("a", {
+      class: "muted",
+      style: "text-align:center",
+      title: "Trace the Chinese word",
+    });
   const hero = E(
     "section",
     { class: "panel picture-hero", "aria-label": "Selected picture" },
@@ -71,13 +75,15 @@
     cycle = 0;
   function say(w) {
     if (!isEmoji) return B.speak(w[lang.value], B.voiceLang(lang.value));
-    const languages = ["en","fr","zh"];
+    const languages = ["en", "fr", "zh"];
     const first = languages.indexOf(lang.value);
     B.stop();
-    return B.speakSequence(languages.map((_, i) => {
-      const language = languages[(first + i) % 3];
-      return {text: w[language], lang: B.voiceLang(language)};
-    }));
+    return B.speakSequence(
+      languages.map((_, i) => {
+        const language = languages[(first + i) % 3];
+        return { text: w[language], lang: B.voiceLang(language) };
+      }),
+    );
   }
   function show(w, speak = true) {
     selected = w;
@@ -87,13 +93,17 @@
     void art.offsetWidth;
     art.classList.add("pop");
     word.textContent = w[lang.value];
-    word.toggleAttribute("data-own-reading",lang.value==="zh");
+    word.toggleAttribute("data-own-reading", lang.value === "zh");
     pinyin.textContent = lang.value === "zh" ? V.pinyin(w.zh) : "";
     other.textContent = [w.en, w.fr, w.zh]
       .filter((t) => t !== w[lang.value])
       .join(" · ");
-    other.href="../play/index.html?"+new URLSearchParams({app:"hanzi",word:w.zh});
-    other.setAttribute("aria-label","Trace "+w.zh+" · "+w.en+" · "+w.fr);
+    other.href =
+      "../play/index.html?" + new URLSearchParams({ app: "hanzi", word: w.zh });
+    other.setAttribute(
+      "aria-label",
+      "Trace " + w.zh + " · " + w.en + " · " + w.fr,
+    );
     if (speak) say(w);
   }
   hero.append(
@@ -262,7 +272,8 @@
     find();
   };
   const favoritesFilter = E("button", {
-    text: "☆ Favorites",type:"button",
+    text: "☆ Favorites",
+    type: "button",
     "aria-pressed": "false",
     onclick: () => {
       favoritesOnly = !favoritesOnly;
@@ -429,14 +440,26 @@
       text: "Save words with the star and find them again in Favorites. Surprise me picks a word from your category. Listen & find gives you three different pictures; tap the word you hear. A retry costs nothing. New round starts another puzzle. Browse with Previous and Next pictures.",
     }),
   );
-  const games = E("dialog", {class:"settings-dialog"}, [quiz, E("button",{text:"Done",onclick:()=>games.close()})]);
+  const games = E("dialog", { class: "settings-dialog" }, [
+    quiz,
+    E("button", { text: "Done", onclick: () => games.close() }),
+  ]);
   document.body.append(games);
   main.querySelector(".section-heading").remove();
-  form.append(favoritesFilter, E("button",{type:"button",text:"Listen & find",onclick:()=>games.showModal()}));
-  main.querySelectorAll(".controls:empty").forEach(node=>{if(node!==result)node.remove()});
-  hero.after(grid,pager);
-  main.append(result,status);
-  art.onclick=()=>show(selected);
+  form.append(
+    favoritesFilter,
+    E("button", {
+      type: "button",
+      text: "Listen & find",
+      onclick: () => games.showModal(),
+    }),
+  );
+  main.querySelectorAll(".controls:empty").forEach((node) => {
+    if (node !== result) node.remove();
+  });
+  hero.after(grid, pager);
+  main.append(result, status);
+  art.onclick = () => show(selected);
   show(selected, false);
   render();
 })();

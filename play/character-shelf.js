@@ -1,5 +1,5 @@
 // The index position identifies the 100-character local stroke pack.
-function characterShelf(E, selectCharacter, initialWord="") {
+function characterShelf(E, selectCharacter, initialWord = "") {
   let library,
     matches = [],
     page = 0,
@@ -16,19 +16,21 @@ function characterShelf(E, selectCharacter, initialWord="") {
     "aria-label": "查找汉字",
     oninput: filter,
   });
-  input.value=initialWord;
+  input.value = initialWord;
   const prev = E("button", { text: "上一页", onclick: () => paint(page - 1) });
   const next = E("button", { text: "下一页", onclick: () => paint(page + 1) });
   function filter() {
     if (!library) return;
     const query = input.value.trim().toLowerCase();
-    matches = library.filter(
-      (item) =>
-        !query ||
-        query.includes(item.ch) ||
-        item.sound === query ||
-        item.plain === query,
-    );
+    const han = /\p{Script=Han}/u.test(query);
+    const sound = query.replace(/[1-5]$/, "");
+    matches = query
+      ? library.filter((item) =>
+          han
+            ? query.includes(item.ch)
+            : item.sound === sound || item.plain === sound,
+        )
+      : library;
     paint(0);
   }
   function paint(n) {
@@ -37,6 +39,8 @@ function characterShelf(E, selectCharacter, initialWord="") {
       ...matches.slice(n * 18, n * 18 + 18).map((item) =>
         E("button", {
           text: item.ch,
+          "aria-label": item.ch,
+          lang: "zh-CN",
           onclick: async () => {
             const ticket = ++request;
             try {

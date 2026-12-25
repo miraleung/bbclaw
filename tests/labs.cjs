@@ -230,7 +230,49 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await page.getByRole("button", { name: "Unpack leftovers" }).click();
     await fits("nine baskets and 89 loose pieces");
 
+    await page.goto(base + "/baby_geometry/index.html");
+    const polygon = page.locator(".shape-workbench");
+    const before = await polygon.locator("polygon").getAttribute("points");
+    const handle = polygon.locator("[data-corner='0']");
+    const pointsBefore = before.split(" ");
+    const dot = await handle.boundingBox();
+    await page.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+      dot.x + dot.width / 2 + 25,
+      dot.y + dot.height / 2 + 16,
+      { steps: 4 },
+    );
+    await page.mouse.up();
+    const after = (
+      await polygon.locator("polygon").getAttribute("points")
+    ).split(" ");
+    assert.notEqual(after[0], pointsBefore[0]);
+    assert.deepEqual(after.slice(1), pointsBefore.slice(1));
+    await polygon.locator("circle[data-edge='1']").click();
+    assert.equal(await polygon.locator("[data-corner]").count(), 5);
+    await polygon.locator("[data-corner='0']").click();
+    assert.equal(await polygon.locator("[data-corner]").count(), 4);
+    await fits("edited polygon");
+
     await page.goto(base + "/baby_programming/index.html");
+    await page.getByLabel("Example project").selectOption("challengeSteps");
+    await page
+      .getByRole("button", { name: "Row 8, column 2: star", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: "Row 8, column 2: robot", exact: true })
+      .waitFor();
+    await page.getByRole("button", { name: /Reset world/ }).click();
+    await page
+      .getByRole("button", { name: "Row 8, column 1: robot", exact: true })
+      .waitFor();
+    await page
+      .getByRole("button", { name: "Row 8, column 2: star", exact: true })
+      .waitFor();
+    await page
+      .getByRole("button", { name: "Row 8, column 4: star", exact: true })
+      .waitFor();
     const add = page.locator(".block-palette button").first();
     for (let i = 0; i < 30; i++) await add.click();
     assert.ok(

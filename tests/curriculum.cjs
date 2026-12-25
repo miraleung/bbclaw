@@ -130,6 +130,85 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
               )
                 card.click();
             });
+          } else if (board.querySelector(".sentence-tiles")) {
+            for (const part of answer().split("\n")[0].split(" · ")) {
+              [...board.querySelectorAll(".sentence-tiles button:enabled")]
+                .find((b) => b.textContent === part)
+                .click();
+            }
+          } else if (board.querySelector(".transfer-board")) {
+            const buttons = [
+              ...board.querySelectorAll(".transfer-board button"),
+            ];
+            for (
+              let i = 0;
+              i < 32 &&
+              !document.querySelector(".feedback").textContent.startsWith("★");
+              i++
+            ) {
+              const [from, to] = answer()
+                .split("\n")[0]
+                .split(" · ")[0]
+                .split(" → ");
+              const source = buttons.find(
+                (b) => b.firstChild.textContent === from,
+              );
+              const target = buttons.find(
+                (b) => b.firstChild.textContent === to,
+              );
+              const selected = buttons.find(
+                (b) => b.getAttribute("aria-pressed") === "true",
+              );
+              if (selected !== source) {
+                selected?.click();
+                source.click();
+              }
+              target.click();
+            }
+          } else if (board.querySelector(".circuit-workbench")) {
+            const values = [...answer().matchAll(/(?:→|using) ([A-Z]+)/g)].map(
+              (m) => m[1],
+            );
+            const controls = [
+              ...board.querySelectorAll(".circuit-workbench > button"),
+            ];
+            controls.forEach((b, i) => {
+              for (
+                let j = 0;
+                j < 6 && !b.textContent.includes("→ " + values[i]);
+                j++
+              )
+                b.click();
+            });
+          } else if (board.querySelector(".experiment-trays")) {
+            board
+              .querySelectorAll(".experiment-tray")[1]
+              .querySelectorAll("button")[1]
+              .click();
+          } else if (board.querySelector(".dossier-clues")) {
+            board
+              .querySelectorAll(".dossier-clues button")
+              .forEach((b) => b.click());
+            [...board.querySelectorAll(".dossier-answers button")]
+              .find((b) => b.textContent === answer().split("\n")[0])
+              .click();
+          } else if (board.querySelector(".budget-tray")) {
+            const letters = answer().split(" · ")[0].slice(5).split(", ");
+            for (const letter of letters) {
+              [...board.querySelectorAll(".budget-tray button")]
+                .find((b) => b.firstChild.textContent.endsWith(" " + letter))
+                .click();
+            }
+          } else if (board.querySelector(".circulation-map")) {
+            for (const stop of answer().split("\n")[0].split(" → ").slice(1)) {
+              [...board.querySelectorAll(".circulation-stop")]
+                .find((el) => el.getAttribute("aria-label") === stop)
+                .dispatchEvent(new MouseEvent("click"));
+            }
+          } else if (board.querySelector(".courthouse-map")) {
+            [...board.querySelectorAll(".courthouse-map button")]
+              .find((b) => b.lastChild.textContent === answer().split("\n")[0])
+              .click();
           } else continue;
           if (!document.querySelector(".feedback").textContent.startsWith("★"))
             throw Error(opt.text + " failed");
@@ -138,7 +217,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         return count;
       });
     }
-    assert.equal(solved, 94);
+    assert.equal(solved, 190);
     await page.goto(base + "/play/index.html?app=alphabet");
     await page
       .getByLabel("Letter game")

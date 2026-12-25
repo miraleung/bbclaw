@@ -1,16 +1,37 @@
 # Baby Apps continuation
 
-Serve the site with `python3 -m http.server 8000`. Tap the blank launcher and enter the existing password to reach the app library. The previous checkpoint commit is `08a4fa8`.
+Serve the site with `python3 -m http.server 8000`. Tap the blank launcher and enter the existing password to reach the app library. The previous curriculum checkpoint is `7d3a46e`. The app library shows every matching card in one scrollable grid.
 
 ## Play and learn
 
-- The shared game runner has 455 selectable chapters, including 80 added in this checkpoint. Open **Chapters** for searchable cards, or jump directly to a lesson with `/play/index.html?app=linear_algebra&chapter=Eigenvector+hunt`.
+- The shared game runner has 551 selectable chapters, including 96 added in this checkpoint. Open **Chapters** for searchable cards, or jump directly to a lesson with `/play/index.html?app=linear_algebra&chapter=Eigenvector+hunt`.
 - Shape Machine has editable matrix multiplication, signed area, eigenvectors, largest compass-direction stretch, kernel, change of basis, and orthogonal projection. Longer explanations and examples sit in the solution cards. Cards are revealed initially. **Hide solutions** turns them face down for new games.
 - New games use graph roads, editable pixel images, score thresholds, step-by-step state machines, isometric brick construction, plotted curves, or evidence cards. The exercises include worked solutions from the current round. They cover topics such as spanning trees, image filters, consistent snapshots, copy-on-write, Boolean solid operations, and the structure of an argument.
 - Chinese writing opens with 82 themed examples. **万字字库** opens the 10,000-character shelf. Search by character or Mandarin pinyin. Some entries are traditional or rare. The reference includes 9,664 English definitions. All 100 stroke packs are available offline after the service worker finishes installing. The Chinese words in Emoji Safari and Picture Words link to their tracing models. Science, nature, community, and reading topics include example sentences and Mandarin playback. Stroke data credits are in `play/NOTICE.txt`.
 - The tablet audit covers the initial view of standalone apps and all selectable chapters at 800 × 600, 960 × 600, 1024 × 768 and 768 × 1024. Active-state checks cover a long robot program, nine-basket long division, and several finished games. Long robot plans scroll within the editor.
 
-## Curriculum in this checkpoint
+## Play at home
+
+| App | What to do |
+| --- | --- |
+| Number Playground | Tap either stack to change its size or tap the sign to switch operations. Press the yellow answer tile. Blocks combine or separate before the answer appears on the right. |
+| Robot Workshop | Build the plan in the pane beside the world. Tap the robot to run it or a neighboring square to try an arrow event. **Reset world** restarts the current map. **Restore original map** in Settings restores the starting layout. **Clear program** removes code. |
+| Shape Studio | Drag one corner to change its angles and sides, tap an edge to add a vertex, tap a vertex to remove it, or drag the interior to move the shape. |
+| Hill Explorer and math labs | Drag the explorer on the contour map or interact with the graph and pieces in **Games**. |
+| Paint Box, Clock Garden, Alphabet Friends and Brick Yard | Draw and export a picture, drag clock hands, make words in English or French, or build from 2D and 3D plans. |
+| Little Piano | Use A S D F G H J K and W E T Y U for the lower octave. Use Z X C V B N M and comma plus 1 2 4 5 6 for the upper octave. Both keyboard rows work with either on-screen range. |
+| 汉字画室 and 中文词句 | Trace characters, look up 125,640 dictionary entries by Chinese, pinyin, or English, and build illustrated sentences in 13 chapters. The shared pinyin switch is in Settings. |
+
+Number Playground’s teaching sequence draws on joining blocks and separating a whole into parts. The app uses its own simple block art. [Numberblocks All the Sums](https://www.youtube.com/watch?v=0KPT5EaXUcA) · [BBC Learning Hub](https://www.bbclearninghub.com/collections/numberblocks)
+
+## New investigations
+
+- Use finite buffers, send credits, and account for mass, charge, and energy by moving tokens. Each worked answer is computed from the current board.
+- Change Boolean gates, then pass all eight input combinations. In the hidden-rules games, choose observations that distinguish competing explanations.
+- Compare pairs of models by changing one factor and holding another fixed. Optimize a pack under a budget while meeting any coverage constraints.
+- Follow a blood drop through the heart, lungs and body. Match fictional tasks to the roles of Congress, district courts, appellate courts and the Supreme Court. [NHLBI heart anatomy](https://www.nhlbi.nih.gov/health/heart/blood-flow) · [U.S. Courts structure](https://www.uscourts.gov/about-federal-courts/court-role-and-structure)
+
+## Earlier curriculum investigations
 
 | Strand | What children do | What to discuss after playing |
 | --- | --- | --- |
@@ -31,6 +52,6 @@ Speech uses the selected device voice. Word events drive the highlight. Voices w
 
 ## Verification and remaining work
 
-Run `tests/browser.cjs`, `tests/discoveries.cjs`, `tests/reader.cjs`, `tests/play.cjs` `tests/labs.cjs` and `tests/curriculum.cjs` with Node and Playwright while the static server is running. Set `BABY_APPS_URL` if serving on a port other than 8000. The lab suite exercises direct manipulation, solved states, and offline navigation after the cache is installed.
+Run `tests/browser.cjs`, `tests/discoveries.cjs`, `tests/reader.cjs`, `tests/play.cjs`, `tests/labs.cjs`, `tests/curriculum.cjs` and `tests/pinyin.cjs` with Node and Playwright while the static server is running. Set `BABY_APPS_URL` if serving on a port other than 8000. The lab suite exercises direct manipulation, solved states, and offline navigation after the cache is installed.
 
 The complete school-to-research curriculum is still open. Continue by turning short introduction exercises into linked investigations with varied data, cumulative projects, and worked explanations. Verify real English, French, and Mandarin playback and touch behavior on the family's tablet. The automated reader suite uses simulated voice events.

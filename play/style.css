@@ -126,3 +126,55 @@
 .spell-tiles button{min-width:44px;background:var(--soft)}
 .word-tiles{font-size:clamp(16px,2.5vw,24px);font-weight:bold}
 .game-board:has(.spell-tiles) .alphabet-picture{font-size:clamp(48px,9dvh,80px)}
+.mandarin-picture {font-size:clamp(38px,8dvh,68px);background:var(--soft);align-self:center}
+.sentence-line {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
+.sentence-line span {padding:4px 8px;min-width:38px;min-height:34px;background:var(--soft);border-radius:7px}
+.sentence-tiles button {min-width:54px}
+.mandarin-dictionary .dictionary-results {overflow:auto;max-height:42dvh;overflow-wrap:anywhere}
+.mandarin-dictionary article {padding:7px;border-bottom:1px solid var(--line)}
+.mandarin-dictionary article p {margin:4px}
+.transfer-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.transfer-board button{display:grid;gap:3px;align-content:center;min-height:75px;background:var(--soft)}
+.transfer-board [aria-pressed=true]{background:#ffdda0;color:#3b493e}
+.transfer-board .transfer-destination{outline:3px dashed #528b79;outline-offset:-4px}
+.transfer-tokens{font-size:clamp(14px,2.3vw,24px);overflow-wrap:anywhere}
+.transfer-links{font-size:13px}
+.circuit-workbench {display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--soft);padding:8px;border-radius:14px}
+.circuit-workbench .choices,.circuit-lamp {grid-column:1/-1}
+.circuit-lamp {font-weight:700;min-height:22px}
+.truth-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.truth-tiles button {padding:4px}
+.experiment-trays{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.experiment-tray{display:grid;justify-items:stretch;gap:5px;padding:7px;background:var(--soft);border-radius:14px}
+.trial-object{font-size:clamp(32px,6dvh,58px)}
+.experiment-meter{height:18px;background:var(--surface);border-radius:15px;overflow:hidden}
+.experiment-meter i{display:block;height:100%;background:#4d9a92;transition:width .2s}
+@media(min-width:700px) and (max-height:740px){
+  .game-board:has(.transfer-board) {gap:5px}
+  .transfer-board button {min-height:68px;line-height:1.16}
+  .experiment-tray {padding:5px;gap:4px}
+  .experiment-meter {height:12px}
+}
+.dossier-clues button {display:grid;place-items:center;gap:0}
+.dossier-clues span {font-size:24px}
+.dossier-answers .eliminated {opacity:.55;text-decoration:line-through}
+@media(min-width:700px) and (max-height:740px) {
+  .game-board:has(.dossier-clues) {gap:5px}
+  .game-board:has(.dossier-clues) h2 {font-size:18px;line-height:1.22}
+  .dossier-clues span {font-size:19px}
+}
+.budget-tray {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.budget-tray button {display:grid;align-content:center;gap:2px;min-height:58px;padding:5px;background:var(--soft)}
+.budget-tray button[aria-pressed=true] {background:#ffdd8c;color:#31463b}
+.budget-token {font-size:clamp(20px,2.7vw,34px)}
+.budget-pack {background:var(--soft);padding:6px;border-radius:10px;font-weight:bold}
+.budget-pack.over-budget {background:#ffd9cc;color:#6a3627}
+.game-board .circulation-map {height:min(37dvh,275px)}
+.circulation-stop {cursor:pointer}
+.circulation-stop text {pointer-events:none}
+.circulation-stop.current-stop circle {fill:#ffda86;stroke:#79502c;stroke-width:4}
+.circulation-label {font-weight:700}
+.courthouse-map {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.courthouse-map button {display:grid;gap:3px;background:var(--soft);min-height:70px}
+.courthouse-map button[aria-pressed=true] {background:#ffdc8d;color:#31463b}
+.courthouse-map span {font-size:clamp(26px,5dvh,44px)}

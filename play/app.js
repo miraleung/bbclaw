@@ -1,80 +1,283 @@
 (() => {
- const B=BabyApps,E=B.el,query=new URLSearchParams(location.search);
- const id=query.get("app")||query.get("practice")||"algorithms",course=PlayCatalog[id];
- const {main}=B.shell({title:course?.title||(id==="linear_algebra"?"Shape Machine":(document.referrer&&sessionStorage.getItem("exerciseTitle"))||id.replaceAll("_"," "))+" games",icon:course?.icon||"✦",help:"Choose any chapter. Play by tapping the pieces. The answer starts face up. Hide solutions for a guessing game, then flip the card whenever you like."});
- const select=(label,items,change)=>{const s=E("select",{"aria-label":label});items.forEach((name,i)=>s.append(E("option",{value:i,text:name})));s.onchange=()=>change(Number(s.value));return s};
- const shuffle=items=>{const a=items.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
- const row=E("div",{class:"controls"}),stage=E("section",{class:"game-board"}),side=E("aside",{class:"answer-panel"}),feedback=E("p",{class:"feedback",role:"status"});
- let answer="",hide=false,flipped=false,chapter=0,round=0;
- const card=E("button",{class:"answer-card",onclick:()=>{flipped=!flipped;displayAnswer()}}),toggle=E("button",{text:"Hide solutions",onclick:()=>{hide=!hide;flipped=false;displayAnswer()}});
- function displayAnswer(){const shown=hide===flipped;card.replaceChildren(E("small",{text:shown?"Solution":"Solution · face down"}),E("strong",{text:shown?answer:"Tap to flip ↻"}));card.setAttribute("aria-expanded",String(shown));toggle.textContent=hide?"Show solutions":"Hide solutions";toggle.setAttribute("aria-pressed",String(hide))}
- function solution(text){answer=text;displayAnswer()}
- side.append(card,toggle);
- main.append(row,E("div",{class:"game-spread"},[stage,side]),feedback);
- const next=E("button",{text:"New game ↻",onclick:()=>{round++;render()}});
- const listen=E("button",{text:"🔊 Listen",onclick:()=>{B.stop();B.speak(stage.innerText)}});
- function choose(title,choices,correct,why){
-   const prompt=E("h2",{text:title}),tray=E("div",{class:"choices"});
-   for(const choice of shuffle(choices))tray.append(E("button",{text:choice,onclick:e=>{
-     if(choice===correct){feedback.textContent="★ "+why;e.currentTarget.classList.add("won")}
-     else feedback.textContent="Try another piece. "+title;
-   }}));
-   stage.append(prompt,tray);solution(correct+" · "+why);
- }
- const api={B,E,row,stage,side,feedback,solution,select,next,choose,shuffle};
- if(window.Hands[id]){window.Hands[id](api);return}
- const experiments=window.Experiments[id]||[];
- const chapters=[...(course?.chapters||[]),...experiments];
- if(!chapters.length){stage.textContent="Choose a game from the library.";side.hidden=true;return}
- let kind=0;
- function openChapter(n){
-   chapter=n;round=0;chapterMenu.value=n;
-   const url=new URL(location.href);url.searchParams.set("chapter",chapters[n].name);history.replaceState(history.state,"",url);
-   render();
- }
- const chapterMenu=select("Chapter",chapters.map(c=>c.name),openChapter);
- chapter=Math.max(0,chapters.findIndex(c=>c.name===query.get("chapter")));chapterMenu.value=chapter;
- const modes=select("Game",["Build the path","Find the missing piece","Find the start"],n=>{kind=n;render()});
- const picker=E("dialog",{class:"chapter-picker","aria-label":"Find a chapter"});
- const search=E("input",{type:"search",placeholder:"Find a chapter…","aria-label":"Search chapters",oninput:()=>paintChapters(0)});
- const tiles=E("div",{class:"chapter-tiles"});
- const count=E("span",{role:"status"});
- let sheet=0;
- const previous=E("button",{text:"← Previous",onclick:()=>paintChapters(sheet-1)});
- const more=E("button",{text:"Next →",onclick:()=>paintChapters(sheet+1)});
- const browse=E("button",{text:"▦ Chapters","aria-haspopup":"dialog",onclick:()=>{
-   search.value="";paintChapters(Math.floor(chapter/6));picker.showModal();
- }});
- function paintChapters(index){
-   const filter=search.value.trim().toLowerCase();
-   const shown=chapters.map((c,i)=>[c,i]).filter(([c])=>c.name.toLowerCase().includes(filter));
-   const pages=Math.ceil(shown.length/6);
-   sheet=Math.min(index,Math.max(0,pages-1));
-   tiles.replaceChildren(...shown.slice(sheet*6,sheet*6+6).map(([c,i])=>E("button",{
-     text:c.name,"aria-current":i===chapter?"true":"false",onclick:()=>{openChapter(i);picker.close();chapterMenu.focus()}
-   })));
-   count.textContent=pages?(sheet+1)+" / "+pages:"No matching chapter";
-   previous.disabled=sheet===0;more.disabled=sheet+1>=pages;
- }
- picker.append(E("div",{class:"controls"},[search,E("button",{text:"Close",onclick:()=>picker.close()})]),
-   tiles,E("div",{class:"controls center"},[previous,count,more]));
- main.append(picker);
- row.append(chapterMenu,browse,modes,next,listen);
- function render(){
-   B.stop();flipped=false;stage.replaceChildren();feedback.textContent="";const c=chapters[chapter];modes.hidden=!!c.play;
-   if(c.play){c.play(api,round);return}
-   const steps=c.steps.slice();stage.append(E("p",{class:"concept",text:c.name}));
-   if(kind===1||kind===2){
-     const i=kind===2?0:round%3;stage.append(E("div",{class:"path"},steps.map((s,j)=>E("span",{text:j===i?"?":s}))));
-     choose(c.goal,steps,steps[i],c.why);return;
-   }
-   let index=0;
-   const slots=E("div",{class:"path"},steps.map((s,i)=>E("span",{text:String(i+1)}))),tray=E("div",{class:"choices"});
-   stage.append(E("h2",{text:c.goal}),slots,tray);
-   shuffle(steps).forEach(step=>tray.append(E("button",{text:step,onclick:e=>{
-     if(step!==steps[index]){feedback.textContent=index?"What happens after "+steps[index-1]+"?":"Which piece starts the experiment?";return}
-     slots.children[index++].textContent=step;e.currentTarget.disabled=true;feedback.textContent=index===3?"★ "+c.why:"What comes next?";
-   }})));solution(steps.join(" → ")+" · "+c.why);
- }
- render();
+  const B = BabyApps,
+    E = B.el,
+    query = new URLSearchParams(location.search);
+  const id = query.get("app") || query.get("practice") || "algorithms",
+    course = PlayCatalog[id];
+  const { main } = B.shell({
+    title:
+      course?.title ||
+      (id === "linear_algebra"
+        ? "Shape Machine"
+        : (document.referrer && sessionStorage.getItem("exerciseTitle")) ||
+          id.replaceAll("_", " ")) + " games",
+    icon: course?.icon || "✦",
+    help: "Choose any chapter. Play by tapping the pieces. The answer starts face up. Hide solutions for a guessing game, then flip the card whenever you like.",
+  });
+  const select = (label, items, change) => {
+    const s = E("select", { "aria-label": label });
+    items.forEach((name, i) => s.append(E("option", { value: i, text: name })));
+    s.onchange = () => change(Number(s.value));
+    return s;
+  };
+  const shuffle = (items) => {
+    const a = items.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const row = E("div", { class: "controls" }),
+    stage = E("section", { class: "game-board" }),
+    side = E("aside", { class: "answer-panel" }),
+    feedback = E("p", { class: "feedback", role: "status" });
+  let answer = "",
+    hide = false,
+    flipped = false,
+    chapter = 0,
+    round = 0;
+  const card = E("button", {
+      class: "answer-card",
+      onclick: () => {
+        flipped = !flipped;
+        displayAnswer();
+      },
+    }),
+    toggle = E("button", {
+      text: "Hide solutions",
+      onclick: () => {
+        hide = !hide;
+        flipped = false;
+        displayAnswer();
+      },
+    });
+  function displayAnswer() {
+    const shown = hide === flipped;
+    card.replaceChildren(
+      E("small", { text: shown ? "Solution" : "Solution · face down" }),
+      E("strong", { text: shown ? answer : "Tap to flip ↻" }),
+    );
+    card.setAttribute("aria-expanded", String(shown));
+    toggle.textContent = hide ? "Show solutions" : "Hide solutions";
+    toggle.setAttribute("aria-pressed", String(hide));
+  }
+  function solution(text) {
+    answer = text;
+    displayAnswer();
+  }
+  side.append(card, toggle);
+  main.append(row, E("div", { class: "game-spread" }, [stage, side]), feedback);
+  const next = E("button", {
+    text: "New game ↻",
+    onclick: () => {
+      round++;
+      render();
+    },
+  });
+  const listen = E("button", {
+    text: "🔊 Listen",
+    onclick: () => {
+      B.stop();
+      B.speak(stage.innerText, id === "mandarin" ? "zh-CN" : "en-CA");
+    },
+  });
+  function choose(title, choices, correct, why) {
+    const prompt = E("h2", { text: title }),
+      tray = E("div", { class: "choices" });
+    for (const choice of shuffle(choices))
+      tray.append(
+        E("button", {
+          text: choice,
+          onclick: (e) => {
+            if (choice === correct) {
+              feedback.textContent = "★ " + why;
+              e.currentTarget.classList.add("won");
+            } else feedback.textContent = "Try another piece. " + title;
+          },
+        }),
+      );
+    stage.append(prompt, tray);
+    solution(correct + " · " + why);
+  }
+  const api = {
+    B,
+    E,
+    row,
+    stage,
+    side,
+    feedback,
+    solution,
+    select,
+    next,
+    choose,
+    shuffle,
+  };
+  if (window.Hands[id]) {
+    window.Hands[id](api);
+    if (id === "hanzi")
+      row.append(
+        wordDictionary(E, B),
+        E("a", { class: "button", href: "?app=mandarin", text: "词句游戏" }),
+      );
+    return;
+  }
+  const experiments = window.Experiments[id] || [];
+  const chapters = [...(course?.chapters || []), ...experiments];
+  if (!chapters.length) {
+    stage.textContent = "Choose a game from the library.";
+    side.hidden = true;
+    return;
+  }
+  let kind = 0;
+  function openChapter(n) {
+    chapter = n;
+    round = 0;
+    chapterMenu.value = n;
+    const url = new URL(location.href);
+    url.searchParams.set("chapter", chapters[n].name);
+    history.replaceState(history.state, "", url);
+    render();
+  }
+  const chapterMenu = select(
+    "Chapter",
+    chapters.map((c) => c.name),
+    openChapter,
+  );
+  chapter = Math.max(
+    0,
+    chapters.findIndex((c) => c.name === query.get("chapter")),
+  );
+  chapterMenu.value = chapter;
+  const modes = select(
+    "Game",
+    ["Build the path", "Find the missing piece", "Find the start"],
+    (n) => {
+      kind = n;
+      render();
+    },
+  );
+  const picker = E("dialog", {
+    class: "chapter-picker",
+    "aria-label": "Find a chapter",
+  });
+  const search = E("input", {
+    type: "search",
+    placeholder: "Find a chapter…",
+    "aria-label": "Search chapters",
+    oninput: () => paintChapters(0),
+  });
+  const tiles = E("div", { class: "chapter-tiles" });
+  const count = E("span", { role: "status" });
+  let sheet = 0;
+  const previous = E("button", {
+    text: "← Previous",
+    onclick: () => paintChapters(sheet - 1),
+  });
+  const more = E("button", {
+    text: "Next →",
+    onclick: () => paintChapters(sheet + 1),
+  });
+  const browse = E("button", {
+    text: "▦ Chapters",
+    "aria-haspopup": "dialog",
+    onclick: () => {
+      search.value = "";
+      paintChapters(Math.floor(chapter / 6));
+      picker.showModal();
+    },
+  });
+  function paintChapters(index) {
+    const filter = search.value.trim().toLowerCase();
+    const shown = chapters
+      .map((c, i) => [c, i])
+      .filter(([c]) => c.name.toLowerCase().includes(filter));
+    const pages = Math.ceil(shown.length / 6);
+    sheet = Math.min(index, Math.max(0, pages - 1));
+    tiles.replaceChildren(
+      ...shown.slice(sheet * 6, sheet * 6 + 6).map(([c, i]) =>
+        E("button", {
+          text: c.name,
+          "aria-current": i === chapter ? "true" : "false",
+          onclick: () => {
+            openChapter(i);
+            picker.close();
+            chapterMenu.focus();
+          },
+        }),
+      ),
+    );
+    count.textContent = pages
+      ? sheet + 1 + " / " + pages
+      : "No matching chapter";
+    previous.disabled = sheet === 0;
+    more.disabled = sheet + 1 >= pages;
+  }
+  picker.append(
+    E("div", { class: "controls" }, [
+      search,
+      E("button", { text: "Close", onclick: () => picker.close() }),
+    ]),
+    tiles,
+    E("div", { class: "controls center" }, [previous, count, more]),
+  );
+  main.append(picker);
+  row.append(chapterMenu, browse, modes, next, listen);
+  if (id === "mandarin")
+    row.append(E("a", { class: "button", href: "?app=hanzi", text: "写汉字" }));
+  function render() {
+    B.stop();
+    flipped = false;
+    stage.replaceChildren();
+    feedback.textContent = "";
+    const c = chapters[chapter];
+    modes.hidden = !!c.play;
+    if (c.play) {
+      c.play(api, round);
+      return;
+    }
+    const steps = c.steps.slice();
+    stage.append(E("p", { class: "concept", text: c.name }));
+    if (kind === 1 || kind === 2) {
+      const i = kind === 2 ? 0 : round % 3;
+      stage.append(
+        E(
+          "div",
+          { class: "path" },
+          steps.map((s, j) => E("span", { text: j === i ? "?" : s })),
+        ),
+      );
+      choose(c.goal, steps, steps[i], c.why);
+      return;
+    }
+    let index = 0;
+    const slots = E(
+        "div",
+        { class: "path" },
+        steps.map((s, i) => E("span", { text: String(i + 1) })),
+      ),
+      tray = E("div", { class: "choices" });
+    stage.append(E("h2", { text: c.goal }), slots, tray);
+    shuffle(steps).forEach((step) =>
+      tray.append(
+        E("button", {
+          text: step,
+          onclick: (e) => {
+            if (step !== steps[index]) {
+              feedback.textContent = index
+                ? "What happens after " + steps[index - 1] + "?"
+                : "Which piece starts the experiment?";
+              return;
+            }
+            slots.children[index++].textContent = step;
+            e.currentTarget.disabled = true;
+            feedback.textContent =
+              index === 3 ? "★ " + c.why : "What comes next?";
+          },
+        }),
+      ),
+    );
+    solution(steps.join(" → ") + " · " + c.why);
+  }
+  render();
 })();

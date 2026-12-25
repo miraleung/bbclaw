@@ -259,10 +259,10 @@ const mockSpeech = () => {
   );
   await visit("baby_math");
   await page.getByRole("button",{name:"Play equation"}).click();
-  assert.match(await page.locator(".math-explanation").innerText(),/together make 5/);
-  await page.getByRole("button",{name:"Switch addition or subtraction"}).click();
+  await page.getByText(/together make 5/).waitFor();
+  await page.getByRole("button",{name:"Addition. Switch to subtraction"}).click();
   await page.getByRole("button",{name:"Play equation"}).click();
-  assert.match(await page.locator(".math-explanation").innerText(),/leaves 1/);
+  await page.getByText(/leaves 1/).waitFor();
   await visit("baby_programming");
   await page.getByRole("button", { name: "Settings and help" }).click();
   await page.locator("#robotSpeed").fill("80");

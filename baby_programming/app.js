@@ -156,19 +156,18 @@
     E("div", { class: "controls center" }, [
       runButton,
       stopButton,
-      E("button", { text: "↺ Reset world", onclick: () => {
-        const {start, goal, walls, stars} = initial();
-        Object.assign(project, {start, goal, walls, stars});
-        paint.value = "none";
-        persist();
-        reset();
-        B.status("World restored.");
-      } }),
+      E("button", {
+        text: "↺ Reset world",
+        onclick: () => {
+          reset();
+          B.status("Back at the start. Stars restored.");
+        },
+      }),
     ]),
     E("div", { class: "controls" }, [paint]),
     E("p", {
       class: "workspace-caption",
-      text: "Choose a tool, then tap a square to design your world.",
+      text: "Tap the robot to run. Tap a neighboring square to try an arrow event.",
     }),
   ]);
   const arrowsBox = E("div", {
@@ -216,20 +215,27 @@
     accept: ".json,application/json",
     "aria-label": "Import robot project",
   });
-  const editorPanel = E("section", { class: "panel" }, [
+  const clearProgram = E("button", {
+    text: "Clear program",
+    onclick: () => {
+      stop();
+      project.code = Object.fromEntries(
+        Object.keys(events).map((key) => [key, []]),
+      );
+      selectEvent("start");
+      persist();
+      reset();
+      B.status("Program cleared.");
+    },
+  });
+  const editorPanel = E("section", { class: "panel plan-panel" }, [
     E("div", { class: "section-heading" }, [
       E("h2", { text: "My robot plan" }),
-      E("span", { class: "tag", text: "TAP TO BUILD" }),
+      clearProgram,
     ]),
-    E("div", { class: "controls" }, [template]),
     tabs,
     code,
-    E("button", {text:"Clear program", onclick:()=>{
-      stop();
-      project.code = Object.fromEntries(Object.keys(events).map(key=>[key, []]));
-      selectEvent("start"); persist(); reset();
-      B.status("Program cleared.");
-    }}),
+    E("div", { class: "controls" }, [template]),
     E("div", { class: "controls" }, [
       functionName,
       E("button", { text: "+ Function", onclick: addFunction }),
@@ -238,6 +244,17 @@
       E("summary", { text: "Save, share, and start fresh" }),
       E("div", { class: "controls" }, [
         E("button", { text: "↓ Export project", onclick: exportProject }),
+        E("button", {
+          text: "Restore original map",
+          onclick: () => {
+            const { start, goal, walls, stars } = initial();
+            Object.assign(project, { start, goal, walls, stars });
+            paint.value = "none";
+            persist();
+            reset();
+            B.status("Original map restored.");
+          },
+        }),
         E("button", {
           text: "Clear this event",
           onclick: () => {
@@ -252,8 +269,11 @@
       projectInput,
     ]),
   ]);
-  worldPanel.append(targetCaption,palette);
-  settings.append(functionName.parentElement, editorPanel.querySelector(".program-files"));
+  worldPanel.append(targetCaption, palette);
+  settings.append(
+    functionName.parentElement,
+    editorPanel.querySelector(".program-files"),
+  );
   main.append(
     E("div", { class: "workshop" }, [worldPanel, editorPanel]),
     status,
@@ -298,7 +318,7 @@
                     : i === project.goal
                       ? "goal"
                       : "empty"),
-            onclick: () => paintCell(i),
+            onclick: () => interactCell(i),
           },
           [
             E("span", {
@@ -320,6 +340,23 @@
           );
         return cell;
       }),
+    );
+  }
+  function interactCell(i) {
+    if (paint.value !== "none") {
+      paintCell(i);
+      return;
+    }
+    if (running) return;
+    if (i === robot) {
+      runEvent("start", true);
+      return;
+    }
+    const dx = (i % 8) - (robot % 8),
+      dy = (i >> 3) - (robot >> 3);
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return;
+    runEvent(
+      dx === 1 ? "right" : dx === -1 ? "left" : dy === 1 ? "down" : "up",
     );
   }
   function paintCell(i) {

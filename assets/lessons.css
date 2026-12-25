@@ -397,3 +397,6 @@
   .sharing-baskets .lesson-basket p { margin: 3px 0; font-size: 15px; }
   .sharing-baskets .lesson-dots { gap: 1px; font-size: 12px; }
 }
+.shape-workbench .shape-body {cursor:move}
+.shape-workbench .shape-edge,.shape-workbench [data-corner] {cursor:pointer}
+.shape-workbench [data-corner]:focus-visible {stroke:#865a25;stroke-width:5}

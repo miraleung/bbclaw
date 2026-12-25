@@ -1,0 +1,264 @@
+(() => {
+  const { svg, shape } = LessonKit;
+  const organs = [
+    {
+      name: "Body",
+      icon: "🧍",
+      xy: [72, 134],
+      why: "The tissues take up some oxygen. Blood returns toward the right atrium.",
+    },
+    {
+      name: "Right atrium",
+      icon: "🟣",
+      xy: [211, 195],
+      why: "The right atrium receives blood returning from the body.",
+    },
+    {
+      name: "Right ventricle",
+      icon: "🟣",
+      xy: [211, 83],
+      why: "The right ventricle sends blood to the lungs.",
+    },
+    {
+      name: "Lungs",
+      icon: "🫁",
+      xy: [353, 40],
+      why: "At the lungs, blood picks up oxygen and releases carbon dioxide.",
+    },
+    {
+      name: "Left atrium",
+      icon: "🔴",
+      xy: [495, 83],
+      why: "The left atrium receives blood from the lungs.",
+    },
+    {
+      name: "Left ventricle",
+      icon: "🔴",
+      xy: [495, 195],
+      why: "The left ventricle pumps blood toward the body tissues.",
+    },
+  ];
+  const circulation = [
+    ["medicine", "A drop reaches the lungs", 1, 3],
+    ["medicine", "From the lungs to the body", 3, 0],
+    ["medicine", "Trace one circuit of blood", 0, 0],
+    ["biology", "Exchange oxygen at two stops", 2, 0],
+  ];
+  for (const [id, name, start, target] of circulation) {
+    (Experiments[id] ||= []).push({
+      name,
+      play: ({ E, stage, solution, feedback }) => {
+        let at = start,
+          traveled = 0;
+        const graph = svg("Tap the next stop to move a drop of blood");
+        graph.setAttribute("viewBox", "0 0 580 265");
+        graph.classList.add("circulation-map");
+        const blood = E("output", {
+          class: "circulation-label",
+          "aria-live": "polite",
+        });
+        const graphNodes = [];
+        for (const [i, organ] of organs.entries()) {
+          const [x, y] = organ.xy,
+            [nx, ny] = organs[(i + 1) % organs.length].xy;
+          const length = Math.hypot(nx - x, ny - y),
+            ux = (nx - x) / length,
+            uy = (ny - y) / length;
+          const ex = nx - 39 * ux,
+            ey = ny - 39 * uy;
+          shape(graph, "line", {
+            x1: x,
+            y1: y,
+            x2: ex,
+            y2: ey,
+            stroke: i >= 3 ? "#bc5e63" : "#8673b0",
+            "stroke-width": 6,
+            "stroke-linecap": "round",
+          });
+          shape(graph, "polygon", {
+            points: [
+              [ex, ey],
+              [ex - 14 * ux + 7 * uy, ey - 14 * uy - 7 * ux],
+              [ex - 14 * ux - 7 * uy, ey - 14 * uy + 7 * ux],
+            ]
+              .map((p) => p.join(","))
+              .join(" "),
+            fill: i >= 3 ? "#bc5e63" : "#8673b0",
+          });
+        }
+        organs.forEach(({ name, icon, xy: [x, y] }, i) => {
+          const group = shape(graph, "g", {
+            role: "button",
+            tabindex: 0,
+            "aria-label": name,
+            class: "circulation-stop",
+          });
+          shape(group, "circle", {
+            cx: x,
+            cy: y,
+            r: 34,
+            fill: "#fff0d4",
+            stroke: "#ae8176",
+            "stroke-width": 2,
+          });
+          shape(
+            group,
+            "text",
+            { x, y: y + 11, "text-anchor": "middle", "font-size": 30 },
+            icon,
+          );
+          shape(
+            group,
+            "text",
+            { x, y: y + 55, "text-anchor": "middle", "font-size": 14 },
+            name,
+          );
+          const click = () => {
+            if (traveled && at === target) return;
+            if (i !== (at + 1) % organs.length) {
+              feedback.textContent =
+                "Follow the arrow out of " +
+                organs[at].name.toLowerCase() +
+                ".";
+              return;
+            }
+            at = i;
+            traveled++;
+            paint();
+          };
+          group.onclick = click;
+          group.onkeydown = (e) => {
+            if (["Enter", " "].includes(e.key)) {
+              e.preventDefault();
+              click();
+            }
+          };
+          graphNodes.push(group);
+        });
+        function paint() {
+          graphNodes.forEach((group, i) =>
+            group.classList.toggle("current-stop", i === at),
+          );
+          blood.textContent =
+            "🩸 " +
+            organs[at].name +
+            " · " +
+            (at >= 3 ? "More oxygen" : "Less oxygen");
+          feedback.textContent =
+            (traveled && at === target ? "★ " : "") + organs[at].why;
+        }
+        const route = [start];
+        do {
+          route.push((route.at(-1) + 1) % organs.length);
+        } while (route.at(-1) !== target);
+        solution(
+          route.map((i) => organs[i].name).join(" → ") +
+            "\nThe vessels and heart valves keep blood moving in a circuit.",
+        );
+        stage.append(
+          E("h2", {
+            text:
+              "Move the drop from " +
+              organs[start].name.toLowerCase() +
+              " " +
+              (start === target
+                ? "and back again."
+                : "to " + organs[target].name.toLowerCase() + "."),
+          }),
+          graph,
+          blood,
+          E("button", {
+            text: "↺ Start over",
+            onclick: () => {
+              at = start;
+              traveled = 0;
+              paint();
+            },
+          }),
+        );
+        paint();
+      },
+    });
+  }
+
+  const buildings = [
+    ["📜", "Congress", "Makes federal laws."],
+    [
+      "🏛️",
+      "District court",
+      "Receives evidence, finds facts, and applies law in a federal trial.",
+    ],
+    [
+      "📁",
+      "Court of appeals",
+      "Reviews claimed errors using the record from the earlier proceedings.",
+    ],
+    [
+      "⚖️",
+      "Supreme Court",
+      "Decides selected appeals and certain other cases.",
+    ],
+  ];
+  const matters = [
+    [
+      "Where a federal trial starts",
+      "Testimony and photos have to be heard for the first time in a federal civil case.",
+      1,
+      "A district court conducts the trial and applies the law to the facts.",
+    ],
+    [
+      "Send the appeal to the right court",
+      "After a federal district court trial, one side claims that the judge applied the wrong rule. Where does its ordinary appeal go?",
+      2,
+      "The court of appeals reviews the record and the legal arguments.",
+    ],
+    [
+      "Make a federal law",
+      "A proposal would create a new national rule. Which of these institutions debates and votes on the bill?",
+      0,
+      "Congress considers and votes on federal bills. A bill typically must pass both chambers and be presented to the president.",
+    ],
+    [
+      "Ask for review at the top",
+      "Two federal appeals courts interpreted a federal rule differently. A party asks the highest federal court to review its case.",
+      3,
+      "The Supreme Court chooses whether to hear most cases that parties ask it to review.",
+    ],
+  ];
+  for (const [name, prompt, target, idea] of matters) {
+    (Experiments.law ||= []).push({
+      name,
+      play: ({ E, stage, solution, feedback }) => {
+        const scene = E("div", { class: "courthouse-map" });
+        buildings.forEach(([symbol, label, clue], i) => {
+          scene.append(
+            E(
+              "button",
+              {
+                onclick: (e) => {
+                  for (const b of scene.children)
+                    b.setAttribute(
+                      "aria-pressed",
+                      String(b === e.currentTarget),
+                    );
+                  feedback.textContent =
+                    i === target
+                      ? "★ " + idea
+                      : clue +
+                        " Look for the building whose job fits this question.";
+                },
+              },
+              [
+                E("span", { "aria-hidden": "true", text: symbol }),
+                E("strong", { text: label }),
+              ],
+            ),
+          );
+        });
+        stage.append(E("h2", { text: prompt }), scene);
+        feedback.textContent = "Tap a building to see what it does.";
+        solution(buildings[target][1] + "\n" + idea);
+      },
+    });
+  }
+})();

@@ -282,3 +282,8 @@
   .code-container {max-height:38dvh}
 }
 @media(min-width:700px) and (max-height:660px){.workshop {gap:6px}.robot-world{width:min(28dvh,100%)}}
+.plan-panel .section-heading {margin:0}
+.plan-panel .section-heading h2 {margin:0}
+.plan-panel .event-tabs {margin-block:4px}
+.plan-panel .code-container {background:var(--soft);border-radius:12px}
+.plan-panel .section-heading button {font-size:14px;padding:5px 10px}

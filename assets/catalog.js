@@ -180,5 +180,5 @@ Unification|Match owns(Ada, X) to a fact.|📋 Read owns(Ada, cat) > 🔍 Match 
 Backtracking|Find a second matching pet.|🐶 Try dog > ✋ Spot failed condition > 🐈 Try next fact|A logic program can revisit a choice when a goal fails.
 Resolution|Prove wet from rain.|🌧️ Take fact rain > 📜 Apply rain implies wet > 💧 Conclude wet|An inference rule derives a consequence from premises.`);
 for(const [id,title,icon,category] of [
- ["drawing","Paint Box","🎨","Arts"],["clock","Clock Garden","🕰️","Numbers"],["alphabet","Alphabet Friends","🔤","Words"],["hanzi","汉字画室","🖌️","Words"],["bricks","Brick Yard","🧱","Arts"],
+ ["drawing","Paint Box","🎨","Arts"],["clock","Clock Garden","🕰️","Numbers"],["alphabet","Alphabet Friends","🔤","Words"],["hanzi","汉字画室","🖌️","Words"],["mandarin","中文词句","💬","Words"],["bricks","Brick Yard","🧱","Arts"],
 ]) PlayCatalog[id]={title,icon,category};
