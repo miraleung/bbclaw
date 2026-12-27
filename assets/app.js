@@ -18,14 +18,16 @@ window.BabyApps = (() => {
     }
   };
   const getVoices = () => synth?.getVoices() || [];
-  const localeTag = (lang) => lang.replaceAll("_", "-").toLowerCase();
+  const localeTag = (lang) => String(lang || "").replaceAll("_", "-").toLowerCase();
   const isCantonese = (tag) =>
-    /^yue(?:-|$)|^zh-(?:yue|(?:hant-)?(?:hk|mo))(?:-|$)/.test(tag);
+    /^(?:yue|zh-(?:yue|(?:hant-)?(?:hk|mo)))(?:-|$)/.test(tag);
   function voiceMatches(voice, lang) {
     const requested = localeTag(lang), available = localeTag(voice.lang);
     if (isCantonese(requested)) return isCantonese(available);
     if (/^(?:zh|cmn)(?:-|$)/.test(requested))
-      return /^(?:zh|cmn)(?:-|$)/.test(available) && !isCantonese(available);
+      return /^(?:zh|cmn)(?:-|$)/.test(available) &&
+        !isCantonese(available) &&
+        !/^zh-(?:tw|hant)(?:-|$)/.test(available);
     return requested.split("-")[0] === available.split("-")[0];
   }
   async function pump() {
@@ -55,7 +57,7 @@ window.BabyApps = (() => {
         const success = await new Promise((resolve) => {
           const utterance = new SpeechSynthesisUtterance(item.text);
           if (chosen) utterance.voice = chosen;
-          utterance.lang = lang;
+          utterance.lang = chosen?.lang || lang;
           utterance.rate = load("rate", 0.85);
           utterance.onstart = () => job.start?.();
           utterance.onboundary = (event) => job.boundary?.(event);
