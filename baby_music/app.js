@@ -52,6 +52,8 @@
     E("option", { value: "low", text: "More Right Hand (Low split)" }),
     E("option", { value: "high", text: "More Left Hand (High split)" }),
   ]);
+  const savedSplit = B.load("handSplit", "auto");
+  if (["auto", "low", "high"].includes(savedSplit)) handSplit.value = savedSplit;
 
   const settings = E("div", {}, [
     E("label", { for: "octave", text: "Pitch" }),
@@ -170,12 +172,14 @@
   ]);
 
   const railLeft = E("div", { class: "rail-left" }, [
-    E("span", { text: "L · Left" }),
-    E("span", { class: "rail-long", text: " Hand (Bass)" }),
+    E("span", { class: "rail-tag", text: "L" }),
+    E("span", { class: "rail-med", text: "· Left" }),
+    E("span", { class: "rail-long", text: "Hand (Bass)" }),
   ]);
   const railRight = E("div", { class: "rail-right" }, [
-    E("span", { text: "R · Right" }),
-    E("span", { class: "rail-long", text: " Hand (Melody)" }),
+    E("span", { class: "rail-tag", text: "R" }),
+    E("span", { class: "rail-med", text: "· Right" }),
+    E("span", { class: "rail-long", text: "Hand (Melody)" }),
   ]);
   const railSplit = E("span", { class: "rail-split", text: "Split · C4" });
   const handRail = E("div", { class: "hand-rail", "aria-hidden": "true" }, [
@@ -194,11 +198,10 @@
     pointerNotes = new Map();
 
   function updateHandHud() {
-    const split = getSplitNote();
     const lh = [];
     const rh = [];
     for (const s of sounds.values()) {
-      const target = s.note < split ? lh : rh;
+      const target = s.hand === "left" ? lh : rh;
       if (!target.includes(s.note)) target.push(s.note);
     }
     lh.sort((a, b) => a - b);
@@ -293,6 +296,14 @@
     updateHandHud();
   }
 
+  const releasePointer = (e) => {
+    if (!pointerNotes.has(e.pointerId)) return;
+    stop("pointer" + e.pointerId);
+    pointerNotes.delete(e.pointerId);
+  };
+  window.addEventListener("pointerup", releasePointer);
+  window.addEventListener("pointercancel", releasePointer);
+
   let white = 0;
   names.forEach((name, i) => {
     const black = name.includes("♯");
@@ -328,13 +339,9 @@
         start(nextNote, "pointer" + e.pointerId);
       }
     };
-    const release = (e) => {
-      stop("pointer" + e.pointerId);
-      pointerNotes.delete(e.pointerId);
-    };
-    key.onpointerup = release;
-    key.onpointercancel = release;
-    key.onlostpointercapture = release;
+    key.onpointerup = releasePointer;
+    key.onpointercancel = releasePointer;
+    key.onlostpointercapture = releasePointer;
     // Assistive technology invokes click without a pointer event.
     key.onclick = (e) => {
       if (e.detail === 0 && !e.pointerType) {
@@ -358,10 +365,13 @@
       }
     }
     const totalWhites = leftWhites + rightWhites;
+    const leftPct = (100 * leftWhites) / totalWhites;
     railLeft.style.flex = String(leftWhites);
     railRight.style.flex = String(rightWhites);
-    railSplit.style.left = (100 * leftWhites) / totalWhites + "%";
+    railSplit.style.left = leftPct + "%";
     railSplit.textContent = "Split · " + names[split] + noteOctave(split);
+    handRail.classList.toggle("rail-narrow-left", leftPct < 35);
+    handRail.classList.toggle("rail-narrow-right", leftPct > 65);
   }
 
   function centerSplitInFourOct() {
@@ -369,13 +379,41 @@
       pianoViewport.scrollLeft = 0;
       return;
     }
-    requestAnimationFrame(() => {
+    const scrollNow = () => {
       const splitBtn = buttons[getSplitNote()];
       if (!splitBtn) return;
-      const target =
-        splitBtn.offsetLeft - pianoViewport.clientWidth / 2 + splitBtn.offsetWidth / 2;
-      pianoViewport.scrollLeft = Math.max(0, target);
-    });
+      const target = Math.max(
+        0,
+        splitBtn.offsetLeft - pianoViewport.clientWidth / 2 + splitBtn.offsetWidth / 2,
+      );
+      if (typeof pianoViewport.scrollTo === "function") {
+        pianoViewport.scrollTo({ left: target, behavior: "instant" });
+      } else {
+        pianoViewport.scrollLeft = target;
+      }
+    };
+    scrollNow();
+    requestAnimationFrame(scrollNow);
+  }
+
+  function ensureKeysVisible(noteList) {
+    if (Number(span.value) !== 4 || !noteList.length) return;
+    const rects = noteList
+      .map((n) => buttons[n])
+      .filter((b) => b && !b.hidden);
+    if (!rects.length) return;
+    const minLeft = Math.min(...rects.map((b) => b.offsetLeft));
+    const maxRight = Math.max(...rects.map((b) => b.offsetLeft + b.offsetWidth));
+    const viewLeft = pianoViewport.scrollLeft;
+    const viewRight = viewLeft + pianoViewport.clientWidth;
+    if (minLeft >= viewLeft + 12 && maxRight <= viewRight - 12) return;
+    const center = (minLeft + maxRight) / 2;
+    const target = Math.max(0, center - pianoViewport.clientWidth / 2);
+    if (typeof pianoViewport.scrollTo === "function") {
+      pianoViewport.scrollTo({ left: target, behavior: "smooth" });
+    } else {
+      pianoViewport.scrollLeft = target;
+    }
   }
 
   function layout() {
@@ -431,6 +469,7 @@
   [span, tonic, scale, handSplit].forEach(
     (node) =>
       (node.onchange = () => {
+        if (node === handSplit) B.save("handSplit", handSplit.value);
         layout();
         if (node === span || node === handSplit) centerSplitInFourOct();
         if (typeof refreshSong === "function") refreshSong();
@@ -535,18 +574,23 @@
       deg >= 0 && scale.value === "minor" ? minorIntervals[deg] : pc;
     const limit = Number(span.value) * 12;
     const split = getSplitNote();
+    const raw = oct * 12 + mapped + Number(tonic.value);
+    const minRh =
+      limit - split >= 12 ? Math.ceil(split / 12) * 12 : Math.max(12, limit - 12);
+    const maxLh = Math.min(minRh - 1, Math.max(11, split - 1));
+
     if (hand === "left") {
-      const lhBase = Math.max(0, split - 12);
-      let out = lhBase + oct * 12 + mapped + Number(tonic.value);
-      while (out >= split && out >= 12) out -= 12;
-      if (out >= split) out = Math.max(0, split - 1);
-      return Math.max(0, out);
+      const lhBase = Math.max(0, Math.floor((maxLh - 11) / 12)) * 12;
+      let out = lhBase + raw;
+      while (out > maxLh && out >= 12) out -= 12;
+      while (out < 0) out += 12;
+      return out;
     }
-    const rhBase = limit - split >= 12 ? split : Math.max(0, limit - 12);
-    let out = rhBase + oct * 12 + mapped + Number(tonic.value);
-    while (out > limit) out -= 12;
-    while (out < split && out + 12 <= limit) out += 12;
-    return Math.max(0, Math.min(limit, out));
+
+    let out = minRh + raw;
+    while (out > limit && out - 12 >= minRh) out -= 12;
+    while (out < minRh && out + 12 <= limit) out += 12;
+    return out;
   }
 
   let songRh = [],
@@ -589,10 +633,11 @@
   let learning = false,
     learnIndex = 0,
     learnHit = { left: false, right: false };
-  const autoTimers = [];
+  const autoTimers = new Set();
 
   function clearAutoTimers() {
-    while (autoTimers.length) clearTimeout(autoTimers.pop());
+    for (const t of autoTimers) clearTimeout(t);
+    autoTimers.clear();
     stop("auto-lh");
     stop("auto-rh");
   }
@@ -647,6 +692,7 @@
     const lh = songLh[learnIndex];
     if (handMode === "right") {
       buttons[rh].classList.add("next-note", "next-right");
+      ensureKeysVisible([rh]);
       B.status(
         "Right hand: tap the glowing " +
           names[rh] +
@@ -656,18 +702,23 @@
       );
     } else if (handMode === "left") {
       buttons[lh].classList.add("next-note", "next-left");
+      ensureKeysVisible([lh]);
       B.status(
         "Left hand: tap the glowing " +
           names[lh] +
           " bass key (Right hand plays melody).",
       );
     } else {
+      const visibleNotes = [];
       if (!learnHit.left && lh !== null) {
         buttons[lh].classList.add("next-note", "next-left");
+        visibleNotes.push(lh);
       }
       if (!learnHit.right) {
         buttons[rh].classList.add("next-note", "next-right");
+        visibleNotes.push(rh);
       }
+      ensureKeysVisible(visibleNotes);
       if (!learnHit.left && !learnHit.right && lh !== null) {
         B.status("Both hands: play Left " + names[lh] + " + Right " + names[rh] + ".");
       } else if (!learnHit.right) {
@@ -694,11 +745,15 @@
 
   function scheduleAutoNote(voiceId, note, hand, gainScale, delayMs, durationMs) {
     const startTimer = setTimeout(() => {
+      autoTimers.delete(startTimer);
       start(note, voiceId, { fromSong: true, hand, gainScale });
-      const stopTimer = setTimeout(() => stop(voiceId), durationMs);
-      autoTimers.push(stopTimer);
+      const stopTimer = setTimeout(() => {
+        autoTimers.delete(stopTimer);
+        stop(voiceId);
+      }, durationMs);
+      autoTimers.add(stopTimer);
     }, delayMs);
-    autoTimers.push(startTimer);
+    autoTimers.add(startTimer);
   }
 
   function handleLearnNote(note) {
@@ -943,10 +998,12 @@
 
   window.addEventListener("blur", () => {
     stopSong();
+    pointerNotes.clear();
     [...sounds.keys()].forEach(stop);
   });
   window.addEventListener("pagehide", () => {
     stopSong();
+    pointerNotes.clear();
     [...sounds.keys()].forEach(stop);
     context?.close();
   });

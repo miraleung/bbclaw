@@ -857,6 +857,104 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await page.getByRole("button", { name: "Stop song", exact: false }).click();
     assert.equal(await page.locator(".piano-key.playing").count(), 0);
 
+    // Verify asymmetric splits (low/high) preserve exact key/scale pitch classes, lh < rh, accurate Hand HUD, and clean glissando/uncaptured release
+    const splitAndGlissando = await page.evaluate(async () => {
+      const pitchClasses = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+      const cMajorSet = new Set(["C", "D", "E", "F", "G", "A", "B"]);
+      const tonicSel = document.querySelector('[aria-label="Key"]');
+      const scaleSel = document.querySelector('[aria-label="Scale"]');
+      const songSel = document.querySelector('[aria-label="Choose a song"]');
+      const splitSel = document.querySelector("#handSplit");
+      tonicSel.value = "0"; tonicSel.onchange();
+      scaleSel.value = "major"; scaleSel.onchange();
+      songSel.value = "twinkle"; songSel.onchange();
+      document.querySelector('[data-hand-mode="both"]').click();
+      const teachBtn = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Teach me"));
+      if (teachBtn.getAttribute("aria-pressed") !== "true") teachBtn.click();
+
+      let outOfKey = 0;
+      let inverted = 0;
+      for (const sv of ["low", "high"]) {
+        splitSel.value = sv; splitSel.onchange();
+        for (const el of document.querySelectorAll(".song-step")) {
+          const rh = el.querySelector(".step-rh").textContent;
+          const lh = el.querySelector(".step-lh").textContent;
+          if (!cMajorSet.has(rh)) outOfKey++;
+          if (lh !== "·" && !cMajorSet.has(lh)) outOfKey++;
+        }
+        const ln = Number(document.querySelector(".piano-key.next-left")?.dataset.note);
+        const rn = Number(document.querySelector(".piano-key.next-right")?.dataset.note);
+        if (!(ln < rn)) inverted++;
+      }
+
+      // High split Mary Play song HUD attributes RH E to Right Hand and LH C to Left Hand
+      splitSel.value = "high"; splitSel.onchange();
+      songSel.value = "mary"; songSel.onchange();
+      [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Play song")).click();
+      await new Promise((r) => setTimeout(r, 30));
+      const highSplitHud = {
+        lh: document.querySelector(".hand-left .hand-notes").textContent,
+        rh: document.querySelector(".hand-right .hand-notes").textContent,
+      };
+      [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Stop song")).click();
+      splitSel.value = "auto"; splitSel.onchange();
+
+      // Glissando pointermove + uncaptured body pointerup leaves 0 stuck keys
+      const k0 = document.querySelector('.piano-key[data-note="0"]');
+      const k2 = document.querySelector('.piano-key[data-note="2"]');
+      const r0 = k0.getBoundingClientRect(), r2 = k2.getBoundingClientRect();
+      k0.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 91, pointerType: "touch", clientX: r0.left + r0.width / 2, clientY: r0.bottom - 15 }));
+      k0.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 91, pointerType: "touch", clientX: r2.left + r2.width / 2, clientY: r2.bottom - 15 }));
+      const duringSlide = [...document.querySelectorAll(".piano-key.playing")].map((e) => Number(e.dataset.note));
+      document.body.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 91, pointerType: "touch", clientX: 4, clientY: 4 }));
+      const afterBodyRelease = document.querySelectorAll(".piano-key.playing").length;
+
+      // Full end-to-end completion of Twinkle in Left, Right, and Both Teach Me modes
+      songSel.value = "twinkle"; songSel.onchange();
+      const completions = {};
+      for (const mode of ["right", "left", "both"]) {
+        document.querySelector(`[data-hand-mode="${mode}"]`).click();
+        if (teachBtn.getAttribute("aria-pressed") !== "true") teachBtn.click();
+        let guard = 0;
+        while (teachBtn.getAttribute("aria-pressed") === "true" && guard < 80) {
+          guard++;
+          const target = document.querySelector(".piano-key.next-left") || document.querySelector(".piano-key.next-right");
+          if (!target) break;
+          target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 200 + guard }));
+          target.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 200 + guard }));
+        }
+        completions[mode] =
+          teachBtn.getAttribute("aria-pressed") === "false" &&
+          document.querySelector("#status").textContent.includes("Amazing");
+      }
+
+      return { outOfKey, inverted, highSplitHud, duringSlide, afterBodyRelease, completions };
+    });
+    assert.equal(splitAndGlissando.outOfKey, 0, "Asymmetric split preserves exact key pitch classes");
+    assert.equal(splitAndGlissando.inverted, 0, "Left hand always stays strictly below Right hand");
+    assert.deepEqual(splitAndGlissando.highSplitHud, { lh: "C", rh: "E" });
+    assert.deepEqual(splitAndGlissando.duringSlide, [2]);
+    assert.equal(splitAndGlissando.afterBodyRelease, 0, "Uncaptured body pointerup stops glissando note cleanly");
+    assert.deepEqual(splitAndGlissando.completions, { right: true, left: true, both: true });
+
+    // Verify mobile asymmetric rail does not overlap Split pill with L/R labels
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileRailOverlap = await page.evaluate(() => {
+      const splitSel = document.querySelector("#handSplit");
+      const overlaps = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      let bad = 0;
+      for (const sv of ["low", "high"]) {
+        splitSel.value = sv; splitSel.onchange();
+        const sr = document.querySelector(".rail-split").getBoundingClientRect();
+        for (const el of document.querySelectorAll(".rail-left span, .rail-right span")) {
+          if (overlaps(sr, el.getBoundingClientRect())) bad++;
+        }
+      }
+      splitSel.value = "auto"; splitSel.onchange();
+      return bad;
+    });
+    assert.equal(mobileRailOverlap, 0, "Split pill never overlaps L/R rail labels on 390x844");
+
     assert.deepEqual(errors, [], "No uncaught page errors");
     console.log(
       `PASS voice ranking (anti-Eloquence), 4-language default & single-language setting, B1–B12 checks, ${stats.totalChapters} deep chapters across ${stats.subjects} subjects, ${imageUrls.length} verified book images, and zero-scroll tablet fit across all ${appDirs.length} baby_* apps`,

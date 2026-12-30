@@ -223,6 +223,18 @@
   border-left: 2px solid var(--rh);
   border-radius: 0 10px 0 0;
 }
+.hand-rail.rail-narrow-left .rail-left {
+  justify-content: flex-start;
+  padding: 0 34px 0 8px;
+}
+.hand-rail.rail-narrow-left .rail-left .rail-long,
+.hand-rail.rail-narrow-right .rail-right .rail-long {
+  display: none;
+}
+.hand-rail.rail-narrow-right .rail-right {
+  justify-content: flex-end;
+  padding: 0 8px 0 34px;
+}
 .hand-rail .rail-split {
   position: absolute;
   top: 50%;
@@ -531,6 +543,10 @@
   .hand-rail .rail-long {
     display: none;
   }
+  .hand-rail.rail-narrow-left .rail-left .rail-med,
+  .hand-rail.rail-narrow-right .rail-right .rail-med {
+    display: none;
+  }
   .piano {
     height: clamp(160px, 28dvh, 210px);
     border-width: 4px;
@@ -539,6 +555,17 @@
   .piano-key {
     font-size: 12px;
     padding: 8px 0;
+  }
+  .piano-key.black {
+    font-size: 9px;
+    padding: 6px 0;
+  }
+  .piano-key.black.next-note.next-left:before,
+  .piano-key.black.next-note.next-right:before {
+    width: 16px;
+    height: 16px;
+    font-size: 9px;
+    top: 5px;
   }
   .piano-key small {
     font-size: 8px;
