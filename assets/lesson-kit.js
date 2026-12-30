@@ -27,7 +27,7 @@ window.LessonKit = (() => {
       E("div", { class: "controls center" }, [
         E("button", {
           text: "🔊 Read the idea",
-          onclick: () => B.speak(challenge.textContent, "en-CA"),
+          onclick: () => B.speak(B.cleanSpeechText(challenge.textContent), "en-CA"),
         }),
       ]),
       explanation,
@@ -195,9 +195,9 @@ window.LessonKit = (() => {
       if (graph.hasPointerCapture?.(e.pointerId)) move(e);
     };
     const endDrag = () => graph.classList.remove("is-dragging");
-    graph.onpointerup = endDrag;
-    graph.onpointercancel = endDrag;
-    graph.onlostpointercapture = endDrag;
+    graph.addEventListener("pointerup", endDrag);
+    graph.addEventListener("pointercancel", endDrag);
+    graph.addEventListener("lostpointercapture", endDrag);
   }
   function setRange(ui, label, value) {
     const input = [...ui.controls.querySelectorAll("input")].find(

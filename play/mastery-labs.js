@@ -160,18 +160,18 @@
         win: `S = ${s.toFixed(2)}×! Cutting the serial part (1−P) unlocks real scaling.`,
       };
     },
-    solution: "Set P = 80%–95% and N ≥ 10.\nAmdahl’s Law: S(N) = 1 / ((1 − P) + P/N) ≤ 1/(1 − P).",
+    solution: "Set P = 95% with N ≥ 7, or P = 80% with N = 16.\nAmdahl’s Law: S(N) = 1 / ((1 − P) + P/N) ≤ 1/(1 − P).",
   });
 
   quantLab("internet", "TCP bandwidth-delay product (pipe size)", "ug", {
-    prompt: "Size the TCP congestion window (cwnd) to fill a 10 Mbps × 100 ms pipe (125 KB)!",
-    hint: "Match cwnd to Bandwidth × RTT so the network pipe stays 100% full without dropping packets.",
+    prompt: "Size the TCP congestion window (cwnd) to fill an 8 Mbps × RTT pipe (1000 KB/s)!",
+    hint: "Match cwnd to Bandwidth × RTT (e.g. 100 KB at 100 ms) so the network pipe stays 100% full without dropping packets.",
     params: [
       { label: "cwnd (KB)", min: 25, max: 200, step: 25, init: 50, fmt: (v) => v + " KB" },
       { label: "RTT (ms)", min: 50, max: 150, step: 50, init: 100, fmt: (v) => v + " ms" },
     ],
     compute: ([cwnd, rtt]) => {
-      const bdp = Math.round((10000 / 8) * (rtt / 1000)); // KB for 10 Mbps
+      const bdp = Math.round((8000 / 8) * (rtt / 1000)); // KB for 8 Mbps = 1000 KB/s
       const ok = cwnd === bdp;
       const util = Math.min(100, Math.round((100 * cwnd) / bdp));
       return {
@@ -180,7 +180,7 @@
         win: `Exact BDP match (${bdp} KB)! Full throughput with zero bufferbloat.`,
       };
     },
-    solution: "At RTT=100 ms and 10 Mbps, BDP = 10,000,000 bits/s × 0.1 s / 8 = 125 KB.\nThroughput ≈ min(Link, cwnd / RTT).",
+    solution: "At RTT=100 ms and 8 Mbps, BDP = 8,000,000 bits/s × 0.1 s / 8 = 100 KB (50 KB at 50 ms; 150 KB at 150 ms).\nThroughput ≈ min(Link, cwnd / RTT).",
   });
 
   quantLab("algorithms", "Master Theorem: divide-and-conquer growth", "ug", {
@@ -430,7 +430,7 @@
     prompt: "Increase B-tree branching factor B so 1,000,000 rows fit in ≤ 3 disk page reads!",
     hint: "Height h = ⌈log_B(N)⌉. Wide 4 KB pages hold 100+ keys so B-trees stay astonishingly shallow!",
     params: [
-      { label: "Branching B", min: 4, max: 128, step: 20, init: 4 },
+      { label: "Branching B", min: 20, max: 120, step: 20, init: 20 },
     ],
     compute: ([b]) => {
       const h = Math.ceil(Math.log(1e6) / Math.log(b));
@@ -467,7 +467,7 @@
     prompt: "Set serial baud rate (10 bits per 8N1 ASCII char) so a 960-char terminal screen paints in ≤ 1.0 s!",
     hint: "Each ASCII byte uses 1 start + 8 data + 1 stop = 10 bits. Speed = baud / 10 chars/sec!",
     params: [
-      { label: "Baud (bits/s)", min: 300, max: 19200, step: 2400, init: 300 },
+      { label: "Baud (bits/s)", min: 2400, max: 19200, step: 2400, init: 2400 },
     ],
     compute: ([baud]) => {
       const cps = baud / 10;

@@ -69,7 +69,7 @@
     if (item.collection) return item.collection;
     if (item.id.startsWith("fontaine-") || item.id === "crow") return "aesop";
     if (item.id === "echo") return "stem";
-    if (item.id.startsWith("hanfei-") || ["donkey", "snake", "shell", "tiger", "boat"].includes(item.id)) return "chinese";
+    if (item.id.startsWith("hanfei-") || ["needle", "snake", "shell", "tiger", "boat"].includes(item.id)) return "chinese";
     return "classics";
   }
   function catalog() {
@@ -548,7 +548,8 @@
   );
   lang.addEventListener("change", voices);
   document.addEventListener("babyvoiceschanged", voices);
-  document.addEventListener("babychinesevoicechanged", () => {
+  function syncVoiceMode() {
+    voices();
     if (lang.value !== "zh") return;
     if (playing) {
       stop();
@@ -568,8 +569,9 @@
         });
       }
     }
-    voices();
-  });
+  }
+  document.addEventListener("babychinesevoicechanged", syncVoiceMode);
+  document.addEventListener("babyspeechmodechanged", syncVoiceMode);
   window.addEventListener("pageshow", voices);
   voices();
   showShelf();

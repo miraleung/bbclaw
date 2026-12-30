@@ -1,5 +1,5 @@
 (() => {
-  const { E, create, slider, select, svg, shape } = LessonKit;
+  const { E, create, slider, select, svg, shape, handle } = LessonKit;
   const ui = create({
     title: "Shape Machine",
     icon: "🪄",
@@ -10,10 +10,16 @@
       "A linear transformation applies a 2×2 matrix to every vector. Stretch uses diag(sx,sy); rotation uses [[cos θ,−sin θ],[sin θ,cos θ]]; a horizontal shear uses [[1,k],[0,1]]. The determinant describes signed area scaling. Zero determinant collapses area into a line or point. The axes show the origin, which remains fixed.",
   });
   let mode = "stretch",
+    mirrorAxis = 0,
     sx = 1.5,
     sy = 1,
     angle = 45,
     k = 0.5;
+  const mirrorAxes = [
+    { name: "vertical mirror", m: [-1, 0, 0, 1], line: [0, -2.5, 0, 2.5] },
+    { name: "horizontal mirror", m: [1, 0, 0, -1], line: [-4, 0, 4, 0] },
+    { name: "diagonal mirror", m: [0, 1, 1, 0], line: [-2.5, -2.5, 2.5, 2.5] },
+  ];
   const games = E("a",{class:"button primary",href:"../play/index.html?practice=linear_algebra",text:"Play with matrices →"});
   ui.controls.prepend(games);
   const graph = svg("Original and transformed shape");
@@ -98,7 +104,7 @@
               Math.cos(theta),
             ]
           : mode === "mirror"
-            ? [-1, 0, 0, 1]
+            ? mirrorAxes[mirrorAxis].m
             : [1, k, 0, 1];
     const [a, b, c, d] = matrix,
       px = (x) => 300 + x * 50,
@@ -156,17 +162,57 @@
       stroke: "#236b57",
       "stroke-width": 4,
     });
+    if (mode === "mirror") {
+      const [lx1, ly1, lx2, ly2] = mirrorAxes[mirrorAxis].line;
+      shape(graph, "line", {
+        x1: px(lx1),
+        y1: py(ly1),
+        x2: px(lx2),
+        y2: py(ly2),
+        stroke: "var(--violet, #7c3aed)",
+        "stroke-width": 4,
+        "stroke-dasharray": "9 6",
+      });
+    } else if (mode === "stretch") {
+      handle(graph, px(1.5 * sx), py(1 * sy), { color: "var(--accent)", r: 12 });
+    } else if (mode === "turn") {
+      handle(
+        graph,
+        px(1.5 * Math.cos(theta)),
+        py(1.5 * Math.sin(theta)),
+        { color: "var(--accent)", r: 12 },
+      );
+    } else if (mode === "shear") {
+      handle(graph, px(1.5 + k), py(1), { color: "var(--accent)", r: 12 });
+    }
     ui.say(
       mode === "mirror"
-        ? "The picture flips across the middle."
+        ? "Tap the picture to flip the mirror (" + mirrorAxes[mirrorAxis].name + ")."
         : mode === "turn"
-          ? "The picture turns. Its size stays the same."
+          ? "Drag the handle to turn. Its size stays the same."
           : mode === "shear"
-            ? "The top slides sideways. The area stays the same."
-            : "The picture stretches across and up.",
+            ? "Drag the handle to slide the top sideways. Area stays the same."
+            : "Drag the handle to stretch across and up.",
     );
     ui.math.textContent = `Matrix: [${a.toFixed(2)}, ${b.toFixed(2)}; ${c.toFixed(2)}, ${d.toFixed(2)}]\nDeterminant = ${(a * d - b * c).toFixed(2)}. Area scale = ${Math.abs(a * d - b * c).toFixed(2)}.`;
   }
-  LessonKit.drag(graph,(px,py)=>{if(mode==="stretch"){LessonKit.setRange(ui,"Across stretch",(px-300)/75);LessonKit.setRange(ui,"Up stretch",(190-py)/75)}else if(mode==="turn")LessonKit.setRange(ui,"Turn degrees",(Math.atan2(190-py,px-300)*180/Math.PI+360)%360);else if(mode==="shear")LessonKit.setRange(ui,"Slant",(px-375)/50);});
+  LessonKit.drag(graph, (px, py, e) => {
+    if (mode === "stretch") {
+      LessonKit.setRange(ui, "Across stretch", Math.round(((px - 300) / 75) * 10) / 10);
+      LessonKit.setRange(ui, "Up stretch", Math.round(((190 - py) / 50) * 10) / 10);
+    } else if (mode === "turn") {
+      LessonKit.setRange(
+        ui,
+        "Turn degrees",
+        Math.round((((Math.atan2(190 - py, px - 300) * 180) / Math.PI + 360) % 360) / 15) * 15,
+      );
+    } else if (mode === "shear") {
+      LessonKit.setRange(ui, "Slant", Math.round(((px - 375) / 50) * 10) / 10);
+    } else if (mode === "mirror" && e.type === "pointerdown") {
+      mirrorAxis = (mirrorAxis + 1) % mirrorAxes.length;
+      LessonKit.B.sfx?.whoosh();
+      render();
+    }
+  });
   render();
 })();

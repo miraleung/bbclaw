@@ -1,5 +1,5 @@
 (() => {
-  const { E, create, slider, svg, shape } = LessonKit;
+  const { E, create, slider, svg, shape, handle } = LessonKit;
   const ui = create({
     title: "Tiny Steps",
     icon: "🐾",
@@ -54,13 +54,8 @@
       stroke: "#d47676",
       "stroke-width": 5,
     });
-    shape(graph, "circle", { cx: px(x), cy: py(y), r: 8, fill: "#236b57" });
-    shape(graph, "circle", {
-      cx: px(x + dx),
-      cy: py(actual),
-      r: 8,
-      fill: "#236b57",
-    });
+    handle(graph, px(x), py(y), { color: "#236b57", r: 10 });
+    handle(graph, px(x + dx), py(actual), { color: "#236b57", r: 10 });
     shape(graph, "circle", {
       cx: px(x + dx),
       cy: py(estimate),

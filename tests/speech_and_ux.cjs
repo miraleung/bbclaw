@@ -286,6 +286,83 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       `Hill contour (${hillLayout.maxContourRight}) must not overlap side profile (${hillLayout.panelX})`,
     );
 
+    // 15. Verify header voice pill <-> Settings #speechMode sync & baby_reader Cantonese pinyin suppression via header pill
+    await page.goto(base + "/baby_emoji/index.html");
+    await page.locator(".header-voice-pill").selectOption("yue");
+    await page.getByRole("button", { name: "Settings and help" }).click();
+    assert.equal(await page.locator("#speechMode").inputValue(), "yue");
+    await page.getByRole("button", { name: "Close settings" }).click();
+    await page.locator(".header-voice-pill").selectOption("all");
+
+    await page.goto(base + "/baby_reader/index.html");
+    await page.getByLabel("Language", { exact: true }).selectOption("zh");
+    await page.locator(".book-cover").first().click();
+    assert.ok((await page.locator(".book-text [data-reading]").count()) > 0);
+    await page.locator(".header-voice-pill").selectOption("yue");
+    assert.equal(await page.locator(".book-text [data-reading]").count(), 0);
+    assert.equal(await page.locator(".book-text").getAttribute("lang"), "zh-HK");
+    await page.locator(".header-voice-pill").selectOption("all");
+
+    // 16. Verify baby_geometry corner tap counts aloud without deleting & cleans up is-dragging
+    await page.goto(base + "/baby_geometry/index.html");
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator("[data-corner='0']").click();
+    await page.waitForTimeout(80);
+    assert.equal(await page.locator("[data-corner]").count(), 4);
+    assert.equal(
+      await page.locator(".shape-workbench").evaluate((el) => el.classList.contains("is-dragging")),
+      false,
+    );
+    assert.deepEqual(
+      await page.evaluate(() => window.spoken.map((s) => s.lang)),
+      ["en-CA", "fr-CA", "zh-CN", "zh-HK"],
+    );
+
+    // 17. Verify baby_music 4-octave white key width >= 48px and baby_programming expanded world + >=44px buttons
+    await page.goto(base + "/baby_music/index.html");
+    await page.getByLabel("Keyboard range").selectOption("4");
+    const fourOctW = await page.evaluate(() =>
+      Math.round(document.querySelector(".piano-key.white:not([hidden])").getBoundingClientRect().width),
+    );
+    assert.ok(fourOctW >= 48, `4-octave white keys must be >= 48px (got ${fourOctW})`);
+
+    await page.goto(base + "/baby_programming/index.html");
+    await page.locator(".block-palette button").first().click();
+    const progMetrics = await page.evaluate(() => ({
+      inEditor: Boolean(document.querySelector(".plan-panel .block-palette")),
+      worldH: Math.round(document.querySelector(".robot-world").getBoundingClientRect().height),
+      btnH: Math.round(document.querySelector(".block-row button").getBoundingClientRect().height),
+    }));
+    assert.equal(progMetrics.inEditor, true);
+    assert.ok(progMetrics.worldH >= 320, `robot world should be expanded (got ${progMetrics.worldH})`);
+    assert.ok(progMetrics.btnH >= 44, `block-row buttons >= 44px (got ${progMetrics.btnH})`);
+
+    // 18. Verify baby_linear_algebra drag handles & interactive mirror axis flip
+    await page.goto(base + "/baby_linear_algebra/index.html");
+    assert.ok((await page.locator(".drag-handle").count()) >= 1);
+    await page.getByLabel("Shape machine", { exact: true }).selectOption("mirror");
+    const beforeMirror = await page.locator(".math-detail").textContent();
+    await page.locator(".lesson-svg").click();
+    assert.notEqual(await page.locator(".math-detail").textContent(), beforeMirror);
+
+    // 19. Verify active-state zero-scroll fit on baby_long_division (89/9 @ 1024x768) & baby_translate (@ 800x600)
+    await page.goto(base + "/baby_long_division/index.html");
+    await page.getByRole("slider", { name: "Blocks" }).fill("89");
+    await page.getByRole("slider", { name: "Friends" }).fill("9");
+    await page.getByRole("button", { name: "Unpack leftovers" }).click();
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1),
+      "baby_long_division 89/9 fits 1024x768",
+    );
+    await page.setViewportSize({ width: 800, height: 600 });
+    await page.goto(base + "/baby_translate/index.html");
+    await page.locator("#translationInput").fill("apple");
+    await page.getByRole("button", { name: /Translate/i }).click();
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1),
+      "baby_translate active fits 800x600",
+    );
+
     assert.deepEqual(errors, [], "No uncaught page errors");
     console.log(
       `PASS voice ranking (anti-Eloquence), 4-language default & single-language setting, B1–B12 checks, ${stats.totalChapters} deep chapters across ${stats.subjects} subjects, ${imageUrls.length} verified book images, and zero-scroll tablet fit across all ${appDirs.length} baby_* apps`,

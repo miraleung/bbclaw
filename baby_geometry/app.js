@@ -4,7 +4,7 @@
     title: "Shape Studio",
     icon: "🔷",
     prompt: "Pull a corner. Tap an edge to add one.",
-    help: "Drag a dot to move one corner. Drag the middle to move the whole shape. Tap an edge to add a corner, or tap a dot to take one away. Play shape puzzles or use the keyboard to move focused corners.",
+    help: "Drag a dot to move one corner. Drag the middle to move the whole shape. Tap a corner to highlight and count it aloud! Tap an edge (+) to add a corner, or use − Corner (or Backspace/Delete) to remove one.",
     explanation:
       "A vertex is where two sides meet. A simple polygon has a boundary that does not cross itself. Moving a vertex changes its sides, angles, and area. Moving every vertex by the same amount preserves all three. Shaded area is measured using the shoelace formula.",
   });
@@ -29,7 +29,31 @@
   let points = regular(4),
     target = 3,
     count = 0,
+    celebratedTarget = false,
     gesture;
+  const countWords = [
+    null,
+    { en: "one", fr: "un", zh: "一", yue: "一" },
+    { en: "two", fr: "deux", zh: "二", yue: "二" },
+    { en: "three", fr: "trois", zh: "三", yue: "三" },
+    { en: "four", fr: "quatre", zh: "四", yue: "四" },
+    { en: "five", fr: "cinq", zh: "五", yue: "五" },
+    { en: "six", fr: "six", zh: "六", yue: "六" },
+    { en: "seven", fr: "sept", zh: "七", yue: "七" },
+    { en: "eight", fr: "huit", zh: "八", yue: "八" },
+  ];
+  function speakCount(n) {
+    const entry = countWords[n] || window.BabyVocabulary?.lookup(String(n))?.[0];
+    LessonKit.B.stop();
+    if (entry) LessonKit.B.speakMultilingual(entry, "en");
+    else LessonKit.B.speak(String(n), "en-CA");
+  }
+  function tapCorner(i) {
+    count = i + 1;
+    LessonKit.B.sfx?.pop();
+    render();
+    speakCount(count);
+  }
   const drawing = svg("Move a corner or tap an edge to reshape the polygon");
   drawing.classList.add("shape-workbench");
   drawing.setAttribute("role", "group");
@@ -127,7 +151,7 @@
         x2: nx,
         y2: ny,
         stroke: "transparent",
-        "stroke-width": 25,
+        "stroke-width": 34,
         "data-edge": i,
         class: "shape-edge",
       });
@@ -155,6 +179,14 @@
       }
     });
     points.forEach(([x, y], i) => {
+      shape(drawing, "circle", {
+        cx: x,
+        cy: y,
+        r: 26,
+        fill: "transparent",
+        "data-corner-hit": i,
+        class: "shape-corner-hit",
+      });
       const dot = shape(drawing, "circle", {
         cx: x,
         cy: y,
@@ -180,9 +212,12 @@
         i + 1,
       );
       dot.onkeydown = (e) => {
-        if (["Backspace", "Delete", "Enter", " "].includes(e.key)) {
+        if (["Backspace", "Delete"].includes(e.key)) {
           e.preventDefault();
           remove(i);
+        } else if (["Enter", " "].includes(e.key)) {
+          e.preventDefault();
+          tapCorner(i);
         } else {
           const offset = {
             ArrowLeft: [-8, 0],
@@ -195,7 +230,7 @@
           corner(i, x + offset[0], y + offset[1]);
         }
         drawing
-          .querySelectorAll("[data-corner]")
+          .querySelectorAll("circle[role='button'][data-corner]")
           [Math.min(i, points.length - 1)]?.focus();
       };
     });
@@ -207,15 +242,21 @@
       "°.\nArea ≈ " +
       Math.round(Math.abs(area(points))) +
       " square drawing units.";
-    result.textContent =
-      n === target
-        ? "🌟 You made a " + names[target] + "!"
-        : "Can you make a " + names[target] + "?";
+    const matched = n === target;
+    result.textContent = matched
+      ? "🌟 You made a " + names[target] + "!"
+      : "Can you make a " + names[target] + "?";
+    if (matched && !celebratedTarget) {
+      celebratedTarget = true;
+      LessonKit.B.sfx?.win();
+    } else if (!matched) {
+      celebratedTarget = false;
+    }
   }
   drag(drawing, (x, y, event) => {
     if (event.type === "pointerdown") {
       gesture = null;
-      const corner = event.target.dataset.corner,
+      const corner = event.target.dataset.corner ?? event.target.dataset.cornerHit,
         edge = event.target.dataset.edge;
       if (
         corner === undefined &&
@@ -253,14 +294,18 @@
   };
   drawing.onpointerup = () => {
     if (gesture && !gesture.moved) {
-      if (gesture.corner !== undefined) remove(Number(gesture.corner));
-      else if (gesture.edge !== undefined) insert(Number(gesture.edge));
+      if (gesture.corner !== undefined) tapCorner(Number(gesture.corner));
+      else if (gesture.edge !== undefined) {
+        LessonKit.B.sfx?.pop();
+        insert(Number(gesture.edge));
+      }
     }
     gesture = null;
   };
   const change = (n) => {
     points = regular(Math.max(3, Math.min(8, n)));
     count = 0;
+    LessonKit.B.sfx?.pop();
     render();
   };
   ui.controls.append(
@@ -270,15 +315,16 @@
       text: "👆 Count corners",
       onclick: () => {
         count = (count % points.length) + 1;
+        LessonKit.B.sfx?.pop();
         render();
-        LessonKit.B.stop();
-        LessonKit.B.speak(String(count));
+        speakCount(count);
       },
     }),
     E("button", {
       text: "🎲 New shape puzzle",
       onclick: () => {
         target = target === 8 ? 3 : target + 1;
+        celebratedTarget = false;
         render();
       },
     }),

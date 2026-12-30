@@ -120,10 +120,11 @@
   flex: 1;
 }
 .block-row button {
-  font-size: 15px;
-  min-height: 38px;
-  padding: 3px 9px;
-  border-radius: 9px;
+  font-size: 16px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 10px;
+  border-radius: 10px;
 }
 .block-row input,
 .block-row select {
@@ -272,9 +273,9 @@
 .world-score {font-size:14px}
 .workshop .controls {justify-content:center}
 }
-@media(min-width:640px){.robot-world{width:min(31dvh,100%)}.workshop .controls{margin:3px}.workspace-caption{display:none}.robot-controls{margin:2px}.workshop .controls button{padding:6px 9px;min-height:44px}.workshop .panel{padding:8px}}
+@media(min-width:640px){.robot-world{width:min(44dvh,100%)}.workshop .controls{margin:3px}.workspace-caption{display:none}.robot-controls{margin:2px}.workshop .controls button{padding:6px 9px;min-height:44px}.workshop .panel{padding:8px}.code-container{max-height:36dvh}}
 @media (min-width: 640px) {
-  .world-cell {font-size:clamp(14px,3dvh,30px)}
+  .world-cell {font-size:clamp(16px,3.6dvh,32px)}
   .world-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.5fr);gap:4px}
   .workshop .world-actions button {min-width:0;font-size:14px;line-height:1.12;padding:4px}
 }
@@ -285,9 +286,10 @@
   .workshop .world-score,.workshop .palette-caption {margin:0}
   .workshop .section-heading .tag {display:none}
   .workshop .controls button {font-size:14px;padding:4px 6px}
-  .code-container {max-height:38dvh}
+  .code-container {max-height:27dvh}
+  .robot-world {width:min(38dvh,100%)}
 }
-@media(min-width:700px) and (max-height:660px){.workshop {gap:6px}.robot-world{width:min(28dvh,100%)}}
+@media(min-width:700px) and (max-height:660px){.workshop {gap:6px}.robot-world{width:min(34dvh,100%)}.code-container{max-height:23dvh}}
 .plan-panel .section-heading {margin:0}
 .plan-panel .section-heading h2 {margin:0}
 .plan-panel .event-tabs {margin-block:4px}

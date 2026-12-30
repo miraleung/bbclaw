@@ -1,5 +1,5 @@
 (() => {
-  const { E, create, slider, svg, shape } = LessonKit;
+  const { E, create, slider, svg, shape, handle } = LessonKit;
   const ui = create({
     title: "Motion Lab",
     icon: "🛝",
@@ -52,14 +52,7 @@
         stroke: "#83a794",
         "stroke-width": 8,
       });
-      shape(drawing, "circle", {
-        cx: 530,
-        cy: y + drop,
-        r: 15,
-        fill: "#f1c568",
-        stroke: "#7a8056",
-        "stroke-width": 3,
-      });
+      handle(drawing, 530, y + drop, { color: "#f1c568", r: 14 });
       const x = 60 + 470 * ratio,
         yy = y + drop * ratio,
         deg = (Math.atan2(drop, 470) * 180) / Math.PI;

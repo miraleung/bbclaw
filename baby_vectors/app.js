@@ -1,5 +1,5 @@
 (() => {
-  const { E, create, slider, svg, shape } = LessonKit;
+  const { E, create, slider, svg, shape, handle } = LessonKit;
   const ui = create({
     title: "Arrow Adventure",
     icon: "🏹",
@@ -54,6 +54,8 @@
     arrow(px(0), py(0), px(a + c), py(b + d), "#236b5755");
     arrow(px(0), py(0), px(a), py(b), "#58a9c6");
     arrow(px(a), py(b), px(a + c), py(b + d), "#dca638");
+    handle(graph, px(a), py(b), { color: "#58a9c6", r: 10 });
+    handle(graph, px(a + c), py(b + d), { color: "#dca638", r: 10 });
     shape(
       graph,
       "text",

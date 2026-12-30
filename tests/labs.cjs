@@ -252,6 +252,8 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await polygon.locator("circle[data-edge='1']").click();
     assert.equal(await polygon.locator("[data-corner]").count(), 5);
     await polygon.locator("[data-corner='0']").click();
+    assert.equal(await polygon.locator("[data-corner]").count(), 5);
+    await page.getByRole("button", { name: "− Corner" }).click();
     assert.equal(await polygon.locator("[data-corner]").count(), 4);
     await fits("edited polygon");
 

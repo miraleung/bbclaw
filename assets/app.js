@@ -316,6 +316,7 @@ window.BabyApps = (() => {
       update();
       document.dispatchEvent(new Event("babyspeechmodechanged"));
     };
+    document.addEventListener("babyspeechmodechanged", update);
     document.addEventListener("babyvoiceschanged", update);
     window.addEventListener("pageshow", update);
     window.addEventListener("storage", (event) => {
@@ -496,16 +497,6 @@ window.BabyApps = (() => {
     const mode = speechMode();
     const textFor = (code) =>
       code === "yue" ? word.yue || word.zh || "" : word[code] || "";
-    const localeFor = (code) =>
-      code === "yue"
-        ? "zh-HK"
-        : code === "zh"
-          ? chineseDialect() === "cantonese"
-            ? "zh-HK"
-            : "zh-CN"
-          : code === "fr"
-            ? "fr-CA"
-            : "en-CA";
     if (mode !== "all") {
       const text = textFor(mode);
       if (!text) return Promise.resolve(false);

@@ -231,6 +231,8 @@
       clearProgram,
     ]),
     tabs,
+    targetCaption,
+    palette,
     code,
     E("div", { class: "controls" }, [template]),
     E("div", { class: "controls" }, [
@@ -268,7 +270,6 @@
       projectInput,
     ]),
   ]);
-  worldPanel.append(targetCaption, palette);
   settings.append(
     functionName.parentElement,
     editorPanel.querySelector(".program-files"),
@@ -686,7 +687,8 @@
             break;
           case "say":
             bubble.textContent = action.text;
-            B.speak(action.text, "en-CA");
+            if (/\p{Script=Han}/u.test(action.text)) B.speakChinese(action.text);
+            else B.speak(action.text, B.speechMode() === "fr" ? "fr-CA" : "en-CA");
             break;
           case "sound":
             B.speak("Ding!", "en-CA");
