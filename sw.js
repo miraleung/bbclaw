@@ -1,5 +1,5 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v27";
+const CACHE = "baby-apps-v27-stem";
 const CORE = [
   "./",
   "./assets/catalog.js",
@@ -70,6 +70,7 @@ const CORE = [
   "./baby_programming/app.js",
   "./baby_programming/engine.js",
   "./baby_programming/projects.js",
+  "./baby_programming/robotics.js",
   "./baby_programming/index.html",
   "./baby_programming/style.css",
   "./baby_calculus/app.js",
@@ -118,6 +119,22 @@ const CORE = [
   "./baby_emoji/index.html",
   "./baby_pictogram/app.js",
   "./baby_pictogram/index.html",
+  "./baby_circuits/app.js",
+  "./baby_circuits/index.html",
+  "./baby_electrical/app.js",
+  "./baby_electrical/index.html",
+  "./baby_mechanical/app.js",
+  "./baby_mechanical/index.html",
+  "./baby_civil/app.js",
+  "./baby_civil/index.html",
+  "./baby_cars/app.js",
+  "./baby_cars/index.html",
+  "./baby_self_driving/app.js",
+  "./baby_self_driving/index.html",
+  "./baby_survival/app.js",
+  "./baby_survival/index.html",
+  "./assets/stem-studio.js",
+  "./assets/stem-studio.css",
   "./assets/lesson-kit.js",
   "./assets/picture-app.js",
   "./assets/home.js",

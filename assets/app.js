@@ -489,6 +489,13 @@ window.BabyApps = (() => {
         translate: "mandarin",
         camera: "hanzi",
         reader: "writing",
+        circuits: "electricity",
+        electrical: "electricity",
+        mechanical: "physical",
+        civil: "civil",
+        cars: "physical",
+        self_driving: "vision",
+        survival: "biology",
       };
       const target = practiceAlias[appId];
       const href = target

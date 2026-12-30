@@ -45,6 +45,13 @@
     complex_numbers: ["Numbers", "Complex numbers"],
     combinatorics: ["Numbers", "Combinatorics"],
     differential_equations: ["Numbers", "Differential equations"],
+    circuits: ["Science", "Circuits"],
+    electrical: ["Science", "Electrical engineering"],
+    mechanical: ["Science", "Mechanical engineering"],
+    civil: ["Science", "Civil engineering"],
+    cars: ["Science", "Car maintenance & repair"],
+    self_driving: ["Coding", "Self-driving cars"],
+    survival: ["Science", "Basic survival skills"],
   };
   let group = "All";
   cards.forEach((card) => {
