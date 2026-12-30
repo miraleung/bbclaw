@@ -2,7 +2,7 @@
   const { E, create, slider, svg, shape, handle } = LessonKit;
   const ui = create({
     title: "Motion Lab",
-    icon: "🛝",
+    icon: "🛷",
     subtitle: "Two sleds. One ramp. A fair little race.",
     prompt: "Tap a sled to race. Drag the end of the ramp to tilt it.",
     help: "Change the ramp angle, gravity, friction, and the blue sled’s mass. Race a blue sled against a one-kilogram orange sled. Both use the same ramp and friction. Reset or change a control to start again.",

@@ -2,7 +2,7 @@
   const { E, create, slider, select, svg, shape, handle } = LessonKit;
   const ui = create({
     title: "Shape Machine",
-    icon: "🪄",
+    icon: "🔮",
     subtitle: "Put a picture in. Turn or stretch it.",
     prompt: "What will our shape machine do?",
     help: "Choose stretch, turn, mirror, or slant. The dotted picture is the starting shape; the solid picture is the result. Every point follows the same rule. Sliders control the amount. Zero stretch squashes a direction flat.",
@@ -74,7 +74,7 @@
       {
         stretch: "↔ Stretch",
         turn: "↻ Turn",
-        mirror: "🪞 Mirror",
+        mirror: "✨ Mirror",
         shear: "🌬 Slant",
       },
       (v) => {

@@ -136,7 +136,14 @@
     onCleanup,
   };
   if (window.Hands[id]) {
-    window.Hands[id](api);
+    const teardown = window.Hands[id](api);
+    if (typeof teardown === "function") onCleanup(teardown);
+    else if (teardown && typeof teardown.then === "function") {
+      teardown.then((fn) => {
+        if (typeof fn === "function") onCleanup(fn);
+      });
+    }
+    window.addEventListener("pagehide", runCleanups);
     if (id === "hanzi")
       row.append(
         wordDictionary(E, B),
@@ -145,7 +152,7 @@
     return;
   }
   const experiments = window.Experiments[id] || [];
-  const chapters = [...(course?.chapters || []), ...experiments];
+  const chapters = [...experiments, ...(course?.chapters || [])];
   if (!chapters.length) {
     stage.textContent = "Choose a game from the library.";
     side.hidden = true;

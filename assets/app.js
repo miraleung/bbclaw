@@ -49,15 +49,24 @@ window.BabyApps = (() => {
       );
     return requested.split("-")[0] === available.split("-")[0];
   }
-  function voiceScore(voice, lang) {
+  const isChromeOrGoogle = (label) => /\b(?:google|chrome\s*os)\b/i.test(label);
+  function voiceScore(voice, lang, { localOnly = false } = {}) {
     const requested = localeTag(lang),
       available = localeTag(voice.lang),
       name = String(voice.name || ""),
       uri = String(voice.voiceURI || ""),
-      label = name + " " + uri;
+      label = name + " " + uri,
+      online = typeof navigator === "undefined" || navigator.onLine !== false;
     let score = 0;
     if (noveltyVoice.test(name) || /eloquence|espeak/i.test(uri)) score -= 1000;
-    if (/premium|enhanced|neural|natural|siri|google/i.test(label)) score += 120;
+    if (!online || localOnly) {
+      if (voice.localService === true) score += 260;
+      else if (voice.localService === false) score -= 2000;
+    } else {
+      if (isChromeOrGoogle(label)) score += 260;
+      if (voice.localService === false) score += 60;
+    }
+    if (/premium|enhanced|neural|natural|siri/i.test(label)) score += 120;
     if (voice.default) score += 10;
     if (isCantonese(requested)) {
       if (
@@ -84,13 +93,21 @@ window.BabyApps = (() => {
     if (preferredByLang[base]?.test(name)) score += 70;
     return score;
   }
-  function rankVoices(lang) {
-    return getVoices()
-      .filter((v) => voiceMatches(v, lang))
-      .sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang));
+  function rankVoices(lang, opts = {}) {
+    const offline =
+      opts.localOnly ||
+      (typeof navigator !== "undefined" && navigator.onLine === false);
+    const matching = getVoices().filter(
+      (v) => voiceMatches(v, lang) && (!offline || v.localService !== false),
+    );
+    return matching.sort(
+      (a, b) =>
+        voiceScore(b, lang, { localOnly: offline }) -
+        voiceScore(a, lang, { localOnly: offline }),
+    );
   }
-  function chooseVoice(lang, preferredURI = null) {
-    const voices = rankVoices(lang);
+  function chooseVoice(lang, preferredURI = null, opts = {}) {
+    const voices = rankVoices(lang, opts);
     return (
       (preferredURI && voices.find((v) => v.voiceURI === preferredURI)) ||
       voices[0] ||
@@ -138,32 +155,40 @@ window.BabyApps = (() => {
           ok = false;
           continue;
         }
-        const success = await new Promise((resolve) => {
-          const utterance = new SpeechSynthesisUtterance(text);
-          if (chosen) utterance.voice = chosen;
-          utterance.lang = lang;
-          utterance.rate = Math.max(0.5, Math.min(1.2, Number(load("rate", 0.85)) || 0.85));
-          utterance.onstart = () => {
-            document.dispatchEvent(
-              new CustomEvent("babyspeechactive", { detail: { lang, text } }),
-            );
-            job.start?.();
-          };
-          utterance.onboundary = (event) => job.boundary?.(event);
-          const finish = (value) => {
-            if (active?.utterance === utterance) {
-              active = null;
+        const speakOnce = (voice) =>
+          new Promise((resolve) => {
+            const utterance = new SpeechSynthesisUtterance(text);
+            if (voice) utterance.voice = voice;
+            utterance.lang = lang;
+            utterance.rate = Math.max(0.5, Math.min(1.2, Number(load("rate", 0.85)) || 0.85));
+            utterance.onstart = () => {
               document.dispatchEvent(
-                new CustomEvent("babyspeechactive", { detail: null }),
+                new CustomEvent("babyspeechactive", { detail: { lang, text } }),
               );
-            }
-            resolve(value);
-          };
-          utterance.onend = () => finish(true);
-          utterance.onerror = () => finish(false);
-          active = { utterance, finish };
-          synth.speak(utterance);
-        });
+              job.start?.();
+            };
+            utterance.onboundary = (event) => job.boundary?.(event);
+            const finish = (value) => {
+              if (active?.utterance === utterance) {
+                active = null;
+                document.dispatchEvent(
+                  new CustomEvent("babyspeechactive", { detail: null }),
+                );
+              }
+              resolve(value);
+            };
+            utterance.onend = () => finish(true);
+            utterance.onerror = () => finish(false);
+            active = { utterance, finish };
+            synth.speak(utterance);
+          });
+        let success = await speakOnce(chosen);
+        if (!success && token === generation && chosen && chosen.localService === false) {
+          const fallback = chooseVoice(lang, null, { localOnly: true });
+          if (fallback && fallback !== chosen) {
+            success = await speakOnce(fallback);
+          }
+        }
         ok = ok && success;
         if (!success) break;
       }

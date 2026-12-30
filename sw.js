@@ -1,5 +1,5 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v25";
+const CACHE = "baby-apps-v26";
 const CORE = [
   "./",
   "./assets/catalog.js",
@@ -129,15 +129,24 @@ const CORE = [
   "./assets/vocabulary.js",
   "./assets/vendor/pinyin-pro.js",
 ];
+async function cacheBatch(cache, urls, batchSize = 20) {
+  for (let i = 0; i < urls.length; i += batchSize) {
+    await Promise.allSettled(urls.slice(i, i + batchSize).map((url) => cache.add(url)));
+  }
+}
 self.addEventListener("install", (event) => {
-  event.waitUntil((async()=>{
-    const cache=await caches.open(CACHE);
-    await cache.addAll(CORE);
-    for(let start=0;start<100;start+=10)await cache.addAll(Array.from({length:10},(_,n)=>"./play/hanzi/"+(start+n)+".json"));
-    const response=await fetch("./assets/books/images.json");
-    if(!response.ok)throw Error("Book illustration index unavailable");
-    const paths=await response.json();
-    for(let i=0;i<paths.length;i+=20)await cache.addAll(paths.slice(i,i+20).map(p=>"./assets/books/"+p));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cacheBatch(cache, CORE, 20);
+    const hanziPacks = Array.from({ length: 100 }, (_, n) => "./play/hanzi/" + n + ".json");
+    await cacheBatch(cache, hanziPacks, 10);
+    try {
+      const response = await fetch("./assets/books/images.json");
+      if (response.ok) {
+        const paths = await response.json();
+        await cacheBatch(cache, paths.map((p) => "./assets/books/" + p), 20);
+      }
+    } catch {}
   })());
   self.skipWaiting();
 });

@@ -62,11 +62,11 @@ Camera|Show a toy on a flat screen.|🧸 Place toy > 👁️ Choose viewpoint > 
 Depth buffer|Hide the far toy.|📏 Compare depths > 🧸 Keep nearer surface > 🎨 Paint pixel|A depth buffer stores the closest visible fragment.
 Shadows|Test a spot for shade.|📍 Pick spot > ☀️ Look toward light > 🌳 Find a blocker|An opaque object can block direct light.
 Antialiasing|Smooth a jagged edge.|🔬 Sample inside pixel > 🎨 Mix sample colors > 🖼️ Paint average|Multiple samples estimate the fraction covered by a shape.
-Ray tracing|Find a mirror color.|👁️ Send viewing ray > 🪞 Reflect at mirror > 🎨 Use hit color|A reflected ray samples what the mirror shows.`);
-course("cad","Solid Workshop","🧊","Coding",`
+Ray tracing|Find a mirror color.|👁️ Send viewing ray > ✨ Reflect at mirror > 🎨 Use hit color|A reflected ray samples what the mirror shows.`);
+course("cad","Solid Workshop","🎲","Coding",`
 Extrusion|Pull a square into a box.|🟦 Draw square > ⬆️ Pull upward > 📦 Cap solid|Extrusion sweeps a profile along a direction.
 Revolution|Spin a rectangle into a cylinder.|🧱 Draw rectangle > 📍 Choose edge axis > 🔄 Spin full turn|Every point follows a circle around the axis.
-Difference|Make a bead with a hole.|🧊 Place solid > 🥢 Insert cylinder > 🕳️ Subtract cylinder|Boolean difference keeps points inside the first solid and outside the tool.
+Difference|Make a bead with a hole.|🎲 Place solid > 🥢 Insert cylinder > 🕳️ Subtract cylinder|Boolean difference keeps points inside the first solid and outside the tool.
 Constraints|Keep a wheel round while resizing.|📍 Fix center > 📏 Set radius > ⭕ Solve circle|A constraint limits which designs are possible.
 Assembly|Attach a swinging door.|🚪 Place door > 📍 Align hinge > 🔄 Rotate around hinge|A revolute joint leaves one rotational degree of freedom.
 Meshing|Approximate a curved roof.|🌈 Choose surface > 🔺 Tile with triangles > 🔍 Refine curved parts|Smaller facets can reduce geometric approximation error.`);
@@ -82,7 +82,7 @@ Loads|Carry a toy truck across a bridge.|🚚 Load deck > 🏛️ Pass load to p
 Trusses|Brace a wobbly frame.|🟨 Make rectangle > 📐 Add diagonal > 🔺 Form two triangles|With fixed side lengths a triangle holds its angles.
 Drainage|Guide a raindrop downhill.|🌧️ Catch rain > ↘️ Follow slope > 🌊 Reach outlet|Gravity drives flow from higher elevation.
 Foundations|Spread a tower's weight.|🏢 Weigh tower > 🟫 Widen base > 👣 Reduce pressure|The same force over more area gives less average pressure.
-Thermal expansion|Leave room for a warm bridge.|☀️ Deck warms > ↔️ Deck lengthens > 🪗 Gap narrows|Expansion joints accommodate changes in length.
+Thermal expansion|Leave room for a warm bridge.|☀️ Deck warms > ↔️ Deck lengthens > 📏 Gap narrows|Expansion joints accommodate changes in length.
 Fatigue|Check a repeatedly loaded beam.|🚚 Load and unload > 🔎 Measure tiny crack > 📈 Compare after cycles|Repeated loading can grow a crack over time.`);
 course("electricity","Circuit Garden","🔋","Science",`
 Closed loop|Light a bulb.|🔋 Connect battery > 💡 Connect bulb > 🔁 Close return path|A complete conducting path allows steady current.
@@ -128,7 +128,7 @@ Geodesics|Stretch a string across a globe.|🌍 Mark two cities > 🧵 Pull stri
 Topology|Turn a soft ring into an oval.|⭕ Hold ring > ↔️ Stretch gently > 🥚 Keep one hole|Continuous deformation without tearing or gluing preserves topology.
 Curvature|Walk a triangle on a globe.|⬆️ Walk to pole > ↘️ Return on new meridian > 🌍 Follow equator home|A spherical triangle can have three right angles.`);
 course("writing","Story Workshop","✏️","Words",`
-Claims|Explain why a tree belongs in the yard.|🌳 Name your idea > ☀️ Give a shade reason > 🪑 Show the cool bench|A claim becomes persuasive when reasons connect to evidence.
+Claims|Explain why a tree belongs in the yard.|🌳 Name your idea > ☀️ Give a shade reason > 🏞️ Show the cool bench|A claim becomes persuasive when reasons connect to evidence.
 Order|Tell how a seed grew.|🌰 Plant seed > 🌱 See sprout > 🌻 Find flower|Time order helps a reader follow changes.
 Evidence|Show that the class likes pears.|❓ Ask classmates > 📊 Count answers > 🍐 Report pear votes|Evidence is stronger when readers can see how it was gathered.
 Counterargument|Answer a reader who worries about leaves.|🍂 Name the worry > 👂 Explain it fairly > 🧹 Offer a leaf plan|Addressing a real objection makes the argument more precise.
@@ -145,15 +145,15 @@ Harmonics|Find the second harmonic of a string.|🎻 Vibrate whole string > 📍
 course("biology","Living Garden","🌿","Science",`
 Roots|Follow water into a leaf.|💧 Wet soil > 🌱 Enter root > 🍃 Reach leaf|Water moves through the plant's conducting tissue.
 Photosynthesis|Help a leaf store sunshine.|☀️ Capture light > 💧 Use water and carbon dioxide > 🍬 Build sugar|Plants use light energy to build sugars.
-Cells|Find a cell's boundary.|🔬 Look closely > 🫧 Trace membrane > ↔️ Watch material cross|A membrane helps control what enters and leaves.
+Cells|Find a cell's boundary.|🔬 Look closely > ⭕ Trace membrane > ↔️ Watch material cross|A membrane helps control what enters and leaves.
 Food webs|Follow energy through a meadow.|🌿 Grass grows > 🐇 Rabbit eats grass > 🦊 Fox eats rabbit|Energy passes between organisms through feeding.
 Osmosis|Follow water across a selective divider.|💧 Separate solutions > 🧂 Put more salt on one side > ➡️ Water tends toward saltier side|With equal pressure and a membrane permeable only to water, water moves toward lower water potential.
 Population sampling|Estimate flowers in a field.|🎲 Choose random patches > 🌼 Count each patch > 📏 Scale mean by area|Sampling estimates a population with uncertainty.`);
-course("medicine","Body Explorers","🫀","Science",`
-Breathing|Follow air into a lung.|👃 Enter nose > 🫁 Reach tiny air sacs > 🩸 Oxygen enters blood|Tiny air sacs are called alveoli. Gas moves across their thin walls.
-Circulation|Carry oxygen to a toe.|🫁 Collect oxygen > ❤️ Pump blood > 🦶 Deliver oxygen|The heart drives circulation to tissues.
+course("medicine","Body Explorers","❤️","Science",`
+Breathing|Follow air into a lung.|👃 Enter nose > 💨 Reach tiny air sacs > ❤️ Oxygen enters blood|Tiny air sacs are called alveoli. Gas moves across their thin walls.
+Circulation|Carry oxygen to a toe.|💨 Collect oxygen > ❤️ Pump blood > 🦶 Deliver oxygen|The heart drives circulation to tissues.
 Digestion|Follow a bite of pear.|🦷 Chew pear > 🍽️ Mix in stomach > 🌀 Absorb in small intestine|Digestion breaks food down. Nutrients cross into the body.
-Kidneys|Follow water through a kidney.|🩸 Filter blood plasma > 💧 Return needed water > 🚽 Send urine onward|Filtration and reabsorption help regulate fluid balance.
+Kidneys|Follow water through a kidney.|💧 Filter blood plasma > 💧 Return needed water > 🚽 Send urine onward|Filtration and reabsorption help regulate fluid balance.
 Reflexes|Follow a quick pull-away signal.|👆 Sense hot surface > ⚡ Relay in spinal cord > 💪 Contract muscle|A spinal reflex can begin before conscious awareness.
 Study design|Compare two pretend treatments fairly.|🎲 Assign groups randomly > 📏 Measure same outcome > ⚖️ Compare groups|Random allocation helps separate treatment effects from pre-existing differences.`);
 course("law","Fair Hearing","⚖️","Words",`
@@ -163,7 +163,7 @@ Witnesses|Hear what someone saw.|👁️ Observe event > 💬 Tell what happened
 Juries|Decide a pretend disputed fact.|👂 Hear evidence > ⚖️ Weigh accounts > 🗳️ Reach verdict|In a US jury trial the jury evaluates facts under the judge's instructions.
 Appeals|Review a disputed rule in a US trial.|📄 Read trial record > 📜 Check legal ruling > ⚖️ Give decision|Appellate courts review claimed errors in the earlier proceedings.
 Precedent|Compare an earlier playground ruling.|📖 Read earlier case > 🔍 Compare important facts > 💬 Explain the fit|Precedent reasons from prior decisions and their relevant similarities.`);
-course("physical","Physics Field Trips","🪐","Science",`
+course("physical","Physics Field Trips","🔭","Science",`
 Inertia|Slide a puck on ice.|👆 Push puck > 🖐️ Let go > ➡️ Watch it coast|With negligible net force velocity stays constant.
 Energy|Roll down a ramp.|🏔️ Lift ball > 🟡 Release ball > 💨 Reach bottom faster|Gravitational potential energy changes into kinetic energy.
 Momentum|Watch two carts stick.|🛒 Roll first cart > 💥 Meet resting cart > ➡️ Coast together|When external impulse is negligible total momentum stays constant.
