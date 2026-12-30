@@ -1,6 +1,7 @@
-// Every source is a fictional clue inside the case. Children build an
-// argument one decision at a time and can inspect any clue again.
+// Every source is a fictional clue inside the case. Children clip clues onto
+// an Evidence-to-Claim Bridge SVG before choosing the warranted conclusion.
 (() => {
+  const { shape } = LessonKit;
   const cases = {
     shade: {
       story: "Where should the playground bench go?",
@@ -25,8 +26,8 @@
       reply: "The caretaker already sweeps there on Fridays.",
       scope: "Measure both seats on more days.",
       falseClaim: "The shaded seat is coolest at every hour of the year.",
-      falseEvidence: "Trees are my favorite color.",
-      falseReason: "Monday is my favorite day.",
+      falseEvidence: "The caretaker sweeps leaves under the tree on Fridays.",
+      falseReason: "Both seats are outside on the school playground.",
     },
     pears: {
       story: "Should pear slices join our picnic menu?",
@@ -54,8 +55,8 @@
       reply: "Offer a second bowl with apples.",
       scope: "Ask other classes before describing the whole school.",
       falseClaim: "Every child in the school prefers pears.",
-      falseEvidence: "One pear is bigger than one apple.",
-      falseReason: "Eight is an even number.",
+      falseEvidence: "The picnic cook owns two large serving bowls.",
+      falseReason: "Only one class voted before the picnic.",
     },
     pond: {
       story: "Did more frogs visit the pond this spring?",
@@ -75,9 +76,9 @@
       objection: "More sightings could come from looking longer.",
       reply: "Count for the same time on several comparable days.",
       scope: "Match the observation time and record the weather.",
-      falseClaim: "The frog population definitely tripled.",
-      falseEvidence: "The pond has an interesting name.",
-      falseReason: "Every spring frog must be a new frog.",
+      falseClaim: "Three times as many frogs live at the pond in spring.",
+      falseEvidence: "The winter sky stayed dry while we watched.",
+      falseReason: "Twelve frogs is a larger count than four frogs.",
     },
   };
   const essays = [
@@ -112,20 +113,47 @@
       "falseEvidence",
     ],
   ];
-  function readingBoard({ E, stage, feedback }, title, sources) {
+
+  function readingBoard({ B, E, stage, feedback }, title, sources) {
+    const opened = new Set();
+    const bridgeSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    bridgeSvg.setAttribute("viewBox", "0 0 600 84");
+    bridgeSvg.setAttribute("role", "img");
+    bridgeSvg.setAttribute("aria-label", "Evidence to claim bridge");
+    bridgeSvg.style.width = "100%";
+    bridgeSvg.style.height = "min(11.5dvh, 78px)";
+
+    function paintBridge() {
+      bridgeSvg.replaceChildren();
+      shape(bridgeSvg, "rect", { x: 26, y: 18, width: 130, height: 48, rx: 12, fill: "#D9EFFD", stroke: "#0369a1", "stroke-width": 2 });
+      shape(bridgeSvg, "text", { x: 91, y: 46, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0b4166" }, `Clues (${opened.size}/${sources.length})`);
+      shape(bridgeSvg, "line", { x1: 156, y1: 42, x2: 444, y2: 42, stroke: "#d97706", "stroke-width": 4 });
+      sources.forEach(([icon], i) => {
+        const cx = 220 + i * 80;
+        const on = opened.has(i);
+        shape(bridgeSvg, "circle", { cx, cy: 42, r: 17, fill: on ? "#FDE9C6" : "var(--surface-low)", stroke: on ? "#d97706" : "var(--line)", "stroke-width": 2 });
+        shape(bridgeSvg, "text", { x: cx, y: 48, "text-anchor": "middle", "font-size": 16 }, on ? icon : "?");
+      });
+      shape(bridgeSvg, "rect", { x: 444, y: 18, width: 130, height: 48, rx: 12, fill: "#D4F3E0", stroke: "#15803d", "stroke-width": 2 });
+      shape(bridgeSvg, "text", { x: 509, y: 46, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0f4d27" }, "Warranted Claim");
+    }
+
     const note = E("p", {
       class: "case-note",
       role: "status",
-      text: "Open a clue.",
+      text: "Tap any clue card to clip it onto the bridge.",
     });
     const clues = E(
       "div",
       { class: "choices case-clues" },
-      sources.map(([icon, name, text]) =>
+      sources.map(([icon, name, text], i) =>
         E(
           "button",
           {
             onclick: (e) => {
+              opened.add(i);
+              B.sfx?.pop();
+              paintBridge();
               note.textContent = text;
               for (const b of clues.children)
                 b.setAttribute("aria-pressed", String(b === e.currentTarget));
@@ -136,8 +164,10 @@
         ),
       ),
     );
-    stage.append(E("h2", { text: title }), clues, note);
+    paintBridge();
+    stage.append(E("h2", { text: title }), bridgeSvg, clues, note);
   }
+
   for (const [name, prompt, field, wrong] of essays) {
     (Experiments.writing ||= []).push({
       name,
@@ -152,6 +182,7 @@
       },
     });
   }
+
   const legal = [
     [
       "Apply a definition",
@@ -163,7 +194,7 @@
       ],
       "Does this toy meet the rule?",
       "Yes, it was carried.",
-      "No, wheels always stay out.",
+      "No, because it has wheels on the frame.",
       "Apply the condition in the rule to the fact at the gate.",
     ],
     [
@@ -176,7 +207,7 @@
       ],
       "Which difference matters under this rule?",
       "Riding versus carrying.",
-      "The color of the wheels.",
+      "Whether it was last week or today.",
       "An earlier decision is more persuasive when the facts relevant to the rule match.",
     ],
     [
@@ -236,7 +267,7 @@
       ],
       "Which part decides this request?",
       "The paired-puzzle exception.",
-      "The ordinary limit by itself.",
+      "The ordinary one-toy limit by itself.",
       "Read the exception together with the general rule.",
     ],
   ];
@@ -249,7 +280,7 @@
       },
     });
   }
-  // Build a paragraph, then hear the complete argument in its chosen order.
+
   (Experiments.writing ||= []).push({
     name: "Compose a paragraph",
     play: (api, r) => {
@@ -268,6 +299,12 @@
               onclick: () => {
                 draft.push(s);
                 paint();
+                if (draft.length === 3) {
+                  if (draft.every((line, i) => line === sentences[i])) B.sfx?.win();
+                  else B.sfx?.boing();
+                } else {
+                  B.sfx?.pop();
+                }
               },
             });
             b.disabled = draft.includes(s) || draft.length === 3;
@@ -291,6 +328,7 @@
             text: "Undo sentence",
             onclick: () => {
               draft.pop();
+              B.sfx?.whoosh();
               paint();
             },
           }),

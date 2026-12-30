@@ -1,5 +1,5 @@
-// A page holds four addresses. The same first page number in two processes
-// can refer to different frames. Updating a mapping removes its cached copy.
+// A page holds four addresses (Page size = 4 bytes: addr ÷ 4 = page, rem = offset).
+// 4-step pipeline bar and diagnostic feedback clarify every translation & fault step.
 (() => {
   const traceSets = [
     [
@@ -69,10 +69,11 @@
   const animals = ["🦊 Fox", "🦉 Owl"];
   const pageName = (process, page) => animals[process] + " " + page;
   const frameName = (i) => String.fromCharCode(65 + i);
+
   for (const [id, name, mode, trace] of traceSets) {
     (Experiments[id] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback }, round) => {
+      play: ({ B, E, stage, solution, feedback }, round) => {
         let mapping,
           frames,
           disk,
@@ -85,6 +86,11 @@
           request,
           candidate,
           last;
+
+        const pipelineBar = E("div", {
+          style:
+            "display:flex;justify-content:center;gap:4px;flex-wrap:wrap;font-size:11px;font-weight:800;line-height:1.2",
+        });
         const ticket = E("button", { class: "memory-ticket", onclick: step });
         const translations = E("div", { class: "memory-maps" });
         const physical = E("div", { class: "memory-frames" });
@@ -100,6 +106,7 @@
         });
         const reset = E("button", { text: "↺ Replay", onclick: restart });
         actions.append(memo, store, reset);
+
         function restart() {
           mapping = [
             [-1, -1, 0],
@@ -132,10 +139,10 @@
           last = "Ready";
           paint();
         }
+
         function step() {
           if (state !== "idle" || cursor === trace.length) return;
           const [process, base, write] = trace[cursor];
-          // Change only the offset so the same route works for several bytes.
           const address = 4 * Math.floor(base / 4) + ((base + round) % 4);
           request = {
             process,
@@ -148,61 +155,93 @@
           state = fast.has(request.key) ? "cache" : "table";
           last =
             "Find the mapping for " + pageName(process, request.page) + ".";
+          B.sfx?.pop();
           paint();
         }
+
         function won() {
           return cursor === trace.length && state === "idle";
         }
+
         function done(message) {
           last = message;
           state = "idle";
           cursor++;
           candidate = -1;
           paint();
+          if (won()) B.sfx?.win();
+          else B.sfx?.pop();
         }
+
         function useCache() {
           if (state !== "cache") return;
           hits++;
           state = "frame";
           candidate = fast.get(request.key);
           last =
-            "Translation hit. Visit frame " +
+            "Translation hit! Visit frame " +
             frameName(candidate) +
-            " and keep the offset.";
+            " and read offset " +
+            request.offset +
+            ".";
+          B.sfx?.chime();
           paint();
         }
+
         function mapEntry(process, page) {
-          if (
-            state !== "table" ||
-            process !== request.process ||
-            page !== request.page
-          )
+          if (state === "idle") {
+            B.sfx?.boing();
+            feedback.textContent = "Start the next address ticket first!";
             return;
+          }
+          if (state === "cache") {
+            B.sfx?.boing();
+            feedback.textContent = "It's in the translation cache — tap ⚡ Cached translation!";
+            return;
+          }
+          if (state !== "table") {
+            B.sfx?.boing();
+            feedback.textContent = hint();
+            return;
+          }
+          if (process !== request.process || page !== request.page) {
+            B.sfx?.boing();
+            feedback.textContent = `Wrong slot — look up ${pageName(request.process, request.page)}!`;
+            return;
+          }
           if (request.write && page === 2) {
-            done("Write denied. This shared page is read-only.");
+            done("Write denied. This shared page is read-only 🔒.");
             return;
           }
           candidate = mapping[process][page];
           if (candidate < 0) {
             state = "fault";
             faults++;
-            last = "Page fault. Bring the disk page into a usable frame.";
+            last = "Page fault! Load the missing disk page into a usable frame.";
+            B.sfx?.boing();
           } else {
             state = "frame";
             remember(candidate);
             last =
-              "Visit frame " + frameName(candidate) + " and keep the offset.";
+              "Mapped to Frame " + frameName(candidate) + " — visit it to read offset " + request.offset + ".";
+            B.sfx?.pop();
           }
           paint();
         }
+
         function remember(frame) {
           if (fast.size === 2 && !fast.has(request.key))
             fast.delete(fast.keys().next().value);
           fast.set(request.key, frame);
         }
+
         function frameTap(index) {
           if (state === "frame") {
-            if (index !== candidate) return;
+            if (index !== candidate) {
+              B.sfx?.boing();
+              feedback.textContent = `Address mapped to Frame ${frameName(candidate)}, not Frame ${frameName(index)}!`;
+              return;
+            }
             const byte = frames[index].bytes;
             if (request.write) {
               byte[request.offset] = request.write;
@@ -218,33 +257,48 @@
             );
             return;
           }
-          if (state !== "fault" || index === 0) return;
+          if (state !== "fault") {
+            B.sfx?.boing();
+            feedback.textContent = hint();
+            return;
+          }
+          if (index === 0) {
+            B.sfx?.boing();
+            feedback.textContent = "Frame A is Shared & Read-only 🔒 — pick another frame!";
+            return;
+          }
           if (mode === "dirty" && cursor === 1 && index !== 2) {
-            last = "In this round the replacement policy chose frame C.";
+            B.sfx?.boing();
+            last = "Policy chose Frame C (marked Next to evict) for this round.";
             paint();
             return;
           }
           if (mode === "dirty" && cursor === 2 && index !== 1) {
-            last = "In this round the replacement policy chose frame B.";
+            B.sfx?.boing();
+            last = "Policy chose Frame B (marked Next to evict) for this round.";
             paint();
             return;
           }
           candidate = index;
           if (frames[index]?.dirty) {
             state = "dirty";
-            last = "Save the modified bytes before replacing this page.";
+            last = "Dirty ✱ page! Save it to disk before overwriting.";
+            B.sfx?.boing();
             paint();
             return;
           }
           pageIn();
         }
+
         function writeBack() {
           if (state !== "dirty") return;
           const old = frames[candidate];
           disk.set(old.key, old.bytes.slice());
           writebacks++;
+          B.sfx?.whoosh();
           pageIn();
         }
+
         function pageIn() {
           const old = frames[candidate];
           if (old) {
@@ -260,9 +314,11 @@
           mapping[request.process][request.page] = candidate;
           remember(candidate);
           state = "frame";
-          last = "Page loaded. Retry in frame " + frameName(candidate) + ".";
+          last = "Page loaded into Frame " + frameName(candidate) + ". Tap it to finish!";
+          B.sfx?.pop();
           paint();
         }
+
         function hint() {
           if (won()) return "The run is complete.";
           if (state === "idle") return "Tap the next address.";
@@ -290,9 +346,30 @@
             " to load the page."
           );
         }
+
         function paint() {
-          const highlighted = (p, n) =>
-            state === "table" && request.process === p && request.page === n;
+          const stepIdx = won()
+            ? 4
+            : state === "idle"
+              ? 0
+              : state === "cache" || state === "table"
+                ? 1
+                : state === "fault" || state === "dirty"
+                  ? 2
+                  : 3;
+          pipelineBar.replaceChildren(
+            ...["1. Request", "2. TLB/Table", "3. Frame", "4. Byte"].map((lbl, i) =>
+              E("span", {
+                text: lbl,
+                style:
+                  "padding:2px 8px;border-radius:999px;" +
+                  (i === stepIdx
+                    ? "background:var(--accent);color:var(--accent-on)"
+                    : "background:var(--surface-low);color:var(--muted)"),
+              }),
+            ),
+          );
+
           translations.replaceChildren(
             ...mapping.map((pages, p) =>
               E("div", { class: "memory-map" }, [
@@ -301,13 +378,23 @@
                   E("button", {
                     text: n + " → " + (f >= 0 ? frameName(f) : "Disk"),
                     "aria-label": pageName(p, n),
-                    class: highlighted(p, n) ? "memory-lit" : "",
+                    class:
+                      state === "table" && request.process === p && request.page === n
+                        ? "memory-lit"
+                        : "",
                     onclick: () => mapEntry(p, n),
                   }),
                 ),
               ]),
             ),
           );
+
+          const nextEvictIdx =
+            mode === "dirty" && state === "fault"
+              ? cursor === 1
+                ? 2
+                : 1
+              : -1;
           physical.replaceChildren(
             ...frames.map((frame, i) =>
               E(
@@ -315,7 +402,9 @@
                 {
                   "aria-label": "Frame " + frameName(i),
                   class:
-                    state === "frame" && candidate === i ? "memory-lit" : "",
+                    (state === "frame" && candidate === i) || i === nextEvictIdx
+                      ? "memory-lit"
+                      : "",
                   onclick: () => frameTap(i),
                 },
                 [
@@ -324,17 +413,20 @@
                   }),
                   E("small", {
                     text:
-                      frame?.key === "shared"
-                        ? "Shared"
-                        : frame
-                          ? animals[Number(frame.key[0])] + " " + frame.key[2]
-                          : "Empty",
+                      i === nextEvictIdx
+                        ? "Next to evict"
+                        : frame?.key === "shared"
+                          ? "Shared 🔒"
+                          : frame
+                            ? animals[Number(frame.key[0])] + " " + frame.key[2]
+                            : "Empty",
                   }),
                   E("small", { text: frame ? frame.bytes.join(" · ") : "—" }),
                 ],
               ),
             ),
           );
+
           const [p, a, w] = trace[cursor] || trace.at(-1);
           const address = 4 * Math.floor(a / 4) + ((a + round) % 4);
           ticket.textContent = won()
@@ -375,8 +467,10 @@
                 : ""),
           );
         }
+
         stage.append(
-          E("h2", { text: "Follow an address to its byte." }),
+          E("h2", { text: "Follow an address · 4B pages (addr÷4 = page)" }),
+          pipelineBar,
           ticket,
           translations,
           physical,

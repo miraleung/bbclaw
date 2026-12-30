@@ -111,7 +111,120 @@
       } catch {}
     }
   }
-  function choose(title, choices, correct, why) {
+  function storybookSvg(steps, filledCount, missingIdx = -1, solved = false) {
+    const NS = "http://www.w3.org/2000/svg";
+    const s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 540 94");
+    s.setAttribute("role", "img");
+    s.setAttribute("aria-label", "Storybook three-stage pipeline");
+    s.style.cssText = "width:100%;height:min(13dvh,88px);display:block";
+    const el = (tag, attrs, txt) => {
+      const n = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      if (txt !== undefined) n.textContent = txt;
+      s.append(n);
+      return n;
+    };
+    const xs = [90, 270, 450];
+    const iconOf = (txt) => (Array.from(txt || "")[0] || "✦");
+    for (let i = 0; i < 2; i++) {
+      const lit = missingIdx >= 0 ? solved : filledCount > i + 1;
+      el("line", {
+        x1: xs[i] + 58,
+        y1: 47,
+        x2: xs[i + 1] - 64,
+        y2: 47,
+        stroke: lit ? "#228b60" : "#9aa8a1",
+        "stroke-width": 4,
+        "stroke-dasharray": lit ? "none" : "6 5",
+        "stroke-linecap": "round",
+      });
+      el("polygon", {
+        points: `${xs[i + 1] - 58},47 ${xs[i + 1] - 68},41 ${xs[i + 1] - 68},53`,
+        fill: lit ? "#228b60" : "#9aa8a1",
+      });
+    }
+    const nodes = steps.map((step, i) => {
+      const isMissing = i === missingIdx && !solved;
+      const isDone = missingIdx >= 0 ? !isMissing : i < filledCount;
+      const isCurrent = missingIdx >= 0 ? isMissing : i === filledCount;
+      const rect = el("rect", {
+        x: xs[i] - 56,
+        y: 16,
+        width: 112,
+        height: 62,
+        rx: 16,
+        fill: isDone ? "#d4f3e0" : isCurrent ? "#fdecc8" : "#f4efe4",
+        stroke: isDone ? "#15803d" : isCurrent ? "#d97706" : "#b8b09c",
+        "stroke-width": isCurrent ? 3 : 2,
+      });
+      const badge = el(
+        "text",
+        {
+          x: xs[i],
+          y: 43,
+          "text-anchor": "middle",
+          "font-size": 22,
+          fill: "#1f2937",
+        },
+        isMissing ? "❓" : isDone ? iconOf(step) : String(i + 1),
+      );
+      const sub = el(
+        "text",
+        {
+          x: xs[i],
+          y: 66,
+          "text-anchor": "middle",
+          "font-size": 11.5,
+          "font-weight": "bold",
+          fill: "#334155",
+        },
+        isMissing ? "Missing step" : isDone ? "Stage " + (i + 1) + " ✓" : "Waiting…",
+      );
+      return { rect, badge, sub };
+    });
+    const actorIdx = missingIdx >= 0
+      ? (solved ? 2 : missingIdx)
+      : Math.min(2, Math.max(0, filledCount - 1));
+    const actor = el(
+      "text",
+      {
+        x: xs[actorIdx] + 38,
+        y: 22,
+        "text-anchor": "middle",
+        "font-size": 18,
+        style: "transition:all .25s ease",
+      },
+      solved ? "🌟" : "🧭",
+    );
+    return {
+      svg: s,
+      update(nextFilled, isSolved) {
+        const active = missingIdx >= 0 ? (isSolved ? 2 : missingIdx) : Math.min(2, Math.max(0, nextFilled - 1));
+        actor.setAttribute("x", String(xs[active] + 38));
+        actor.textContent = isSolved ? "🌟" : "🧭";
+        const lines = s.querySelectorAll("line");
+        const arrows = s.querySelectorAll("polygon");
+        for (let i = 0; i < 2; i++) {
+          const lit = missingIdx >= 0 ? isSolved : nextFilled > i + 1;
+          lines[i].setAttribute("stroke", lit ? "#228b60" : "#9aa8a1");
+          lines[i].setAttribute("stroke-dasharray", lit ? "none" : "6 5");
+          arrows[i].setAttribute("fill", lit ? "#228b60" : "#9aa8a1");
+        }
+        nodes.forEach(({ rect, badge, sub }, i) => {
+          const isMissing = i === missingIdx && !isSolved;
+          const isDone = missingIdx >= 0 ? !isMissing : i < nextFilled;
+          const isCurrent = missingIdx >= 0 ? isMissing : i === nextFilled;
+          rect.setAttribute("fill", isDone ? "#d4f3e0" : isCurrent ? "#fdecc8" : "#f4efe4");
+          rect.setAttribute("stroke", isDone ? "#15803d" : isCurrent ? "#d97706" : "#b8b09c");
+          rect.setAttribute("stroke-width", isCurrent ? "3" : "2");
+          badge.textContent = isMissing ? "❓" : isDone ? iconOf(steps[i]) : String(i + 1);
+          sub.textContent = isMissing ? "Missing step" : isDone ? "Stage " + (i + 1) + " ✓" : "Waiting…";
+        });
+      },
+    };
+  }
+  function choose(title, choices, correct, why, onWin) {
     const prompt = E("h2", { text: title }),
       tray = E("div", { class: "choices" });
     let won = false;
@@ -125,9 +238,10 @@
               won = true;
               feedback.textContent = "★ " + why;
               e.currentTarget.classList.add("won");
+              onWin?.();
               B.sfx?.win();
             } else {
-              feedback.textContent = "Try another piece. " + title;
+              feedback.textContent = "Not quite that piece—try another one! " + title;
               B.sfx?.boing();
             }
           },
@@ -487,24 +601,28 @@
     stage.append(E("p", { class: "concept", text: c.name }));
     if (kind === 1 || kind === 2) {
       const i = kind === 2 ? 0 : round % steps.length;
-      stage.append(
-        E(
-          "div",
-          { class: "path" },
-          steps.map((s, j) => E("span", { text: j === i ? "?" : s })),
-        ),
+      const pipe = storybookSvg(steps, 0, i, false);
+      const pathRow = E(
+        "div",
+        { class: "path" },
+        steps.map((s, j) => E("span", { text: j === i ? "?" : s })),
       );
-      choose(c.goal, steps, steps[i], c.why);
+      stage.append(pipe.svg, pathRow);
+      choose(c.goal, steps, steps[i], c.why, () => {
+        pathRow.children[i].textContent = steps[i];
+        pipe.update(steps.length, true);
+      });
       return;
     }
     let index = 0;
-    const slots = E(
+    const pipe = storybookSvg(steps, 0, -1, false),
+      slots = E(
         "div",
         { class: "path" },
         steps.map((s, i) => E("span", { text: String(i + 1) })),
       ),
       tray = E("div", { class: "choices" });
-    stage.append(E("h2", { text: c.goal }), slots, tray);
+    stage.append(E("h2", { text: c.goal }), pipe.svg, slots, tray);
     shuffle(steps).forEach((step) =>
       tray.append(
         E("button", {
@@ -512,18 +630,19 @@
           onclick: (e) => {
             if (step !== steps[index]) {
               feedback.textContent = index
-                ? "What happens after " + steps[index - 1] + "?"
-                : "Which piece starts the experiment?";
+                ? "What happens right after " + steps[index - 1] + "?"
+                : "Which piece starts the story?";
               B.sfx?.boing();
               return;
             }
             slots.children[index++].textContent = step;
             e.currentTarget.disabled = true;
+            pipe.update(index, index === steps.length);
             if (index === steps.length) {
               feedback.textContent = "★ " + c.why;
               B.sfx?.win();
             } else {
-              feedback.textContent = "What comes next?";
+              feedback.textContent = "Nice! What happens next?";
               B.sfx?.pop();
             }
           },

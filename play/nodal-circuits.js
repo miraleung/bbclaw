@@ -93,11 +93,15 @@
             ["12 V", "A", "B", "0 V"][i],
           );
         });
+        const lockedSet = new Set(
+          kind === "volts" || kind === "conserve" ? [1, 2, 3] : [],
+        );
         const components = edges.map(([a, b], index) => {
           const [x, y] = coordinates[a],
             [nx, ny] = coordinates[b];
           const mx = (x + nx) / 2,
             my = (y + ny) / 2;
+          const isLocked = lockedSet.has(index);
           shape(wires, "line", {
             x1: x,
             y1: y,
@@ -108,6 +112,10 @@
           });
           const r = shape(bits, "g", {});
           activate(r, "Resistor " + (index + 1), () => {
+            if (isLocked) {
+              LessonKit.B.sfx?.boing();
+              return;
+            }
             values[index] =
               ohms[(ohms.indexOf(values[index]) + 1) % ohms.length];
             paint();
@@ -126,10 +134,23 @@
             width: 66,
             height: 38,
             rx: 9,
-            fill: "#ffd88f",
-            stroke: "#ad7d42",
+            fill: isLocked ? "#e2e8f0" : "#ffd88f",
+            stroke: isLocked ? "#64748b" : "#ad7d42",
             "stroke-width": 3,
           });
+          shape(
+            r,
+            "text",
+            {
+              x: mx,
+              y: my - 22,
+              "text-anchor": "middle",
+              "font-size": 11,
+              "font-weight": "bold",
+              style: "fill:#294239;pointer-events:none",
+            },
+            "R" + (index + 1) + (isLocked ? " 🔒" : ""),
+          );
           const label = shape(r, "text", {
             x: mx,
             y: my + 5,
@@ -146,11 +167,13 @@
           });
           return { label, meter };
         });
-        function paint() {
+        function paint(silent) {
           const observed = analyse(values);
           components.forEach(({ label, meter }, i) => {
+            const cur = observed.currents[i];
+            const arrow = Math.abs(cur) < 1e-4 ? "•" : i === 4 ? (cur > 0 ? "↓" : "↑") : cur > 0 ? "→" : "←";
             label.textContent = values[i] + " Ω";
-            meter.textContent = fmt(observed.currents[i]) + " A";
+            meter.textContent = arrow + " " + fmt(cur) + " A";
           });
           results.textContent =
             "A " +
@@ -181,9 +204,13 @@
                   fmt(goal.currents[0]) +
                   " A"
                 : "";
+          if (!silent) {
+            if (succeeded) LessonKit.B.sfx?.win();
+            else LessonKit.B.sfx?.pop();
+          }
           feedback.textContent = succeeded
             ? "★ The circuit matches."
-            : "Tap a resistor to try a different value.";
+            : "Tap an unlocked resistor to try a different value.";
           solution(
             "Set resistors 1–5 to " +
               witness.join(", ") +
@@ -196,7 +223,7 @@
           );
         }
         stage.append(E("h2", { text: shown }), drawing, results, explain);
-        paint();
+        paint(true);
       },
     });
   }
@@ -244,7 +271,7 @@
           }),
         );
         const loadCards = E("div", { class: "choices load-tray" }, loads);
-        function paint() {
+        function paint(silent) {
           const actual = flow(
             power ? vth : volts,
             power ? rth : resistance,
@@ -281,13 +308,18 @@
                   " A",
             }),
           );
+          const won = power ? load === rth : checks.has(1) && checks.has(8);
+          if (!silent) {
+            if (won) LessonKit.B.sfx?.win();
+            else LessonKit.B.sfx?.pop();
+          }
           feedback.textContent = power
-            ? load === rth
+            ? won
               ? "★ The load gets the most power."
               : "Tap a load to compare its power."
-            : checks.has(1) && checks.has(8)
+            : won
               ? "★ Both loads get the same readings from the two boxes."
-              : "Test with 1 Ω and 8 Ω. Match both readings.";
+              : `Test both loads: 1 Ω ${checks.has(1) ? "✓" : "⬜"} · 8 Ω ${checks.has(8) ? "✓" : "⬜"}`;
           solution(
             power
               ? "Tap " +
@@ -315,7 +347,7 @@
           loadCards,
           readings,
         );
-        paint();
+        paint(true);
       },
     });
   }

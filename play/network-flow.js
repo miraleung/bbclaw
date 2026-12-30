@@ -167,6 +167,21 @@
             class: "board-touch-area",
           });
           shape(group, "circle", { cx: x, cy: y, r: 24 });
+          if (matching && i >= 1 && i <= 4) {
+            shape(
+              group,
+              "text",
+              {
+                x,
+                y: i === 1 || i === 3 ? y - 28 : y + 36,
+                "text-anchor": "middle",
+                "font-size": 11,
+                "font-weight": "bold",
+                style: "fill:#253f36",
+              },
+              i <= 2 ? "Helper" : "Job",
+            );
+          }
           shape(
             group,
             "text",
@@ -285,7 +300,10 @@
               0,
             );
             counts.textContent =
-              "Delivered " + total(amount) + " · Cut capacity " + value;
+              "Phase 2 (Min-Cut Proof) · Delivered " +
+              total(amount) +
+              " · Cut capacity " +
+              value;
             const reachable = search(capacity, amount);
             solution(
               "Keep " +
@@ -294,10 +312,11 @@
                 optimum +
                 ".\nA delivery can’t exceed any cut’s capacity. This cut and the delivery agree.",
             );
+            if (value === optimum) LessonKit.B.sfx?.win();
             feedback.textContent =
               value === optimum
                 ? "★ The cut proves that no more can fit."
-                : "Tap a middle stop to switch its side.";
+                : "Tap a middle stop to group it with S or T until Cut capacity = " + optimum + ".";
             return;
           }
           counts.textContent =

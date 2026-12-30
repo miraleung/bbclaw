@@ -446,7 +446,7 @@ StoryLibrary.push(
     id: "stem-curie-glow",
     level: 4,
     collection: "stem",
-    labLink: "../play/index.html?app=science_projects",
+    labLink: "../play/index.html?app=biology",
     scene: "🔬✨🧪📓🏅",
     images: ["", "", "", "", ""],
     en: {

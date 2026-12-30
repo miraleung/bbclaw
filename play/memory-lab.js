@@ -5,37 +5,40 @@
       "computers",
       "Cache shelf · oldest arrival",
       "fifo",
-      "Clear the visitor who arrived first.",
+      "FIFO Rule: Evict the guest who loaded earliest (smallest Step #).",
     ],
     [
       "systems",
       "Page replacement · least recent",
       "lru",
-      "Clear the visitor who has waited longest since its last turn.",
+      "LRU Rule: Evict the guest idle the longest (oldest Last used Step #).",
     ],
     [
       "algorithms",
       "Look-ahead eviction",
       "future",
-      "Read the parade. Clear the visitor whose next turn is farthest away.",
+      "OPT Rule: Peek at the queue and evict whoever returns farthest in the future (or never).",
     ],
     [
       "backend",
       "Cache popularity",
       "lfu",
-      "Clear the least visited guest. For a tie, clear the earliest arrival.",
+      "LFU Rule: Evict the guest with the fewest uses (tie-break: loaded earliest).",
     ],
     [
       "linux",
       "Second-chance clock",
       "clock",
-      "Start at the clock hand. Skip a starred guest once and rub off its star.",
+      "Clock Rule: Sweep from 🕰️ Hand — ★ gets a 2nd chance (turns ○); first ○ is evicted.",
     ],
   ];
-  for (const [subject, name, policy, hint] of games) {
+
+  const usesLabel = (n) => (n === 1 ? "1 use" : n + " uses");
+
+  for (const [subject, name, policy, ruleText] of games) {
     (Experiments[subject] ||= []).push({
       name,
-      play: ({ stage, E, solution, feedback, shuffle }, round) => {
+      play: ({ B, stage, E, solution, feedback, shuffle }) => {
         const animals = shuffle(["🐰", "🦊", "🐼", "🐸", "🐨"]);
         const parade = [
           0,
@@ -47,16 +50,44 @@
           4,
           ...shuffle([0, 1, 2, 3, 4]),
           0,
-          3,
         ].map((i) => animals[i]);
         const slots = [];
         let time = 0,
           hand = 0,
           hits = 0,
-          misses = 0;
-        const track = E("p", { class: "guest-track" }),
-          shelf = E("div", { class: "guest-shelf" }),
-          note = E("p");
+          misses = 0,
+          lastEvent = "Shelf starts empty — first 3 guests walk right in!",
+          lastHitSet = new Set(),
+          wrongSlot = -1;
+
+        const ruleBanner = E("p", {
+          text: ruleText,
+          style:
+            "margin:0;padding:5px 10px;border-radius:12px;background:var(--surface-low);border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink)",
+        });
+        const queueBar = E("div", {
+          class: "guest-track",
+          style:
+            "display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;padding:6px 10px;font-size:14px",
+        });
+        const ticker = E("p", {
+          "aria-live": "polite",
+          style:
+            "margin:0;font-size:13px;font-weight:700;color:var(--muted);min-height:18px",
+        });
+        const shelf = E("div", { class: "guest-shelf" });
+        const clockLegend =
+          policy === "clock"
+            ? E("p", {
+                text: "★ = 2nd chance (skipped once) · ○ = ready to evict · 🕰️ = clock hand",
+                style:
+                  "margin:0;font-size:12px;font-weight:700;color:var(--muted)",
+              })
+            : null;
+        const note = E("p", {
+          style: "margin:0;font-size:13px;color:var(--muted);font-weight:600",
+        });
+
         const fresh = () => ({
           animal: parade[time],
           arrival: time,
@@ -64,6 +95,7 @@
           visits: 1,
           star: true,
         });
+
         function victims() {
           if (policy === "clock") {
             let i = hand;
@@ -85,68 +117,186 @@
             v === Math.min(...values) ? [i] : [],
           );
         }
-        function advance() {
+
+        function advance(prefixEvents = []) {
+          const hitAnimals = [];
+          const hitIndices = new Set();
           while (time < parade.length) {
-            const seen = slots.find((s) => s.animal === parade[time]);
-            if (seen) {
+            const idx = slots.findIndex((s) => s.animal === parade[time]);
+            if (idx >= 0) {
+              const seen = slots[idx];
               seen.last = time;
               seen.visits++;
               seen.star = true;
               hits++;
+              hitAnimals.push(seen.animal);
+              hitIndices.add(idx);
             } else if (slots.length < 3) {
               slots.push(fresh());
               misses++;
             } else break;
             time++;
           }
+          lastHitSet = hitIndices;
+          const parts = [...prefixEvents];
+          if (hitAnimals.length) {
+            parts.push("⚡ Auto-hit: " + hitAnimals.join(" ") + " (+1)");
+          }
+          if (time < parade.length) {
+            parts.push("Now " + parade[time] + " needs a shelf space");
+          } else {
+            parts.push("Queue complete!");
+          }
+          lastEvent = parts.join(" · ");
           paint();
         }
+
+        function diagnoseWrong(i) {
+          const chosen = slots[i];
+          const vIdx = victims()[0];
+          const target = slots[vIdx];
+          if (policy === "lfu") {
+            if (chosen.visits > target.visits) {
+              return `${chosen.animal} has ${usesLabel(chosen.visits)}, while ${target.animal} only has ${usesLabel(target.visits)}. Evict the fewest uses!`;
+            }
+            return `${chosen.animal} and ${target.animal} tie at ${usesLabel(chosen.visits)} — ${target.animal} loaded earlier (Step #${target.arrival + 1} vs #${chosen.arrival + 1}).`;
+          }
+          if (policy === "fifo") {
+            return `${chosen.animal} loaded at Step #${chosen.arrival + 1}, after ${target.animal} (Step #${target.arrival + 1}). Evict the oldest arrival!`;
+          }
+          if (policy === "lru") {
+            return `${chosen.animal} was used more recently (Step #${chosen.last + 1}) than ${target.animal} (Step #${target.last + 1}). Evict the longest-idle guest!`;
+          }
+          if (policy === "future") {
+            const cNext = parade.indexOf(chosen.animal, time + 1);
+            const tNext = parade.indexOf(target.animal, time + 1);
+            const cMsg = cNext < 0 ? "never returns" : "returns in +" + (cNext - time);
+            const tMsg = tNext < 0 ? "never returns" : "returns in +" + (tNext - time);
+            return `${chosen.animal} ${cMsg}, while ${target.animal} ${tMsg}. Keep who arrives sooner!`;
+          }
+          return `Follow 🕰️ Hand from ${slots[hand].animal}: ★ loses its star for a 2nd chance, and ${target.animal} is the first ○ to evict!`;
+        }
+
         function pick(i) {
+          if (time >= parade.length) return;
           if (!victims().includes(i)) {
-            feedback.textContent = hint;
+            wrongSlot = i;
+            feedback.textContent = diagnoseWrong(i);
+            B.sfx?.boing();
+            const btn = shelf.children[i];
+            if (btn) {
+              btn.style.borderStyle = "dashed";
+              btn.style.borderColor = "#c96d4b";
+            }
             return;
           }
+          wrongSlot = -1;
+          const evicted = slots[i].animal;
+          const incoming = parade[time];
+          const events = [`Evicted ${evicted} → Loaded ${incoming}`];
           if (policy === "clock") {
+            const cleared = [];
             while (slots[hand].star) {
               slots[hand].star = false;
+              cleared.push(slots[hand].animal);
               hand = (hand + 1) % slots.length;
+            }
+            if (cleared.length) {
+              events.unshift("🕰️ Swept ★→○ on " + cleared.join(" "));
             }
             hand = (i + 1) % slots.length;
           }
           slots[i] = fresh();
           time++;
           misses++;
-          advance();
+          advance(events);
+          if (time >= parade.length) B.sfx?.win();
+          else B.sfx?.pop();
         }
+
         function paint() {
           const done = time === parade.length;
-          track.textContent = done ? "🏁" : parade.slice(time).join(" ");
+          if (done) {
+            queueBar.replaceChildren(
+              E("strong", { text: "🏁 Every guest in the parade has visited!" }),
+            );
+          } else {
+            const upcoming = parade.slice(time + 1, time + 7);
+            queueBar.replaceChildren(
+              E("span", {
+                text: "Step #" + (time + 1) + "/" + parade.length,
+                style: "font-weight:800;color:var(--muted)",
+              }),
+              E("span", {
+                text: "Arriving now → " + parade[time],
+                style:
+                  "padding:3px 10px;border-radius:999px;background:var(--yellow-soft,#FDECC8);color:var(--yellow-ink,#5E3405);font-weight:800;border:1.5px solid var(--accent)",
+              }),
+              ...(upcoming.length
+                ? [
+                    E("span", {
+                      text: "Next: " + upcoming.join(" "),
+                      style: "color:var(--muted);font-weight:600",
+                    }),
+                  ]
+                : []),
+            );
+          }
+          ticker.textContent = lastEvent;
+
+          const minArrival = Math.min(...slots.map((s) => s.arrival));
           shelf.replaceChildren(
             ...slots.map((s, i) => {
-              const detail =
-                policy === "lfu"
-                  ? s.visits + " visits · in " + (s.arrival + 1)
-                  : policy === "clock"
-                    ? (i === hand ? "🕰️ " : "") + (s.star ? "★" : "○")
-                    : policy === "fifo"
-                      ? "Entered " + (s.arrival + 1)
-                      : policy === "lru"
-                        ? "Last turn " + (s.last + 1)
-                        : "On shelf";
-              const piece = E("button", { onclick: () => pick(i) }, [
-                E("b", { text: s.animal }),
-                E("small", { text: detail }),
-              ]);
+              let detail = "";
+              if (policy === "lfu") {
+                const dots = "●".repeat(Math.min(5, s.visits));
+                detail = `${dots} ${usesLabel(s.visits)} · Loaded #${s.arrival + 1}`;
+              } else if (policy === "clock") {
+                detail =
+                  (i === hand ? "🕰️ Hand · " : "") +
+                  (s.star ? "★ 2nd chance" : "○ Evictable");
+              } else if (policy === "fifo") {
+                detail =
+                  `Loaded #${s.arrival + 1}` +
+                  (s.arrival === minArrival ? " (oldest)" : "");
+              } else if (policy === "lru") {
+                const ago = Math.max(0, time - s.last);
+                detail = `Last used #${s.last + 1} (${ago} ago)`;
+              } else {
+                const nextIdx = parade.indexOf(s.animal, time + 1);
+                detail =
+                  nextIdx < 0
+                    ? "Never returns"
+                    : `Next in +${nextIdx - time} (#${nextIdx + 1})`;
+              }
+              const piece = E(
+                "button",
+                {
+                  onclick: () => pick(i),
+                  style: lastHitSet.has(i)
+                    ? "outline:2px solid var(--accent);outline-offset:-2px"
+                    : "",
+                },
+                [
+                  E("b", { text: s.animal }),
+                  E("small", { text: detail }),
+                ],
+              );
+              if (wrongSlot === i) {
+                piece.style.borderStyle = "dashed";
+                piece.style.borderColor = "#c96d4b";
+              }
               piece.disabled = done;
               return piece;
             }),
           );
-          note.textContent =
-            "Already on shelf " +
-            hits +
-            " · arrivals needing a space " +
-            misses;
-          feedback.textContent = done ? "★ Everyone had a turn." : hint;
+
+          note.textContent = `Cache hits: ${hits} · Evictions/loads: ${misses}`;
+          feedback.textContent = done
+            ? "★ Everyone had a turn! You kept the cache sharp with " +
+              hits +
+              " hits."
+            : `Who leaves the shelf to make room for ${parade[time]}? Tap a slot!`;
           solution(
             done
               ? note.textContent
@@ -157,13 +307,17 @@
                     .map((i) => slots[i].animal)
                     .join(" or ") +
                   ".\n" +
-                  hint,
+                  ruleText,
           );
         }
+
         stage.append(
-          E("h2", { text: "Three spaces. Who makes room for the next guest?" }),
-          track,
+          E("h2", { text: "Three shelf spaces — pick who leaves next" }),
+          ruleBanner,
+          queueBar,
+          ticker,
           shelf,
+          ...(clockLegend ? [clockLegend] : []),
           note,
         );
         advance();

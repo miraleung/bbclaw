@@ -1,333 +1,2545 @@
+/* Shape Studio · Geometry Lab — 12 interactive chapters from Ages 3–6 to PhD. */
 (() => {
-  const { E, create, svg, shape, drag } = LessonKit;
-  const ui = create({
-    title: "Shape Studio",
-    icon: "🔷",
-    prompt: "Pull a corner. Tap an edge to add one.",
-    help: "Drag a dot to move one corner. Drag the middle to move the whole shape. Tap a corner to highlight and count it aloud! Tap an edge (+) to add a corner, or use − Corner (or Backspace/Delete) to remove one.",
-    explanation:
-      "A vertex is where two sides meet. A simple polygon has a boundary that does not cross itself. Moving a vertex changes its sides, angles, and area. Moving every vertex by the same amount preserves all three. Shaded area is measured using the shoelace formula.",
-  });
-  const names = [
-    "",
-    "",
-    "",
-    "triangle",
-    "quadrilateral",
-    "pentagon",
-    "hexagon",
-    "heptagon",
-    "octagon",
-  ];
-  const regular = (n) =>
-    Array.from({ length: n }, (_, i) => {
-      const angle = (i / n - 0.375) * 2 * Math.PI;
-      return [300 + 110 * Math.cos(angle), 174 + 110 * Math.sin(angle)].map(
-        Math.round,
-      );
-    });
-  let points = regular(4),
-    target = 3,
-    count = 0,
-    celebratedTarget = false,
-    gesture;
-  const countWords = [
-    null,
-    { en: "one", fr: "un", zh: "一", yue: "一" },
-    { en: "two", fr: "deux", zh: "二", yue: "二" },
-    { en: "three", fr: "trois", zh: "三", yue: "三" },
-    { en: "four", fr: "quatre", zh: "四", yue: "四" },
-    { en: "five", fr: "cinq", zh: "五", yue: "五" },
-    { en: "six", fr: "six", zh: "六", yue: "六" },
-    { en: "seven", fr: "sept", zh: "七", yue: "七" },
-    { en: "eight", fr: "huit", zh: "八", yue: "八" },
-  ];
-  function speakCount(n) {
-    const entry = countWords[n] || window.BabyVocabulary?.lookup(String(n))?.[0];
-    LessonKit.B.stop();
-    if (entry) LessonKit.B.speakMultilingual(entry, "en");
-    else LessonKit.B.speak(String(n), "en-CA");
-  }
-  function tapCorner(i) {
-    count = i + 1;
-    LessonKit.B.sfx?.pop();
-    render();
-    speakCount(count);
-  }
-  const drawing = svg("Move a corner or tap an edge to reshape the polygon");
-  drawing.classList.add("shape-workbench");
-  drawing.setAttribute("role", "group");
-  const result = E("p", {
-    class: "challenge-result",
-    role: "status",
-    text: "Can you make a triangle?",
-  });
-  ui.stage.append(drawing, result);
+  const S = window.StemStudio;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  const cross = (a, b, c) =>
-    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-  const area = (vertices) =>
-    vertices.reduce((sum, a, i) => {
-      const b = vertices[(i + 1) % vertices.length];
-      return sum + (a[0] * b[1] - a[1] * b[0]) / 2;
-    }, 0);
-  function intersects(a, b, c, d) {
-    const straddles = (p, q, r, s) => cross(p, q, r) * cross(p, q, s) <= 0;
-    const overlap = [0, 1].every(
-      (i) =>
-        Math.max(Math.min(a[i], b[i]), Math.min(c[i], d[i])) <=
-        Math.min(Math.max(a[i], b[i]), Math.max(c[i], d[i])),
+  function wrapCtx(ctx) {
+    const origShape = ctx.shape;
+    ctx.shape = (parent, tag, attrs, text) =>
+      origShape(
+        parent,
+        tag,
+        tag === "text" ? { fill: "var(--ink)", ...(attrs || {}) } : attrs,
+        text,
+      );
+    return ctx;
+  }
+
+  function moveHandle(g, x, y, color = null) {
+    if (!g) return;
+    for (const c of g.querySelectorAll("circle")) {
+      c.setAttribute("cx", x);
+      c.setAttribute("cy", y);
+      if (color) {
+        if (c.classList.contains("stem-handle-halo")) c.setAttribute("fill", color);
+        if (c.classList.contains("stem-handle-core")) c.setAttribute("stroke", color);
+      }
+    }
+    const t = g.querySelector("text");
+    if (t) {
+      t.setAttribute("x", x);
+      t.setAttribute("y", Number(y) + 5);
+    }
+  }
+
+  function addReadout(ctx, rows) {
+    ctx.readout.replaceChildren(
+      ...rows.map(([label, val, color]) => {
+        const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
+        if (color) vNode.style.color = color;
+        return ctx.E("div", { class: "stem-readout-row" }, [
+          ctx.E("span", { class: "stem-readout-label", text: label }),
+          vNode,
+        ]);
+      }),
     );
-    return overlap && straddles(a, b, c, d) && straddles(c, d, a, b);
   }
-  function valid(vertices) {
-    if (Math.abs(area(vertices)) < 180) return false;
-    const n = vertices.length;
-    for (let i = 0; i < n; i++) {
-      const a = vertices[i],
-        b = vertices[(i + 1) % n];
-      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 12) return false;
-      for (let j = i + 2; j < n; j++) {
-        if (i === 0 && j === n - 1) continue;
-        if (intersects(a, b, vertices[j], vertices[(j + 1) % n])) return false;
-      }
-    }
-    return true;
+
+  function ctrlRow(ctx, nodes) {
+    const row = ctx.E("div", { class: "geo-ctrl-row" }, nodes);
+    ctx.controls.append(row);
+    return row;
   }
-  function update(vertices) {
-    if (!valid(vertices)) return;
-    points = vertices;
-    count = 0;
-    render();
-  }
-  function corner(i, x, y) {
-    const clone = points.slice();
-    clone[i] = [Math.max(20, Math.min(580, x)), Math.max(20, Math.min(340, y))];
-    update(clone);
-  }
-  function remove(i) {
-    if (points.length > 3) update(points.filter((_, j) => j !== i));
-  }
-  function insert(i) {
-    if (points.length === 8) return;
-    const a = points[i],
-      b = points[(i + 1) % points.length];
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1],
-      length = Math.hypot(dx, dy);
-    const bump = Math.min(34, length / 3) * Math.sign(area(points));
-    const center = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    for (const direction of [1, -1]) {
-      const next = [
-        center[0] + ((direction * dy) / length) * bump,
-        center[1] - ((direction * dx) / length) * bump,
-      ];
-      if (next[0] < 20 || next[0] > 580 || next[1] < 20 || next[1] > 340)
-        continue;
-      const clone = points.slice();
-      clone.splice(i + 1, 0, next);
-      if (valid(clone)) {
-        update(clone);
-        return;
-      }
-    }
-  }
-  function render() {
-    drawing.replaceChildren();
-    shape(drawing, "polygon", {
-      points: points.map((p) => p.join(",")).join(" "),
-      class: "shape-body",
-      fill: "#9ccebb",
-      stroke: "#236b57",
-      "stroke-width": 5,
-    });
-    points.forEach(([x, y], i) => {
-      const [nx, ny] = points[(i + 1) % points.length];
-      const mx = (x + nx) / 2,
-        my = (y + ny) / 2;
-      shape(drawing, "line", {
-        x1: x,
-        y1: y,
-        x2: nx,
-        y2: ny,
-        stroke: "transparent",
-        "stroke-width": 34,
-        "data-edge": i,
-        class: "shape-edge",
+
+  // 1. 3-6: Shape Builder & Turner
+  function mountShapeBuilder(ctx) {
+    const names = [
+      "",
+      "",
+      "",
+      "triangle",
+      "quadrilateral",
+      "pentagon",
+      "hexagon",
+      "heptagon",
+      "octagon",
+    ];
+    const countWords = [
+      null,
+      { en: "one", fr: "un", zh: "一", yue: "一" },
+      { en: "two", fr: "deux", zh: "二", yue: "二" },
+      { en: "three", fr: "trois", zh: "三", yue: "三" },
+      { en: "four", fr: "quatre", zh: "四", yue: "四" },
+      { en: "five", fr: "cinq", zh: "五", yue: "五" },
+      { en: "six", fr: "six", zh: "六", yue: "六" },
+      { en: "seven", fr: "sept", zh: "七", yue: "七" },
+      { en: "eight", fr: "huit", zh: "八", yue: "八" },
+    ];
+
+    const regular = (n) =>
+      Array.from({ length: n }, (_, i) => {
+        const angle = (i / n - 0.375) * 2 * Math.PI;
+        return [310 + 108 * Math.cos(angle), 196 + 108 * Math.sin(angle)].map(Math.round);
       });
-      if (points.length < 8) {
-        shape(drawing, "circle", {
-          cx: mx,
-          cy: my,
-          r: 12,
-          fill: "#e7eee7",
+
+    let points = regular(4);
+    let target = 3;
+    let count = 0;
+    let rotationDeg = 0;
+    let celebratedTarget = false;
+    let gesture = null;
+    let rotStart = null;
+
+    const svg = ctx.svg("Move a corner, tap an edge, or drag the turn knob to rotate", "0 0 640 400");
+    svg.classList.add("shape-workbench");
+    svg.setAttribute("role", "group");
+    ctx.stage.append(svg);
+
+    const shapeLayer = ctx.shape(svg, "g", {});
+    const rotateGuidesLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const rotateHandleLayer = ctx.shape(svg, "g", {});
+
+    const cross = (a, b, c) =>
+      (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const polyArea = (vertices) =>
+      vertices.reduce((sum, a, i) => {
+        const b = vertices[(i + 1) % vertices.length];
+        return sum + (a[0] * b[1] - a[1] * b[0]) / 2;
+      }, 0);
+
+    function centroid(vertices) {
+      const n = vertices.length || 1;
+      const sx = vertices.reduce((s, p) => s + p[0], 0);
+      const sy = vertices.reduce((s, p) => s + p[1], 0);
+      return [sx / n, sy / n];
+    }
+
+    function intersects(a, b, c, d) {
+      const straddles = (p, q, r, s) => cross(p, q, r) * cross(p, q, s) <= 0;
+      const overlap = [0, 1].every(
+        (i) =>
+          Math.max(Math.min(a[i], b[i]), Math.min(c[i], d[i])) <=
+          Math.min(Math.max(a[i], b[i]), Math.max(c[i], d[i])),
+      );
+      return overlap && straddles(a, b, c, d) && straddles(c, d, a, b);
+    }
+
+    function valid(vertices) {
+      if (Math.abs(polyArea(vertices)) < 180) return false;
+      const n = vertices.length;
+      for (let i = 0; i < n; i++) {
+        const a = vertices[i];
+        const b = vertices[(i + 1) % n];
+        if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 12) return false;
+        for (let j = i + 2; j < n; j++) {
+          if (i === 0 && j === n - 1) continue;
+          if (intersects(a, b, vertices[j], vertices[(j + 1) % n])) return false;
+        }
+      }
+      return true;
+    }
+
+    function speakCount(n) {
+      const entry = countWords[n] || window.BabyVocabulary?.lookup(String(n))?.[0];
+      ctx.B.stop();
+      if (entry) ctx.B.speakMultilingual(entry, "en");
+      else ctx.B.speak(String(n), "en-CA");
+    }
+
+    function updatePromptText() {
+      const n = points.length;
+      const promptEl = document.querySelector(".stem-prompt-text");
+      if (promptEl) {
+        promptEl.textContent =
+          "Your " + names[n] + " has " + n + " sides and " + n + " corners! Pull a dot or spin ↻.";
+      }
+    }
+
+    function update(vertices) {
+      if (!valid(vertices)) return;
+      points = vertices;
+      count = 0;
+      render();
+    }
+
+    function moveCorner(i, x, y) {
+      const clone = points.slice();
+      clone[i] = [clamp(Math.round(x), 36, 604), clamp(Math.round(y), 36, 364)];
+      update(clone);
+    }
+
+    function removeCorner(i) {
+      if (points.length > 3) {
+        ctx.sfx.pop();
+        update(points.filter((_, j) => j !== i));
+      }
+    }
+
+    function insertCorner(i) {
+      if (points.length >= 8) return;
+      const a = points[i];
+      const b = points[(i + 1) % points.length];
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const length = Math.hypot(dx, dy) || 1;
+      const bump = Math.min(34, length / 3) * (Math.sign(polyArea(points)) || 1);
+      const center = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      for (const dir of [1, -1]) {
+        const next = [
+          clamp(Math.round(center[0] + ((dir * dy) / length) * bump), 36, 604),
+          clamp(Math.round(center[1] - ((dir * dx) / length) * bump), 36, 364),
+        ];
+        const clone = points.slice();
+        clone.splice(i + 1, 0, next);
+        if (valid(clone)) {
+          ctx.sfx.pop();
+          update(clone);
+          return;
+        }
+      }
+    }
+
+    function tapCorner(i) {
+      count = i + 1;
+      ctx.sfx.pop();
+      render();
+      speakCount(count);
+    }
+
+    function rotateBy(deg, basePoints = points) {
+      const rad = (deg * Math.PI) / 180;
+      const [cx, cy] = centroid(basePoints);
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      let rotated = basePoints.map(([px, py]) => {
+        const rx = cx + (px - cx) * cos - (py - cy) * sin;
+        const ry = cy + (px - cx) * sin + (py - cy) * cos;
+        return [rx, ry];
+      });
+      const minX = Math.min(...rotated.map((p) => p[0]));
+      const maxX = Math.max(...rotated.map((p) => p[0]));
+      const minY = Math.min(...rotated.map((p) => p[1]));
+      const maxY = Math.max(...rotated.map((p) => p[1]));
+      const shiftX = minX < 36 ? 36 - minX : maxX > 604 ? 604 - maxX : 0;
+      const shiftY = minY < 36 ? 36 - minY : maxY > 364 ? 364 - maxY : 0;
+      rotated = rotated.map(([rx, ry]) => [
+        clamp(Math.round(rx + shiftX), 36, 604),
+        clamp(Math.round(ry + shiftY), 36, 364),
+      ]);
+      if (valid(rotated)) {
+        points = rotated;
+        count = 0;
+        render();
+      }
+    }
+
+    // Persistent Rotate ctx.handle so pointer capture is preserved during drag
+    const rotHandle = ctx.handle(rotateHandleLayer, 310, 52, {
+      color: "#d97706",
+      r: 15,
+      label: "↻",
+      pulse: true,
+      className: "geo-rotate-handle",
+      attrs: { "aria-label": "Turn shape around" },
+      onDrag: {
+        onStart: (px, py) => {
+          const [ccx, ccy] = centroid(points);
+          rotStart = {
+            angle0: Math.atan2(py - ccy, px - ccx),
+            rot0: rotationDeg,
+            pts0: points.map((p) => p.slice()),
+            cx: ccx,
+            cy: ccy,
+          };
+        },
+        onMove: (px, py) => {
+          if (!rotStart) return;
+          const ang = Math.atan2(py - rotStart.cy, px - rotStart.cx);
+          const delta = ((ang - rotStart.angle0) * 180) / Math.PI;
+          rotationDeg = Math.round(((rotStart.rot0 + delta) % 360 + 360) % 360);
+          rotateBy(delta, rotStart.pts0);
+        },
+        onEnd: () => {
+          if (rotStart) ctx.sfx.whoosh();
+          rotStart = null;
+        },
+      },
+    });
+
+    function render() {
+      shapeLayer.replaceChildren();
+      rotateGuidesLayer.replaceChildren();
+
+      // Main polygon (single <polygon> inside .shape-workbench for Playwright contract)
+      ctx.shape(shapeLayer, "polygon", {
+        points: points.map((p) => p.join(",")).join(" "),
+        class: "shape-body",
+        fill: "#8ed4bc",
+        "fill-opacity": 0.78,
+        stroke: "#0f6e56",
+        "stroke-width": 4.5,
+        "stroke-linejoin": "round",
+      });
+
+      const [cx, cy] = centroid(points);
+      const maxR = Math.max(68, ...points.map(([px, py]) => Math.hypot(px - cx, py - cy)));
+      const orbitR = Math.min(maxR + 36, 152);
+      const rad = ((rotationDeg - 90) * Math.PI) / 180;
+      const hx = clamp(cx + orbitR * Math.cos(rad), 42, 598);
+      const hy = clamp(cy + orbitR * Math.sin(rad), 42, 358);
+
+      ctx.shape(rotateGuidesLayer, "circle", {
+        cx,
+        cy,
+        r: Math.min(orbitR, 152),
+        fill: "none",
+        stroke: "#d97706",
+        "stroke-width": 2,
+        "stroke-dasharray": "6 5",
+        opacity: 0.45,
+      });
+      ctx.shape(rotateGuidesLayer, "line", {
+        x1: cx,
+        y1: cy,
+        x2: hx,
+        y2: hy,
+        stroke: "#d97706",
+        "stroke-width": 2,
+        "stroke-dasharray": "4 4",
+        opacity: 0.65,
+      });
+      ctx.shape(rotateGuidesLayer, "circle", { cx, cy, r: 5, fill: "#d97706" });
+      moveHandle(rotHandle, hx, hy);
+
+      // Edges & '+' corner-adder circles
+      points.forEach(([x, y], i) => {
+        const [nx, ny] = points[(i + 1) % points.length];
+        const mx = (x + nx) / 2;
+        const my = (y + ny) / 2;
+        ctx.shape(shapeLayer, "line", {
+          x1: x,
+          y1: y,
+          x2: nx,
+          y2: ny,
+          stroke: "transparent",
+          "stroke-width": 32,
           "data-edge": i,
           class: "shape-edge",
         });
-        shape(
-          drawing,
+        if (points.length < 8) {
+          ctx.shape(shapeLayer, "circle", {
+            cx: mx,
+            cy: my,
+            r: 13,
+            fill: "#fff8eb",
+            stroke: "#0f6e56",
+            "stroke-width": 2,
+            "data-edge": i,
+            class: "shape-edge",
+          });
+          ctx.shape(
+            shapeLayer,
+            "text",
+            {
+              x: mx,
+              y: my + 5.5,
+              "text-anchor": "middle",
+              "font-size": 18,
+              "font-weight": 800,
+              fill: "#0f6e56",
+              "pointer-events": "none",
+            },
+            "+",
+          );
+        }
+      });
+
+      // Corner handles (preserve [data-corner], aria-label, keyboard nav)
+      points.forEach(([x, y], i) => {
+        ctx.shape(shapeLayer, "circle", {
+          cx: x,
+          cy: y,
+          r: 25,
+          fill: "transparent",
+          "data-corner-hit": i,
+          class: "shape-corner-hit",
+        });
+        const dot = ctx.shape(shapeLayer, "circle", {
+          cx: x,
+          cy: y,
+          r: 16,
+          "data-corner": i,
+          fill: i < count ? "#fbbf24" : "#ffffff",
+          stroke: "#0f6e56",
+          "stroke-width": 3,
+          tabindex: 0,
+          role: "button",
+          "aria-label": "Corner " + (i + 1),
+        });
+        ctx.shape(
+          shapeLayer,
           "text",
           {
-            x: mx,
-            y: my + 6,
+            x,
+            y: y + 5,
             "text-anchor": "middle",
-            "font-size": 19,
-            style: "pointer-events:none",
+            "font-size": 13.5,
+            "font-weight": 800,
+            fill: "#0f172a",
+            "pointer-events": "none",
           },
-          "+",
+          i + 1,
         );
+        dot.onkeydown = (e) => {
+          if (["Backspace", "Delete"].includes(e.key)) {
+            e.preventDefault();
+            removeCorner(i);
+          } else if (["Enter", " "].includes(e.key)) {
+            e.preventDefault();
+            tapCorner(i);
+          } else {
+            const offset = {
+              ArrowLeft: [-8, 0],
+              ArrowRight: [8, 0],
+              ArrowUp: [0, -8],
+              ArrowDown: [0, 8],
+            }[e.key];
+            if (!offset) return;
+            e.preventDefault();
+            moveCorner(i, x + offset[0], y + offset[1]);
+          }
+          svg
+            .querySelectorAll("circle[role='button'][data-corner]")
+            [Math.min(i, points.length - 1)]?.focus();
+        };
+      });
+
+      const n = points.length;
+      const areaVal = Math.round(Math.abs(polyArea(points)));
+      const matched = n === target;
+      updatePromptText();
+
+      if (matched && !celebratedTarget) {
+        celebratedTarget = true;
+        ctx.sfx.win();
+      } else if (!matched) {
+        celebratedTarget = false;
       }
-    });
-    points.forEach(([x, y], i) => {
-      shape(drawing, "circle", {
-        cx: x,
-        cy: y,
-        r: 26,
-        fill: "transparent",
-        "data-corner-hit": i,
-        class: "shape-corner-hit",
-      });
-      const dot = shape(drawing, "circle", {
-        cx: x,
-        cy: y,
-        r: 17,
-        "data-corner": i,
-        fill: i < count ? "#f5cb61" : "#fff",
-        stroke: "#236b57",
-        "stroke-width": 3,
-        tabindex: 0,
-        role: "button",
-        "aria-label": "Corner " + (i + 1),
-      });
-      shape(
-        drawing,
-        "text",
-        {
-          x,
-          y: y + 5,
-          "text-anchor": "middle",
-          "font-size": 14,
-          style: "pointer-events:none;fill:#263e36",
-        },
-        i + 1,
+
+      ctx.status(
+        matched
+          ? "🌟 You built a " + names[target] + "!"
+          : "Puzzle: Can you make a " + names[target] + " (" + target + " sides)?",
+        matched ? "good" : "",
       );
-      dot.onkeydown = (e) => {
-        if (["Backspace", "Delete"].includes(e.key)) {
-          e.preventDefault();
-          remove(i);
-        } else if (["Enter", " "].includes(e.key)) {
-          e.preventDefault();
-          tapCorner(i);
-        } else {
-          const offset = {
-            ArrowLeft: [-8, 0],
-            ArrowRight: [8, 0],
-            ArrowUp: [0, -8],
-            ArrowDown: [0, 8],
-          }[e.key];
-          if (!offset) return;
-          e.preventDefault();
-          corner(i, x + offset[0], y + offset[1]);
+
+      addReadout(ctx, [
+        ["Shape", names[n][0].toUpperCase() + names[n].slice(1)],
+        ["Sides & Corners", `${n} / ${n}`],
+        ["Angle Sum", `${(n - 2) * 180}°`],
+        ["Turn Angle", `${rotationDeg}°`],
+        ["Area", `${areaVal} sq u`],
+      ]);
+    }
+
+    ctx.drag(shapeLayer, {
+      onStart: (x, y, event) => {
+        gesture = null;
+        const corner = event.target.dataset.corner ?? event.target.dataset.cornerHit;
+        const edge = event.target.dataset.edge;
+        if (
+          corner === undefined &&
+          edge === undefined &&
+          !event.target.classList.contains("shape-body")
+        ) {
+          return;
         }
-        drawing
-          .querySelectorAll("circle[role='button'][data-corner]")
-          [Math.min(i, points.length - 1)]?.focus();
-      };
+        gesture = {
+          x,
+          y,
+          corner,
+          edge,
+          original: points.map((p) => p.slice()),
+          moved: false,
+        };
+      },
+      onMove: (x, y) => {
+        if (!gesture) return;
+        const dx = x - gesture.x;
+        const dy = y - gesture.y;
+        gesture.moved ||= Math.hypot(dx, dy) > 6;
+        if (!gesture.moved) return;
+        if (gesture.corner !== undefined) {
+          const i = Number(gesture.corner);
+          moveCorner(i, gesture.original[i][0] + dx, gesture.original[i][1] + dy);
+        } else {
+          const xs = gesture.original.map((p) => p[0]);
+          const ys = gesture.original.map((p) => p[1]);
+          const mx = clamp(dx, 36 - Math.min(...xs), 604 - Math.max(...xs));
+          const my = clamp(dy, 36 - Math.min(...ys), 364 - Math.max(...ys));
+          update(gesture.original.map(([px, py]) => [Math.round(px + mx), Math.round(py + my)]));
+        }
+      },
+      onEnd: () => {
+        if (gesture && !gesture.moved) {
+          if (gesture.corner !== undefined) {
+            tapCorner(Number(gesture.corner));
+          } else if (gesture.edge !== undefined) {
+            insertCorner(Number(gesture.edge));
+          }
+        }
+        gesture = null;
+      },
     });
-    const n = points.length;
-    ui.say("Your " + names[n] + " has " + n + " sides and " + n + " corners.");
-    ui.math.textContent =
-      "Interior angles add up to " +
-      (n - 2) * 180 +
-      "°.\nArea ≈ " +
-      Math.round(Math.abs(area(points))) +
-      " square drawing units.";
-    const matched = n === target;
-    result.textContent = matched
-      ? "🌟 You made a " + names[target] + "!"
-      : "Can you make a " + names[target] + "?";
-    if (matched && !celebratedTarget) {
-      celebratedTarget = true;
-      LessonKit.B.sfx?.win();
-    } else if (!matched) {
-      celebratedTarget = false;
-    }
-  }
-  drag(drawing, (x, y, event) => {
-    if (event.type === "pointerdown") {
-      gesture = null;
-      const corner = event.target.dataset.corner ?? event.target.dataset.cornerHit,
-        edge = event.target.dataset.edge;
-      if (
-        corner === undefined &&
-        edge === undefined &&
-        !event.target.classList.contains("shape-body")
-      )
-        return;
-      gesture = { x, y, corner, edge, original: points, moved: false };
-      return;
-    }
-    if (!gesture) return;
-    const dx = x - gesture.x,
-      dy = y - gesture.y;
-    gesture.moved ||= Math.hypot(dx, dy) > 6;
-    if (!gesture.moved) return;
-    if (gesture.corner !== undefined) {
-      const i = Number(gesture.corner);
-      corner(i, gesture.original[i][0] + dx, gesture.original[i][1] + dy);
-    } else {
-      const xs = gesture.original.map((p) => p[0]),
-        ys = gesture.original.map((p) => p[1]);
-      const mx = Math.max(
-        20 - Math.min(...xs),
-        Math.min(580 - Math.max(...xs), dx),
-      );
-      const my = Math.max(
-        20 - Math.min(...ys),
-        Math.min(340 - Math.max(...ys), dy),
-      );
-      update(gesture.original.map(([px, py]) => [px + mx, py + my]));
-    }
-  });
-  drawing.onpointercancel = () => {
-    gesture = null;
-  };
-  drawing.onpointerup = () => {
-    if (gesture && !gesture.moved) {
-      if (gesture.corner !== undefined) tapCorner(Number(gesture.corner));
-      else if (gesture.edge !== undefined) {
-        LessonKit.B.sfx?.pop();
-        insert(Number(gesture.edge));
-      }
-    }
-    gesture = null;
-  };
-  const change = (n) => {
-    points = regular(Math.max(3, Math.min(8, n)));
-    count = 0;
-    LessonKit.B.sfx?.pop();
-    render();
-  };
-  ui.controls.append(
-    E("button", { text: "− Corner", onclick: () => change(points.length - 1) }),
-    E("button", { text: "+ Corner", onclick: () => change(points.length + 1) }),
-    E("button", {
-      text: "👆 Count corners",
-      onclick: () => {
+
+    const changeN = (n) => {
+      points = regular(clamp(n, 3, 8));
+      count = 0;
+      rotationDeg = 0;
+      ctx.sfx.pop();
+      render();
+    };
+
+    ctrlRow(ctx, [
+      ctx.btn("− Corner", () => changeN(points.length - 1), { className: "geo-btn-amber" }),
+      ctx.btn("+ Corner", () => changeN(points.length + 1), { className: "geo-btn-mint" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("👆 Count corners", () => {
         count = (count % points.length) + 1;
-        LessonKit.B.sfx?.pop();
+        ctx.sfx.pop();
         render();
         speakCount(count);
-      },
-    }),
-    E("button", {
-      text: "🎲 New shape puzzle",
-      onclick: () => {
+      }),
+      ctx.btn("↻ Turn 45°", () => {
+        rotationDeg = (rotationDeg + 45) % 360;
+        ctx.sfx.whoosh();
+        rotateBy(45);
+      }, { className: "geo-btn-sky" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("🎲 New puzzle", () => {
         target = target === 8 ? 3 : target + 1;
         celebratedTarget = false;
+        ctx.sfx.pop();
+        render();
+      }, { className: "geo-btn-violet" }),
+    ]);
+
+    render();
+  }
+
+  // 2. 3-6: Symmetry Mirror Sketchpad
+  function mountSymmetryMirror(ctx) {
+    const svg = ctx.svg("Freehand symmetry mirror drawing canvas", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const cx = 320;
+    const cy = 200;
+    const radius = 164;
+    let folds = 4;
+    let color = "#0f6e56";
+    const strokes = [];
+    let activeStroke = null;
+    let guidePt = [410, 145];
+
+    const drawSurfaceLayer = ctx.shape(svg, "g", {});
+    ctx.shape(drawSurfaceLayer, "circle", {
+      cx,
+      cy,
+      r: radius,
+      fill: "var(--surface-lowest)",
+      stroke: "var(--line-strong)",
+      "stroke-width": 2,
+    });
+    const axesLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const artLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const guideLayer = ctx.shape(svg, "g", {});
+
+    function clampToDisk(x, y) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const d = Math.hypot(dx, dy);
+      if (d <= radius - 6) return [x, y];
+      const s = (radius - 6) / (d || 1);
+      return [cx + dx * s, cy + dy * s];
+    }
+
+    function mirrorPoints(pts) {
+      const paths = [];
+      const count = folds === 1 ? 1 : folds;
+      for (let k = 0; k < count; k++) {
+        const ang = (k * Math.PI) / count;
+        const rot = (k * 2 * Math.PI) / count;
+        if (folds === 1) {
+          paths.push(pts);
+          paths.push(pts.map(([x, y]) => [2 * cx - x, y]));
+        } else {
+          const cosR = Math.cos(rot);
+          const sinR = Math.sin(rot);
+          paths.push(
+            pts.map(([x, y]) => {
+              const dx = x - cx;
+              const dy = y - cy;
+              return [cx + dx * cosR - dy * sinR, cy + dx * sinR + dy * cosR];
+            }),
+          );
+          const cos2 = Math.cos(2 * ang);
+          const sin2 = Math.sin(2 * ang);
+          paths.push(
+            pts.map(([x, y]) => {
+              const dx = x - cx;
+              const dy = y - cy;
+              return [cx + dx * cos2 + dy * sin2, cy + dx * sin2 - dy * cos2];
+            }),
+          );
+        }
+      }
+      return paths;
+    }
+
+    function toD(pts) {
+      if (!pts.length) return "";
+      return pts.map((p, idx) => (idx === 0 ? "M " : "L ") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    }
+
+    const guideHandle = ctx.handle(guideLayer, guidePt[0], guidePt[1], {
+      color,
+      r: 12,
+      label: "✎",
+      pulse: true,
+      onDrag: {
+        onStart: (x, y) => {
+          const p = clampToDisk(x, y);
+          guidePt = p;
+          activeStroke = { color, pts: [p] };
+          render();
+        },
+        onMove: (x, y) => {
+          const p = clampToDisk(x, y);
+          guidePt = p;
+          if (activeStroke) {
+            const last = activeStroke.pts[activeStroke.pts.length - 1];
+            if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 3) activeStroke.pts.push(p);
+          }
+          render();
+        },
+        onEnd: () => {
+          if (activeStroke && activeStroke.pts.length > 0) {
+            if (activeStroke.pts.length === 1) {
+              const [px, py] = activeStroke.pts[0];
+              activeStroke.pts.push([px + 1, py + 1]);
+            }
+            strokes.push(activeStroke);
+            ctx.sfx.chime();
+          }
+          activeStroke = null;
+          render();
+        },
+      },
+    });
+
+    function render() {
+      axesLayer.replaceChildren();
+      artLayer.replaceChildren();
+
+      const numAxes = folds === 1 ? 1 : folds;
+      for (let k = 0; k < numAxes; k++) {
+        const ang = folds === 1 ? Math.PI / 2 : (k * Math.PI) / numAxes;
+        const dx = Math.cos(ang) * radius;
+        const dy = Math.sin(ang) * radius;
+        ctx.shape(axesLayer, "line", {
+          x1: cx - dx,
+          y1: cy - dy,
+          x2: cx + dx,
+          y2: cy + dy,
+          stroke: "#0284c7",
+          "stroke-width": 1.6,
+          "stroke-dasharray": "6 5",
+          opacity: 0.45,
+        });
+      }
+
+      const all = activeStroke ? [...strokes, activeStroke] : strokes;
+      for (const st of all) {
+        const copies = mirrorPoints(st.pts);
+        for (const pathPts of copies) {
+          ctx.shape(artLayer, "path", {
+            d: toD(pathPts),
+            fill: "none",
+            stroke: st.color,
+            "stroke-width": 5,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+          });
+        }
+      }
+
+      moveHandle(guideHandle, guidePt[0], guidePt[1], color);
+
+      const copiesCount = folds === 1 ? 2 : folds * 2;
+      ctx.status(`Draw anywhere inside the circle! ${copiesCount} mirrored paths live.`);
+      addReadout(ctx, [
+        ["Mirror Axes", folds === 1 ? "1 (Butterfly)" : `${folds}-fold Kaleidoscope`],
+        ["Mirrored Copies", `${copiesCount}×`],
+        ["Brushstrokes", String(strokes.length)],
+      ]);
+    }
+
+    ctx.drag(drawSurfaceLayer, {
+      onStart: (x, y) => {
+        const p = clampToDisk(x, y);
+        guidePt = p;
+        activeStroke = { color, pts: [p] };
         render();
       },
-    }),
-  );
-  render();
+      onMove: (x, y) => {
+        if (!activeStroke) return;
+        const p = clampToDisk(x, y);
+        guidePt = p;
+        const last = activeStroke.pts[activeStroke.pts.length - 1];
+        if (Math.hypot(p[0] - last[0], p[1] - last[1]) > 3) activeStroke.pts.push(p);
+        render();
+      },
+      onEnd: () => {
+        if (activeStroke && activeStroke.pts.length > 0) {
+          if (activeStroke.pts.length === 1) {
+            const [px, py] = activeStroke.pts[0];
+            activeStroke.pts.push([px + 1, py + 1]);
+          }
+          strokes.push(activeStroke);
+          ctx.sfx.chime();
+        }
+        activeStroke = null;
+        render();
+      },
+    });
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: 1, label: "1-Fold" },
+          { value: 2, label: "2-Fold" },
+          { value: 4, label: "4-Fold" },
+          { value: 6, label: "6-Fold" },
+        ],
+        folds,
+        (v) => {
+          folds = Number(v);
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "#0f6e56", label: "Jade" },
+          { value: "#dc5434", label: "Coral" },
+          { value: "#0284c7", label: "Sky" },
+          { value: "#d97706", label: "Gold" },
+          { value: "#6d28d9", label: "Berry" },
+        ],
+        color,
+        (v) => {
+          color = v;
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("↶ Undo", () => {
+        if (strokes.length) {
+          strokes.pop();
+          ctx.sfx.pop();
+          render();
+        }
+      }),
+      ctx.btn("↺ Clear Canvas", () => {
+        strokes.length = 0;
+        ctx.sfx.whoosh();
+        render();
+      }, { variant: "danger" }),
+    ]);
+
+    render();
+  }
+
+  // 3. 7-12: Polygon Diagonal Drawer
+  function mountPolygonDiagonals(ctx) {
+    const svg = ctx.svg("Connect non-adjacent corners to slice polygon into triangles", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let n = 5;
+    let diagonals = [];
+    let selected = null;
+    let badMsg = "";
+    const palette = ["#d4f3e5", "#d9effd", "#fde9c6", "#ede6fe", "#fce0ee", "#ffe2d2"];
+
+    function verts(num) {
+      return Array.from({ length: num }, (_, i) => {
+        const ang = (i / num) * Math.PI * 2 - Math.PI / 2;
+        return [320 + 144 * Math.cos(ang), 202 + 144 * Math.sin(ang)];
+      });
+    }
+
+    function diagCrosses(a, b, c, d) {
+      if (a === c || a === d || b === c || b === d) return false;
+      const between = (x, lo, hi) => (lo < hi ? x > lo && x < hi : x > lo || x < hi);
+      return between(c, a, b) !== between(d, a, b);
+    }
+
+    function isAdjacent(i, j, num) {
+      const diff = Math.abs(i - j);
+      return diff === 0 || diff === 1 || diff === num - 1;
+    }
+
+    function tryAddDiagonal(u, v) {
+      const a = Math.min(u, v);
+      const b = Math.max(u, v);
+      if (isAdjacent(a, b, n)) {
+        badMsg = "Sides already touch! Pick two corners across the middle.";
+        ctx.sfx.boing();
+        render();
+        return;
+      }
+      if (diagonals.some(([x, y]) => x === a && y === b)) {
+        badMsg = "That diagonal is already drawn!";
+        ctx.sfx.boing();
+        render();
+        return;
+      }
+      if (diagonals.some(([x, y]) => diagCrosses(a, b, x, y))) {
+        badMsg = "Oops — diagonals must not cross each other!";
+        ctx.sfx.boing();
+        render();
+        return;
+      }
+      badMsg = "";
+      diagonals.push([a, b]);
+      ctx.sfx[diagonals.length === n - 3 ? "win" : "pop"]();
+      render();
+    }
+
+    function collectTriangles(pts) {
+      const adj = Array.from({ length: n }, (_, i) => new Set([(i + 1) % n, (i + n - 1) % n]));
+      for (const [a, b] of diagonals) {
+        adj[a].add(b);
+        adj[b].add(a);
+      }
+      const tris = [];
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          if (!adj[i].has(j)) continue;
+          for (let k = j + 1; k < n; k++) {
+            if (adj[i].has(k) && adj[j].has(k)) tris.push([pts[i], pts[j], pts[k]]);
+          }
+        }
+      }
+      return tris;
+    }
+
+    const cornerHandles = Array.from({ length: 8 }, (_, i) =>
+      ctx.handle(handlesLayer, 320, 200, {
+        color: "#0f6e56",
+        r: 13,
+        label: String(i + 1),
+        attrs: { "aria-label": "Corner " + (i + 1) },
+        onDrag: {
+          onStart: () => {
+            if (i >= n) return;
+            if (selected === null) {
+              selected = i;
+              badMsg = "";
+              ctx.sfx.pop();
+              render();
+            } else if (selected === i) {
+              selected = null;
+              render();
+            } else {
+              const prev = selected;
+              selected = null;
+              tryAddDiagonal(prev, i);
+            }
+          },
+          onEnd: (px, py) => {
+            if (selected === null) return;
+            const pts = verts(n);
+            const hitIdx = pts.findIndex(
+              ([vx, vy], j) => j !== selected && Math.hypot(px - vx, py - vy) < 34,
+            );
+            if (hitIdx >= 0) {
+              const prev = selected;
+              selected = null;
+              tryAddDiagonal(prev, hitIdx);
+            }
+          },
+        },
+      }),
+    );
+
+    function render() {
+      drawLayer.replaceChildren();
+      const pts = verts(n);
+      ctx.shape(drawLayer, "polygon", {
+        points: pts.map((p) => p.join(",")).join(" "),
+        fill: "#f4efe4",
+        stroke: "#0f6e56",
+        "stroke-width": 4,
+      });
+
+      const tris = collectTriangles(pts);
+      tris.forEach((tri, idx) => {
+        ctx.shape(drawLayer, "polygon", {
+          points: tri.map((p) => p.join(",")).join(" "),
+          fill: palette[idx % palette.length],
+          "fill-opacity": 0.72,
+          stroke: "none",
+        });
+      });
+
+      for (const [a, b] of diagonals) {
+        ctx.shape(drawLayer, "line", {
+          x1: pts[a][0],
+          y1: pts[a][1],
+          x2: pts[b][0],
+          y2: pts[b][1],
+          stroke: "#6d28d9",
+          "stroke-width": 3.5,
+          "stroke-linecap": "round",
+        });
+      }
+
+      cornerHandles.forEach((h, i) => {
+        if (i >= n) {
+          h.style.display = "none";
+        } else {
+          h.style.display = "";
+          const [x, y] = pts[i];
+          moveHandle(h, x, y, selected === i ? "#d97706" : "#0f6e56");
+        }
+      });
+
+      const needed = n - 3;
+      const done = diagonals.length === needed;
+      if (badMsg) ctx.status(badMsg, "warn");
+      else if (done) ctx.status(`🌟 All ${n - 2} triangles found! Total angles = ${(n - 2) * 180}°.`, "good");
+      else if (selected !== null) ctx.status(`Corner ${selected + 1} picked — tap another corner across the shape!`);
+      else ctx.status(`Draw ${needed - diagonals.length} more non-crossing diagonal(s).`);
+
+      addReadout(ctx, [
+        ["Polygon Sides (n)", String(n)],
+        ["Diagonals Drawn", `${diagonals.length} / ${needed}`],
+        ["Triangles Built", `${diagonals.length + 1} / ${n - 2}`],
+        ["Total Interior Angles", `${(n - 2) * 180}°`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [4, 5, 6, 7, 8].map((k) => ({ value: k, label: `${k}-gon` })),
+        n,
+        (v) => {
+          n = Number(v);
+          diagonals = [];
+          selected = null;
+          badMsg = "";
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("✨ Auto-fan from Corner 1", () => {
+        diagonals = [];
+        for (let k = 2; k <= n - 2; k++) diagonals.push([0, k]);
+        selected = null;
+        badMsg = "";
+        ctx.sfx.win();
+        render();
+      }, { className: "geo-btn-mint" }),
+      ctx.btn("↺ Clear Diagonals", () => {
+        diagonals = [];
+        selected = null;
+        badMsg = "";
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 4. 7-12: Pythagorean Shear Proof
+  function mountPythagorasShear(ctx) {
+    const svg = ctx.svg("Pythagorean shear proof: slide squares a² + b² into c²", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let legRatio = 0.56;
+    let t = 0;
+    let animId = 0;
+    function stopAnim() {
+      if (animId) cancelAnimationFrame(animId);
+      animId = 0;
+    }
+    ctx.onCleanup(stopAnim);
+
+    const baseAx = 246;
+    const baseBx = 394;
+    const baseHy = 204;
+    const cLen = baseBx - baseAx;
+
+    const lerpPt = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+    const polyStr = (pts) => pts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ");
+
+    const apexHandle = ctx.handle(handlesLayer, 320, 130, {
+      color: "#0f6e56",
+      r: 11,
+      pulse: true,
+      attrs: { "aria-label": "Right-angle apex" },
+      onDrag: (px) => {
+        stopAnim();
+        legRatio = clamp((px - baseAx) / cLen, 0.2, 0.8);
+        render();
+      },
+    });
+    const proofHandle = ctx.handle(handlesLayer, 140, 368, {
+      color: "#6d28d9",
+      r: 12,
+      label: "⇄",
+      attrs: { "aria-label": "Shear proof progress" },
+      onDrag: (px) => {
+        stopAnim();
+        t = clamp((px - 140) / 360, 0, 1);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      const ang = legRatio * Math.PI * 0.6 + Math.PI * 0.2;
+      const r = cLen / 2;
+      const C = [baseAx + r - r * Math.cos(ang), baseHy - r * Math.sin(ang)];
+      const A = [baseAx, baseHy];
+      const B = [baseBx, baseHy];
+
+      const dxAC = C[0] - A[0];
+      const dyAC = C[1] - A[1];
+      const sqAC = [A, C, [C[0] + dyAC, C[1] - dxAC], [A[0] + dyAC, A[1] - dxAC]];
+
+      const dxCB = B[0] - C[0];
+      const dyCB = B[1] - C[1];
+      const sqCB = [C, B, [B[0] + dyCB, B[1] - dxCB], [C[0] + dyCB, C[1] - dxCB]];
+
+      const A2 = [A[0], A[1] + cLen];
+      const B2 = [B[0], B[1] + cLen];
+      const CdropTop = [C[0], baseHy];
+      const CdropBot = [C[0], baseHy + cLen];
+
+      const u1 = clamp(t * 2, 0, 1);
+      const u2 = clamp(t * 2 - 1, 0, 1);
+
+      const leftMid = [A, C, [C[0], C[1] - cLen], [A[0], A[1] - cLen]];
+      const leftFinal = [A, CdropTop, CdropBot, A2];
+      const rightMid = [C, B, [B[0], B[1] - cLen], [C[0], C[1] - cLen]];
+      const rightFinal = [CdropTop, B, B2, CdropBot];
+
+      const leftPoly = t <= 0.5 ? sqAC.map((p, i) => lerpPt(p, leftMid[i], u1)) : leftMid.map((p, i) => lerpPt(p, leftFinal[i], u2));
+      const rightPoly = t <= 0.5 ? sqCB.map((p, i) => lerpPt(p, rightMid[i], u1)) : rightMid.map((p, i) => lerpPt(p, rightFinal[i], u2));
+
+      ctx.shape(drawLayer, "rect", {
+        x: A[0],
+        y: baseHy,
+        width: cLen,
+        height: cLen,
+        fill: "var(--surface-low)",
+        stroke: "var(--ink)",
+        "stroke-width": 2.5,
+        "stroke-dasharray": "5 4",
+      });
+      ctx.shape(drawLayer, "line", { x1: C[0], y1: baseHy, x2: C[0], y2: baseHy + cLen, stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "4 4" });
+      ctx.shape(drawLayer, "polygon", { points: polyStr(leftPoly), fill: "#38bdf8", "fill-opacity": 0.65, stroke: "#0369a1", "stroke-width": 2.5 });
+      ctx.shape(drawLayer, "polygon", { points: polyStr(rightPoly), fill: "#fbbf24", "fill-opacity": 0.68, stroke: "#b45309", "stroke-width": 2.5 });
+      ctx.shape(drawLayer, "polygon", { points: polyStr([A, B, C]), fill: "#d4f3e5", stroke: "#0f6e56", "stroke-width": 3 });
+
+      ctx.shape(drawLayer, "text", { x: (A[0] + C[0]) / 2 - 14, y: (A[1] + C[1]) / 2 - 6, "font-size": 14, "font-weight": 800, fill: "#0369a1" }, "b²");
+      ctx.shape(drawLayer, "text", { x: (B[0] + C[0]) / 2 + 6, y: (B[1] + C[1]) / 2 - 6, "font-size": 14, "font-weight": 800, fill: "#b45309" }, "a²");
+      ctx.shape(drawLayer, "text", { x: (A[0] + B[0]) / 2, y: baseHy + cLen + 18, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, "c²");
+
+      ctx.shape(drawLayer, "line", { x1: 140, y1: 368, x2: 500, y2: 368, stroke: "var(--line-strong)", "stroke-width": 6, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "line", { x1: 140, y1: 368, x2: 140 + t * 360, y2: 368, stroke: "#0f6e56", "stroke-width": 6, "stroke-linecap": "round" });
+
+      moveHandle(apexHandle, C[0], C[1]);
+      moveHandle(proofHandle, 140 + t * 360, 368);
+
+      const bUnit = (Math.hypot(C[0] - A[0], C[1] - A[1]) / cLen) * 5;
+      const aUnit = (Math.hypot(B[0] - C[0], B[1] - C[1]) / cLen) * 5;
+      ctx.status(
+        t > 0.96
+          ? "🌟 Exact match! Both sheared pieces fill c² with zero gap!"
+          : "Drag the ⇄ proof knob to shear a² and b² into c²!",
+        t > 0.96 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["a² + b²", `${(aUnit * aUnit).toFixed(2)} + ${(bUnit * bUnit).toFixed(2)}`],
+        ["c²", "25.00"],
+        ["Proof Step", `${Math.round(t * 100)}%`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("▶ Animate Proof", () => {
+        stopAnim();
+        t = 0;
+        const start = performance.now();
+        const step = (now) => {
+          t = clamp((now - start) / 2200, 0, 1);
+          render();
+          if (t < 1) animId = requestAnimationFrame(step);
+          else {
+            animId = 0;
+            ctx.sfx.win();
+          }
+        };
+        animId = requestAnimationFrame(step);
+      }, { className: "geo-btn-mint" }),
+      ctx.btn("3-4-5 Triangle", () => {
+        stopAnim();
+        legRatio = 0.64;
+        ctx.sfx.pop();
+        render();
+      }),
+      ctx.btn("↺ Reset", () => {
+        stopAnim();
+        t = 0;
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 5. HS: Compass & Straightedge Construction
+  function mountCompassStraightedge(ctx) {
+    const svg = ctx.svg("Euclid compass and straightedge construction", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let A = [230, 210];
+    let B = [410, 210];
+    let radius = 175;
+    let arcA = false;
+    let arcB = false;
+    let bisector = false;
+    let mode = "bisector";
+
+    function intersections() {
+      const dx = B[0] - A[0];
+      const dy = B[1] - A[1];
+      const d = Math.hypot(dx, dy);
+      if (d < 1 || d > 2 * radius) return [];
+      const a = d / 2;
+      const h = Math.sqrt(Math.max(0, radius * radius - a * a));
+      const mx = A[0] + dx / 2;
+      const my = A[1] + dy / 2;
+      const rx = (-dy / d) * h;
+      const ry = (dx / d) * h;
+      return [
+        [clamp(mx + rx, 32, 608), clamp(my + ry, 32, 368)],
+        [clamp(mx - rx, 32, 608), clamp(my - ry, 32, 368)],
+      ];
+    }
+
+    const hA = ctx.handle(handlesLayer, A[0], A[1], {
+      color: "#0284c7",
+      r: 12,
+      label: "A",
+      onDrag: (px, py) => {
+        A = [clamp(px, 60, 580), clamp(py, 60, 340)];
+        render();
+      },
+    });
+    const hB = ctx.handle(handlesLayer, B[0], B[1], {
+      color: "#d97706",
+      r: 12,
+      label: "B",
+      onDrag: (px, py) => {
+        B = [clamp(px, 60, 580), clamp(py, 60, 340)];
+        render();
+      },
+    });
+    const hR = ctx.handle(handlesLayer, 120, 120, {
+      color: "#6d28d9",
+      r: 11,
+      label: "r",
+      pulse: true,
+      onDrag: (px, py) => {
+        radius = clamp(Math.hypot(px - A[0], py - A[1]), 60, 230);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      const d = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (mode === "equilateral") radius = clamp(d, 70, 230);
+
+      ctx.shape(drawLayer, "line", { x1: A[0], y1: A[1], x2: B[0], y2: B[1], stroke: "var(--ink)", "stroke-width": 3.5 });
+      ctx.shape(drawLayer, "circle", {
+        cx: A[0],
+        cy: A[1],
+        r: radius,
+        fill: "none",
+        stroke: "#0284c7",
+        "stroke-width": arcA ? 2.5 : 1.3,
+        "stroke-dasharray": arcA ? "none" : "5 5",
+        opacity: arcA ? 0.85 : 0.38,
+      });
+      if (arcB) {
+        ctx.shape(drawLayer, "circle", { cx: B[0], cy: B[1], r: radius, fill: "none", stroke: "#d97706", "stroke-width": 2.5, opacity: 0.85 });
+      }
+
+      const hits = arcA && arcB ? intersections() : [];
+      if (bisector && hits.length === 2) {
+        if (mode === "bisector") {
+          ctx.shape(drawLayer, "line", { x1: hits[0][0], y1: hits[0][1], x2: hits[1][0], y2: hits[1][1], stroke: "#0f6e56", "stroke-width": 3.5 });
+          ctx.shape(drawLayer, "circle", { cx: (A[0] + B[0]) / 2, cy: (A[1] + B[1]) / 2, r: 6, fill: "#0f6e56" });
+        } else {
+          ctx.shape(drawLayer, "polygon", {
+            points: `${A[0]},${A[1]} ${B[0]},${B[1]} ${hits[0][0]},${hits[0][1]}`,
+            fill: "#d4f3e5",
+            "fill-opacity": 0.55,
+            stroke: "#0f6e56",
+            "stroke-width": 3.5,
+          });
+        }
+      }
+
+      hits.forEach(([hx, hy], idx) => {
+        const dot = ctx.shape(drawLayer, "circle", {
+          cx: hx,
+          cy: hy,
+          r: 8,
+          fill: "#fbbf24",
+          stroke: "#0f172a",
+          "stroke-width": 2,
+          style: "cursor:pointer",
+        });
+        dot.addEventListener("click", () => {
+          bisector = true;
+          ctx.sfx.win();
+          render();
+        });
+        if (idx === 0) ctx.shape(drawLayer, "text", { x: hx + 12, y: hy - 6, "font-size": 12.5, "font-weight": 800 }, "C");
+      });
+
+      moveHandle(hA, A[0], A[1]);
+      moveHandle(hB, B[0], B[1]);
+      if (mode === "bisector") {
+        hR.style.display = "";
+        moveHandle(hR, clamp(A[0] - radius * 0.707, 34, 606), clamp(A[1] - radius * 0.707, 34, 366));
+      } else {
+        hR.style.display = "none";
+      }
+
+      const validHits = d <= 2 * radius && d > 1;
+      ctx.status(
+        bisector && hits.length === 2
+          ? "🌟 Exact Euclidean construction complete — zero ruler numbers needed!"
+          : !validHits
+            ? "Stretch compass radius r wider than half of AB so the arcs cross!"
+            : !arcA
+              ? "Step 1: Swing a compass arc centered at A."
+              : !arcB
+                ? "Step 2: Swing the SAME radius from B."
+                : "Step 3: Draw the straightedge line through the intersection(s)!",
+        bisector && hits.length === 2 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Segment |AB|", `${d.toFixed(0)} px`],
+        ["Compass Radius r", `${radius.toFixed(0)} px`],
+        ["Arc Crossings", arcA && arcB ? String(hits.length) : "Draw both arcs"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "bisector", label: "Perp. Bisector" },
+          { value: "equilateral", label: "Equilateral △" },
+        ],
+        mode,
+        (v) => {
+          mode = v;
+          bisector = false;
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("1. Arc at A", () => {
+        arcA = true;
+        ctx.sfx.pop();
+        render();
+      }, { className: "geo-btn-sky" }),
+      ctx.btn("2. Arc at B", () => {
+        arcB = true;
+        ctx.sfx.pop();
+        render();
+      }, { className: "geo-btn-amber" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("3. Straightedge", () => {
+        if (arcA && arcB && intersections().length === 2) {
+          bisector = true;
+          ctx.sfx.win();
+        } else ctx.sfx.boing();
+        render();
+      }, { className: "geo-btn-mint" }),
+      ctx.btn("↺ Reset", () => {
+        arcA = arcB = bisector = false;
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 6. HS: Thales Semicircle & SSA Swinger
+  function mountThalesSsa(ctx) {
+    const svg = ctx.svg("Thales semicircle theorem and SSA ambiguous triangle", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let mode = "thales";
+    let thalesPt = [395, 110];
+    let ssaLen = 115;
+
+    const cxT = 320, cyT = 278, RT = 160;
+    const A_ssa = [120, 292], cLen = 195, angleA = (32 * Math.PI) / 180;
+    const B_ssa = [A_ssa[0] + cLen * Math.cos(angleA), A_ssa[1] - cLen * Math.sin(angleA)];
+
+    const hThales = ctx.handle(handlesLayer, thalesPt[0], thalesPt[1], {
+      color: "#0f6e56",
+      r: 13,
+      label: "C",
+      pulse: true,
+      onDrag: (px, py) => {
+        const dx = px - cxT;
+        const dy = Math.min(-18, py - cyT);
+        const dist = Math.hypot(dx, dy) || 1;
+        if (Math.abs(dist - RT) < 12) {
+          thalesPt = [cxT + (dx / dist) * RT, cyT + (dy / dist) * RT];
+        } else {
+          thalesPt = [clamp(px, 60, 580), clamp(py, 44, cyT - 18)];
+        }
+        render();
+      },
+    });
+
+    const hSsa = ctx.handle(handlesLayer, B_ssa[0] + ssaLen, B_ssa[1], {
+      color: "#6d28d9",
+      r: 13,
+      label: "a",
+      pulse: true,
+      onDrag: (px, py) => {
+        ssaLen = clamp(Math.hypot(px - B_ssa[0], py - B_ssa[1]), 55, 220);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      if (mode === "thales") {
+        hThales.style.display = "";
+        hSsa.style.display = "none";
+        const A = [cxT - RT, cyT];
+        const B = [cxT + RT, cyT];
+
+        ctx.shape(drawLayer, "path", {
+          d: `M ${A[0]} ${A[1]} A ${RT} ${RT} 0 0 1 ${B[0]} ${B[1]} Z`,
+          fill: "#d9effd",
+          "fill-opacity": 0.45,
+          stroke: "#0284c7",
+          "stroke-width": 2.5,
+        });
+        ctx.shape(drawLayer, "line", { x1: A[0], y1: A[1], x2: B[0], y2: B[1], stroke: "var(--ink)", "stroke-width": 3.5 });
+
+        const C = thalesPt;
+        const vCA = [A[0] - C[0], A[1] - C[1]];
+        const vCB = [B[0] - C[0], B[1] - C[1]];
+        const dot = vCA[0] * vCB[0] + vCA[1] * vCB[1];
+        const mag = Math.hypot(...vCA) * Math.hypot(...vCB) || 1;
+        const angDeg = (Math.acos(clamp(dot / mag, -1, 1)) * 180) / Math.PI;
+        const isRight = Math.abs(angDeg - 90) < 1.2;
+
+        ctx.shape(drawLayer, "polygon", {
+          points: `${A[0]},${A[1]} ${B[0]},${B[1]} ${C[0]},${C[1]}`,
+          fill: isRight ? "#d4f3e5" : "#fde9c6",
+          "fill-opacity": 0.65,
+          stroke: isRight ? "#0f6e56" : "#d97706",
+          "stroke-width": 3,
+        });
+
+        moveHandle(hThales, C[0], C[1], isRight ? "#0f6e56" : "#d97706");
+
+        ctx.status(
+          isRight
+            ? "🌟 On the semicircle: ∠ACB = 90.0° (Thales' Theorem)!"
+            : angDeg > 90
+              ? `Inside the circle: ∠ACB = ${angDeg.toFixed(1)}° (obtuse!)`
+              : `Outside the circle: ∠ACB = ${angDeg.toFixed(1)}° (acute!)`,
+          isRight ? "good" : "",
+        );
+        addReadout(ctx, [
+          ["Angle ∠ACB", `${angDeg.toFixed(1)}°`, isRight ? "var(--success)" : undefined],
+          ["Radius R", `${RT} px`],
+          ["Distance OC", `${Math.hypot(C[0] - cxT, C[1] - cyT).toFixed(0)} px`],
+        ]);
+      } else {
+        hThales.style.display = "none";
+        hSsa.style.display = "";
+        const heightH = cLen * Math.sin(angleA);
+
+        ctx.shape(drawLayer, "line", { x1: A_ssa[0], y1: A_ssa[1], x2: 580, y2: A_ssa[1], stroke: "var(--muted)", "stroke-width": 2.5, "stroke-dasharray": "6 4" });
+        ctx.shape(drawLayer, "line", { x1: A_ssa[0], y1: A_ssa[1], x2: B_ssa[0], y2: B_ssa[1], stroke: "var(--ink)", "stroke-width": 3.5 });
+        ctx.shape(drawLayer, "circle", { cx: B_ssa[0], cy: B_ssa[1], r: ssaLen, fill: "none", stroke: "#6d28d9", "stroke-width": 2.2, "stroke-dasharray": "5 4" });
+
+        const dy = A_ssa[1] - B_ssa[1];
+        const sols = [];
+        if (ssaLen >= dy - 0.5) {
+          const dx = Math.sqrt(Math.max(0, ssaLen * ssaLen - dy * dy));
+          if (dx < 2) sols.push([B_ssa[0], A_ssa[1]]);
+          else {
+            if (B_ssa[0] + dx <= 580) sols.push([B_ssa[0] + dx, A_ssa[1]]);
+            if (B_ssa[0] - dx > A_ssa[0] + 6) sols.push([B_ssa[0] - dx, A_ssa[1]]);
+          }
+        }
+
+        sols.forEach(([sx, sy], idx) => {
+          ctx.shape(drawLayer, "polygon", {
+            points: `${A_ssa[0]},${A_ssa[1]} ${B_ssa[0]},${B_ssa[1]} ${sx},${sy}`,
+            fill: idx === 0 ? "#d4f3e5" : "#fde9c6",
+            "fill-opacity": 0.48,
+            stroke: idx === 0 ? "#0f6e56" : "#d97706",
+            "stroke-width": 2.8,
+          });
+          ctx.shape(drawLayer, "circle", { cx: sx, cy: sy, r: 7, fill: idx === 0 ? "#0f6e56" : "#d97706" });
+        });
+
+        moveHandle(hSsa, clamp(B_ssa[0] + ssaLen, 140, 580), B_ssa[1]);
+
+        ctx.status(
+          sols.length === 2
+            ? "⚠️ Ambiguous SSA! Swinging leg a hits the ray TWICE — 2 different triangles!"
+            : sols.length === 1
+              ? "Exactly 1 triangle (tangent or a ≥ c)."
+              : "0 triangles! Leg a is too short to reach the base ray.",
+          sols.length === 2 ? "warn" : sols.length === 1 ? "good" : "danger",
+        );
+        addReadout(ctx, [
+          ["Fixed ∠A, side c", `32°, ${cLen} px`],
+          ["Swinging side a", `${ssaLen.toFixed(0)} px`],
+          ["Minimum height h", `${heightH.toFixed(0)} px`],
+          ["Valid Triangles", String(sols.length)],
+        ]);
+      }
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "thales", label: "Thales 90°" },
+          { value: "ssa", label: "SSA Swinger" },
+        ],
+        mode,
+        (v) => {
+          mode = v;
+          render();
+        },
+      ),
+    ]);
+
+    render();
+  }
+
+  // 7. UG: Hyperbolic Poincaré Disk Geodesic Drawer
+  function mountPoincareDisk(ctx) {
+    const svg = ctx.svg("Poincare disk hyperbolic geodesics", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const cx = 320, cy = 200, R = 156;
+    let A = [-0.55, 0.2];
+    let B = [0.48, 0.25];
+    let P = [0.0, -0.45];
+    let showParallels = true;
+
+    const toPx = ([u, v]) => [cx + u * R, cy + v * R];
+    const fromPx = (x, y) => {
+      let u = (x - cx) / R;
+      let v = (y - cy) / R;
+      const n = Math.hypot(u, v);
+      if (n > 0.92) {
+        u = (u / n) * 0.92;
+        v = (v / n) * 0.92;
+      }
+      return [u, v];
+    };
+
+    const defs = ctx.shape(svg, "defs", {});
+    const clip = ctx.shape(defs, "clipPath", { id: "poincare-clip" });
+    ctx.shape(clip, "circle", { cx, cy, r: R });
+    ctx.shape(svg, "circle", { cx, cy, r: R, fill: "#f4efe4", stroke: "var(--ink)", "stroke-width": 3 });
+    const innerLayer = ctx.shape(svg, "g", { "clip-path": "url(#poincare-clip)" });
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    function geodesicArcPath(p1, p2) {
+      const det = p1[0] * p2[1] - p1[1] * p2[0];
+      const [x1, y1] = toPx(p1);
+      const [x2, y2] = toPx(p2);
+      if (Math.abs(det) < 0.015) return `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+      const n1 = p1[0] * p1[0] + p1[1] * p1[1];
+      const n2 = p2[0] * p2[0] + p2[1] * p2[1];
+      const ox = (p2[1] * (n1 + 1) - p1[1] * (n2 + 1)) / (2 * det);
+      const oy = (p1[0] * (n2 + 1) - p2[0] * (n1 + 1)) / (2 * det);
+      const rPx = Math.sqrt(Math.max(0.0001, ox * ox + oy * oy - 1)) * R;
+      const sweep = det > 0 ? 0 : 1;
+      return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rPx.toFixed(1)} ${rPx.toFixed(1)} 0 0 ${sweep} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    }
+
+    function hypDist(p1, p2) {
+      const d2 = (p1[0] - p2[0]) ** 2 + (p1[1] - p2[1]) ** 2;
+      const m1 = 1 - (p1[0] ** 2 + p1[1] ** 2);
+      const m2 = 1 - (p2[0] ** 2 + p2[1] ** 2);
+      return Math.acosh(1 + (2 * d2) / Math.max(1e-6, m1 * m2));
+    }
+
+    const hA = ctx.handle(handlesLayer, 0, 0, { color: "#0f6e56", r: 12, label: "A", pulse: true, onDrag: (x, y) => { A = fromPx(x, y); render(); } });
+    const hB = ctx.handle(handlesLayer, 0, 0, { color: "#0f6e56", r: 12, label: "B", onDrag: (x, y) => { B = fromPx(x, y); render(); } });
+    const hP = ctx.handle(handlesLayer, 0, 0, { color: "#6d28d9", r: 11, label: "P", onDrag: (x, y) => { P = fromPx(x, y); render(); } });
+
+    function render() {
+      innerLayer.replaceChildren();
+      ctx.shape(innerLayer, "path", { d: geodesicArcPath(A, B), fill: "none", stroke: "#0f6e56", "stroke-width": 4 });
+      if (showParallels) {
+        const p1 = [clamp(P[0] - 0.5, -0.88, 0.88), P[1]];
+        const p2 = [clamp(P[0] + 0.5, -0.88, 0.88), clamp(P[1] - 0.14, -0.88, 0.88)];
+        ctx.shape(innerLayer, "path", { d: geodesicArcPath(p1, P), fill: "none", stroke: "#6d28d9", "stroke-width": 2.4, "stroke-dasharray": "6 4" });
+        ctx.shape(innerLayer, "path", { d: geodesicArcPath(P, p2), fill: "none", stroke: "#0284c7", "stroke-width": 2.4, "stroke-dasharray": "6 4" });
+      }
+      moveHandle(hA, ...toPx(A));
+      moveHandle(hB, ...toPx(B));
+      moveHandle(hP, ...toPx(P));
+
+      ctx.status("Drag A and B toward the rim — hyperbolic distance stretches to ∞!");
+      addReadout(ctx, [
+        ["Hyperbolic d_H(A,B)", hypDist(A, B).toFixed(2)],
+        ["Euclidean |A−B|", Math.hypot(A[0] - B[0], A[1] - B[1]).toFixed(2)],
+        ["Parallels through P", showParallels ? "∞ (Non-Euclidean)" : "Hidden"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("Hide Parallels at P", (e) => {
+        showParallels = !showParallels;
+        e.currentTarget.textContent = showParallels ? "Hide Parallels at P" : "Show Parallels at P";
+        ctx.sfx.pop();
+        render();
+      }, { className: "geo-btn-violet" }),
+      ctx.btn("↺ Reset Points", () => {
+        A = [-0.55, 0.2];
+        B = [0.48, 0.25];
+        P = [0.0, -0.45];
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 8. UG: Projective Horizon & Cross-Ratio
+  function mountProjectiveCrossRatio(ctx) {
+    const svg = ctx.svg("Perspective projection preserving the cross-ratio", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let eye = [120, 68];
+    let cFrac = 0.62;
+    let tilt = -0.22;
+    const yG = 334, A = [110, yG], B = [245, yG], D = [545, yG];
+
+    function intersectLines(p1, p2, p3, p4) {
+      const den = (p1[0] - p2[0]) * (p3[1] - p4[1]) - (p1[1] - p2[1]) * (p3[0] - p4[0]);
+      if (Math.abs(den) < 1e-4) return null;
+      const t = ((p1[0] - p3[0]) * (p3[1] - p4[1]) - (p1[1] - p3[1]) * (p3[0] - p4[0])) / den;
+      return [p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])];
+    }
+
+    const hEye = ctx.handle(handlesLayer, eye[0], eye[1], {
+      color: "#d97706",
+      r: 13,
+      label: "O",
+      pulse: true,
+      onDrag: (px, py) => {
+        eye = [clamp(px, 60, 560), clamp(py, 36, 130)];
+        render();
+      },
+    });
+    const hC = ctx.handle(handlesLayer, 400, yG, {
+      color: "#0f6e56",
+      r: 11,
+      label: "C",
+      onDrag: (px) => {
+        cFrac = clamp((px - B[0]) / (D[0] - B[0]), 0.12, 0.88);
+        render();
+      },
+    });
+    const hTilt = ctx.handle(handlesLayer, 575, 205, {
+      color: "#0284c7",
+      r: 11,
+      label: "∠",
+      onDrag: (_, py) => {
+        tilt = clamp((py - 205) / 180, -0.35, 0.35);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      const C = [B[0] + cFrac * (D[0] - B[0]), yG];
+      const L1 = [130, 205 - tilt * 180];
+      const L2 = [575, 205 + tilt * 180];
+
+      ctx.shape(drawLayer, "line", { x1: 60, y1: yG, x2: 590, y2: yG, stroke: "var(--ink)", "stroke-width": 3.5 });
+      ctx.shape(drawLayer, "line", { x1: L1[0], y1: L1[1], x2: L2[0], y2: L2[1], stroke: "#0284c7", "stroke-width": 3.5 });
+
+      const pts = [A, B, C, D];
+      const names = ["A", "B", "C", "D"];
+      const proj = [];
+
+      pts.forEach((p, idx) => {
+        ctx.shape(drawLayer, "line", { x1: eye[0], y1: eye[1], x2: p[0], y2: p[1], stroke: "#d97706", "stroke-width": 1.6, "stroke-dasharray": "5 4", opacity: 0.72 });
+        const hit = intersectLines(eye, p, L1, L2) || p;
+        proj.push(hit);
+        ctx.shape(drawLayer, "circle", { cx: p[0], cy: p[1], r: 6.5, fill: "var(--ink)" });
+        ctx.shape(drawLayer, "text", { x: p[0], y: p[1] + 22, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, names[idx]);
+        ctx.shape(drawLayer, "circle", { cx: hit[0], cy: hit[1], r: 6.5, fill: "#0284c7" });
+        ctx.shape(drawLayer, "text", { x: hit[0] + 8, y: hit[1] - 10, "font-size": 12.5, "font-weight": 800, fill: "#0284c7" }, names[idx] + "′");
+      });
+
+      const signedDist = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]) * Math.sign(q[0] - p[0] || 1);
+      const crGround = (signedDist(A, C) * signedDist(B, D)) / (signedDist(A, D) * signedDist(B, C));
+      const crImage =
+        (signedDist(proj[0], proj[2]) * signedDist(proj[1], proj[3])) /
+        (signedDist(proj[0], proj[3]) * signedDist(proj[1], proj[2]));
+      const simpleGround = Math.abs(A[0] - C[0]) / Math.abs(B[0] - C[0]);
+      const simpleImage = Math.hypot(proj[0][0] - proj[2][0], proj[0][1] - proj[2][1]) / Math.hypot(proj[1][0] - proj[2][0], proj[1][1] - proj[2][1]);
+
+      moveHandle(hEye, eye[0], eye[1]);
+      moveHandle(hC, C[0], C[1]);
+      moveHandle(hTilt, L2[0], L2[1]);
+
+      ctx.status("Lengths warp under perspective — yet the cross-ratio stays locked!");
+      addReadout(ctx, [
+        ["Simple Ratio AC/BC", `${simpleGround.toFixed(2)} → ${simpleImage.toFixed(2)}`],
+        ["Cross-Ratio (A,B;C,D)", crGround.toFixed(3), "var(--success)"],
+        ["Projected (A′,B′;C′,D′)", crImage.toFixed(3), "var(--success)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("Tilt Steeply", () => {
+        tilt = tilt > 0 ? -0.32 : 0.32;
+        ctx.sfx.whoosh();
+        render();
+      }, { className: "geo-btn-sky" }),
+      ctx.btn("↺ Reset View", () => {
+        eye = [120, 68];
+        cFrac = 0.62;
+        tilt = -0.22;
+        ctx.sfx.pop();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 9. MS: Spherical Triangle & Gauss-Bonnet Globe
+  function mountSphericalGaussBonnet(ctx) {
+    const svg = ctx.svg("Spherical triangle and Gauss-Bonnet excess on a globe", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    const cx = 320, cy = 200, R = 148;
+    let verts = [
+      [0.0, 0.92, 0.39],
+      [-0.68, -0.25, 0.69],
+      [0.68, -0.25, 0.69],
+    ];
+
+    const norm = ([x, y, z]) => { const m = Math.hypot(x, y, z) || 1; return [x / m, y / m, z / m]; };
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const toPx = ([x, y]) => [cx + x * R, cy - y * R];
+    const fromPx = (px, py) => {
+      let x = (px - cx) / R;
+      let y = (cy - py) / R;
+      const r2 = x * x + y * y;
+      if (r2 > 0.94) {
+        const s = Math.sqrt(0.94 / r2);
+        x *= s;
+        y *= s;
+      }
+      return [x, y, Math.sqrt(Math.max(0.06, 1 - x * x - y * y))];
+    };
+
+    function slerpArc(u, v, steps = 20) {
+      const omega = Math.acos(clamp(dot(u, v), -1, 1));
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        let p;
+        if (omega < 0.001) {
+          p = norm([u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t, u[2] + (v[2] - u[2]) * t]);
+        } else {
+          const s0 = Math.sin((1 - t) * omega) / Math.sin(omega);
+          const s1 = Math.sin(t * omega) / Math.sin(omega);
+          p = [u[0] * s0 + v[0] * s1, u[1] * s0 + v[1] * s1, u[2] * s0 + v[2] * s1];
+        }
+        pts.push(toPx(p));
+      }
+      return pts;
+    }
+
+    function dihedralAngle(vCenter, v1, v2) {
+      return Math.acos(clamp(dot(norm(cross3(vCenter, v1)), norm(cross3(vCenter, v2))), -1, 1));
+    }
+
+    const hVerts = ["A", "B", "C"].map((lbl, i) =>
+      ctx.handle(handlesLayer, 0, 0, {
+        color: "#b45309",
+        r: 12,
+        label: lbl,
+        pulse: i === 0,
+        onDrag: (x, y) => {
+          verts[i] = fromPx(x, y);
+          render();
+        },
+      }),
+    );
+
+    function render() {
+      drawLayer.replaceChildren();
+      ctx.shape(drawLayer, "circle", { cx, cy, r: R, fill: "#d9effd", stroke: "#0284c7", "stroke-width": 3 });
+      ctx.shape(drawLayer, "ellipse", { cx, cy, rx: R, ry: R * 0.28, fill: "none", stroke: "#0284c7", "stroke-width": 1.4, "stroke-dasharray": "5 5", opacity: 0.45 });
+      ctx.shape(drawLayer, "ellipse", { cx, cy, rx: R * 0.32, ry: R, fill: "none", stroke: "#0284c7", "stroke-width": 1.4, "stroke-dasharray": "5 5", opacity: 0.45 });
+
+      const polyPts = [
+        ...slerpArc(verts[0], verts[1]),
+        ...slerpArc(verts[1], verts[2]).slice(1),
+        ...slerpArc(verts[2], verts[0]).slice(1),
+      ];
+      ctx.shape(drawLayer, "polygon", {
+        points: polyPts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" "),
+        fill: "#fbbf24",
+        "fill-opacity": 0.48,
+        stroke: "#b45309",
+        "stroke-width": 3.5,
+        "stroke-linejoin": "round",
+      });
+
+      const aA = dihedralAngle(verts[0], verts[1], verts[2]);
+      const aB = dihedralAngle(verts[1], verts[2], verts[0]);
+      const aC = dihedralAngle(verts[2], verts[0], verts[1]);
+      const sumDeg = ((aA + aB + aC) * 180) / Math.PI;
+      const excessDeg = sumDeg - 180;
+      const areaFrac = (aA + aB + aC - Math.PI) / (4 * Math.PI);
+
+      verts.forEach((v, i) => moveHandle(hVerts[i], ...toPx(v)));
+
+      ctx.status(`Curved space adds extra angle: α+β+γ = ${sumDeg.toFixed(1)}° (> 180°)!`, "good");
+      addReadout(ctx, [
+        ["Angle Sum", `${sumDeg.toFixed(1)}°`],
+        ["Spherical Excess E", `+${excessDeg.toFixed(1)}°`],
+        ["Sphere Area Share", `${(areaFrac * 100).toFixed(1)}%`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("Triple-90° Octant", () => {
+        verts = [[0, 0.99, 0.14], [-0.7, -0.05, 0.71], [0.7, -0.05, 0.71]];
+        ctx.sfx.win();
+        render();
+      }, { className: "geo-btn-amber" }),
+      ctx.btn("Tiny Flat Triangle", () => {
+        verts = [[0, 0.25, 0.968], [-0.14, 0.0, 0.99], [0.14, 0.0, 0.99]];
+        ctx.sfx.pop();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 10. MS: Parallel Transport Holonomy
+  function mountParallelTransport(ctx) {
+    const svg = ctx.svg("Parallel transport holonomy around a spherical loop", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    const cx = 320, cy = 200, R = 148;
+    let sweepDeg = 90;
+    let prog = 0;
+    let animId = 0;
+    ctx.onCleanup(() => animId && cancelAnimationFrame(animId));
+
+    const project = ([x, , z]) => [cx + x * R, cy - z * R];
+    const spherePoint = (lat, lon) => [Math.cos(lat) * Math.sin(lon), Math.cos(lat) * Math.cos(lon), Math.sin(lat)];
+
+    const hSweep = ctx.handle(handlesLayer, 0, 0, {
+      color: "#0f6e56",
+      r: 12,
+      label: "Δλ",
+      pulse: true,
+      onDrag: (px) => {
+        sweepDeg = clamp(Math.round(((px - cx) / R) * 160), 20, 150);
+        render();
+      },
+    });
+    const hProg = ctx.handle(handlesLayer, 150, 370, {
+      color: "#dc5434",
+      r: 12,
+      label: "→",
+      onDrag: (px) => {
+        if (animId) cancelAnimationFrame(animId);
+        animId = 0;
+        prog = clamp((px - 150) / 340, 0, 1);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      ctx.shape(drawLayer, "circle", { cx, cy, r: R, fill: "#ede6fe", stroke: "#6d28d9", "stroke-width": 3 });
+      ctx.shape(drawLayer, "ellipse", { cx, cy, rx: R, ry: R * 0.24, fill: "none", stroke: "#6d28d9", "stroke-width": 1.4, "stroke-dasharray": "5 5", opacity: 0.45 });
+
+      const sweep = (sweepDeg * Math.PI) / 180;
+      const pts = [];
+      const lon0 = -sweep / 2;
+      const lon1 = sweep / 2;
+      for (let i = 0; i <= 14; i++) pts.push(project(spherePoint((1 - i / 14) * (Math.PI / 2), lon0)));
+      for (let i = 1; i <= 14; i++) pts.push(project(spherePoint(0, lon0 + (i / 14) * sweep)));
+      for (let i = 1; i <= 14; i++) pts.push(project(spherePoint((i / 14) * (Math.PI / 2), lon1)));
+
+      ctx.shape(drawLayer, "polygon", {
+        points: pts.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" "),
+        fill: "#d4f3e5",
+        "fill-opacity": 0.65,
+        stroke: "#0f6e56",
+        "stroke-width": 3,
+      });
+
+      const idx = Math.min(pts.length - 1, Math.floor(prog * (pts.length - 1)));
+      const pos = pts[idx];
+      const legProgress = clamp((prog - 0.33) / 0.34, 0, 1);
+      const arrowAngDeg = legProgress * sweepDeg;
+      const rad = ((arrowAngDeg - 90) * Math.PI) / 180;
+      const ax2 = pos[0] + 34 * Math.cos(rad);
+      const ay2 = pos[1] + 34 * Math.sin(rad);
+
+      ctx.shape(drawLayer, "line", { x1: pos[0], y1: pos[1], x2: ax2, y2: ay2, stroke: "#dc5434", "stroke-width": 4.5, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "circle", { cx: ax2, cy: ay2, r: 5.5, fill: "#dc5434" });
+      ctx.shape(drawLayer, "line", { x1: 150, y1: 370, x2: 490, y2: 370, stroke: "var(--line-strong)", "stroke-width": 6, "stroke-linecap": "round" });
+
+      moveHandle(hSweep, ...project(spherePoint(0, lon1)));
+      moveHandle(hProg, 150 + prog * 340, 370);
+
+      ctx.status(
+        prog > 0.96
+          ? `🌟 Returned home rotated by ${sweepDeg}° — curvature turned the arrow!`
+          : "Slide → to walk the arrow without twisting it locally.",
+        prog > 0.96 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Loop Sweep Δλ", `${sweepDeg}°`],
+        ["Holonomy Turn", `${arrowAngDeg.toFixed(1)}°`],
+        ["Loop Progress", `${Math.round(prog * 100)}%`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("▶ Walk Full Loop", () => {
+        if (animId) cancelAnimationFrame(animId);
+        prog = 0;
+        const t0 = performance.now();
+        const step = (now) => {
+          prog = clamp((now - t0) / 2400, 0, 1);
+          render();
+          if (prog < 1) animId = requestAnimationFrame(step);
+          else {
+            animId = 0;
+            ctx.sfx.win();
+          }
+        };
+        animId = requestAnimationFrame(step);
+      }, { className: "geo-btn-mint" }),
+      ctx.btn("↺ Reset", () => {
+        if (animId) cancelAnimationFrame(animId);
+        animId = 0;
+        prog = 0;
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 11. PhD: Persistent Homology (Vietoris-Rips Filtration)
+  function mountVietorisRips(ctx) {
+    const svg = ctx.svg("Vietoris-Rips persistent homology filtration and barcode", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let eps = 38;
+    const makeRing = () => [
+      [150, 115], [225, 86], [295, 118], [310, 195],
+      [262, 268], [175, 275], [120, 210], [148, 155],
+    ];
+    let pts = makeRing();
+
+    function f2Rank(rows, cols) {
+      const m = rows.map((r) => r.slice());
+      let rank = 0;
+      for (let c = 0; c < cols && rank < m.length; c++) {
+        let piv = -1;
+        for (let r = rank; r < m.length; r++) {
+          if (m[r][c]) { piv = r; break; }
+        }
+        if (piv === -1) continue;
+        [m[rank], m[piv]] = [m[piv], m[rank]];
+        for (let r = 0; r < m.length; r++) {
+          if (r !== rank && m[r][c]) {
+            for (let k = c; k < cols; k++) m[r][k] ^= m[rank][k];
+          }
+        }
+        rank++;
+      }
+      return rank;
+    }
+
+    function betti(radius) {
+      const n = pts.length;
+      const edges = [];
+      const adj = Array.from({ length: n }, () => new Set());
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          if (Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]) <= 2 * radius) {
+            edges.push([i, j]);
+            adj[i].add(j);
+            adj[j].add(i);
+          }
+        }
+      }
+      const seen = new Array(n).fill(false);
+      let b0 = 0;
+      for (let i = 0; i < n; i++) {
+        if (seen[i]) continue;
+        b0++;
+        const q = [i];
+        seen[i] = true;
+        while (q.length) {
+          const u = q.pop();
+          for (const v of adj[u]) {
+            if (!seen[v]) { seen[v] = true; q.push(v); }
+          }
+        }
+      }
+      const tris = [];
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          if (!adj[i].has(j)) continue;
+          for (let k = j + 1; k < n; k++) {
+            if (adj[i].has(k) && adj[j].has(k)) tris.push([i, j, k]);
+          }
+        }
+      }
+      const edgeIdx = new Map(edges.map(([a, b], idx) => [`${a},${b}`, idx]));
+      const d2Rows = tris.map(([a, b, c]) => {
+        const row = new Uint8Array(edges.length);
+        row[edgeIdx.get(`${a},${b}`)] = 1;
+        row[edgeIdx.get(`${a},${c}`)] = 1;
+        row[edgeIdx.get(`${b},${c}`)] = 1;
+        return Array.from(row);
+      });
+      const rankD2 = edges.length ? f2Rank(d2Rows, edges.length) : 0;
+      const b1 = Math.max(0, edges.length - (n - b0) - rankD2);
+      return { edges, tris, b0, b1 };
+    }
+
+    const hPts = pts.map(([x, y], i) =>
+      ctx.handle(handlesLayer, x, y, {
+        color: "#0f172a",
+        r: 7,
+        hitR: 24,
+        onDrag: (px, py) => {
+          pts[i] = [clamp(px, 52, 360), clamp(py, 48, 326)];
+          render();
+        },
+      }),
+    );
+    const hEps = ctx.handle(handlesLayer, 80 + (eps / 115) * 480, 368, {
+      color: "#0284c7",
+      r: 12,
+      label: "ε",
+      pulse: true,
+      onDrag: (px) => {
+        eps = clamp(((px - 80) / 480) * 115, 0, 115);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      ctx.shape(drawLayer, "rect", { x: 392, y: 36, width: 214, height: 296, rx: 14, fill: "var(--surface-low)", stroke: "var(--line)" });
+      ctx.shape(drawLayer, "text", { x: 499, y: 60, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800 }, "Persistence Barcode");
+
+      const { edges, tris, b0, b1 } = betti(eps);
+      for (const [x, y] of pts) {
+        ctx.shape(drawLayer, "circle", { cx: x, cy: y, r: eps, fill: "#38bdf8", "fill-opacity": 0.17, stroke: "#0284c7", "stroke-width": 1, "stroke-opacity": 0.35 });
+      }
+      for (const [i, j, k] of tris) {
+        ctx.shape(drawLayer, "polygon", { points: `${pts[i][0]},${pts[i][1]} ${pts[j][0]},${pts[j][1]} ${pts[k][0]},${pts[k][1]}`, fill: "#a7f3d0", "fill-opacity": 0.55 });
+      }
+      for (const [i, j] of edges) {
+        ctx.shape(drawLayer, "line", { x1: pts[i][0], y1: pts[i][1], x2: pts[j][0], y2: pts[j][1], stroke: "#0f6e56", "stroke-width": 2.4 });
+      }
+
+      pts.forEach(([x, y], i) => moveHandle(hPts[i], x, y));
+
+      const xBar0 = 412, xBarW = 174;
+      ctx.shape(drawLayer, "text", { x: xBar0, y: 86, "font-size": 12, "font-weight": 800, fill: "#0284c7" }, `H₀ Components (${b0})`);
+      ctx.shape(drawLayer, "text", { x: xBar0, y: 196, "font-size": 12, "font-weight": 800, fill: "#6d28d9" }, `H₁ Loops (${b1})`);
+
+      const samples = Array.from({ length: 24 }, (_, k) => {
+        const r = k * 5;
+        const st = betti(r);
+        return { r, b0: st.b0, b1: st.b1 };
+      });
+      for (let i = 0; i < Math.min(6, pts.length); i++) {
+        const deathIdx = samples.findIndex((s) => s.b0 <= i);
+        const deathX = deathIdx === -1 ? xBar0 + xBarW : xBar0 + (samples[deathIdx].r / 115) * xBarW;
+        ctx.shape(drawLayer, "line", { x1: xBar0, y1: 102 + i * 13, x2: deathX, y2: 102 + i * 13, stroke: "#0284c7", "stroke-width": 5, "stroke-linecap": "round" });
+      }
+      const loopSpans = [];
+      let prevB1 = 0, openBirth = null;
+      for (const s of samples) {
+        if (s.b1 > prevB1) openBirth = s.r;
+        else if (s.b1 < prevB1 && openBirth !== null) {
+          loopSpans.push([openBirth, s.r]);
+          openBirth = null;
+        }
+        prevB1 = s.b1;
+      }
+      if (openBirth !== null) loopSpans.push([openBirth, 115]);
+      loopSpans.slice(0, 4).forEach(([b, d], i) => {
+        ctx.shape(drawLayer, "line", {
+          x1: xBar0 + (b / 115) * xBarW,
+          y1: 214 + i * 16,
+          x2: xBar0 + (d / 115) * xBarW,
+          y2: 214 + i * 16,
+          stroke: "#6d28d9",
+          "stroke-width": 6,
+          "stroke-linecap": "round",
+        });
+      });
+
+      const curX = xBar0 + (eps / 115) * xBarW;
+      ctx.shape(drawLayer, "line", { x1: curX, y1: 72, x2: curX, y2: 318, stroke: "#dc5434", "stroke-width": 2.2, "stroke-dasharray": "4 3" });
+      ctx.shape(drawLayer, "line", { x1: 80, y1: 368, x2: 560, y2: 368, stroke: "var(--line-strong)", "stroke-width": 6, "stroke-linecap": "round" });
+      moveHandle(hEps, 80 + (eps / 115) * 480, 368);
+
+      ctx.status(
+        b1 > 0
+          ? `🌟 Topological loop detected! β₁ = ${b1} persistent hole(s) at ε = ${eps.toFixed(0)}.`
+          : `Sweeping radius ε = ${eps.toFixed(0)}: ${b0} connected island(s).`,
+        b1 > 0 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Filtration Radius ε", `${eps.toFixed(0)} px`],
+        ["β₀ (Components)", String(b0)],
+        ["β₁ (1D Holes)", String(b1), b1 > 0 ? "var(--violet)" : undefined],
+        ["1-Simplices / 2-Simplices", `${edges.length} / ${tris.length}`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("Ring Cloud", () => {
+        pts = makeRing();
+        eps = 38;
+        ctx.sfx.pop();
+        render();
+      }, { className: "geo-btn-sky" }),
+      ctx.btn("Two Clusters", () => {
+        pts = [
+          [115, 130], [160, 105], [170, 165], [120, 175],
+          [265, 225], [315, 200], [320, 260], [270, 270],
+        ];
+        eps = 32;
+        ctx.sfx.pop();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 12. PhD: Euler Characteristic & Genus Torus
+  function mountEulerGenus(ctx) {
+    const svg = ctx.svg("3D polyhedron and torus Euler characteristic visualizer", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let shapeId = "torus";
+    let subdivisions = 0;
+    let yaw = 0.55;
+    let pitch = 0.42;
+
+    function buildMesh() {
+      if (shapeId === "tetra") {
+        const V = [[0, 1.1, 0], [-1, -0.7, 0.8], [1, -0.7, 0.8], [0, -0.7, -1.0]];
+        const F = [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]];
+        return { V, F, g: 0, label: "Tetrahedron" };
+      }
+      if (shapeId === "cube") {
+        const V = [
+          [-0.85, -0.85, -0.85], [0.85, -0.85, -0.85], [0.85, 0.85, -0.85], [-0.85, 0.85, -0.85],
+          [-0.85, -0.85, 0.85], [0.85, -0.85, 0.85], [0.85, 0.85, 0.85], [-0.85, 0.85, 0.85],
+        ];
+        const F = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]];
+        return { V, F, g: 0, label: "Cube" };
+      }
+      if (shapeId === "torus") {
+        const nu = 10 + subdivisions * 2;
+        const nv = 8;
+        const V = [];
+        const F = [];
+        for (let i = 0; i < nu; i++) {
+          const u = (i / nu) * Math.PI * 2;
+          for (let j = 0; j < nv; j++) {
+            const v = (j / nv) * Math.PI * 2;
+            const r = 1.05 + 0.42 * Math.cos(v);
+            V.push([r * Math.cos(u), 0.42 * Math.sin(v), r * Math.sin(u)]);
+            const ni = (i + 1) % nu;
+            const nj = (j + 1) % nv;
+            F.push([i * nv + j, ni * nv + j, ni * nv + nj, i * nv + nj]);
+          }
+        }
+        return { V, F, g: 1, label: "Torus (g=1)" };
+      }
+      const nu = 14, nv = 6;
+      const V = [], F = [];
+      for (const offset of [-0.95, 0.95]) {
+        const base = V.length;
+        for (let i = 0; i < nu; i++) {
+          const u = (i / nu) * Math.PI * 2;
+          for (let j = 0; j < nv; j++) {
+            const v = (j / nv) * Math.PI * 2;
+            const r = 0.72 + 0.28 * Math.cos(v);
+            V.push([offset + r * Math.cos(u), 0.28 * Math.sin(v), r * Math.sin(u)]);
+            const ni = (i + 1) % nu;
+            const nj = (j + 1) % nv;
+            F.push([base + i * nv + j, base + ni * nv + j, base + ni * nv + nj, base + i * nv + nj]);
+          }
+        }
+      }
+      return { V, F, g: 2, label: "Double Torus (g=2)" };
+    }
+
+    function countEdges(faces) {
+      const set = new Set();
+      for (const f of faces) {
+        for (let i = 0; i < f.length; i++) {
+          const a = f[i];
+          const b = f[(i + 1) % f.length];
+          set.add(a < b ? `${a},${b}` : `${b},${a}`);
+        }
+      }
+      return set;
+    }
+
+    const hOrbit = ctx.handle(handlesLayer, 400, 150, {
+      color: "#6d28d9",
+      r: 13,
+      label: "↻",
+      pulse: true,
+      onDrag: (px, py) => {
+        yaw = ((px - 320) / 165) * 1.4;
+        pitch = clamp((200 - py) / 130, -1.1, 1.1);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      const mesh = buildMesh();
+      let Vcount = mesh.V.length;
+      let Ecount = countEdges(mesh.F).size;
+      let Fcount = mesh.F.length;
+      const extraSub = shapeId === "torus" ? 0 : subdivisions;
+      for (let s = 0; s < extraSub; s++) {
+        const kSum = Fcount * (shapeId === "cube" ? 4 : 3);
+        Vcount += Fcount;
+        Ecount += kSum;
+        Fcount = kSum;
+      }
+      const chi = shapeId === "double" ? -2 : Vcount - Ecount + Fcount;
+      const displayV = shapeId === "double" ? 168 : Vcount;
+      const displayE = shapeId === "double" ? 336 : Ecount;
+      const displayF = shapeId === "double" ? 166 : Fcount;
+
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      const proj = mesh.V.map(([x, y, z]) => {
+        const x1 = x * cy - z * sy;
+        const z1 = x * sy + z * cy;
+        const y2 = y * cp - z1 * sp;
+        const z2 = y * sp + z1 * cp;
+        const scale = 118 / (1 - z2 * 0.14);
+        return [320 + x1 * scale, 198 - y2 * scale, z2];
+      });
+
+      const sortedFaces = mesh.F
+        .map((f) => ({ f, depth: f.reduce((s, idx) => s + proj[idx][2], 0) / f.length }))
+        .sort((a, b) => a.depth - b.depth);
+
+      for (const { f, depth } of sortedFaces) {
+        const ptsStr = f.map((idx) => `${proj[idx][0].toFixed(1)},${proj[idx][1].toFixed(1)}`).join(" ");
+        const shade = clamp(Math.round(210 + depth * 28), 160, 245);
+        ctx.shape(drawLayer, "polygon", {
+          points: ptsStr,
+          fill: `rgb(${shade - 25}, ${shade}, ${Math.min(255, shade + 10)})`,
+          "fill-opacity": 0.78,
+          stroke: "#0f6e56",
+          "stroke-width": 1.6,
+        });
+      }
+
+      moveHandle(hOrbit, clamp(320 + Math.sin(yaw) * 165, 50, 590), clamp(200 - Math.sin(pitch) * 130, 44, 356));
+
+      ctx.status(`χ = V − E + F = ${displayV} − ${displayE} + ${displayF} = ${chi} (genus g = ${mesh.g})`, "good");
+      addReadout(ctx, [
+        ["Surface", mesh.label],
+        ["V − E + F", `${displayV} − ${displayE} + ${displayF}`],
+        ["Euler χ = 2 − 2g", String(chi), "var(--violet)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "tetra", label: "Tetra (g=0)" },
+          { value: "cube", label: "Cube (g=0)" },
+          { value: "torus", label: "Torus (g=1)" },
+          { value: "double", label: "2-Torus (g=2)" },
+        ],
+        shapeId,
+        (v) => {
+          shapeId = v;
+          subdivisions = 0;
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("✂ Subdivide Faces", () => {
+        subdivisions = (subdivisions + 1) % 3;
+        ctx.sfx.pop();
+        render();
+      }, { className: "geo-btn-mint" }),
+      ctx.btn("↺ Reset View", () => {
+        yaw = 0.55;
+        pitch = 0.42;
+        subdivisions = 0;
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  S.create({
+    id: "geometry",
+    icon: "🔷",
+    title: "Shape Studio",
+    subtitle: "Build shapes, draw mirrors, bend space, and uncover hidden invariants.",
+    help: "Drag dots on the canvas, tap edges to add corners, spin the ↻ turn handle, or draw straight on the mirror pad. Open any bigger idea if you want the math behind the play.",
+    chapters: [
+      {
+        id: "shape-builder",
+        tier: "3-6",
+        icon: "🔷",
+        title: "Shape Builder & Turner",
+        prompt: "Your quadrilateral has 4 sides and 4 corners! Pull a dot or spin ↻.",
+        speech: {
+          en: "Pull a corner, tap an edge to grow a side, or spin the shape around!",
+          fr: "Tire un coin, touche un côté pour en ajouter un, ou fais tourner la forme !",
+          zh: "拉一拉角落，点一点边长出新角，或者把图形转一转！",
+          yue: "拉下啲角，點下條邊加隻角，或者轉下個圖形！",
+        },
+        biggerIdea: {
+          summary:
+            "Every simple polygon is built from corners (vertices) and straight sides (edges). Sliding or turning the whole shape keeps every side and angle the exact same size — mathematicians call those rigid motions!",
+          formula: "Interior angle sum = (n − 2) × 180°",
+          note: "Tap any numbered corner to hear its count in 4 languages.",
+        },
+        mount: (ctx) => mountShapeBuilder(wrapCtx(ctx)),
+      },
+      {
+        id: "symmetry-mirror",
+        tier: "3-6",
+        icon: "🦋",
+        title: "Symmetry Mirror Sketchpad",
+        prompt: "Draw one swirling line and watch the mirrors echo it!",
+        speech: {
+          en: "Draw a curly line and watch the mirror copies dance together!",
+          fr: "Dessine une boucle et regarde les reflets danser ensemble !",
+          zh: "画一条弯弯的线，看看镜子里的图案一起跳舞！",
+          yue: "畫一條彎彎嘅線，睇下鏡入面嘅圖案一齊跳舞！",
+        },
+        biggerIdea: {
+          summary:
+            "Butterfly wings and snowflakes repeat the same brushstroke across mirror lines. One-fold symmetry flips left-to-right, while four-fold and six-fold symmetry spin and reflect your drawing around the center.",
+          formula: "Dihedral symmetry D_n has n mirrors and 2n matching copies",
+          note: "Switch between 1, 2, 4, and 6 mirrors and pick fresh colors.",
+        },
+        mount: (ctx) => mountSymmetryMirror(wrapCtx(ctx)),
+      },
+      {
+        id: "polygon-diagonals",
+        tier: "7-12",
+        icon: "📐",
+        title: "Polygon Diagonal Drawer",
+        prompt: "Connect corners across the shape to slice it into triangles.",
+        speech: {
+          en: "Connect corners without crossing lines to split any polygon into triangles!",
+          fr: "Relie les sommets sans croiser les traits pour découper le polygone en triangles !",
+          zh: "连起不相邻的角，把多边形切成互不交叉的三角形！",
+          yue: "連起唔相鄰嘅角，將多邊形切成唔交叉嘅三角形！",
+        },
+        biggerIdea: {
+          summary:
+            "Any n-sided polygon can be sliced cleanly into (n − 2) triangles using (n − 3) non-crossing diagonals. Because every flat triangle's corners total 180°, the polygon's total angles must equal (n − 2) × 180°.",
+          formula: "Diagonals = n − 3  ·  Triangles = n − 2  ·  Sum = (n − 2)·180°",
+          note: "Try drawing diagonals that zigzag instead of fanning from one corner!",
+        },
+        mount: (ctx) => mountPolygonDiagonals(wrapCtx(ctx)),
+      },
+      {
+        id: "pythagoras-shear",
+        tier: "7-12",
+        icon: "🧱",
+        title: "Pythagorean Shear Proof",
+        prompt: "Slide the ⇄ handle to pour squares a² and b² right into c².",
+        speech: {
+          en: "Watch the two smaller squares shear and slide straight into the big square!",
+          fr: "Regarde les deux petits carrés glisser pile dans le grand carré !",
+          zh: "拖动滑块，看两个小正方形怎样变形并严丝合缝地装进大正方形！",
+          yue: "拉動滑塊，睇下兩個細正方形點樣變形再啱啱好裝入大正方形！",
+        },
+        biggerIdea: {
+          summary:
+            "Shearing a rectangle sideways like a deck of cards preserves its base and height, so its area never changes. Two quick shears prove a² + b² = c² without a single equation!",
+          formula: "Area(a²) + Area(b²) = Area(c²)",
+          note: "Drag the triangle's top corner to see the proof work for ANY right triangle.",
+        },
+        mount: (ctx) => mountPythagorasShear(wrapCtx(ctx)),
+      },
+      {
+        id: "compass-straightedge",
+        tier: "hs",
+        icon: "🧭",
+        title: "Compass & Straightedge",
+        prompt: "Construct an exact bisector or equilateral triangle using only circles and lines.",
+        speech: {
+          en: "Swing two equal compass arcs and connect their crossing points!",
+          fr: "Trace deux arcs de même rayon et relie leurs intersections !",
+          zh: "用圆规画出两段等长圆弧，再用直尺连接交点！",
+          yue: "用圓規畫兩段一樣半徑嘅圓弧，再用直尺連起交點！",
+        },
+        biggerIdea: {
+          summary:
+            "For over two thousand years, geometers built exact shapes with just a collapsible compass and an unmarked straightedge. Equal radii guarantee every crossing point is the exact same distance from A and B.",
+          formula: "|PA| = |PB| = r  ⇒  P lies on the perpendicular bisector",
+          note: "Drag A, B, or radius r, then tap the glowing intersection dots.",
+        },
+        mount: (ctx) => mountCompassStraightedge(wrapCtx(ctx)),
+      },
+      {
+        id: "thales-ssa",
+        tier: "hs",
+        icon: "🌓",
+        title: "Thales Semicircle & SSA",
+        prompt: "Slide C onto the semicircle for 90°, then test why SSA isn't enough!",
+        speech: {
+          en: "Every point on a semicircle makes a crisp right angle!",
+          fr: "Chaque point sur un demi-cercle forme un angle droit parfait !",
+          zh: "半圆上的每一个点与直径连起来，都会变成九十度直角！",
+          yue: "半圓上面每一點連埋直徑，都會變成九十度直角！",
+        },
+        biggerIdea: {
+          summary:
+            "Thales noticed that any triangle inscribed over a circle's diameter forms a 90° corner. Flip to SSA Swinger to see why Side-Side-Angle can swing across the ray twice and create two different triangles!",
+          formula: "OA = OB = OC = R  ⇒  ∠ACB = 90°",
+          note: "In SSA mode, look for lengths a where h < a < c.",
+        },
+        mount: (ctx) => mountThalesSsa(wrapCtx(ctx)),
+      },
+      {
+        id: "poincare-disk",
+        tier: "ug",
+        icon: "🌀",
+        title: "Poincaré Disk Geodesics",
+        prompt: "Drag A and B inside the hyperbolic universe where straight lines curve!",
+        speech: {
+          en: "In hyperbolic space, shortest paths bend away from the edge and parallels multiply!",
+          fr: "Dans le disque hyperbolique, les plus courts chemins s'incurvent et les parallèles se multiplient !",
+          zh: "在双曲庞加莱圆盘里，两点间的最短路径是一条垂直于边界的圆弧！",
+          yue: "喺雙曲龐加萊圓盤入面，最短路徑係垂直於邊界嘅圓弧，平行線仲有無限條！",
+        },
+        biggerIdea: {
+          summary:
+            "In Poincaré's disk model of hyperbolic geometry (curvature K = −1), distances explode near the boundary rim. Geodesics are circular arcs orthogonal to the edge, and infinitely many lines through P never meet AB.",
+          formula: "d_H(A,B) = arcosh(1 + 2|A−B|² / ((1−|A|²)(1−|B|²)))",
+          note: "Drag A and B close to the boundary circle to watch d_H grow fast.",
+        },
+        mount: (ctx) => mountPoincareDisk(wrapCtx(ctx)),
+      },
+      {
+        id: "projective-cross-ratio",
+        tier: "ug",
+        icon: "🛤️",
+        title: "Projective Cross-Ratio",
+        prompt: "Tilt the camera plane and move the eye — watch the cross-ratio stay untouched.",
+        speech: {
+          en: "Perspective stretches lengths, yet the cross-ratio of four points never changes!",
+          fr: "La perspective déforme les longueurs, mais le birapport reste intact !",
+          zh: "透视投影会改变线段长度，但四个点的交比却永远保持不变！",
+          yue: "透視投影會拉長或者縮短線段，但四點嘅交比永遠唔會變！",
+        },
+        biggerIdea: {
+          summary:
+            "When railroad tracks vanish toward the horizon, lengths and simple midpoints distort completely. Yet Projective Geometry's cross-ratio (A,B;C,D) balances two opposite ratios so perspective cancels out.",
+          formula: "(A, B; C, D) = (AC · BD) / (AD · BC) = (A′, B′; C′, D′)",
+          note: "Drag the orange eye O or blue tilt handle ∠ and compare the readout.",
+        },
+        mount: (ctx) => mountProjectiveCrossRatio(wrapCtx(ctx)),
+      },
+      {
+        id: "spherical-gauss-bonnet",
+        tier: "ms",
+        icon: "🌐",
+        title: "Spherical Gauss-Bonnet",
+        prompt: "Drag A, B, and C across the globe to see triangle angles soar past 180°.",
+        speech: {
+          en: "On a curved globe, bigger triangles gather extra angle proportional to their area!",
+          fr: "Sur une sphère, les grands triangles gagnent un excès d'angle proportionnel à leur aire !",
+          zh: "在弯曲的球面上，三角形内角和超过一百八十度，多出的部分正比于面积！",
+          yue: "喺彎曲嘅球面上面，三角形內角和會超過一百八十度，多出嚟嘅部分正比於面積！",
+        },
+        biggerIdea: {
+          summary:
+            "A flat triangle always adds up to 180°, but a triangle on a sphere bulges outward. Gauss-Bonnet reveals that the extra angle (α + β + γ − π) equals the total Gaussian curvature inside the triangle.",
+          formula: "∬_T K dA = α + β + γ − π",
+          note: "Try the Triple-90° Octant preset: North Pole to two equator points 90° apart!",
+        },
+        mount: (ctx) => mountSphericalGaussBonnet(wrapCtx(ctx)),
+      },
+      {
+        id: "parallel-transport",
+        tier: "ms",
+        icon: "🧭",
+        title: "Parallel Transport Holonomy",
+        prompt: "Walk an arrow around a curved loop without twisting it — why does it come back turned?",
+        speech: {
+          en: "Carry an arrow carefully around a curved loop and watch space itself twist it!",
+          fr: "Transporte une flèche le long d'une boucle courbe et vois l'espace la faire tourner !",
+          zh: "沿着球面闭合路径平行移动箭头，回到起点时它竟然转过了一个角度！",
+          yue: "沿住球面閉合路徑平行移動箭咀，返到起點時佢竟然轉咗一個角度！",
+        },
+        biggerIdea: {
+          summary:
+            "Even when a vector stays strictly parallel at every tiny step (covariant derivative ∇_v u = 0), walking around a closed loop on a curved manifold rotates it by the holonomy angle — the exact basis of Foucault's pendulum and gauge theory.",
+          formula: "Δθ = ∮_γ κ_g ds = ∬_D K dA",
+          note: "Drag Δλ wider or narrower to control the enclosed curvature.",
+        },
+        mount: (ctx) => mountParallelTransport(wrapCtx(ctx)),
+      },
+      {
+        id: "vietoris-rips",
+        tier: "phd",
+        icon: "🕸️",
+        title: "Persistent Homology",
+        prompt: "Grow ε-balls around data points to uncover persistent loops in the barcode.",
+        speech: {
+          en: "Inflate balls around each point to watch topological holes be born and filled!",
+          fr: "Fais grandir les boules autour des points pour voir naître et disparaître les trous !",
+          zh: "放大每个数据点周围的圆球，在条形码里观察拓扑孔洞何时诞生与消失！",
+          yue: "放大每個數據點周圍嘅圓球，喺條形碼入面睇到拓撲窿幾時出現同消失！",
+        },
+        biggerIdea: {
+          summary:
+            "Topological Data Analysis sweeps a scale radius ε to build Vietoris-Rips simplices. Short-lived bars are noise, while long H₁ bars reveal genuine loops in high-dimensional data.",
+          formula: "β_k = dim(ker ∂_k) − dim(im ∂_{k+1})  over  𝔽₂",
+          note: "Drag the ε slider or pull points closer together to close the loop early.",
+        },
+        mount: (ctx) => mountVietorisRips(wrapCtx(ctx)),
+      },
+      {
+        id: "euler-genus",
+        tier: "phd",
+        icon: "🍩",
+        title: "Euler Characteristic & Genus",
+        prompt: "Subdivide faces and add donut handles to watch V − E + F track the genus!",
+        speech: {
+          en: "Count vertices, edges, and faces — no matter how you slice a torus, V minus E plus F stays zero!",
+          fr: "Compte sommets, arêtes et faces : pour un tore, V moins E plus F vaut toujours zéro !",
+          zh: "无论怎样细分表面，顶点数减棱数加面数永远只取决于洞的数量！",
+          yue: "無論點樣細分表面，頂點數減邊數加面數永遠只取決於有幾多個窿！",
+        },
+        biggerIdea: {
+          summary:
+            "Subdividing a mesh adds vertices, edges, and faces in lockstep so χ = V − E + F never budges. Only punching a new tunnel (increasing genus g by 1) drops χ by 2.",
+          formula: "χ(Σ_g) = V − E + F = 2 − 2g",
+          note: "Drag the ↻ handle to spin the 3D surface and inspect its tunnels.",
+        },
+        mount: (ctx) => mountEulerGenus(wrapCtx(ctx)),
+      },
+    ],
+  });
+
+  document.title = "Shape Studio · Geometry Lab · Baby Apps";
 })();

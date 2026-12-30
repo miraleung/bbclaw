@@ -1,6 +1,7 @@
-// Each edge moves one token. The same rules drive the board and its
-// breadth-first search so the solution is playable from the starting state.
+// Each edge moves one token. Live SVG pipe diagram visualizes capacities,
+// bottlenecks, and progress while keeping the tile board intact.
 (() => {
+  const { shape } = LessonKit;
   const models = [
     {
       id: "algorithms",
@@ -246,6 +247,7 @@
       idea: "Tokens represent tasks. A transition moves a token without creating another, and Running allows at most one.",
     },
   ];
+
   function step(model, counts, used, index) {
     const [from, to, capacity] = model.edges[index];
     if (
@@ -261,6 +263,7 @@
     passes[index]++;
     return [next, passes];
   }
+
   function shortest(model, initial, passes) {
     const queue = [{ counts: initial, used: passes, path: [] }],
       seen = new Set();
@@ -278,18 +281,26 @@
     }
     return null;
   }
+
   for (const model of models) {
     (Experiments[model.id] ||= []).push({
       name: model.name,
-      play: ({ E, stage, solution, feedback }) => {
+      play: ({ B, E, stage, solution, feedback }) => {
         const { names, edges, prompt, idea, icon, initial } = model;
         let counts = initial.slice(),
           used = edges.map(() => 0),
           selected = -1;
+
+        const pipeSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        pipeSvg.setAttribute("viewBox", "0 0 600 112");
+        pipeSvg.setAttribute("role", "img");
+        pipeSvg.setAttribute("aria-label", "Directed flow pipe diagram");
+        pipeSvg.style.width = "100%";
+        pipeSvg.style.height = "min(14.5dvh, 98px)";
+
         const flow = E("div", { class: "transfer-board" });
-        const links = E("p", {
-          class: "transfer-links",
-          text: edges.map(([a, b]) => names[a] + " → " + names[b]).join(" · "),
+        const checklist = E("p", {
+          style: "margin:0;font-size:13px;font-weight:700;color:var(--muted)",
         });
         const tiles = names.map((name, index) =>
           E("button", { onclick: () => move(index) }, [
@@ -299,16 +310,64 @@
           ]),
         );
         flow.append(...tiles);
+
+        function paintPipes() {
+          pipeSvg.replaceChildren();
+          const coords =
+            names.length === 3
+              ? [[100, 56], [300, 56], [500, 56]]
+              : [
+                  [90, 56],
+                  [285, 28],
+                  [285, 84],
+                  [500, 56],
+                ];
+          if (model.id === "distributed" || model.id === "systems" || model.id === "backend") {
+            coords[0] = [75, 56];
+            coords[1] = [225, 56];
+            coords[2] = [375, 56];
+            coords[3] = [525, 56];
+          }
+          edges.forEach(([a, b, cap], j) => {
+            const [x1, y1] = coords[a],
+              [x2, y2] = coords[b];
+            const full = used[j] >= cap;
+            const active = selected === a && !full;
+            const curveY = a === 2 && b === 1 ? -14 : a === 1 && b === 2 && model.id === "boolean" ? 14 : 0;
+            const mx = (x1 + x2) / 2,
+              my = (y1 + y2) / 2 + curveY;
+            shape(pipeSvg, "path", {
+              d: `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`,
+              fill: "none",
+              stroke: full ? "#cbd5e1" : active ? "#d97706" : "#0284c7",
+              "stroke-width": active ? 5 : 3.5,
+              "stroke-dasharray": full ? "4 4" : "none",
+            });
+            shape(pipeSvg, "rect", { x: mx - 20, y: my - 10, width: 40, height: 20, rx: 8, fill: full ? "#fee2e2" : "var(--surface-lowest)", stroke: full ? "#dc2626" : "var(--line-strong)" });
+            shape(pipeSvg, "text", { x: mx, y: my + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: full ? "#991b1b" : "var(--ink)" }, `${used[j]}/${cap}`);
+          });
+          names.forEach((n, i) => {
+            const [cx, cy] = coords[i];
+            const isSel = i === selected;
+            shape(pipeSvg, "circle", { cx, cy, r: 17, fill: isSel ? "#FDE9C6" : "var(--surface-lowest)", stroke: isSel ? "#d97706" : "var(--accent)", "stroke-width": 2.5 });
+            shape(pipeSvg, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--ink)" }, String(counts[i]));
+            shape(pipeSvg, "text", { x: cx, y: cy + 28, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--muted)" }, n.split(" ")[0]);
+          });
+        }
+
         function reset() {
           counts = initial.slice();
           used = edges.map(() => 0);
           selected = -1;
+          B.sfx?.whoosh();
           paint();
         }
+
         function move(to) {
           if (model.goal(counts, used)) return;
           if (selected === -1 || selected === to) {
             selected = selected === to ? -1 : counts[to] ? to : -1;
+            if (selected >= 0) B.sfx?.pop();
             paint();
             return;
           }
@@ -320,20 +379,26 @@
             [counts, used] = next;
             selected = counts[selected] ? selected : -1;
             paint();
+            if (model.goal(counts, used)) B.sfx?.win();
+            else B.sfx?.whoosh();
             return;
           }
           if (idx < 0 && counts[to]) {
             selected = to;
+            B.sfx?.pop();
             paint();
             return;
           }
+          B.sfx?.boing();
           feedback.textContent =
             idx < 0
-              ? "Follow an arrow between stations."
-              : "That route is full or has used its allowance.";
+              ? "Follow an arrow shown in the pipe diagram!"
+              : "That pipe or station is full right now.";
         }
+
         function paint() {
           const won = model.goal(counts, used);
+          paintPipes();
           tiles.forEach((tile, i) => {
             tile.setAttribute("aria-pressed", String(i === selected));
             tile.classList.toggle(
@@ -356,17 +421,27 @@
               path.length +
               " moves left"
             : "Restart and try a different route.";
+          checklist.textContent =
+            model.id === "boolean"
+              ? `Done: ${counts[3]}/3 · Visited Paused: ${used[2]}/1`
+              : edges
+                  .map(([a, b, c], j) => `${names[a].split(" ")[0]}→${names[b].split(" ")[0]} ${used[j]}/${c}`)
+                  .join(" · ");
           solution(won ? idea : hint + "\n" + idea);
           feedback.textContent = won
             ? "★ " + idea
-            : selected === -1
-              ? "Tap a station with tokens to pick one up."
-              : "Tap a highlighted station to move one token.";
+            : !path
+              ? "Dead end! No valid route left — tap ↺ Start over."
+              : selected === -1
+                ? "Tap a station with tokens to pick one up."
+                : "Tap a highlighted destination station to send one token.";
         }
+
         stage.append(
           E("h2", { text: prompt }),
+          pipeSvg,
           flow,
-          links,
+          checklist,
           E("button", { text: "↺ Start over", onclick: reset }),
         );
         paint();

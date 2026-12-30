@@ -2,32 +2,44 @@
 // across all 24 subjects. Communicates deep concepts intuitively for ages 3-12
 // while exposing exact formalisms, equations, and theorems in every Solution card.
 (() => {
+  const { svg, shape } = LessonKit;
   function add(subject, name, tier, play) {
     (Experiments[subject] ||= []).push({ name, tier, play });
+  }
+  function makeSvg(label, viewBox = "0 0 520 96") {
+    const g = svg(label);
+    g.setAttribute("viewBox", viewBox);
+    g.style.cssText = "width:100%;height:min(14dvh,96px);display:block";
+    return g;
   }
 
   // Engine 1: Quantitative Parameter & Formula Sandbox (direct tap-to-tune simulator)
   function quantLab(subject, name, tier, cfg) {
-    add(subject, name, tier, ({ E, stage, solution, feedback }) => {
+    add(subject, name, tier, ({ B, E, stage, solution, feedback }) => {
       const vals = cfg.params.map((p) => p.init);
       const out = E("output", { class: "lab-output mastery-readout" });
+      const vizSvg = cfg.viz ? makeSvg(name) : null;
       const grid = E("div", { class: "cs-nodes mastery-params" });
-      function paint() {
+      function paint(silent) {
         const res = cfg.compute(vals);
         out.textContent = res.display;
         out.classList.toggle("matched", !!res.ok);
-        if (cfg.onUpdate) cfg.onUpdate(vals, res);
+        if (vizSvg) {
+          vizSvg.replaceChildren();
+          cfg.viz(vizSvg, vals, res);
+        }
+        if (cfg.onUpdate && !silent) cfg.onUpdate(vals, res);
         grid.replaceChildren(
           ...cfg.params.map((p, i) =>
             E("div", { class: "cs-tile" }, [
-              E("small", { text: p.label }),
+              E("small", { text: p.label + (p.locked ? " 🔒" : "") }),
               E("strong", { text: p.fmt ? p.fmt(vals[i]) : String(vals[i]) }),
               E("div", { class: "cs-mini-row" }, [
                 E("button", {
                   type: "button",
                   text: "−",
                   "aria-label": "Decrease " + p.label,
-                  disabled: vals[i] <= p.min,
+                  disabled: p.locked || vals[i] <= p.min,
                   onclick: () => {
                     vals[i] = Math.max(p.min, +(vals[i] - p.step).toFixed(4));
                     paint();
@@ -37,7 +49,7 @@
                   type: "button",
                   text: "+",
                   "aria-label": "Increase " + p.label,
-                  disabled: vals[i] >= p.max,
+                  disabled: p.locked || vals[i] >= p.max,
                   onclick: () => {
                     vals[i] = Math.min(p.max, +(vals[i] + p.step).toFixed(4));
                     paint();
@@ -47,24 +59,33 @@
             ]),
           ),
         );
+        if (!silent) {
+          if (res.ok) B.sfx?.win();
+          else B.sfx?.pop();
+        }
         feedback.textContent = res.ok ? "★ " + res.win : res.hint || cfg.hint;
       }
-      stage.append(E("h2", { text: cfg.prompt }), out, grid);
+      stage.append(E("h2", { text: cfg.prompt }), ...(vizSvg ? [vizSvg] : []), out, grid);
       solution(cfg.solution);
-      paint();
+      paint(true);
     });
   }
 
   // Engine 2: Interactive State-Space / Invariant Toggle Board
   function toggleLab(subject, name, tier, cfg) {
-    add(subject, name, tier, ({ E, stage, solution, feedback }) => {
+    add(subject, name, tier, ({ B, E, stage, solution, feedback }) => {
       const state = cfg.items.map((it) => Boolean(it.init));
       const out = E("output", { class: "lab-output mastery-readout" });
+      const vizSvg = cfg.viz ? makeSvg(name) : null;
       const grid = E("div", { class: "cs-nodes mastery-toggles" });
-      function paint() {
+      function paint(silent) {
         const res = cfg.check(state);
         out.textContent = res.status;
         out.classList.toggle("matched", !!res.ok);
+        if (vizSvg) {
+          vizSvg.replaceChildren();
+          cfg.viz(vizSvg, state, res);
+        }
         grid.replaceChildren(
           ...cfg.items.map((it, i) =>
             E(
@@ -81,23 +102,44 @@
               },
               [
                 E("strong", { text: (state[i] ? it.onIcon || "✅ " : it.offIcon || "⬜ ") + it.label }),
-                E("small", { text: it.sub || "" }),
+                ...(it.sub ? [E("small", { text: it.sub })] : []),
               ],
             ),
           ),
         );
+        if (!silent) {
+          if (res.ok) B.sfx?.win();
+          else B.sfx?.pop();
+        }
         feedback.textContent = res.ok ? "★ " + res.win : res.hint || cfg.hint;
       }
-      stage.append(E("h2", { text: cfg.prompt }), out, grid);
+      stage.append(E("h2", { text: cfg.prompt }), ...(vizSvg ? [vizSvg] : []), out, grid);
       solution(cfg.solution);
-      paint();
+      paint(true);
     });
   }
 
   // Engine 3: Interactive Concept-Chain / Proof / Mechanism Builder (HS -> UG -> MS -> PhD)
   function chainLab(subject, name, tier, icon, prompt, steps, formal) {
-    add(subject, name, tier, ({ E, stage, solution, feedback, shuffle }) => {
+    add(subject, name, tier, ({ B, E, stage, solution, feedback, shuffle }) => {
       let idx = 0;
+      const pipe = makeSvg(name + " 4-stage pipeline", "0 0 540 78");
+      pipe.style.cssText = "width:100%;height:min(11dvh,74px);display:block";
+      function drawPipe() {
+        pipe.replaceChildren();
+        const xs = [68, 202, 336, 470];
+        for (let i = 0; i < 3; i++) {
+          const lit = idx > i + 1;
+          shape(pipe, "line", { x1: xs[i] + 50, y1: 39, x2: xs[i + 1] - 56, y2: 39, stroke: lit ? "#16a34a" : "#94a3b8", "stroke-width": 3, "stroke-dasharray": lit ? "none" : "5 4" });
+          shape(pipe, "polygon", { points: `${xs[i + 1] - 50},39 ${xs[i + 1] - 59},33 ${xs[i + 1] - 59},45`, fill: lit ? "#16a34a" : "#94a3b8" });
+        }
+        steps.forEach((_, i) => {
+          const done = i < idx, cur = i === idx;
+          shape(pipe, "rect", { x: xs[i] - 48, y: 12, width: 96, height: 54, rx: 12, fill: done ? "#d4f3e0" : cur ? "#fde68a" : "#f1f5f9", stroke: done ? "#15803d" : cur ? "#d97706" : "#94a3b8", "stroke-width": cur ? 3 : 1.8 });
+          shape(pipe, "text", { x: xs[i], y: 36, "text-anchor": "middle", "font-size": 14, "font-weight": "bold", fill: "#1e293b" }, done ? `${icon} ✓` : String(i + 1));
+          shape(pipe, "text", { x: xs[i], y: 55, "text-anchor": "middle", "font-size": 10.5, fill: "#334155" }, done ? "Locked" : cur ? "Next" : "Step " + (i + 1));
+        });
+      }
       const slots = E(
         "div",
         { class: "path mastery-slots" },
@@ -112,6 +154,7 @@
             text: s,
             onclick: (e) => {
               if (i !== idx) {
+                B.sfx?.boing();
                 feedback.textContent =
                   idx === 0
                     ? "Start with the very first step!"
@@ -122,6 +165,9 @@
               e.currentTarget.disabled = true;
               e.currentTarget.classList.add("won");
               idx++;
+              drawPipe();
+              if (idx === steps.length) B.sfx?.win();
+              else B.sfx?.pop();
               feedback.textContent =
                 idx === steps.length
                   ? "★ Complete! " + formal.split("\n")[0]
@@ -130,9 +176,11 @@
           }),
         );
       }
+      drawPipe();
       stage.append(
         E("p", { class: "concept", text: `${icon} ${tier.toUpperCase()} · ${name}` }),
         E("h2", { text: prompt }),
+        pipe,
         slots,
         tray,
       );
@@ -160,18 +208,28 @@
         win: `S = ${s.toFixed(2)}×! Cutting the serial part (1−P) unlocks real scaling.`,
       };
     },
+    viz: (g, [pPct, n], res) => {
+      const p = pPct / 100;
+      const serialW = Math.round((1 - p) * 320), parW = Math.round((p / n) * 320);
+      shape(g, "rect", { x: 40, y: 18, width: 320, height: 24, rx: 6, fill: "#e2e8f0" });
+      shape(g, "rect", { x: 40, y: 18, width: serialW, height: 24, rx: 4, fill: "#ef4444" });
+      shape(g, "rect", { x: 40 + serialW, y: 18, width: parW, height: 24, rx: 4, fill: "#38bdf8" });
+      shape(g, "text", { x: 40, y: 62, "font-size": 12, "font-weight": "bold", fill: "var(--ink,#1e293b)" }, `Red = Serial (${100 - pPct}%) · Blue = Parallel/${n}`);
+      shape(g, "rect", { x: 385, y: 14, width: 115, height: 52, rx: 12, fill: res.ok ? "#d4f3e0" : "#fde9c6", stroke: "#475569", "stroke-width": 1.5 });
+      shape(g, "text", { x: 442, y: 46, "text-anchor": "middle", "font-size": 16, "font-weight": "bold", fill: "#1e293b" }, `${(1 / (1 - p + p / n)).toFixed(2)}×`);
+    },
     solution: "Set P = 95% with N ≥ 7, or P = 80% with N = 16.\nAmdahl’s Law: S(N) = 1 / ((1 − P) + P/N) ≤ 1/(1 − P).",
   });
 
   quantLab("internet", "TCP bandwidth-delay product (pipe size)", "ug", {
-    prompt: "Size the TCP congestion window (cwnd) to fill an 8 Mbps × RTT pipe (1000 KB/s)!",
-    hint: "Match cwnd to Bandwidth × RTT (e.g. 100 KB at 100 ms) so the network pipe stays 100% full without dropping packets.",
+    prompt: "Size the TCP congestion window (cwnd) to fill an 8 Mbps × 100 ms pipe (1000 KB/s)!",
+    hint: "Match cwnd to Bandwidth × RTT (100 KB at locked 100 ms) so the network pipe stays 100% full without queue bloat.",
     params: [
       { label: "cwnd (KB)", min: 25, max: 200, step: 25, init: 50, fmt: (v) => v + " KB" },
-      { label: "RTT (ms)", min: 50, max: 150, step: 50, init: 100, fmt: (v) => v + " ms" },
+      { label: "RTT (ms)", min: 100, max: 100, step: 50, init: 100, locked: true, fmt: (v) => v + " ms" },
     ],
     compute: ([cwnd, rtt]) => {
-      const bdp = Math.round((8000 / 8) * (rtt / 1000)); // KB for 8 Mbps = 1000 KB/s
+      const bdp = Math.round((8000 / 8) * (rtt / 1000));
       const ok = cwnd === bdp;
       const util = Math.min(100, Math.round((100 * cwnd) / bdp));
       return {
@@ -180,7 +238,16 @@
         win: `Exact BDP match (${bdp} KB)! Full throughput with zero bufferbloat.`,
       };
     },
-    solution: "At RTT=100 ms and 8 Mbps, BDP = 8,000,000 bits/s × 0.1 s / 8 = 100 KB (50 KB at 50 ms; 150 KB at 150 ms).\nThroughput ≈ min(Link, cwnd / RTT).",
+    viz: (g, [cwnd, rtt], res) => {
+      const bdp = Math.round((8000 / 8) * (rtt / 1000));
+      const fillW = Math.min(360, Math.round((cwnd / bdp) * 240));
+      shape(g, "rect", { x: 60, y: 24, width: 240, height: 34, rx: 10, fill: "#e2e8f0", stroke: "#475569", "stroke-width": 2 });
+      shape(g, "rect", { x: 60, y: 24, width: Math.min(240, fillW), height: 34, rx: 10, fill: res.ok ? "#22c55e" : "#38bdf8" });
+      if (cwnd > bdp) shape(g, "rect", { x: 300, y: 24, width: fillW - 240, height: 34, rx: 6, fill: "#ef4444" });
+      shape(g, "text", { x: 180, y: 46, "text-anchor": "middle", "font-size": 12.5, "font-weight": "bold", fill: "#0f172a" }, `Pipe capacity: ${bdp} KB`);
+      shape(g, "text", { x: 405, y: 46, "font-size": 12.5, "font-weight": "bold", fill: cwnd > bdp ? "#dc2626" : "var(--ink,#334155)" }, cwnd > bdp ? "Queue overflow!" : cwnd === bdp ? "Full pipe ✓" : "Underfilled");
+    },
+    solution: "At locked RTT=100 ms and 8 Mbps, BDP = 8,000,000 bits/s × 0.1 s / 8 = 100 KB.\nThroughput ≈ min(Link, cwnd / RTT).",
   });
 
   quantLab("algorithms", "Master Theorem: divide-and-conquer growth", "ug", {
@@ -199,6 +266,17 @@
         display: `T(n) = ${a}T(n/${b}) + n  ⇒  log_${b}(${a}) = ${exp.toFixed(2)}  ⇒  ${bigO}`,
         win: `Case 2 balance! MergeSort (a=2,b=2) and balanced splits achieve Θ(n log n).`,
       };
+    },
+    viz: (g, [a, b], res) => {
+      shape(g, "circle", { cx: 260, cy: 18, r: 13, fill: res.ok ? "#bbf7d0" : "#fde9c6", stroke: "#475569", "stroke-width": 2 });
+      shape(g, "text", { x: 260, y: 22, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "#1e293b" }, "n");
+      const count = Math.min(8, a);
+      for (let i = 0; i < count; i++) {
+        const cx = 260 + (i - (count - 1) / 2) * 56;
+        shape(g, "line", { x1: 260, y1: 31, x2: cx, y2: 56, stroke: "#64748b", "stroke-width": 2 });
+        shape(g, "rect", { x: cx - 20, y: 56, width: 40, height: 24, rx: 7, fill: "#d9effd", stroke: "#0369a1", "stroke-width": 1.5 });
+        shape(g, "text", { x: cx, y: 72, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "#0b4166" }, `n/${b}`);
+      }
     },
     solution: "Set a = b (e.g. a=2, b=2 or a=4, b=4).\nMaster Theorem: compare n^(log_b a) vs f(n); when equal, T(n) = Θ(f(n) log n).",
   });
@@ -220,6 +298,15 @@
         win: `N=${n}, Q=${q} satisfies 2Q > N (safe consensus) and survives ${tol} crashes!`,
       };
     },
+    viz: (g, [n, q], res) => {
+      for (let i = 0; i < n; i++) {
+        const x = 70 + i * 52;
+        const inQ = i < q;
+        shape(g, "circle", { cx: x, cy: 48, r: 18, fill: inQ ? "#bbf7d0" : "#fee2e2", stroke: res.ok ? "#15803d" : "#64748b", "stroke-width": 2 });
+        shape(g, "text", { x, y: 52, "text-anchor": "middle", "font-size": 11.5, "font-weight": "bold", fill: "#1e293b" }, inQ ? `Q${i + 1}` : "💥");
+      }
+      shape(g, "text", { x: 440, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: res.ok ? "#15803d" : "#b91c1c" }, `Overlap: ${Math.max(0, 2 * q - n)}`);
+    },
     solution: "Set N = 5, Q = 3 (or N = 7, Q = 4).\nQuorum intersection: Q_R + Q_W > N ensures every read sees the latest committed write.",
   });
 
@@ -240,6 +327,19 @@
         win: `Top token reaches ${probs[0].toFixed(1)}%! Low τ → argmax (greedy); high τ → uniform exploration.`,
       };
     },
+    viz: (g, [t]) => {
+      const logits = [4, 2, 1];
+      const exps = logits.map((z) => Math.exp(z / t));
+      const sum = exps.reduce((a, b) => a + b, 0);
+      exps.forEach((e, i) => {
+        const pct = (e / sum) * 100;
+        const y = 14 + i * 26;
+        shape(g, "text", { x: 40, y: y + 14, "font-size": 12, "font-weight": "bold", fill: "var(--ink,#1e293b)" }, `z=${logits[i]}`);
+        shape(g, "rect", { x: 85, y, width: 340, height: 18, rx: 9, fill: "#e2e8f0" });
+        shape(g, "rect", { x: 85, y, width: Math.round(pct * 3.4), height: 18, rx: 9, fill: i === 0 ? "#16a34a" : "#38bdf8" });
+        shape(g, "text", { x: 438, y: y + 14, "font-size": 12, "font-weight": "bold", fill: "var(--ink,#1e293b)" }, `${pct.toFixed(0)}%`);
+      });
+    },
     solution: "Set τ ≤ 0.50.\nSoftmax_i(z/τ) = exp(z_i/τ) / ∑_j exp(z_j/τ); used in Transformer scaled dot-product attention (τ = √d_k).",
   });
 
@@ -256,6 +356,17 @@
         display: `p=${p.toFixed(1)} ⇒ H(X) = ${h.toFixed(3)} bits`,
         win: `H(0.5) = 1.000 bit! Maximum uncertainty occurs at the uniform distribution.`,
       };
+    },
+    viz: (g, [p], res) => {
+      const pts = Array.from({ length: 49 }, (_, i) => {
+        const x = 0.02 + (i / 48) * 0.96;
+        const h = -(x * Math.log2(x) + (1 - x) * Math.log2(1 - x));
+        return `${70 + x * 380},${82 - h * 64}`;
+      }).join(" ");
+      shape(g, "polyline", { points: pts, fill: "none", stroke: "#0284c7", "stroke-width": 3 });
+      const hNow = -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p));
+      shape(g, "circle", { cx: 70 + p * 380, cy: 82 - hNow * 64, r: 7, fill: res.ok ? "#16a34a" : "#f59e0b", stroke: "#fff", "stroke-width": 2 });
+      shape(g, "text", { x: 260, y: 12, "text-anchor": "middle", "font-size": 11, fill: "var(--ink,#334155)" }, "H(p) peak = 1.00 bit at p = 0.5");
     },
     solution: "Set P(Heads) = 0.5.\nShannon entropy H(X) = −∑ p(x) log₂ p(x) lower-bounds average lossless code length.",
   });
@@ -275,6 +386,17 @@
         win: `Exact pinhole match! Doubling Z halves image height unless you double focal length f.`,
       };
     },
+    viz: (g, [f, z], res) => {
+      const pinX = 180, sensorX = pinX - (f / 1200) * 110, objX = pinX + z * 45;
+      const imgH = Math.min(36, ((f * 2) / z) * 0.06);
+      shape(g, "line", { x1: sensorX, y1: 12, x2: sensorX, y2: 84, stroke: "#334155", "stroke-width": 4 });
+      shape(g, "line", { x1: pinX, y1: 8, x2: pinX, y2: 43, stroke: "#64748b", "stroke-width": 3 });
+      shape(g, "line", { x1: pinX, y1: 53, x2: pinX, y2: 88, stroke: "#64748b", "stroke-width": 3 });
+      shape(g, "line", { x1: objX, y1: 20, x2: objX, y2: 76, stroke: "#d97706", "stroke-width": 6, "stroke-linecap": "round" });
+      shape(g, "line", { x1: objX, y1: 20, x2: sensorX, y2: 48 + imgH, stroke: "#0284c7", "stroke-width": 1.8, "stroke-dasharray": "4 3" });
+      shape(g, "line", { x1: objX, y1: 76, x2: sensorX, y2: 48 - imgH, stroke: "#0284c7", "stroke-width": 1.8, "stroke-dasharray": "4 3" });
+      shape(g, "line", { x1: sensorX, y1: 48 - imgH, x2: sensorX, y2: 48 + imgH, stroke: res.ok ? "#16a34a" : "#ef4444", "stroke-width": 5 });
+    },
     solution: "Set f=600, Z=3 (or f=800, Z=4, or f=1000, Z=5).\nCamera intrinsics matrix K maps 3D (X,Y,Z) to 2D (fX/Z + c_x, fY/Z + c_y).",
   });
 
@@ -291,6 +413,11 @@
         display: `(cos θ)^α = 0.8^${a} = ${spec.toFixed(3)} ${spec < 0.15 ? "(Tight shiny glint!)" : "(Wide matte glow)"}`,
         win: `0.8^${a} = ${spec.toFixed(3)}! High α concentrates specular reflection tightly near R = V.`,
       };
+    },
+    viz: (g, [a]) => {
+      const r = Math.max(4, Math.round(30 * Math.pow(0.8, a * 0.4)));
+      shape(g, "circle", { cx: 260, cy: 48, r: 38, fill: "#2563eb" });
+      shape(g, "circle", { cx: 248, cy: 36, r, fill: "#ffffff", opacity: 0.9 });
     },
     solution: "Set α ≥ 10.\nPhong/Blinn-Phong BRDF: I_spec = k_s (R·V)^α (or (N·H)^α).",
   });
@@ -330,6 +457,12 @@
         win: `Clean DFM! ${ang}° prints support-free and ${inf}% gyroid/grid infill handles load.`,
       };
     },
+    viz: (g, [ang, inf], res) => {
+      const dx = Math.round(Math.tan((ang * Math.PI) / 180) * 44);
+      shape(g, "line", { x1: 80, y1: 80, x2: 440, y2: 80, stroke: "#475569", "stroke-width": 4 });
+      shape(g, "polygon", { points: `160,80 210,80 ${210 + dx},32 ${160 + dx},32`, fill: res.ok ? "#86efac" : "#fde68a", stroke: "#1e293b", "stroke-width": 2 });
+      shape(g, "text", { x: 360, y: 54, "font-size": 12.5, "font-weight": "bold", fill: ang <= 45 ? "#15803d" : "#dc2626" }, `${ang}° overhang · ${inf}% infill`);
+    },
     solution: "Set Overhang ≤ 45° and Infill ≥ 40%.\nDesign for Additive Manufacturing (DfAM) minimizes support material and anisotropic layer shear.",
   });
 
@@ -349,6 +482,13 @@
         win: `L = λW = ${needed} workers keeps the system in steady state without queue buildup!`,
       };
     },
+    viz: (g, [lam, l], res) => {
+      const needed = lam * 0.25;
+      for (let i = 0; i < Math.min(12, l); i++) {
+        shape(g, "rect", { x: 50 + i * 36, y: 28, width: 28, height: 34, rx: 7, fill: res.ok ? "#86efac" : "#93c5fd", stroke: "#1e293b", "stroke-width": 1.5 });
+      }
+      shape(g, "text", { x: 260, y: 82, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "var(--ink,#334155)" }, `${l} active workers vs ${needed} needed (L = λW)`);
+    },
     solution: "At λ=20 req/s and W=0.25 s, L = 20 × 0.25 = 5 workers.\nLittle’s Law (L = λW) holds for any stable stationary queueing system regardless of service distribution.",
   });
 
@@ -366,6 +506,12 @@
         display: `Section modulus S ∝ b·h² = ${b * h * h} · Relative stress = ${stressPct}%`,
         win: `Height h=${h} slashed bending stress to ${stressPct}%! That’s why floor joists stand on edge.`,
       };
+    },
+    viz: (g, [b, h], res) => {
+      const bw = b * 18, bh = h * 24;
+      shape(g, "rect", { x: 110 - bw / 2, y: 50 - bh / 2, width: bw, height: bh, rx: 4, fill: res.ok ? "#86efac" : "#fde68a", stroke: "#1e293b", "stroke-width": 2 });
+      shape(g, "path", { d: `M 230 40 Q 340 ${40 + Math.round(35 / (b * h * h))} 450 40`, fill: "none", stroke: res.ok ? "#15803d" : "#dc2626", "stroke-width": 6, "stroke-linecap": "round" });
+      shape(g, "text", { x: 340, y: 84, "text-anchor": "middle", "font-size": 11.5, "font-weight": "bold", fill: "var(--ink,#334155)" }, "Beam sag under load");
     },
     solution: "Set h ≥ 2 (e.g. b=1, h=2 → stress = 25%).\nEuler-Bernoulli flexure formula: σ_max = M·c / I = 6M / (b·h²).",
   });
@@ -385,6 +531,15 @@
         win: `${eff.toFixed(1)}% Carnot efficiency! Wider temperature ratio raises maximum extractable work.`,
       };
     },
+    viz: (g, [th, tc], res) => {
+      const eff = Math.max(0, 1 - tc / th);
+      shape(g, "rect", { x: 40, y: 24, width: 95, height: 48, rx: 10, fill: "#fecaca", stroke: "#dc2626", "stroke-width": 2 });
+      shape(g, "text", { x: 87, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, `Hot ${th}K`);
+      shape(g, "rect", { x: 185, y: 24, width: Math.max(12, Math.round(180 * eff)), height: 22, rx: 6, fill: res.ok ? "#22c55e" : "#f59e0b" });
+      shape(g, "text", { x: 185, y: 66, "font-size": 11.5, "font-weight": "bold", fill: "var(--ink,#334155)" }, `Work ${(eff * 100).toFixed(0)}%`);
+      shape(g, "rect", { x: 395, y: 24, width: 95, height: 48, rx: 10, fill: "#bfdbfe", stroke: "#0284c7", "stroke-width": 2 });
+      shape(g, "text", { x: 442, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, `Cold ${tc}K`);
+    },
     solution: "Set T_H ≥ 750 K with T_C = 300 K (or T_H = 500 K, T_C = 200 K).\nCarnot theorem: η_max = 1 − T_C/T_H follows from ΔS_universe ≥ 0.",
   });
 
@@ -393,7 +548,7 @@
     hint: "τ (in ms) = R (kΩ) × C (µF). After 1τ, a charging capacitor reaches 63.2% of V_in!",
     params: [
       { label: "R (kΩ)", min: 5, max: 25, step: 5, init: 10, fmt: (v) => v + " kΩ" },
-      { label: "C (µF)", min: 2, max: 20, step: 2, init: 4, fmt: (v) => v + " µF" },
+      { label: "C (µF)", min: 2, max: 20, step: 1, init: 4, fmt: (v) => v + " µF" },
     ],
     compute: ([r, c]) => {
       const tau = r * c;
@@ -403,6 +558,17 @@
         display: `τ = R·C = ${tau} ms · Cutoff f_c = ${fc.toFixed(1)} Hz (Goal: 100 ms)`,
         win: `τ = 100 ms (f_c = ${fc.toFixed(1)} Hz)! V_c(t) = V₀(1 − e^(−t/τ)).`,
       };
+    },
+    viz: (g, [r, c], res) => {
+      const tau = r * c;
+      const pts = Array.from({ length: 40 }, (_, i) => {
+        const t = (i / 39) * 300;
+        const v = 1 - Math.exp(-t / tau);
+        return `${50 + t * 1.35},${80 - v * 62}`;
+      }).join(" ");
+      shape(g, "line", { x1: 50, y1: 80, x2: 465, y2: 80, stroke: "#94a3b8", "stroke-width": 1.5 });
+      shape(g, "polyline", { points: pts, fill: "none", stroke: res.ok ? "#16a34a" : "#0284c7", "stroke-width": 3.5 });
+      shape(g, "text", { x: 470, y: 24, "text-anchor": "end", "font-size": 11.5, "font-weight": "bold", fill: "var(--ink,#334155)" }, `τ = ${tau} ms`);
     },
     solution: "Set R=10 kΩ, C=10 µF (or R=20 kΩ, C=5 µF / R=5 kΩ, C=20 µF).\nFirst-order RC ODE: RC·dV/dt + V = V_in; cutoff f_c = 1/(2πRC).",
   });
@@ -423,6 +589,13 @@
         win: `${tot} ms fits inside the 16.6 ms frame budget! GPU-composited transform/opacity skips layout.`,
       };
     },
+    viz: (g, [js, lp], res) => {
+      const scale = 14;
+      shape(g, "rect", { x: 40, y: 26, width: js * scale, height: 26, rx: 5, fill: "#f59e0b" });
+      shape(g, "rect", { x: 40 + js * scale, y: 26, width: lp * scale, height: 26, rx: 5, fill: "#8b5cf6" });
+      shape(g, "line", { x1: 40 + 16.6 * scale, y1: 14, x2: 40 + 16.6 * scale, y2: 64, stroke: "#dc2626", "stroke-width": 3, "stroke-dasharray": "4 3" });
+      shape(g, "text", { x: 40 + 16.6 * scale, y: 80, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: res.ok ? "#15803d" : "#dc2626" }, "16.6 ms budget");
+    },
     solution: "Reduce JS + Layout/Paint ≤ 16 ms.\nBrowser rendering pipeline: JS → Style → Layout → Paint → Composite.",
   });
 
@@ -440,6 +613,14 @@
         win: `Only ${h} page reads for 1 million rows! That’s why PostgreSQL/InnoDB use high-fanout B+ trees.`,
       };
     },
+    viz: (g, [b], res) => {
+      const h = Math.ceil(Math.log(1e6) / Math.log(b));
+      for (let i = 0; i < h; i++) {
+        const y = 14 + i * 16;
+        shape(g, "rect", { x: 260 - (i + 1) * 35, y, width: (i + 1) * 70, height: 11, rx: 4, fill: res.ok ? "#86efac" : "#fde68a", stroke: "#475569" });
+      }
+      shape(g, "text", { x: 460, y: 50, "text-anchor": "end", "font-size": 12, "font-weight": "bold", fill: "var(--ink,#334155)" }, `${h} levels`);
+    },
     solution: "Set B ≥ 100 (100³ = 1,000,000).\nB+ trees minimize random I/O by matching node size to OS/SSD page size (4–16 KB).",
   });
 
@@ -447,10 +628,9 @@
     prompt: "Lower the interactive audio process’s nice value so it gets ≥ 80% of CPU against a background job (nice +10)!",
     hint: "In Unix/Linux, LOWER nice values (negative) mean HIGHER scheduling priority!",
     params: [
-      { label: "Audio nice", min: -10, max: 10, step: 5, init: 10 },
+      { label: "Audio nice", min: -10, max: 10, step: 1, init: 10 },
     ],
     compute: ([nice]) => {
-      // CFS weight roughly scales by 1.25^(-nice)
       const wAudio = Math.pow(1.25, -nice);
       const wBg = Math.pow(1.25, -10);
       const share = (100 * wAudio) / (wAudio + wBg);
@@ -495,6 +675,13 @@
         display: `${n}-gon · Interior = ${intAng.toFixed(1)}° · Sum = ${sum}° · Exterior = ${(360 / n).toFixed(1)}°`,
         win: `12-gon (dodecagon) hits 150°! As n → ∞, regular n-gons converge to a smooth circle.`,
       };
+    },
+    viz: (g, [n], res) => {
+      const pts = Array.from({ length: n }, (_, i) => {
+        const a = (2 * Math.PI * i) / n - Math.PI / 2;
+        return `${260 + 38 * Math.cos(a)},${48 + 38 * Math.sin(a)}`;
+      }).join(" ");
+      shape(g, "polygon", { points: pts, fill: res.ok ? "#bbf7d0" : "#fde9c6", stroke: "#1e293b", "stroke-width": 2.5 });
     },
     solution: "Set n ≥ 12 (180 − 360/12 = 150°).\nTriangulation proves ∑ interior = (n−2)·180° and ∑ exterior = 360°.",
   });
@@ -543,6 +730,12 @@
         win: `Pure 3:2 Perfect Fifth! Small integer ratios minimize harmonic roughness (Plomp-Levelt).`,
       };
     },
+    viz: (g, [r], res) => {
+      const p1 = Array.from({ length: 65 }, (_, i) => `${40 + i * 6.8},${48 - 20 * Math.sin(i * 0.4)}`).join(" ");
+      const p2 = Array.from({ length: 65 }, (_, i) => `${40 + i * 6.8},${48 - 20 * Math.sin(i * 0.4 * r)}`).join(" ");
+      shape(g, "polyline", { points: p1, fill: "none", stroke: "#0284c7", "stroke-width": 2.5 });
+      shape(g, "polyline", { points: p2, fill: "none", stroke: res.ok ? "#16a34a" : "#f59e0b", "stroke-width": 2.5 });
+    },
     solution: "Set Ratio = 1.50× (3:2).\n12-TET approximates 3:2 with 2^(7/12) = 1.4983 (only 2 cents flat) so all 12 keys stay playable.",
   });
 
@@ -560,6 +753,15 @@
         win: `${pct.toFixed(1)}% V_max! At [S] = 4·K_m = 8 mM, enzymes hit 80% saturation.`,
       };
     },
+    viz: (g, [s], res) => {
+      const pts = Array.from({ length: 49 }, (_, i) => {
+        const sv = 0.25 + i * 0.25;
+        const v = sv / (2 + sv);
+        return `${50 + (sv / 12) * 400},${82 - v * 62}`;
+      }).join(" ");
+      shape(g, "polyline", { points: pts, fill: "none", stroke: "#16a34a", "stroke-width": 3 });
+      shape(g, "circle", { cx: 50 + (s / 12) * 400, cy: 82 - (s / (2 + s)) * 62, r: 6.5, fill: res.ok ? "#15803d" : "#f59e0b" });
+    },
     solution: "Set [S] ≥ 8 mM.\nMichaelis-Menten kinetics: v = V_max [S] / (K_m + [S]); competitive inhibitors raise apparent K_m.",
   });
 
@@ -576,6 +778,12 @@
         display: `Radius r = ${r.toFixed(1)} ⇒ Blood flow Q = ${q.toFixed(1)}% of normal (r⁴ law!)`,
         win: `At r=${r.toFixed(1)}, flow is ${q.toFixed(0)}% (vs only 6.3% at r=0.5)!`,
       };
+    },
+    viz: (g, [r], res) => {
+      shape(g, "circle", { cx: 140, cy: 48, r: 36, fill: "#fecaca", stroke: "#b91c1c", "stroke-width": 2.5 });
+      shape(g, "circle", { cx: 140, cy: 48, r: Math.round(r * 28), fill: "#ef4444" });
+      shape(g, "rect", { x: 220, y: 34, width: 260, height: 28, rx: 14, fill: "#e2e8f0" });
+      shape(g, "rect", { x: 220, y: 34, width: Math.min(260, Math.round(Math.pow(r, 4) * 130)), height: 28, rx: 14, fill: res.ok ? "#16a34a" : "#ef4444" });
     },
     solution: "Set r ≥ 1.0.\nHagen-Poiseuille law: Q = ΔP·π·r⁴ / (8ηL). Halving arterial radius reduces flow by 2⁴ = 16×!",
   });
@@ -595,6 +803,13 @@
         win: `B ($${b}) < P·L ($${pl}): skipping a cheap safeguard against major expected harm breaches duty of care!`,
       };
     },
+    viz: (g, [b, pl], res) => {
+      const tilt = Math.max(-18, Math.min(18, (pl - b) / 25));
+      shape(g, "polygon", { points: "248,88 260,54 272,88", fill: "#64748b" });
+      shape(g, "line", { x1: 120, y1: 54 - tilt, x2: 400, y2: 54 + tilt, stroke: "#334155", "stroke-width": 4.5 });
+      shape(g, "text", { x: 140, y: 40 - tilt, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#0284c7" }, `Cost B=$${b}`);
+      shape(g, "text", { x: 380, y: 40 + tilt, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: res.ok ? "#dc2626" : "#334155" }, `Risk P·L=$${pl}`);
+    },
     solution: "Set B < P·L (e.g., B=$200, P·L=$600).\nUnited States v. Carroll Towing Co. (1947): Duty of care balances burden B against probability P times gravity L.",
   });
 
@@ -604,12 +819,12 @@
 
   toggleLab("computers", "CPU superscalar hazard: pick safe parallel ops", "ms", {
     prompt: "Select TWO instructions that can execute in the SAME clock cycle with ZERO data hazard!",
-    hint: "Instruction 2 reads R1 written by Instruction 1 (RAW hazard!). Pick two independent instructions.",
+    hint: "Trace which registers each instruction writes and reads before issuing two together.",
     items: [
-      { label: "I1: R1 ← R2 + R3", sub: "Writes R1" },
-      { label: "I2: R4 ← R1 + 5", sub: "Reads R1 (depends on I1!)" },
-      { label: "I3: R6 ← R7 × R8", sub: "Independent registers" },
-      { label: "I4: R5 ← R4 − 1", sub: "Reads R4 (depends on I2!)" },
+      { label: "I1: R1 ← R2 + R3", sub: "ALU add" },
+      { label: "I2: R4 ← R1 + 5", sub: "Immediate offset" },
+      { label: "I3: R6 ← R7 × R8", sub: "ALU multiply" },
+      { label: "I4: R5 ← R4 − 1", sub: "Immediate subtract" },
     ],
     check: (s) => {
       const count = s.filter(Boolean).length;
@@ -625,12 +840,12 @@
 
   toggleLab("internet", "TLS 1.3 handshake: assemble secure tunnel", "ug", {
     prompt: "Turn ON the 3 essential ingredients of a modern HTTPS (TLS 1.3) connection!",
-    hint: "You need key exchange (Diffie-Hellman), server identity (X.509 cert), and authenticated encryption (AEAD) — NOT plaintext!",
+    hint: "You need ephemeral key exchange, server identity verification, and authenticated encryption.",
     items: [
-      { label: "Ephemeral ECDHE", sub: "Forward-secret shared key" },
-      { label: "Signed Certificate", sub: "Proves server identity" },
-      { label: "Plaintext HTTP", sub: "Readable by any Wi-Fi sniffer" },
-      { label: "AES-GCM / ChaCha20", sub: "Authenticated encryption" },
+      { label: "Ephemeral ECDHE", sub: "Key agreement" },
+      { label: "Signed Certificate", sub: "X.509 identity" },
+      { label: "Plaintext HTTP", sub: "Unencrypted framing" },
+      { label: "AES-GCM / ChaCha20", sub: "AEAD cipher" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && !s[2] && s[3],
@@ -641,15 +856,23 @@
   });
 
   toggleLab("algorithms", "Bloom filter: probabilistic set membership", "ms", {
-    prompt: "Set bit slots h₁('cat')=1 and h₂('cat')=4 so the Bloom filter says 'cat' MAY be in the set!",
-    hint: "Inserting 'cat' sets bits 1 and 4 to 1. If ANY hash bit is 0, the item is DEFINITELY absent!",
+    prompt: "Insert 'cat' using h₁(w) = (len(w) + 3) % 5 and h₂(w) = firstCharCode(w) % 5!",
+    hint: "'cat' has length 3 and first character 'c' (ASCII 99). Flip ONLY those two hash slots!",
     items: [
-      { label: "Bit 0", sub: "h('dog')" },
-      { label: "Bit 1", sub: "h₁('cat')" },
-      { label: "Bit 2", sub: "empty" },
-      { label: "Bit 3", sub: "h('fox')" },
-      { label: "Bit 4", sub: "h₂('cat')" },
+      { label: "Bit 0", sub: "Slot 0" },
+      { label: "Bit 1", sub: "Slot 1" },
+      { label: "Bit 2", sub: "Slot 2" },
+      { label: "Bit 3", sub: "Slot 3" },
+      { label: "Bit 4", sub: "Slot 4" },
     ],
+    viz: (g, s, res) => {
+      for (let i = 0; i < 5; i++) {
+        const x = 90 + i * 76;
+        shape(g, "rect", { x, y: 24, width: 54, height: 42, rx: 10, fill: s[i] ? (res.ok ? "#86efac" : "#fde68a") : "#f1f5f9", stroke: "#475569", "stroke-width": 2 });
+        shape(g, "text", { x: x + 27, y: 48, "text-anchor": "middle", "font-size": 14, "font-weight": "bold", fill: "#1e293b" }, s[i] ? "1" : "0");
+        shape(g, "text", { x: x + 27, y: 82, "text-anchor": "middle", "font-size": 11, fill: "var(--ink,#334155)" }, `b${i}`);
+      }
+    },
     check: (s) => {
       const ok = s[1] && s[4] && !s[0] && !s[2] && !s[3];
       return {
@@ -658,7 +881,7 @@
         win: "Exact Bloom insertion! O(k) space-efficient membership with zero false negatives and tunable false-positive rate (1 − e^(−kn/m))^k.",
       };
     },
-    solution: "Turn ON Bit 1 and Bit 4 only.\nOptimal hash count k = (m/n) ln 2 minimizes false-positive probability.",
+    solution: "Turn ON Bit 1 and Bit 4 only ((3+3)%5 = 1, 99%5 = 4).\nOptimal hash count k = (m/n) ln 2 minimizes false-positive probability.",
   });
 
   toggleLab("distributed", "CAP theorem: pick 2 during a network split", "ug", {
@@ -666,9 +889,17 @@
     hint: "During a partition, you cannot serve stale writes AND stay strictly linearizable at the same time.",
     items: [
       { label: "P · Partition Active", sub: "Network split right now", init: true },
-      { label: "C · Linearizability", sub: "Never return stale data" },
-      { label: "A · 100% Availability", sub: "Every node answers every request" },
+      { label: "C · Linearizability", sub: "Single-copy consistency" },
+      { label: "A · 100% Availability", sub: "Every node answers requests" },
     ],
+    viz: (g, s, res) => {
+      shape(g, "circle", { cx: 140, cy: 48, r: 22, fill: s[1] ? "#bbf7d0" : "#f1f5f9", stroke: "#0284c7", "stroke-width": 2.5 });
+      shape(g, "text", { x: 140, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, "US Node");
+      shape(g, "circle", { cx: 380, cy: 48, r: 22, fill: s[2] ? "#bbf7d0" : "#f1f5f9", stroke: "#0284c7", "stroke-width": 2.5 });
+      shape(g, "text", { x: 380, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, "EU Node");
+      shape(g, "line", { x1: 166, y1: 48, x2: 354, y2: 48, stroke: s[0] ? "#dc2626" : "#16a34a", "stroke-width": 3, "stroke-dasharray": s[0] ? "6 4" : "none" });
+      shape(g, "text", { x: 260, y: 34, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: res.ok ? "#15803d" : "#dc2626" }, s[0] ? "⚡ Cable Snapped (P)" : "Connected");
+    },
     check: (s) => {
       const ok = s[0] && (s[1] !== s[2]);
       return {
@@ -690,12 +921,12 @@
 
   toggleLab("learning", "Regularization: stop neural net overfitting", "ug", {
     prompt: "Your model gets 99% train accuracy but 58% test accuracy! Enable the 3 real anti-overfitting defenses!",
-    hint: "Memorizing noise hurts generalization. Pick dropout, weight decay, and more validation/data — NOT training longer on tiny data!",
+    hint: "To stop memorizing noise, constrain effective capacity or diversify examples rather than running longer on the same tiny set.",
     items: [
-      { label: "Dropout", sub: "Randomly silence neurons" },
-      { label: "L2 Weight Decay", sub: "Penalize huge weights" },
-      { label: "Data Augmentation", sub: "More diverse examples" },
-      { label: "10× More Epochs", sub: "Memorizes training noise!" },
+      { label: "Dropout", sub: "Randomly mask activations" },
+      { label: "L2 Weight Decay", sub: "Penalize parameter norm" },
+      { label: "Data Augmentation", sub: "Transform training inputs" },
+      { label: "10× More Epochs", sub: "Longer gradient descent" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
@@ -713,6 +944,19 @@
       { label: "x₂", sub: "Variable 2" },
       { label: "x₃", sub: "Variable 3" },
     ],
+    viz: (g, [x1, x2, x3]) => {
+      const clauses = [
+        ["C1: x₁ ∨ x₂", x1 || x2],
+        ["C2: ¬x₁ ∨ x₃", !x1 || x3],
+        ["C3: ¬x₂ ∨ ¬x₃", !x2 || !x3],
+      ];
+      clauses.forEach(([txt, sat], i) => {
+        const x = 35 + i * 160;
+        shape(g, "rect", { x, y: 22, width: 140, height: 50, rx: 12, fill: sat ? "#bbf7d0" : "#fee2e2", stroke: sat ? "#15803d" : "#dc2626", "stroke-width": 2 });
+        shape(g, "text", { x: x + 70, y: 44, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, txt);
+        shape(g, "text", { x: x + 70, y: 63, "text-anchor": "middle", "font-size": 11.5, fill: sat ? "#15803d" : "#dc2626" }, sat ? "TRUE ✓" : "FALSE ✗");
+      });
+    },
     check: ([x1, x2, x3]) => {
       const c1 = x1 || x2, c2 = !x1 || x3, c3 = !x2 || !x3;
       const ok = c1 && c2 && c3;
@@ -727,16 +971,16 @@
 
   toggleLab("vision", "Epipolar stereo: find depth from disparity", "ms", {
     prompt: "Activate the 3 ingredients needed to triangulate 3D depth Z = f·B/d from two cameras!",
-    hint: "Stereo vision needs baseline B, focal length f, and pixel disparity d — NOT color saturation!",
+    hint: "Stereo triangulation relies strictly on camera geometry and pixel shift.",
     items: [
-      { label: "Baseline B", sub: "Distance between cameras" },
-      { label: "Focal length f", sub: "Camera lens calibration" },
+      { label: "Baseline B", sub: "Camera separation" },
+      { label: "Focal length f", sub: "Lens intrinsics" },
       { label: "Disparity d", sub: "Left−right pixel shift" },
-      { label: "Sepia Filter", sub: "Color tint only" },
+      { label: "White Balance Gain", sub: "RGB channel scale" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
-      status: s[3] ? "Color tint doesn’t measure 3D geometry!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 stereo geometry inputs`,
+      status: s[3] ? "Color gain doesn’t measure 3D geometry!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 stereo geometry inputs`,
       win: "Triangulation ready! Depth Z = f·B / d (close objects shift more between left & right eyes!).",
     }),
     solution: "Enable Baseline B, Focal length f, and Disparity d.\nEpipolar geometry constrains matching points to 1D epipolar lines (x'ᵀ F x = 0).",
@@ -744,16 +988,16 @@
 
   toggleLab("graphics", "Rendering equation: physically based light", "phd", {
     prompt: "Enable the 3 terms inside Kajiya’s Rendering Equation L_o = L_e + ∫ f_r · L_i · (n·ω_i) dω_i!",
-    hint: "Outgoing radiance sums emitted light + integrated BRDF × incoming light × cosine foreshortening (NOT screen DPI!).",
+    hint: "Outgoing radiance sums emitted light plus the hemispherical integral over incoming directions.",
     items: [
-      { label: "Emitted L_e", sub: "Light the surface glows" },
-      { label: "BRDF f_r", sub: "How surface scatters light" },
-      { label: "Cosine (n·ω_i)", sub: "Lambert angle foreshortening" },
-      { label: "Monitor Bezel", sub: "Not part of light transport" },
+      { label: "Emitted L_e", sub: "Self-emission" },
+      { label: "BRDF f_r", sub: "Bidirectional reflectance" },
+      { label: "Cosine (n·ω_i)", sub: "Lambert foreshortening" },
+      { label: "Ambient Occlusion Hack", sub: "Screen-space heuristic" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
-      status: s[3] ? "Monitor bezel isn’t in Kajiya’s integral!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 light-transport terms`,
+      status: s[3] ? "Screen-space AO isn’t a term in Kajiya’s integral!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 light-transport terms`,
       win: "Monte Carlo path tracing estimates Kajiya’s integral by sampling random light paths!",
     }),
     solution: "Select Emitted L_e, BRDF f_r, and Cosine (n·ω_i).\nKajiya (1986) unified ray tracing, radiosity, and global illumination into one integral equation.",
@@ -763,10 +1007,10 @@
     prompt: "Select the TWO facts that prove grandparent(ada, leo) via parent(X,Z) ∧ parent(Z,Y)!",
     hint: "Chain X → Z → Y so the middle person Z links Ada to Leo!",
     items: [
-      { label: "parent(ada, sam)", sub: "Ada is Sam’s parent" },
-      { label: "parent(sam, leo)", sub: "Sam is Leo’s parent" },
-      { label: "parent(mia, kai)", sub: "Unrelated family" },
-      { label: "parent(leo, ada)", sub: "Wrong direction!" },
+      { label: "parent(ada, sam)", sub: "Fact 1" },
+      { label: "parent(sam, leo)", sub: "Fact 2" },
+      { label: "parent(mia, kai)", sub: "Fact 3" },
+      { label: "parent(leo, ada)", sub: "Fact 4" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && !s[2] && !s[3],
@@ -778,33 +1022,38 @@
 
   toggleLab("cad", "Euler-Poincaré solid validity: watertight mesh", "ug", {
     prompt: "Turn ON the 3 properties required for a watertight 3D-printable B-Rep / STL solid!",
-    hint: "Every edge must be shared by exactly 2 faces (manifold), normals point outward, with zero holes!",
+    hint: "Slicers need a closed 2-manifold boundary with consistent outward winding.",
     items: [
-      { label: "2-Manifold Edges", sub: "Exactly 2 faces per edge" },
-      { label: "Outward Normals", sub: "Consistent right-hand winding" },
-      { label: "Closed Shell", sub: "Zero boundary holes" },
-      { label: "Floating Loose Face", sub: "Zero-thickness paper sheet!" },
+      { label: "2-Manifold Edges", sub: "2 faces per edge" },
+      { label: "Outward Normals", sub: "Consistent winding" },
+      { label: "Closed Shell", sub: "Zero boundary loops" },
+      { label: "Open Surface Patch", sub: "Unbounded lamina" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
-      status: s[3] ? "Non-manifold loose sheet fails slicer!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 watertight checks`,
+      status: s[3] ? "Open surface patch fails watertight slicing!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 watertight checks`,
       win: "Watertight manifold solid verified! Ready for Boolean CSG and 3D slicing.",
     }),
     solution: "Enable 2-Manifold Edges, Outward Normals, and Closed Shell.\nHalf-edge data structures enforce topological manifold invariants in CAD kernels.",
   });
 
   toggleLab("os", "Coffman deadlock: break one of 4 conditions", "ug", {
-    prompt: "All 4 Coffman deadlock conditions are ON! Disable Circular Wait (by lock ordering) to guarantee deadlock freedom!",
-    hint: "Deadlock requires ALL FOUR simultaneously. Numbering locks breaks Circular Wait without giving up Mutual Exclusion!",
+    prompt: "All 4 Coffman deadlock conditions are ON! Turn OFF the ONE condition that OS lock ordering breaks without losing Mutual Exclusion!",
+    hint: "Numbering every lock globally prevents threads from forming a closed waiting ring.",
     items: [
-      { label: "Mutual Exclusion", sub: "Only 1 thread holds a lock", init: true },
+      { label: "Mutual Exclusion", sub: "Exclusive lock ownership", init: true },
       { label: "Hold & Wait", sub: "Keep lock A while asking B", init: true },
       { label: "No Preemption", sub: "Can’t steal a held lock", init: true },
-      { label: "Circular Wait", sub: "A waits on B, B waits on A", init: true },
+      { label: "Circular Wait", sub: "Closed dependency ring", init: true },
     ],
+    viz: (g, s) => {
+      const broken = !s[3];
+      shape(g, "circle", { cx: 260, cy: 48, r: 34, fill: "none", stroke: broken ? "#16a34a" : "#dc2626", "stroke-width": 4, "stroke-dasharray": broken ? "8 14" : "none" });
+      shape(g, "text", { x: 260, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: broken ? "#15803d" : "#dc2626" }, broken ? "Cycle Broken ✓" : "Cycle Active 🔒");
+    },
     check: (s) => ({
       ok: s[0] && !s[3],
-      status: s.every(Boolean) ? "🔒 DEADLOCK POSSIBLE (4/4 active!)" : !s[3] ? "✅ Circular Wait broken — deadlock impossible!" : "Try breaking Circular Wait while keeping Mutual Exclusion!",
+      status: s.every(Boolean) ? "🔒 DEADLOCK POSSIBLE (4/4 active!)" : !s[3] ? "✅ Circular Wait broken — deadlock impossible!" : "Try breaking the condition targeted by lock ordering while keeping Mutual Exclusion!",
       win: "Deadlock eliminated! Strict global lock ordering (acquire lower ID first) breaks Circular Wait.",
     }),
     solution: "Turn OFF Circular Wait (keep Mutual Exclusion ON).\nCoffman (1971): breaking any one of the 4 necessary conditions prevents deadlock.",
@@ -812,16 +1061,22 @@
 
   toggleLab("civil", "Statically determinate truss: Maxwell’s rule", "ug", {
     prompt: "Select the 3 triangle trusses that stay rigid without wobbling (m + 3 = 2j)!",
-    hint: "Triangles are inherently rigid! An unbraced square parallelogram collapses sideways under wind.",
+    hint: "Check Maxwell’s determinacy formula m + 3 = 2j on each frame.",
     items: [
-      { label: "🔺 3-bar Triangle", sub: "j=3, m=3 → 3+3 = 2(3)" },
-      { label: "⧍ Braced Square (5 bars)", sub: "j=4, m=5 → 5+3 = 2(4)" },
-      { label: "⬜ Unbraced Square (4 bars)", sub: "j=4, m=4 < 5 (Wobbles!)" },
-      { label: "🌉 Warren Bridge Truss", sub: "Chain of rigid triangles" },
+      { label: "🔺 3-bar Triangle", sub: "j=3, m=3" },
+      { label: "⧍ Braced Square (5 bars)", sub: "j=4, m=5" },
+      { label: "⬜ Unbraced Square (4 bars)", sub: "j=4, m=4" },
+      { label: "🌉 Warren Bridge Truss", sub: "j=5, m=7" },
     ],
+    viz: (g, s) => {
+      // Rigid triangle vs leaning unbraced square
+      shape(g, "polygon", { points: "110,76 155,20 200,76", fill: "none", stroke: s[0] ? "#16a34a" : "#64748b", "stroke-width": 3.5 });
+      shape(g, "polygon", { points: "310,76 328,22 408,22 390,76", fill: "none", stroke: s[2] ? "#dc2626" : "#94a3b8", "stroke-width": 3.5 });
+      if (s[1]) shape(g, "line", { x1: 310, y1: 76, x2: 408, y2: 22, stroke: "#16a34a", "stroke-width": 3 });
+    },
     check: (s) => ({
       ok: s[0] && s[1] && !s[2] && s[3],
-      status: s[2] ? "Unbraced square collapses into a parallelogram!" : `${[s[0], s[1], s[3]].filter(Boolean).length}/3 rigid trusses`,
+      status: s[2] ? "Unbraced square collapses (4 + 3 < 8)!" : `${[s[0], s[1], s[3]].filter(Boolean).length}/3 rigid trusses`,
       win: "All rigid trusses selected! Maxwell’s rule m + r = 2j governs 2D pin-jointed determinacy.",
     }),
     solution: "Select Triangle, Braced Square, and Warren Bridge Truss (leave Unbraced Square OFF).\nDiagonal bracing converts unstable 4-bar mechanisms into statically determinate trusses.",
@@ -829,12 +1084,12 @@
 
   toggleLab("physical", "Conservation laws & Noether symmetries", "ms", {
     prompt: "Select the 3 quantities ALWAYS conserved in an isolated mechanical collision!",
-    hint: "Noether’s theorem: time shift → Energy, space shift → Momentum, rotation → Angular Momentum. Velocity itself changes!",
+    hint: "Noether’s theorem pairs time, space, and rotational symmetries with conserved quantities.",
     items: [
       { label: "Total Energy", sub: "Time-translation symmetry" },
       { label: "Linear Momentum", sub: "Space-translation symmetry" },
       { label: "Angular Momentum", sub: "Rotational symmetry" },
-      { label: "One Ball’s Speed", sub: "Transfers during impact!" },
+      { label: "One Ball’s Speed", sub: "Individual kinetic scalar" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
@@ -846,12 +1101,12 @@
 
   toggleLab("electricity", "Maxwell’s 4 equations: build a light wave", "ug", {
     prompt: "Turn ON the TWO induction laws that make electric & magnetic fields bootstrap each other into light!",
-    hint: "Changing B creates E (Faraday), and changing E creates B (Ampère-Maxwell displacement current)!",
+    hint: "Which two curl equations couple time-varying E and B in free space?",
     items: [
       { label: "Faraday’s Law", sub: "∇×E = −∂B/∂t" },
       { label: "Ampère-Maxwell Law", sub: "∇×B = μ₀ε₀ ∂E/∂t" },
-      { label: "Static Ohm’s Law", sub: "Needs copper wire, not vacuum" },
-      { label: "DC Battery Only", sub: "Constant field doesn’t radiate" },
+      { label: "Static Ohm’s Law", sub: "J = σE" },
+      { label: "Electrostatic Gauss", sub: "∇·E = ρ/ε₀" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && !s[2] && !s[3],
@@ -863,12 +1118,12 @@
 
   toggleLab("web", "Web security: block XSS & CSRF attacks", "ug", {
     prompt: "Enable the 3 browser security defenses that block script injection (XSS) and forged requests (CSRF)!",
-    hint: "Use CSP, HttpOnly+SameSite cookies, and textContent escaping — NEVER innerHTML on raw user input!",
+    hint: "Separate untrusted strings from executable DOM/script context and lock session cookies.",
     items: [
-      { label: "Content-Security-Policy", sub: "Blocks inline untrusted scripts" },
-      { label: "HttpOnly + SameSite", sub: "Protects session cookies" },
-      { label: "textContent / Escaping", sub: "Treats input as data, not code" },
-      { label: "Raw innerHTML(user)", sub: "Executes attacker <script>!" },
+      { label: "Content-Security-Policy", sub: "Script allowlist header" },
+      { label: "HttpOnly + SameSite", sub: "Session cookie flags" },
+      { label: "textContent / Escaping", sub: "Safe DOM text sink" },
+      { label: "Raw innerHTML(user)", sub: "Unescaped HTML sink" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
@@ -880,12 +1135,12 @@
 
   toggleLab("backend", "ACID database transaction guarantees", "ug", {
     prompt: "Enable the 3 mechanisms that guarantee an atomic, durable bank transfer even if power fails!",
-    hint: "Use Write-Ahead Logging (WAL), Locking/MVCC isolation, and Atomic Commit — NOT skipping fsync!",
+    hint: "Think about Write-Ahead Logging, isolation, and persisting commit records to non-volatile disk.",
     items: [
-      { label: "Write-Ahead Log (WAL)", sub: "Record before modifying pages" },
-      { label: "MVCC / Locks", sub: "Isolate concurrent transfers" },
-      { label: "fsync Commit Record", sub: "Survives sudden power loss" },
-      { label: "RAM-Only No Flush", sub: "Loses committed money on crash!" },
+      { label: "Write-Ahead Log (WAL)", sub: "Redo/undo records" },
+      { label: "MVCC / Locks", sub: "Concurrency control" },
+      { label: "fsync Commit Record", sub: "Flush to disk" },
+      { label: "RAM-Only No Flush", sub: "Volatile buffer pool" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
@@ -897,12 +1152,12 @@
 
   toggleLab("linux", "Container isolation: Linux namespaces & cgroups", "ms", {
     prompt: "Switch ON the 3 Linux kernel primitives that build a lightweight container (like Docker)!",
-    hint: "Containers aren’t magic VMs — they combine namespaces (PID/mount/net), cgroups (CPU/RAM caps), and seccomp!",
+    hint: "Containers share the host kernel while isolating visibility, resource quotas, and syscalls.",
     items: [
       { label: "PID / Mount Namespaces", sub: "Isolated process & file view" },
-      { label: "cgroups v2", sub: "Caps CPU & memory usage" },
-      { label: "seccomp-bpf", sub: "Filters dangerous syscalls" },
-      { label: "Dual BIOS Hardware", sub: "Not needed for OS containers!" },
+      { label: "cgroups v2", sub: "CPU & memory limits" },
+      { label: "seccomp-bpf", sub: "Syscall filtering" },
+      { label: "Guest Hypervisor Kernel", sub: "Full separate VM kernel" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
@@ -913,30 +1168,43 @@
   });
 
   toggleLab("terminals", "Punchcard Hollerith code: encode letter 'A'", "hs", {
-    prompt: "Punch Zone row 12 + Digit row 1 to encode letter 'A' on an IBM 80-column punchcard!",
-    hint: "IBM Hollerith encoding pairs Zone 12 with Digits 1–9 for letters A–I!",
+    prompt: "Punch the Zone + Digit holes to encode letter 'A' on an IBM 80-column punchcard!",
+    hint: "Hollerith Zone 12 covers A–I (Digit 1 = A, Digit 2 = B). Zone 11 covers J–R!",
     items: [
       { label: "Row 12 (Zone)", sub: "Letters A–I" },
       { label: "Row 11 (Zone)", sub: "Letters J–R" },
       { label: "Row 1 (Digit)", sub: "1st letter in zone" },
       { label: "Row 2 (Digit)", sub: "2nd letter in zone" },
     ],
+    viz: (g, s) => {
+      // Realistic IBM 80-column punchcard SVG
+      shape(g, "polygon", { points: "70,12 450,12 465,26 465,86 55,86 55,12", fill: "#fef3c7", stroke: "#b45309", "stroke-width": 2 });
+      const rows = [["12", s[0], 24], ["11", s[1], 42], ["1", s[2], 60], ["2", s[3], 76]];
+      rows.forEach(([lbl, punched, yy]) => {
+        shape(g, "text", { x: 82, y: yy + 3, "font-size": 10.5, "font-weight": "bold", fill: "#78350f" }, "Row " + lbl);
+        for (let col = 0; col < 10; col++) {
+          const cx = 135 + col * 32;
+          const isCol0 = col === 0 && punched;
+          shape(g, "rect", { x: cx - 5, y: yy - 5, width: 10, height: 10, rx: 1.5, fill: isCol0 ? "#1e293b" : "#fde68a", stroke: "#d97706", "stroke-width": 0.8 });
+        }
+      });
+    },
     check: (s) => ({
       ok: s[0] && !s[1] && s[2] && !s[3],
-      status: s[0] && s[2] && !s[1] && !s[3] ? "Punched: 12-1 = 'A'!" : "Punch exactly Zone 12 + Digit 1 for 'A'",
+      status: s[0] && s[2] && !s[1] && !s[3] ? "Punched: 12-1 = 'A'!" : "Punch 1 Zone hole + 1 Digit hole for 'A'",
       win: "IBM 029 keypunch verified! 12-1='A', 12-2='B', ..., 11-1='J' — the direct ancestor of EBCDIC & ASCII!",
     }),
     solution: "Punch Row 12 and Row 1.\nHerman Hollerith’s 1890 census cards evolved into the 80-column IBM punchcard that fixed terminal width at 80 characters!",
   });
 
   toggleLab("geometry_lab", "Triangle congruence: spot the SSA trap!", "hs", {
-    prompt: "Select the 3 rules that ALWAYS guarantee two triangles are congruent (skip the ambiguous SSA trap!)",
-    hint: "SSS, SAS, and ASA lock a triangle uniquely. SSA can swing into TWO different triangles!",
+    prompt: "Select the 3 rules that ALWAYS guarantee two triangles are congruent!",
+    hint: "Test whether each 3-part rule forces one unique triangle or allows a swinging second solution.",
     items: [
-      { label: "SSS (3 Sides)", sub: "Rigid triangle" },
-      { label: "SAS (Side-Angle-Side)", sub: "Included angle locks 3rd side" },
-      { label: "ASA (Angle-Side-Angle)", sub: "Rays meet at 1 unique vertex" },
-      { label: "SSA (Side-Side-Angle)", sub: "Swinging leg = 2 solutions!" },
+      { label: "SSS (3 Sides)", sub: "Three fixed lengths" },
+      { label: "SAS (Side-Angle-Side)", sub: "Included angle" },
+      { label: "ASA (Angle-Side-Angle)", sub: "Included side" },
+      { label: "SSA (Side-Side-Angle)", sub: "Non-included angle" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
@@ -947,17 +1215,17 @@
   });
 
   toggleLab("writing", "Toulmin essay fortress: make claims unshakeable", "ug", {
-    prompt: "Attach the 3 core Toulmin pillars (Evidence, Warrant, Steelman Rebuttal) — skip Ad Hominem attacks!",
+    prompt: "Attach the 3 core Toulmin pillars that support a rigorous academic claim!",
     hint: "Great essays link Evidence to Claim via a Warrant and address the strongest counterargument fairly.",
     items: [
       { label: "Empirical Evidence", sub: "Verifiable observations/data" },
       { label: "Explicit Warrant", sub: "Why evidence proves claim" },
       { label: "Steelman Rebuttal", sub: "Answers strongest objection" },
-      { label: "Name-Calling", sub: "Ad hominem fallacy!" },
+      { label: "Appeal to Consensus", sub: "Everyone says so" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
-      status: s[3] ? "Ad hominem attacks the speaker instead of the argument!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 Toulmin pillars`,
+      status: s[3] ? "Bandwagon appeal isn’t a rigorous Toulmin warrant!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 Toulmin pillars`,
       win: "Publication-grade argument architecture! Stephen Toulmin’s model turns opinions into defensible reasoning.",
     }),
     solution: "Select Empirical Evidence, Explicit Warrant, and Steelman Rebuttal.\nToulmin (1958): Data + Warrant (+ Backing) → Qualifier + Claim, unless Rebuttal.",
@@ -988,13 +1256,19 @@
 
   toggleLab("biology", "Eukaryotic plant cell: pick plant-unique parts", "7-12", {
     prompt: "Turn ON the 3 structures that plant cells have (which animal cells lack)!",
-    hint: "Plants make food from sunlight, stand rigid with cellulose walls, and store water in a giant vacuole!",
+    hint: "Plants photosynthesize, keep rigid outer boxes, and hold turgor pressure in a large water sac.",
     items: [
-      { label: "Chloroplast", sub: "Sunlight → glucose" },
-      { label: "Cellulose Cell Wall", sub: "Rigid outer box" },
-      { label: "Central Vacuole", sub: "Turgor water pressure" },
-      { label: "Mitochondria", sub: "Both plants AND animals have it!" },
+      { label: "Chloroplast", sub: "Light-harvesting plastid" },
+      { label: "Cellulose Cell Wall", sub: "Structural polysaccharide layer" },
+      { label: "Central Vacuole", sub: "Large osmotic sac" },
+      { label: "Mitochondria", sub: "ATP powerhouse" },
     ],
+    viz: (g, s) => {
+      shape(g, "rect", { x: 165, y: 12, width: 190, height: 72, rx: 14, fill: "#dcfce7", stroke: s[1] ? "#15803d" : "#94a3b8", "stroke-width": s[1] ? 5 : 2 });
+      shape(g, "ellipse", { cx: 295, cy: 48, rx: 40, ry: 24, fill: s[2] ? "#bae6fd" : "#e2e8f0", stroke: "#0284c7", "stroke-width": 2 });
+      shape(g, "ellipse", { cx: 215, cy: 36, rx: 22, ry: 12, fill: s[0] ? "#22c55e" : "#cbd5e1", stroke: "#14532d", "stroke-width": 1.5 });
+      shape(g, "ellipse", { cx: 215, cy: 66, rx: 16, ry: 9, fill: s[3] ? "#fca5a5" : "#e2e8f0", stroke: "#b91c1c", "stroke-width": 1.5 });
+    },
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
       status: s[3] ? "Wait — plants AND animals both use mitochondria for ATP!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 plant-unique organelles`,
@@ -1005,13 +1279,21 @@
 
   toggleLab("medicine", "Cardiac cycle: systole ejection valves", "ug", {
     prompt: "During ventricular SYSTOLE (heart squeezing blood OUT), which 2 valves must be OPEN?",
-    hint: "Semilunar valves (Aortic & Pulmonary) open to let blood out; AV valves (Mitral & Tricuspid) slam shut ('Lub' S1)!",
+    hint: "Blood leaves the ventricles through the outgoing arteries without flowing backward into the atria.",
     items: [
       { label: "Aortic Valve", sub: "Left ventricle → Body" },
       { label: "Pulmonary Valve", sub: "Right ventricle → Lungs" },
       { label: "Mitral Valve", sub: "Left atrium → Ventricle" },
       { label: "Tricuspid Valve", sub: "Right atrium → Ventricle" },
     ],
+    viz: (g, s) => {
+      shape(g, "rect", { x: 160, y: 12, width: 200, height: 72, rx: 18, fill: "#ffe4e6", stroke: "#be123c", "stroke-width": 2.5 });
+      shape(g, "line", { x1: 260, y1: 12, x2: 260, y2: 84, stroke: "#be123c", "stroke-width": 2 });
+      shape(g, "text", { x: 210, y: 36, "text-anchor": "middle", "font-size": 11.5, "font-weight": "bold", fill: "#1e293b" }, `Right ${s[1] ? "↑ Out" : "Closed"}`);
+      shape(g, "text", { x: 310, y: 36, "text-anchor": "middle", "font-size": 11.5, "font-weight": "bold", fill: "#1e293b" }, `Left ${s[0] ? "↑ Out" : "Closed"}`);
+      shape(g, "text", { x: 210, y: 66, "text-anchor": "middle", "font-size": 10.5, fill: s[3] ? "#dc2626" : "#15803d" }, `Tricuspid: ${s[3] ? "OPEN ⚠️" : "Shut ✓"}`);
+      shape(g, "text", { x: 310, y: 66, "text-anchor": "middle", "font-size": 10.5, fill: s[2] ? "#dc2626" : "#15803d" }, `Mitral: ${s[2] ? "OPEN ⚠️" : "Shut ✓"}`);
+    },
     check: (s) => ({
       ok: s[0] && s[1] && !s[2] && !s[3],
       status: s[2] || s[3] ? "Backflow! AV valves must stay CLOSED during systole!" : `${[s[0], s[1]].filter(Boolean).length}/2 ejection valves open`,
@@ -1022,12 +1304,12 @@
 
   toggleLab("law", "Formation of a binding contract: 3 elements", "ug", {
     prompt: "Toggle ON the 3 essential elements that turn a casual promise into a legally enforceable contract!",
-    hint: "Common law requires Offer, Acceptance, and Consideration (bargained-for exchange) — NOT a one-sided gift!",
+    hint: "Common law requires mutual assent plus bargained-for exchange.",
     items: [
-      { label: "Offer", sub: "Clear terms proposed" },
-      { label: "Acceptance", sub: "Mirror-image agreement" },
-      { label: "Consideration", sub: "Value exchanged both ways" },
-      { label: "Gratuitous Gift", sub: "One-sided promise (no exchange)" },
+      { label: "Offer", sub: "Proposed terms" },
+      { label: "Acceptance", sub: "Mirror-image assent" },
+      { label: "Consideration", sub: "Bargained exchange" },
+      { label: "Gratuitous Gift", sub: "Donative promise" },
     ],
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],

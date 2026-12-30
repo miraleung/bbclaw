@@ -186,6 +186,24 @@
               "Depth " + depth[i],
             );
         });
+        const subDots = shape(graph, "g", { style: "pointer-events:none" });
+        if (kind === "coverage") {
+          for (const p of pixels) {
+            if (p.coverage > 0 && p.coverage < 4) {
+              for (const [dx, dy] of [[-12, -10], [12, -10], [-12, 10], [12, 10]]) {
+                const insideSub = weights([p.x + dx, p.y + dy], points).every((n) => n >= 0);
+                shape(subDots, "circle", {
+                  cx: p.x + dx * 0.7,
+                  cy: p.y + dy * 0.7,
+                  r: 2.3,
+                  fill: insideSub ? "#15803d" : "none",
+                  stroke: "#475569",
+                  "stroke-width": 1,
+                });
+              }
+            }
+          }
+        }
         let active = null;
         function inspect(pixel) {
           if (active) cells[active.i].removeAttribute("data-picked");
@@ -193,6 +211,10 @@
           cells[pixel.i].setAttribute("data-picked", "");
           if (pixel.inside && !perspective)
             cells[pixel.i].setAttribute("fill", rgb(pixel.color));
+          else if (pixel.inside && perspective) {
+            const stripeV = Math.round(240 - pixel.correct * 170);
+            cells[pixel.i].setAttribute("fill", `rgb(${stripeV},${stripeV + 10},${Math.min(255, stripeV + 25)})`);
+          }
           const fmt = (v) => v.toFixed(2);
           demo.textContent =
             kind === "coverage"
@@ -219,6 +241,8 @@
               : kind === "mix"
                 ? pixel.i === target.i
                 : pixel.inside && score(pixel) <= score(target) + 1e-9;
+          if (win) LessonKit.B.sfx?.win();
+          else LessonKit.B.sfx?.pop();
           feedback.textContent = win
             ? "★ You found it."
             : "Tap another pixel to compare.";
@@ -303,9 +327,17 @@
           return { color, depth };
         };
         const goal = rgb(zbuf ? cards[0].color : composite(targetOrder));
+        let depthLog = "";
         function move(i) {
           if (zbuf) {
             if (consumed.has(i)) return;
+            const stored = renderDepth(order).depth;
+            const cz = cards[i].z;
+            depthLog = stored === Infinity
+              ? `Drew ${cards[i].label} (z=${cz})`
+              : cz < stored
+                ? `Replaced (z=${cz} < stored ${stored})`
+                : `Rejected (z=${cz} > stored ${stored})`;
             consumed.add(i);
             order.push(i);
           } else order = [...order.filter((j) => i !== j), i];
@@ -332,7 +364,7 @@
             ),
           );
         pile.append(...shuffle(pieces));
-        function paint() {
+        function paint(silent) {
           const drawn = zbuf ? renderDepth(order) : { color: composite(order) };
           const actual = rgb(drawn.color),
             matched = zbuf ? consumed.size === 3 : actual === goal;
@@ -350,9 +382,14 @@
             ),
           );
           show.textContent = zbuf
-            ? "Nearest stored depth " +
+            ? (depthLog ? depthLog + " · " : "") +
+              "Nearest stored depth " +
               (drawn.depth === Infinity ? "—" : drawn.depth)
             : "Back → front";
+          if (!silent) {
+            if (matched) LessonKit.B.sfx?.win();
+            else LessonKit.B.sfx?.pop();
+          }
           feedback.textContent = matched
             ? zbuf
               ? "★ The closest surface survived, even if another layer was drawn last."
@@ -383,7 +420,7 @@
           show,
           reset,
         );
-        paint();
+        paint(true);
       },
     });
   }

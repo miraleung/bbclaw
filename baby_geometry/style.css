@@ -1,0 +1,139 @@
+/* Shape Studio · Geometry Lab — GM3 Expressive geometry workbench styles */
+
+.stem-app[data-stem-id="geometry"] {
+  --geo-stage-a: #fbf8f1;
+  --geo-stage-b: #edf6f3;
+  --geo-grid: rgba(15, 110, 86, 0.08);
+  --geo-mint: #d4f3e5;
+  --geo-mint-ink: #0a4634;
+  --geo-sky: #d9effd;
+  --geo-sky-ink: #0b4166;
+  --geo-amber: #fde9c6;
+  --geo-amber-ink: #662d04;
+  --geo-violet: #ede6fe;
+  --geo-violet-ink: #4c1d95;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="geometry"] {
+  --geo-stage-a: #121c24;
+  --geo-stage-b: #162831;
+  --geo-grid: rgba(74, 217, 164, 0.08);
+  --geo-mint: #10382b;
+  --geo-mint-ink: #a7f3d0;
+  --geo-sky: #103046;
+  --geo-sky-ink: #bae6fd;
+  --geo-amber: #3d2b10;
+  --geo-amber-ink: #fde68a;
+  --geo-violet: #2b214a;
+  --geo-violet-ink: #ddd6fe;
+}
+
+.stem-app[data-stem-id="geometry"] .stem-stage {
+  background:
+    linear-gradient(var(--geo-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--geo-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--geo-stage-a), var(--geo-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="geometry"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+/* Shape workbench (Chapter 1) preservation & polish */
+.shape-workbench .shape-body {
+  cursor: move;
+}
+
+.shape-workbench .shape-edge,
+.shape-workbench [data-corner] {
+  cursor: pointer;
+}
+
+.shape-workbench [data-corner]:focus-visible {
+  stroke: #d97706;
+  stroke-width: 5;
+  outline: none;
+}
+
+.geo-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.geo-ctrl-row .stem-btn,
+.geo-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.geo-btn-mint {
+  background: var(--geo-mint);
+  color: var(--geo-mint-ink);
+  border-color: color-mix(in srgb, var(--geo-mint-ink) 24%, transparent);
+}
+
+.geo-btn-amber {
+  background: var(--geo-amber);
+  color: var(--geo-amber-ink);
+  border-color: color-mix(in srgb, var(--geo-amber-ink) 24%, transparent);
+}
+
+.geo-btn-sky {
+  background: var(--geo-sky);
+  color: var(--geo-sky-ink);
+  border-color: color-mix(in srgb, var(--geo-sky-ink) 24%, transparent);
+}
+
+.geo-btn-violet {
+  background: var(--geo-violet);
+  color: var(--geo-violet-ink);
+  border-color: color-mix(in srgb, var(--geo-violet-ink) 24%, transparent);
+}
+
+.geo-note {
+  margin: 0;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="geometry"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="geometry"] .geo-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="geometry"] .geo-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 7px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="geometry"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="geometry"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .geo-ctrl-row .stem-btn,
+  .geo-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

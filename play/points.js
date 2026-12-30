@@ -157,6 +157,10 @@
             stroke: n ? "#c2d3c9" : "#516e64",
             "stroke-width": n ? 1 : 2,
           });
+          if (n === -limit || n === limit || n === 0) {
+            draw("text", { x: n * unit, y: 13, "text-anchor": "middle", "font-size": 10.5, fill: "#334155" }, String(n));
+            if (n) draw("text", { x: -6, y: -n * unit + 4, "text-anchor": "end", "font-size": 10.5, fill: "#334155" }, String(n));
+          }
         }
         if (subject === "high_school_math")
           draw("path", {
@@ -164,6 +168,16 @@
             stroke: "#9375ae",
             "stroke-dasharray": "5 3",
           });
+        const dispArrow = draw("line", {
+          x1: 0,
+          y1: 0,
+          x2: 0,
+          y2: 0,
+          stroke: "#24657a",
+          "stroke-width": 3,
+          "stroke-dasharray": subject === "vectors" ? "none" : "4 3",
+          visibility: "hidden",
+        });
         points.forEach(([x, y], i) =>
           draw(
             "text",
@@ -191,7 +205,13 @@
           marker.setAttribute("cx", unit * selected[0]);
           marker.setAttribute("cy", -unit * selected[1]);
           marker.setAttribute("visibility", "visible");
-          feedback.textContent = same(selected, target)
+          dispArrow.setAttribute("x2", unit * selected[0]);
+          dispArrow.setAttribute("y2", -unit * selected[1]);
+          dispArrow.setAttribute("visibility", "visible");
+          const ok = same(selected, target);
+          if (ok) LessonKit.B.sfx?.win();
+          else LessonKit.B.sfx?.pop();
+          feedback.textContent = ok
             ? "★ " + why
             : "Your point " + xy(selected) + ". Try moving the ring.";
         }

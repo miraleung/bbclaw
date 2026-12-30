@@ -32,6 +32,10 @@
       const stroke = i ? "#ccdbdc" : "#778f8c";
       shape(g, "line", { x1: i * 24, x2: i * 24, y1: -114, y2: 114, stroke });
       shape(g, "line", { x1: -120, x2: 120, y1: i * 24, y2: i * 24, stroke });
+      if (i && Math.abs(i) <= 2) {
+        shape(g, "text", { x: i * 24, y: 12, "text-anchor": "middle", "font-size": 9.5, fill: "#516e64" }, String(i));
+        shape(g, "text", { x: -10, y: -i * 24 + 3, "text-anchor": "end", "font-size": 9.5, fill: "#516e64" }, String(i));
+      }
     }
     return g;
   }
@@ -386,8 +390,15 @@
       });
       arrow(layer, out, colors[1], 9);
       arrow(layer, v, colors[0], 5);
-      caption.textContent = "Orange " + pretty(v) + " → blue " + pretty(out);
+      const stretch = Math.hypot(...out) / Math.hypot(...v);
+      caption.textContent =
+        "Orange " +
+        pretty(v) +
+        " → blue " +
+        pretty(out) +
+        (task === "stretch" ? " · Stretch = " + stretch.toFixed(2) + "×" : "");
       const success = qualifies(v);
+      if (success) LessonKit.B.sfx?.win();
       feedback.textContent = success
         ? task === "steady"
           ? "★ Same line! The eigenvalue is " +

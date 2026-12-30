@@ -1,6 +1,7 @@
-// A toy scanner assigns a number to each seed. Circles reveal what actually
-// sprouted. Children choose the score where the gate starts admitting seeds.
+// A toy scanner assigns a number to each seed. Live SVG cutoff & metric gauge
+// shows hits, misses, false alarms, and mode-specific score in real time.
 (() => {
+  const { shape } = LessonKit;
   const chapters = [
     [
       "learning",
@@ -80,11 +81,11 @@
       "Show the numerator and denominator together. Two sprouts out of two and two out of twelve support different claims.",
     ],
   ];
+
   for (const [id, name, goal, kind, idea] of chapters) {
     (Experiments[id] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback, shuffle }) => {
-        // Each tray contains positives and negatives, with overlapping scores.
+      play: ({ B, E, stage, solution, feedback, shuffle }) => {
         function tray() {
           return shuffle(
             [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7].map((score, i) => ({
@@ -132,6 +133,14 @@
         let threshold = loss.findIndex((v) => v > best),
           tested = false;
         if (threshold < 0) threshold = 0;
+
+        const meterSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        meterSvg.setAttribute("viewBox", "0 0 600 66");
+        meterSvg.setAttribute("role", "img");
+        meterSvg.setAttribute("aria-label", "Confusion matrix summary bar");
+        meterSvg.style.width = "100%";
+        meterSvg.style.height = "min(10dvh, 66px)";
+
         const lanes = E("div", {
           class: "seed-lanes",
           "aria-label": "Seed score gates",
@@ -141,12 +150,47 @@
           text: "Check fresh tray",
           onclick: () => {
             tested = true;
+            B.sfx?.win();
             paint();
           },
         });
+
+        function metricLabel(c) {
+          if (kind === "weighted") return `Star cost: ${3 * c.miss + c.alarm} ⭐`;
+          if (kind === "precision") {
+            const tot = c.hit + c.alarm;
+            return `Precision: ${tot ? Math.round((100 * c.hit) / tot) : 0}% (${c.hit}/${tot})`;
+          }
+          if (kind === "recall") {
+            const pos = c.hit + c.miss;
+            return `Sensitivity: ${pos ? Math.round((100 * c.hit) / pos) : 0}%`;
+          }
+          if (kind === "specific") {
+            const neg = c.alarm + c.reject;
+            return `Specificity: ${neg ? Math.round((100 * c.reject) / neg) : 0}%`;
+          }
+          return `Errors: ${c.miss + c.alarm}`;
+        }
+
+        function paintMeter(c) {
+          meterSvg.replaceChildren();
+          const items = [
+            ["Caught 🌱", c.hit, "#D4F3E0", "#0F4D27"],
+            ["Missed 🌱", c.miss, "#fee2e2", "#991b1b"],
+            ["False alarm ○", c.alarm, "#FDE9C6", "#662D04"],
+            [metricLabel(c), "", "#D9EFFD", "#0B4166"],
+          ];
+          items.forEach(([lbl, val, fill, ink], i) => {
+            const x = 12 + i * 146;
+            shape(meterSvg, "rect", { x, y: 10, width: 138, height: 46, rx: 10, fill, stroke: "var(--line)" });
+            shape(meterSvg, "text", { x: x + 69, y: 38, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: ink }, val === "" ? lbl : `${lbl}: ${val}`);
+          });
+        }
+
         function paint() {
           const list = tested ? test : train,
             c = counts(list, threshold);
+          paintMeter(c);
           lanes.replaceChildren(
             ...gates.map((t) => {
               const seeds = list.filter((s) => s.score === t);
@@ -160,6 +204,8 @@
                     if (!tested) {
                       threshold = t;
                       paint();
+                      if (loss[threshold] === best) B.sfx?.win();
+                      else B.sfx?.pop();
                     }
                   },
                 },
@@ -168,7 +214,7 @@
                     text:
                       seeds.map((s) => (s.yes ? "🌱" : "○")).join("\n") || "·",
                   }),
-                  E("strong", { text: t }),
+                  E("strong", { text: t === 8 ? "8 (none)" : String(t) }),
                 ],
               );
               button.disabled = tested;
@@ -182,7 +228,9 @@
             " · missed " +
             c.miss +
             " · false alarms " +
-            c.alarm;
+            c.alarm +
+            " · " +
+            metricLabel(c);
           const good = loss[threshold] === best;
           feedback.textContent = tested
             ? "★ Training errors: " +
@@ -191,13 +239,15 @@
               (c.miss + c.alarm) +
               "."
             : good
-              ? "★ This gate meets the goal."
-              : "Tap a number. Seeds at that score and above pass.";
+              ? "★ This gate meets the goal!"
+              : "Tap a score gate below. Everything at that score or higher gets admitted.";
           testButton.disabled = !good || tested;
         }
+
         stage.append(
           E("h2", { text: goal }),
-          E("p", { text: "🌱 Sprouted seed     ○ Empty seed" }),
+          E("p", { text: "🌱 Sprouted seed     ○ Empty seed", style: "margin:0;font-size:13px" }),
+          meterSvg,
           lanes,
           output,
         );

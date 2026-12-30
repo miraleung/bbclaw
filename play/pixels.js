@@ -213,10 +213,9 @@
   ] of lessons) {
     (Experiments[subject] ||= []).push({
       name: nameOfChapter,
-      play: ({ E, stage, solution, feedback, shuffle }, round) => {
+      play: ({ B, E, stage, solution, feedback, shuffle }, round) => {
         let start, goal, input, witness, extra;
-        // Try varied puzzles first. Uniform fields plus one flip give a
-        // deterministic witness even for a filter with very few active cells.
+        // Try structured patterns first, then varied puzzles.
         let found = false;
         function tryFlips(bits, mask, flips) {
           const next = flips.reduce((m, i) => m ^ (1 << i), bits);
@@ -227,6 +226,14 @@
           goal = output;
           witness = flips;
           return true;
+        }
+        const structured = [0x0660, 0x0f00, 0x33cc, 0x55aa, 0x0e42, 0x6060, 0x1111];
+        if (round % 2 === 0) {
+          found = tryFlips(
+            structured[round % structured.length],
+            hasMask ? 0x55aa : 0,
+            shuffle(cells).slice(0, 1 + (round % 2)),
+          );
         }
         for (let attempt = 0; attempt < 32 && !found; attempt++) {
           found = tryFlips(
@@ -264,7 +271,10 @@
           }),
         );
         controls.forEach((node, i) => {
-          if (extra & (1 << i)) node.classList.add("mask-bit");
+          if (extra & (1 << i)) {
+            node.classList.add("mask-bit");
+            node.style.boxShadow = "inset 0 0 0 2.5px #f59e0b";
+          }
         });
         board.append(...controls);
         const lights = cells.map(() => E("i"));
@@ -272,43 +282,63 @@
         target.append(
           ...cells.map((i) => E("i", { class: goal & (1 << i) ? "lit" : "" })),
         );
+        const diffNote = E("small", { style: "font-weight:700" });
         const figure = (label, panel) =>
           E("figure", {}, [E("figcaption", { text: label }), panel]);
         stage.append(
           E("h2", { text: title }),
-          E("p", { text: ruleText }),
+          E("p", {
+            text: ruleText + (hasMask ? " (Gold-bordered cells = mask)" : ""),
+          }),
           E("div", { class: "pixel-lab" }, [
             figure("Tap a square", board),
             figure("You made", preview),
             figure("Make this", target),
           ]),
-          E("button", {
-            text: "Try from the start",
-            onclick: () => {
-              input = start;
-              paint();
-            },
-          }),
+          E("div", { class: "controls center" }, [
+            diffNote,
+            E("button", {
+              text: "Try from the start",
+              onclick: () => {
+                input = start;
+                paint();
+              },
+            }),
+          ]),
         );
-        function paint() {
+        function paint(silent) {
           const result = frame(input, rule, extra);
+          let diffs = 0;
           cells.forEach((i) => {
             controls[i].setAttribute(
               "aria-pressed",
               String(!!(input & (1 << i))),
             );
             controls[i].textContent = name(i);
-            lights[i].className = result & (1 << i) ? "lit" : "";
+            const lit = Boolean(result & (1 << i));
+            const want = Boolean(goal & (1 << i));
+            lights[i].className = lit ? "lit" : "";
+            if (lit !== want) {
+              diffs++;
+              lights[i].style.outline = "2px solid #ef4444";
+            } else {
+              lights[i].style.outline = "";
+            }
           });
-          feedback.textContent =
-            result === goal
-              ? "★ Both pictures match!"
-              : "Change the first picture until the other two match.";
+          diffNote.textContent = diffs ? `${diffs} pixel${diffs === 1 ? "" : "s"} differ` : "0 pixels differ ✓";
+          const won = result === goal;
+          if (!silent) {
+            if (won) B.sfx?.win();
+            else B.sfx?.pop();
+          }
+          feedback.textContent = won
+            ? "★ Both pictures match!"
+            : "Change the first picture until the other two match.";
         }
         solution(
           "From the start, flip " + witness.map(name).join(", ") + ".\n" + idea,
         );
-        paint();
+        paint(true);
       },
     });
   }

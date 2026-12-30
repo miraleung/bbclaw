@@ -126,20 +126,21 @@
       id: "web",
       name: "When old search results arrive late",
       story: "Show how the page can end up showing an old search.",
-      initial: { visible: "Waiting" },
+      initial: { visible: "Waiting", sent1: false, sent2: false },
       actors: [
         [
-          action("Reach service", (s) => s),
-          action("Reply: hats", (s) => ({ ...s, visible: "Hats" })),
+          action("Reach service", (s) => ({ ...s, sent1: true })),
+          action("Reply: hats", (s) => ({ ...s, visible: "Hats", sent1: false })),
         ],
         [
-          action("Reach service", (s) => s),
-          action("Reply: shoes", (s) => ({ ...s, visible: "Shoes" })),
+          action("Reach service", (s) => ({ ...s, sent2: true })),
+          action("Reply: shoes", (s) => ({ ...s, visible: "Shoes", sent2: false })),
         ],
       ],
       goal: (s) => s.visible === "Hats",
       show: (s) => [
         ["🔍 Latest search", "Shoes"],
+        ["📡 In flight", [s.sent1 && "Hats", s.sent2 && "Shoes"].filter(Boolean).join(", ") || "None"],
         ["🖼️ Visible results", s.visible],
       ],
       labels: ["Earlier search", "Latest search"],
@@ -207,7 +208,7 @@
             ],
           ),
         );
-        function paint() {
+        function paint(silent) {
           props.replaceChildren(
             ...model
               .show(state)
@@ -228,6 +229,11 @@
           });
           const { total, hits, example } = completions(model, state, at);
           const won = cards.every((card) => card.disabled) && model.goal(state);
+          if (!silent) {
+            if (won) LessonKit.B.sfx?.win();
+            else if (!example) LessonKit.B.sfx?.boing();
+            else LessonKit.B.sfx?.pop();
+          }
           stats.textContent =
             hits + " of " + total + " possible endings reach the goal";
           feedback.textContent = won
@@ -259,7 +265,7 @@
             },
           }),
         );
-        paint();
+        paint(true);
       },
     });
   }

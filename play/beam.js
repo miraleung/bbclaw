@@ -101,8 +101,28 @@
           positions[active] = Math.min(7, Math.max(1, i));
           paint();
         }
-        function paint() {
+        function paint(silent) {
           layer.replaceChildren();
+          const right = moment(positions) / 8,
+            left = total - right;
+          [
+            [0, left],
+            [8, right],
+          ].forEach(([i, force]) => {
+            const len = Math.max(12, Math.round(force * 7));
+            shape(layer, "line", {
+              x1: x(i),
+              x2: x(i),
+              y1: 192 + len,
+              y2: 192,
+              stroke: "#0284c7",
+              "stroke-width": 3,
+            });
+            shape(layer, "polygon", {
+              points: `${x(i)},186 ${x(i) - 5},195 ${x(i) + 5},195`,
+              fill: "#0284c7",
+            });
+          });
           positions.forEach((p, i) => {
             const group = shape(layer, "g", {
               role: "button",
@@ -138,7 +158,7 @@
                 "text-anchor": "middle",
                 style: "fill:#253d38",
               },
-              mass[i],
+              mass[i] + (mode === "missing" && i === 0 ? " 🔒" : ""),
             );
             group.onkeydown = (e) => {
               if (mode === "missing" && i === 0) return;
@@ -146,11 +166,9 @@
               e.preventDefault();
               active = i;
               move(p + (e.key === "ArrowLeft" ? -1 : 1));
-              layer.children[i].focus();
+              layer.children[i + 4].focus();
             };
           });
-          const right = moment(positions) / 8,
-            left = total - right;
           readout.textContent =
             "Left support " +
             left +
@@ -160,10 +178,14 @@
               ? " · Mean position " +
                 Number((moment(positions) / total).toFixed(2))
               : "");
-          feedback.textContent =
-            moment(positions) === target
-              ? "★ Both measurements fit."
-              : "Drag a weight along the beam, or tap a numbered place.";
+          const ok = moment(positions) === target;
+          if (!silent) {
+            if (ok) LessonKit.B.sfx?.win();
+            else LessonKit.B.sfx?.pop();
+          }
+          feedback.textContent = ok
+            ? "★ Both measurements fit."
+            : "Drag a weight along the beam, or tap a numbered place.";
         }
         LessonKit.drag(g, (gx, gy, e) => {
           if (e.type === "pointerdown") {
@@ -206,7 +228,7 @@
             target +
             ". Divide by eight for the right support, or by total weight for the center of mass.",
         );
-        paint();
+        paint(true);
       },
     });
   }

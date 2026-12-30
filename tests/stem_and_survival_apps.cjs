@@ -18,6 +18,7 @@ const NEW_APPS = [
   { id: "self_driving", dir: "baby_self_driving", title: "Autopilot Lab", group: "Coding", practice: "vision", dragChapter: "pure-pursuit" },
   { id: "survival", dir: "baby_survival", title: "Wilderness Camp", group: "Science", practice: "biology", dragChapter: "shelter-loft" },
   { id: "rl", dir: "baby_rl", title: "RL Buddy Lab", group: "Coding", practice: "learning", dragChapter: "mdp-discount" },
+  { id: "geometry", dir: "baby_geometry", title: "Shape Studio", group: "Numbers", practice: "geometry", dragChapter: "shape-builder" },
 ];
 
 const ALL_STEM_SUBJECTS = [
@@ -48,6 +49,7 @@ async function checkStaticInvariants() {
     "baby_rl/style.css",
     "baby_rl/characters.js",
     "baby_rl/rl-engine.js",
+    "baby_geometry/style.css",
     ...NEW_APPS.flatMap((a) => [`${a.dir}/index.html`, `${a.dir}/app.js`]),
   ];
   for (const file of filesToCheck) {
@@ -59,7 +61,7 @@ async function checkStaticInvariants() {
   }
 
   const swRaw = fs.readFileSync("sw.js", "utf8");
-  assert.ok(swRaw.includes("baby-apps-v30"), "sw.js keeps baby-apps-v30 cache prefix");
+  assert.ok(swRaw.includes("baby-apps-v31"), "sw.js keeps baby-apps-v31 cache prefix");
   for (const required of [
     "./assets/stem-studio.js",
     "./assets/stem-studio.css",
@@ -67,6 +69,7 @@ async function checkStaticInvariants() {
     "./baby_rl/style.css",
     "./baby_rl/characters.js",
     "./baby_rl/rl-engine.js",
+    "./baby_geometry/style.css",
     ...NEW_APPS.flatMap((a) => [`./${a.dir}/index.html`, `./${a.dir}/app.js`]),
   ]) {
     assert.ok(swRaw.includes(required), `sw.js CORE includes ${required}`);
@@ -505,8 +508,8 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       }
     }
 
-    assert.equal(totalVisitedChapters, 108, "visited all 108 chapters across 9 subjects");
-    console.log("PASS all 9 STEM/Robotics/RL apps, zero-scroll viewports, 108 chapters, optional reading, and direct manipulation");
+    assert.equal(totalVisitedChapters, 120, "visited all 120 chapters across 10 subjects");
+    console.log("PASS all 10 STEM/Robotics/RL/Geometry apps, zero-scroll viewports, 120 chapters, optional reading, and direct manipulation");
 
     // 4. 4-language speech (en-CA, fr-CA, zh-CN, zh-HK): online Chrome/Google preference vs offline fallback
     await page.setViewportSize({ width: 1024, height: 768 });

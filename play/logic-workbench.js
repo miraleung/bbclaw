@@ -121,10 +121,13 @@
     if (!witness) throw Error("Unsolvable circuit " + name);
     (Experiments[subject] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback }, round) => {
+      play: ({ B, E, stage, solution, feedback }, round) => {
         const letters = ["A", "B", "C"];
         const config = { direct: witness.direct, parts: ["OR", "OR"] };
         let bits = states[round % states.length].slice();
+        const wireSvg = LessonKit.svg("Live logic gate wiring diagram");
+        wireSvg.setAttribute("viewBox", "0 0 540 86");
+        wireSvg.style.cssText = "width:100%;height:min(12dvh,84px);display:block";
         const inputs = letters.map((letter, i) =>
           E("button", {
             onclick: () => {
@@ -149,9 +152,32 @@
           class: "truth-tiles",
           "aria-label": "Test every switch setting",
         });
-        function paint() {
+        function paint(silent) {
           const [signal, value] = run(config, bits),
             wanted = target(...bits);
+          wireSvg.replaceChildren();
+          const wireCol = (on) => (on ? "#16a34a" : "#94a3b8");
+          const pairIdx = [0, 1, 2].filter((i) => i !== config.direct);
+          const s = LessonKit.shape;
+          // Draw A, B, C -> Gate 1 -> Signal -> Gate 2 -> Lamp
+          const ys = [20, 44, 68];
+          letters.forEach((l, i) => {
+            const on = bits[i];
+            s(wireSvg, "circle", { cx: 36, cy: ys[i], r: 11, fill: on ? "#bbf7d0" : "#e2e8f0", stroke: wireCol(on), "stroke-width": 2 });
+            s(wireSvg, "text", { x: 36, y: ys[i] + 4, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "#1e293b" }, l);
+          });
+          s(wireSvg, "line", { x1: 47, y1: ys[pairIdx[0]], x2: 170, y2: 32, stroke: wireCol(bits[pairIdx[0]]), "stroke-width": 3 });
+          s(wireSvg, "line", { x1: 47, y1: ys[pairIdx[1]], x2: 170, y2: 38, stroke: wireCol(bits[pairIdx[1]]), "stroke-width": 3 });
+          s(wireSvg, "rect", { x: 170, y: 16, width: 88, height: 34, rx: 10, fill: "#fde9c6", stroke: "#b45309", "stroke-width": 2 });
+          s(wireSvg, "text", { x: 214, y: 37, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, config.parts[0]);
+          s(wireSvg, "line", { x1: 258, y1: 33, x2: 338, y2: 42, stroke: wireCol(signal), "stroke-width": 3.5 });
+          s(wireSvg, "line", { x1: 47, y1: ys[config.direct], x2: 338, y2: 52, stroke: wireCol(bits[config.direct]), "stroke-width": 3 });
+          s(wireSvg, "rect", { x: 338, y: 28, width: 88, height: 34, rx: 10, fill: "#d9effd", stroke: "#0369a1", "stroke-width": 2 });
+          s(wireSvg, "text", { x: 382, y: 49, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, config.parts[1]);
+          s(wireSvg, "line", { x1: 426, y1: 45, x2: 486, y2: 45, stroke: wireCol(value), "stroke-width": 4 });
+          s(wireSvg, "circle", { cx: 500, cy: 45, r: 16, fill: value ? "#fde047" : "#e2e8f0", stroke: value ? "#ca8a04" : "#64748b", "stroke-width": 2.5 });
+          s(wireSvg, "text", { x: 500, y: 50, "text-anchor": "middle", "font-size": 14 }, value ? "💡" : "⚪");
+
           inputs.forEach((node, i) => {
             node.textContent = letters[i] + " " + (bits[i] ? "🟢" : "⚪");
             node.setAttribute("aria-pressed", String(!!bits[i]));
@@ -180,7 +206,12 @@
               }),
             ),
           );
-          feedback.textContent = results.every(Boolean)
+          const allMatch = results.every(Boolean);
+          if (!silent) {
+            if (allMatch) B.sfx?.win();
+            else B.sfx?.pop();
+          }
+          feedback.textContent = allMatch
             ? "★ All eight switch settings match."
             : "Tap the gates to change their rules. Checked " +
               results.filter(Boolean).length +
@@ -188,11 +219,13 @@
         }
         stage.append(
           E("h2", { text: prompt }),
+          wireSvg,
           E("div", { class: "circuit-workbench" }, [
             E("div", { class: "choices" }, inputs),
             ...gates,
             output,
           ]),
+          E("small", { text: "XOR = different · NAND = not both · NOR = neither · XNOR = same" }),
           table,
         );
         solution(
@@ -206,7 +239,7 @@
             ".\n" +
             idea,
         );
-        paint();
+        paint(true);
       },
     });
   }

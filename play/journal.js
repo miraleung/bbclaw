@@ -1,5 +1,5 @@
-// Two durable counters represent opposite sides of one transfer. The log
-// stores final values, so replaying a committed record is idempotent.
+// Two durable counters represent opposite sides of one transfer.
+// Persistent transfer banner, boundary checklist, and strict uncommitted-log check.
 (() => {
   const lessons = [
     ["systems", "See a torn update", "torn"],
@@ -8,10 +8,11 @@
     ["linux", "Ignore an uncommitted journal entry", "discard"],
     ["systems", "Compare crash boundaries", "boundaries"],
   ];
+
   for (const [id, name, kind] of lessons) {
     (Experiments[id] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback }, round) => {
+      play: ({ B, E, stage, solution, feedback }, round) => {
         const origin = [4 + (round % 3), 1],
           amount = 2,
           destination = [origin[0] - amount, origin[1] + amount];
@@ -21,6 +22,7 @@
           crashed = false,
           ranRecovery = false;
         let boundarySeen = new Set();
+
         const grid = E("div", { class: "journal-grid" });
         const story = E("h2", {
           text:
@@ -29,9 +31,21 @@
               : kind === "redo"
                 ? "Save the transfer, then recover after a crash."
                 : kind === "discard"
-                  ? "Crash before the log is committed. Can the old counters survive?"
-                  : "Try a crash before and after confirmation.",
+                  ? "Write the log, crash BEFORE commit, and check that old counters survive."
+                  : "Try a crash before AND after committing the log.",
         });
+        const banner = E("p", {
+          text: `Transfer goal: Move ${amount} from Left → Right (${origin.join(",")} → ${destination.join(",")})`,
+          style:
+            "margin:0;padding:4px 10px;border-radius:10px;background:var(--surface-low);border:1px solid var(--line);font-size:13px;font-weight:700;color:var(--ink)",
+        });
+        const checklist =
+          kind === "boundaries"
+            ? E("p", {
+                style: "margin:0;font-size:13px;font-weight:800;color:var(--muted)",
+              })
+            : null;
+
         const counters = ["Left counter", "Right counter"].map((label, i) =>
           E(
             "button",
@@ -40,6 +54,7 @@
               onclick: () => {
                 if (crashed || (kind !== "torn" && !committed)) return;
                 disk[i] = destination[i];
+                B.sfx?.pop();
                 draw();
               },
             },
@@ -52,6 +67,7 @@
             class: "journal-log",
             onclick: () => {
               record = destination.slice();
+              B.sfx?.pop();
               draw();
             },
           },
@@ -63,6 +79,7 @@
             class: "journal-mark",
             onclick: () => {
               committed = true;
+              B.sfx?.chime();
               draw();
             },
           },
@@ -73,6 +90,7 @@
           text: "⚡ Crash",
           onclick: () => {
             crashed = true;
+            B.sfx?.boing();
             draw();
           },
         });
@@ -95,10 +113,12 @@
             committed = false;
             crashed = false;
             ranRecovery = false;
+            B.sfx?.whoosh();
             draw();
           },
         });
         const live = E("output", { class: "journal-status" });
+
         function draw() {
           counters.forEach((tile, i) => {
             tile.disabled =
@@ -107,12 +127,16 @@
               disk[i] === destination[i];
             tile.lastChild.textContent = "●".repeat(disk[i]) + " " + disk[i];
           });
+          log.hidden = kind === "torn";
+          mark.hidden = kind === "torn";
+          recover.hidden = kind === "torn";
           log.disabled = !!record || crashed || kind === "torn";
           mark.disabled = !record || committed || crashed;
           log.lastChild.textContent = record ? record.join(" + ") : "Empty";
           mark.lastChild.textContent = committed ? "Durable" : "Awaiting log";
           crash.disabled = crashed;
           recover.disabled = !crashed || kind === "torn";
+
           const same = disk.every((n, i) => n === destination[i]);
           const old = disk.every((n, i) => n === origin[i]);
           const split = !same && !old;
@@ -122,8 +146,14 @@
               : kind === "redo"
                 ? ranRecovery && committed && same
                 : kind === "discard"
-                  ? ranRecovery && !committed && old
+                  ? ranRecovery && !committed && !!record && old
                   : boundarySeen.size === 2;
+
+          if (won) B.sfx?.win();
+
+          if (checklist) {
+            checklist.textContent = `${boundarySeen.has("before") ? "✓" : "⬜"} Crash before commit   ·   ${boundarySeen.has("after") ? "✓" : "⬜"} Crash after commit`;
+          }
           live.textContent =
             "Disk total " +
             disk.reduce((sum, n) => sum + n, 0) +
@@ -134,13 +164,15 @@
               : "");
           feedback.textContent = won
             ? kind === "torn"
-              ? "★ One counter changed and the other did not."
-              : "★ The counters agree after recovery."
+              ? "★ One counter changed and the other did not — that's a torn update!"
+              : "★ The counters agree safely after recovery!"
             : crashed
               ? kind === "torn"
                 ? "Replay and crash after changing just one counter."
-                : "Recover to read the durable log."
-              : "Tap the pieces in the order you want to try.";
+                : kind === "discard" && !record
+                  ? "Replay and tap 📋 Write log before crashing so you can test ignoring an uncommitted log!"
+                  : "Tap 🔧 Recover to replay only a committed log."
+              : "Tap the steps in the order you want to test.";
           const instructions =
             kind === "torn"
               ? "Tap one counter, then Crash."
@@ -157,8 +189,9 @@
                 : "The commit mark follows the log data. Recovery replays only a committed log, and replay stores the same final values each time."),
           );
         }
+
         grid.append(...counters, log, mark, crash, recover);
-        stage.append(story, grid, live, repeat);
+        stage.append(story, banner, ...(checklist ? [checklist] : []), grid, live, repeat);
         draw();
       },
     });

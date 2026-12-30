@@ -129,7 +129,7 @@
     [
       "geometry_lab",
       "Euler walk",
-      "Find a connected network where you can trace every road exactly once and return home.",
+      "Connect all 6 towns so every town has an even number of roads (return home tracing every road once).",
       "tour",
       "A connected graph admits a closed Euler tour when every vertex has even degree.",
     ],
@@ -144,8 +144,10 @@
   for (const [subject, name, prompt, kind, idea] of chapters) {
     (Experiments[subject] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback }) => {
+      play: ({ B, E, stage, solution, feedback }) => {
         const weights = edges.map(() => 1 + Math.floor(Math.random() * 5));
+        const showWeights = ["distance", "tree", "cheapSafe"].includes(kind);
+        const needF = ["distance", "hops", "safe", "cheapSafe", "conduct"].includes(kind);
         const all = (1 << edges.length) - 1;
         const allModels = Array.from({ length: all + 1 }, (_, m) =>
           model(m, weights),
@@ -204,7 +206,7 @@
           const group = LessonKit.shape(drawing, "g", {
             role: "button",
             tabindex: "0",
-            "aria-label": "Road " + label(i) + ", length " + weights[i],
+            "aria-label": "Road " + label(i) + (showWeights ? ", length " + weights[i] : ""),
           });
           LessonKit.shape(group, "line", {
             x1,
@@ -222,24 +224,26 @@
             "stroke-width": 6,
             "stroke-linecap": "round",
           });
-          LessonKit.shape(group, "circle", {
-            cx: x,
-            cy: y,
-            r: 13,
-            fill: "#fff6d4",
-          });
-          LessonKit.shape(
-            group,
-            "text",
-            {
-              x,
-              y: y + 5,
-              "text-anchor": "middle",
-              "font-size": 15,
-              style: "fill:#374739",
-            },
-            weights[i],
-          );
+          if (showWeights) {
+            LessonKit.shape(group, "circle", {
+              cx: x,
+              cy: y,
+              r: 13,
+              fill: "#fff6d4",
+            });
+            LessonKit.shape(
+              group,
+              "text",
+              {
+                x,
+                y: y + 5,
+                "text-anchor": "middle",
+                "font-size": 15,
+                style: "fill:#374739",
+              },
+              weights[i],
+            );
+          }
           group.onclick = () => {
             mask ^= 1 << i;
             paint();
@@ -257,8 +261,8 @@
             cx: x,
             cy: y,
             r: 20,
-            stroke: "#345c55",
-            "stroke-width": 2,
+            stroke: (i === 0 || (needF && i === 5)) ? "#b45309" : "#345c55",
+            "stroke-width": (i === 0 || (needF && i === 5)) ? 3.5 : 2,
           });
           LessonKit.shape(
             drawing,
@@ -272,45 +276,107 @@
             },
             towns[i],
           );
-          return circle;
+          if (i === 0 || (needF && i === 5)) {
+            LessonKit.shape(
+              drawing,
+              "text",
+              {
+                x,
+                y: y - 24,
+                "font-size": 11.5,
+                "font-weight": "bold",
+                "text-anchor": "middle",
+                style: "fill:#92400e",
+              },
+              i === 0
+                ? kind === "conduct" ? "🔋 Start" : "Start"
+                : kind === "conduct" ? "💡 Goal" : "Goal",
+            );
+          }
+          const degText = kind === "tour"
+            ? LessonKit.shape(drawing, "text", {
+                x: x + 22,
+                y: y - 10,
+                "font-size": 11.5,
+                "font-weight": "bold",
+                style: "fill:#1e293b",
+              }, "0")
+            : null;
+          return { circle, degText };
         });
         const output = E("output", { class: "lab-output" });
-        function paint() {
+        function diagnose(m) {
+          if (kind === "tree" && m.towns === 6 && m.cost > bestTree)
+            return `All 6 towns connected (cost ${m.cost}) — cheapest tree is ${bestTree}!`;
+          if (kind === "distance" && Number.isFinite(m.distance)) {
+            if (m.distance > allModels[all].distance)
+              return `Route reaches F (cost ${m.distance}), but shortest path is ${allModels[all].distance}.`;
+            if (m.cost > m.distance)
+              return `Shortest path found (${m.distance}), now remove unused extra roads!`;
+          }
+          if (kind === "hops" && Number.isFinite(m.hops) && m.on.length > m.hops)
+            return `F reached in ${m.hops} hops — trim extra roads so only ${m.hops} remain.`;
+          if ((kind === "safe" || kind === "cheapSafe") && Number.isFinite(m.distance) && !m.safe) {
+            const bridge = m.on.find((i) => !Number.isFinite(distances(mask ^ (1 << i), weights, 0)[5]));
+            return bridge !== undefined
+              ? `Bridge ${label(bridge)} is a single point of failure — add a backup loop!`
+              : "Add a second independent path from A to F.";
+          }
+          if (kind === "cheapSafe" && m.safe && m.cost > bestSafe)
+            return `Failover works (cost ${m.cost}) — cheapest resilient network costs ${bestSafe}!`;
+          if (kind === "tour" && m.on.length > 0) {
+            const odd = towns.filter((_, v) => m.on.filter((i) => edges[i].includes(v)).length % 2 !== 0);
+            if (odd.length) return `Towns ${odd.join(", ")} have odd road counts — every visited town needs an even count!`;
+            if (m.towns < 6) return `Even loop built, now connect all 6 towns (${m.towns}/6)!`;
+          }
+          return "Tap a dotted road to connect it. Tap it again to take it out.";
+        }
+        function paint(silent) {
           const m = allModels[mask],
             reachable = distances(mask, weights, 0);
+          const ok = won(m);
           roadNodes.forEach(({ group, path }, i) => {
             const active = has(mask, i);
             group.setAttribute("aria-pressed", String(active));
             path.setAttribute("stroke", active ? "#317e85" : "#9ca9a4");
             path.setAttribute("stroke-dasharray", active ? "none" : "4 7");
           });
-          dots.forEach((node, i) =>
-            node.setAttribute(
+          dots.forEach(({ circle, degText }, i) => {
+            circle.setAttribute(
               "fill",
               Number.isFinite(reachable[i]) ? "#b7e0b4" : "#ecebe2",
-            ),
-          );
+            );
+            if (degText) {
+              const deg = m.on.filter((e) => edges[e].includes(i)).length;
+              degText.textContent = "d:" + deg;
+              degText.style.fill = deg && deg % 2 === 0 ? "#15803d" : "#b91c1c";
+            }
+          });
           output.textContent =
             m.towns +
             " towns reached · " +
             m.on.length +
-            " roads · cost " +
-            m.cost;
-          feedback.textContent = won(m)
+            " roads" +
+            (showWeights ? " · cost " + m.cost : "");
+          if (!silent) {
+            if (ok) B.sfx?.win();
+            else B.sfx?.pop();
+          }
+          feedback.textContent = ok
             ? "★ " + idea
-            : "Tap a dotted road to connect it. Tap it again to take it out.";
+            : diagnose(m);
         }
         stage.append(E("h2", { text: prompt }), drawing, output);
         solution(
           witness.on.map(label).join(", ") +
             "\n" +
             witness.on.length +
-            " roads · cost " +
-            witness.cost +
+            " roads" +
+            (showWeights ? " · cost " + witness.cost : "") +
             "\n" +
             idea,
         );
-        paint();
+        paint(true);
       },
     });
   }

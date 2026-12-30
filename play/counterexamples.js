@@ -1,6 +1,7 @@
 // Construct a witness to a false universal claim. A property only applies
 // within its stated population, so an irrelevant object cannot refute it.
 (() => {
+  const { shape } = LessonKit;
   const cases = [
     [
       "writing",
@@ -185,7 +186,7 @@
     [
       "graphics",
       "Audit a depth test",
-      "Every fragment farther than the stored depth fails this strict nearer-wins test.",
+      "Every fragment farther than the stored depth is skipped (never painted).",
       "🏔️ Farther",
       "🌼 Nearer",
       "Discarded",
@@ -243,6 +244,7 @@
       "A single one-second interval covering one square contradicts the stated constant speed.",
     ],
   ];
+
   for (const [
     subject,
     name,
@@ -255,41 +257,81 @@
   ] of cases) {
     (Experiments[subject] ||= []).push({
       name,
-      play: ({ E, stage, feedback, solution, shuffle }) => {
+      play: ({ B, E, stage, feedback, solution, shuffle }) => {
         const records = shuffle([
           [inside, passes],
           [inside, fails],
           [outside, passes],
           [outside, fails],
         ]);
+        const venn = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        venn.setAttribute("viewBox", "0 0 600 120");
+        venn.setAttribute("role", "img");
+        venn.setAttribute("aria-label", "Claim scope Venn diagram");
+        venn.style.width = "100%";
+        venn.style.height = "min(15dvh, 102px)";
+
+        function paintVenn(picked) {
+          venn.replaceChildren();
+          // Outer universe
+          shape(venn, "rect", { x: 30, y: 10, width: 540, height: 100, rx: 16, fill: "var(--surface-low)", stroke: "var(--line)", "stroke-width": 2 });
+          shape(venn, "text", { x: 46, y: 32, "font-size": 12, "font-weight": 800, fill: "var(--muted)" }, `Outside: ${outside}`);
+          // Claim scope (inside)
+          const broken = picked && picked[0] === inside && picked[1] === fails;
+          shape(venn, "ellipse", { cx: 340, cy: 60, rx: 170, ry: 44, fill: broken ? "#fee2e2" : "#FDE9C6", stroke: broken ? "#dc2626" : "#d97706", "stroke-width": 2.5, "stroke-dasharray": broken ? "6 4" : "none" });
+          // Passing region
+          shape(venn, "ellipse", { cx: 295, cy: 60, rx: 105, ry: 32, fill: "#D4F3E0", stroke: "#15803d", "stroke-width": 2 });
+          shape(venn, "text", { x: 295, y: 64, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0F4D27" }, `${inside} + ${passes}`);
+          shape(venn, "text", { x: 454, y: 64, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "#991b1b" }, broken ? "⚡ BROKEN!" : fails);
+
+          if (picked) {
+            const [it, res] = picked;
+            const px = it !== inside ? 105 : res === passes ? 245 : 445;
+            const py = it !== inside ? 72 : 42;
+            shape(venn, "circle", { cx: px, cy: py, r: 10, fill: broken ? "#dc2626" : it !== inside ? "#64748b" : "#15803d", stroke: "#fff", "stroke-width": 2.5 });
+          }
+        }
+
         const notebook = E("div", { class: "witness-page" });
         const clue = E("p", {
-          text: "Tap the observation that breaks the claim.",
+          text: "Tap the counterexample that both belongs to the group and breaks the rule.",
+          style: "margin:0;font-size:13px;font-weight:700;color:var(--muted)",
         });
         for (const [item, result] of records) {
           const card = E(
             "button",
             {
               onclick: () => {
-                for (const sibling of notebook.children)
-                  sibling.setAttribute(
-                    "aria-pressed",
-                    String(sibling === card),
-                  );
-                feedback.textContent =
-                  item !== inside
-                    ? "That observation is outside the group in the claim."
-                    : result === passes
-                      ? "That example fits the claim. Look for an exception."
-                      : "★ " + why;
+                for (const sibling of notebook.children) {
+                  sibling.setAttribute("aria-pressed", String(sibling === card));
+                  sibling.classList.remove("won");
+                  sibling.style.borderStyle = "";
+                  sibling.style.borderColor = "";
+                }
+                const isCounter = item === inside && result === fails;
+                paintVenn([item, result]);
+                if (isCounter) {
+                  card.classList.add("won");
+                  feedback.textContent = "★ " + why;
+                  B.sfx?.win();
+                } else if (item !== inside) {
+                  card.style.borderStyle = "dashed";
+                  card.style.borderColor = "#c96d4b";
+                  feedback.textContent = `${item} is outside "${inside}" — irrelevant to the claim!`;
+                  B.sfx?.boing();
+                } else {
+                  feedback.textContent = `${item} (${result}) fits the rule — one confirming case can't prove "every"!`;
+                  B.sfx?.pop();
+                }
               },
             },
             [E("strong", { text: item }), E("span", { text: result })],
           );
           notebook.append(card);
         }
-        stage.append(E("h2", { text: claim }), clue, notebook);
+        stage.append(E("h2", { text: claim }), venn, clue, notebook);
         solution(inside + " · " + fails + "\n" + why);
+        paintVenn(null);
       },
     });
   }

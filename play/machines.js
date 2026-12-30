@@ -1,5 +1,6 @@
 // Search the small model before each round. A solution is a replayable list
 // of operations from the displayed start, including any intermediate states.
+// Diagnostic error hooks keep tricky actions clickable so learners see *why* mistakes fail.
 (() => {
   const key = JSON.stringify;
   function solve(start, actions, goal) {
@@ -17,10 +18,11 @@
     }
     throw Error("No path to the chapter goal");
   }
+
   function chapter(id, name, make) {
     (Experiments[id] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback }, round) => {
+      play: ({ B, E, stage, solution, feedback }, round) => {
         const { start, actions, goal, prompt, view, idea } = make(round);
         const path = solve(start, actions, goal);
         let state = start,
@@ -30,16 +32,25 @@
             "aria-live": "polite",
           }),
           tray = E("div", { class: "choices model-actors" });
-        const buttons = actions.map((action, i) =>
+        const buttons = actions.map((action) =>
           E(
             "button",
             {
               onclick: () => {
+                if (goal(state)) return;
                 const next = action.run(state);
-                if (!next) return;
+                if (!next) {
+                  if (action.failMsg) {
+                    B.sfx?.boing();
+                    feedback.textContent = action.failMsg(state);
+                  }
+                  return;
+                }
                 history.push(state);
                 state = next;
                 paint();
+                if (goal(state)) B.sfx?.win();
+                else B.sfx?.pop();
               },
             },
             [
@@ -54,6 +65,7 @@
           onclick: () => {
             if (history.length) {
               state = history.pop();
+              B.sfx?.whoosh();
               paint();
             }
           },
@@ -63,6 +75,7 @@
           onclick: () => {
             state = start;
             history = [];
+            B.sfx?.whoosh();
             paint();
           },
         });
@@ -77,13 +90,15 @@
           );
           const success = goal(state);
           buttons.forEach(
-            (b, i) => (b.disabled = success || !actions[i].run(state)),
+            (b, i) =>
+              (b.disabled =
+                success || (!actions[i].failMsg && !actions[i].run(state))),
           );
           feedback.textContent = success
             ? "★ " + idea
             : buttons.every((b) => b.disabled)
               ? "That path has ended. Go back one step."
-              : "Tap a piece to take one step.";
+              : "Tap an action below to step the state machine.";
           undo.disabled = restart.disabled = !history.length;
         }
         stage.append(
@@ -101,7 +116,9 @@
       },
     });
   }
-  const act = (icon, name, run) => ({ icon, name, run });
+
+  const act = (icon, name, run, failMsg) => ({ icon, name, run, failMsg });
+
   chapter("distributed", "Mail with a memory", (round) => {
     const writes = 1 + (round % 3);
     return {
@@ -121,6 +138,7 @@
       idea: "The envelope freezes the version at send time. Later edits must travel in another envelope.",
     };
   });
+
   chapter("distributed", "A consistent snapshot", () => ({
     start: [2, 0, 0, null, null],
     prompt: "Send a token, then take a picture with one token still in flight.",
@@ -155,6 +173,7 @@
     goal: ([a, b, m, s, t]) => s !== null && t === 1 && s[0] + s[1] + t === 2,
     idea: "The houses alone can miss a token. This frozen snapshot includes the messages between them.",
   }));
+
   chapter("backend", "Retry without paying twice", (round) => {
     const amount = 1 + (round % 3);
     return {
@@ -166,16 +185,30 @@
           "🎫",
           "Send ticket",
           ([c, p, seen, n]) => !p && n < 2 && [c, true, seen, n],
+          ([, p]) =>
+            p ? "Ticket already in flight! Serve it or return its receipt." : "Both deliveries already finished!",
         ),
         act(
           "📋",
           "Record and serve",
           ([c, p, seen, n]) => p && !seen && [c + amount, false, true, n + 1],
+          ([, p, seen]) =>
+            !p
+              ? "Send a ticket first!"
+              : seen
+                ? "⚠️ Already charged! Charging again would double-charge — tap Return saved receipt!"
+                : "",
         ),
         act(
           "🧾",
           "Return saved receipt",
           ([c, p, seen, n]) => p && seen && [c, false, seen, n + 1],
+          ([, p, seen]) =>
+            !p
+              ? "Send a ticket first!"
+              : !seen
+                ? "No saved receipt yet — tap Record and serve first!"
+                : "",
         ),
       ],
       view: ([c, p, seen, n]) => [
@@ -184,22 +217,32 @@
         ["Ledger", seen ? "✓" : "—"],
         ["Replies", n],
       ],
-      goal: ([c, p, s, n]) => c === amount && n === 2,
+      goal: ([c, , , n]) => c === amount && n === 2,
       idea: "A stable request ID lets a retry find the first result. Recording the charge and its receipt together matters.",
     };
   });
+
   chapter("systems", "A safe lock order", () => ({
     start: [0, 0],
-    prompt: "Help both cooks finish. Each needs the spoon and the pan.",
+    prompt: "Help both cooks finish. Each needs the spoon first, then the pan.",
     actions: [0, 1].map((who) =>
-      act(who ? "🐼" : "🦊", who ? "Advance Panda" : "Advance Fox", (state) => {
-        const n = state[who],
-          other = state[1 - who];
-        if (n === 3 || (n === 0 && [1, 2].includes(other))) return null;
-        const next = [...state];
-        next[who]++;
-        return next;
-      }),
+      act(
+        who ? "🐼" : "🦊",
+        who ? "Advance Panda" : "Advance Fox",
+        (state) => {
+          const n = state[who],
+            other = state[1 - who];
+          if (n === 3 || (n === 0 && [1, 2].includes(other))) return null;
+          const next = [...state];
+          next[who]++;
+          return next;
+        },
+        (state) => {
+          const n = state[who];
+          if (n === 3) return (who ? "Panda" : "Fox") + " is already served!";
+          return `Blocked safely! The spoon is held by ${who ? "Fox" : "Panda"} — waiting here avoids deadlock!`;
+        },
+      ),
     ),
     view: (s) =>
       s.map((v, i) => [
@@ -209,6 +252,7 @@
     goal: (s) => s.every((v) => v === 3),
     idea: "Both tasks acquire resources in the same order. Neither can hold the pan while waiting for the spoon.",
   }));
+
   chapter("systems", "Copy the page on its first write", (round) => {
     const target = 2 + (round % 2);
     return {
@@ -234,6 +278,7 @@
       idea: "Sharing saves space until the first write. Copy before that write so the other reader keeps its original value.",
     };
   });
+
   chapter("linux", "Follow the file tree", (round) => {
     const names = ["/", "home", "pictures", "fox.png", "school", "notes.txt"],
       parent = [-1, 0, 1, 2, 0, 4],
@@ -273,6 +318,7 @@
       idea: "A path is a sequence of directory entries. Moving to a parent removes the final component.",
     };
   });
+
   chapter("computation", "Parenthesis machine", (round) => {
     const input = ["(())", "()()", "(()())"][round % 3];
     return {
@@ -280,11 +326,21 @@
       prompt:
         "Read " + input + " from left to right. Finish with an empty stack.",
       actions: [
-        act("📥", "Push for (", ([i, s]) => input[i] === "(" && [i + 1, s + 1]),
+        act(
+          "📥",
+          "Push for (",
+          ([i, s]) => input[i] === "(" && [i + 1, s + 1],
+          ([i]) =>
+            `Next symbol is '${input[i] || "end"}' — you can't Push for ( right now!`,
+        ),
         act(
           "📤",
           "Pop for )",
           ([i, s]) => input[i] === ")" && s > 0 && [i + 1, s - 1],
+          ([i, s]) =>
+            s === 0
+              ? "⚠️ Pop on empty stack → Rejected! Push '(' first."
+              : `Next symbol is '${input[i] || "end"}' — match it with Push (!`,
         ),
       ],
       view: ([i, s]) => [
@@ -296,6 +352,7 @@
       idea: "The stack counts unmatched openings. Reject on an empty pop or a nonempty stack at the end.",
     };
   });
+
   chapter("computation", "Build a word for two rules", (round) => {
     const length = 3 + (round % 3);
     return {
@@ -324,6 +381,7 @@
       idea: "Two small machines can read the same word. Their pair of states remembers red parity and the final color. Use at least one red pair in this game.",
     };
   });
+
   chapter("boolean", "Trace a family rule", (round) => {
     const names = ["Owl", "Kit", "Pip", "Dot", "Ash", "Bee"],
       steps = 2 + (round % 3);
@@ -332,8 +390,18 @@
       prompt:
         "Starting at Owl, prove that " + names[steps] + " is a descendant.",
       actions: [
-        act("🐣", "Follow one child", ([i, n]) => i < 5 && [i + 1, n + 1]),
-        act("🔙", "Try from Owl", ([i, n]) => i > 0 && [0, 0]),
+        act(
+          "🐣",
+          "Follow one child",
+          ([i, n]) => i < 5 && [i + 1, n + 1],
+          () => "Reached the end of the family chain!",
+        ),
+        act(
+          "🔙",
+          "Try from Owl",
+          ([i]) => i > 0 && [0, 0],
+          () => "Already at Owl (root)!",
+        ),
       ],
       view: ([i, n]) => [
         ["Parent facts", names.join(" → ")],
@@ -344,6 +412,7 @@
       idea: "Descendant is recursive. One parent fact proves a child link. Chaining a proved link with another parent fact extends the proof.",
     };
   });
+
   chapter("algorithms", "A tiny Hanoi tower", (round) => {
     const n = round % 2 ? 3 : 2,
       start = Array(n).fill(0);
@@ -379,6 +448,7 @@
       idea: "Park the smaller tower, move the big ring, then bring the smaller tower back. Each extra ring doubles the previous move count and adds one.",
     };
   });
+
   chapter("geometry_lab", "Measure with two jugs", (round) => {
     const target = [1, 2, 4][round % 3];
     return {

@@ -47,7 +47,7 @@
   for (const [id, name, start, target] of circulation) {
     (Experiments[id] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback }) => {
+      play: ({ B, E, stage, solution, feedback }) => {
         let at = start,
           traveled = 0;
         const graph = svg("Tap the next stop to move a drop of blood");
@@ -93,6 +93,17 @@
             "aria-label": name,
             class: "circulation-stop",
           });
+          if (i === target) {
+            shape(group, "circle", {
+              cx: x,
+              cy: y,
+              r: 40,
+              fill: "none",
+              stroke: "#d97706",
+              "stroke-width": 3,
+              "stroke-dasharray": "6 4",
+            });
+          }
           shape(group, "circle", {
             cx: x,
             cy: y,
@@ -116,6 +127,7 @@
           const click = () => {
             if (traveled && at === target) return;
             if (i !== (at + 1) % organs.length) {
+              B.sfx?.boing();
               feedback.textContent =
                 "Follow the arrow out of " +
                 organs[at].name.toLowerCase() +
@@ -125,6 +137,8 @@
             at = i;
             traveled++;
             paint();
+            if (traveled && at === target) B.sfx?.win();
+            else B.sfx?.pop();
           };
           group.onclick = click;
           group.onkeydown = (e) => {
@@ -172,6 +186,7 @@
             onclick: () => {
               at = start;
               traveled = 0;
+              B.sfx?.whoosh();
               paint();
             },
           }),
@@ -228,7 +243,42 @@
   for (const [name, prompt, target, idea] of matters) {
     (Experiments.law ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback }) => {
+      play: ({ B, E, stage, solution, feedback }) => {
+        const flowSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        flowSvg.setAttribute("viewBox", "0 0 600 84");
+        flowSvg.setAttribute("role", "img");
+        flowSvg.setAttribute("aria-label", "Federal case journey flowchart");
+        flowSvg.style.width = "100%";
+        flowSvg.style.height = "min(12dvh, 82px)";
+
+        function paintFlow(pickedIdx) {
+          flowSvg.replaceChildren();
+          const steps = [
+            ["📜 Bill", 75],
+            ["🏛️ Trial", 225],
+            ["📁 Appeal", 375],
+            ["⚖️ Top Review", 525],
+          ];
+          for (let i = 0; i < 3; i++) {
+            shape(flowSvg, "line", { x1: steps[i][1] + 45, y1: 42, x2: steps[i + 1][1] - 45, y2: 42, stroke: "var(--line-strong)", "stroke-width": 3 });
+          }
+          steps.forEach(([lbl, cx], i) => {
+            const hit = pickedIdx === i && i === target;
+            const miss = pickedIdx === i && i !== target;
+            shape(flowSvg, "rect", {
+              x: cx - 50,
+              y: 18,
+              width: 100,
+              height: 48,
+              rx: 12,
+              fill: hit ? "#D4F3E0" : miss ? "#fee2e2" : "var(--surface-low)",
+              stroke: hit ? "#15803d" : miss ? "#dc2626" : "var(--line)",
+              "stroke-width": 2.2,
+            });
+            shape(flowSvg, "text", { x: cx, y: 46, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" }, lbl);
+          });
+        }
+
         const scene = E("div", { class: "courthouse-map" });
         buildings.forEach(([symbol, label, clue], i) => {
           scene.append(
@@ -236,16 +286,20 @@
               "button",
               {
                 onclick: (e) => {
-                  for (const b of scene.children)
-                    b.setAttribute(
-                      "aria-pressed",
-                      String(b === e.currentTarget),
-                    );
-                  feedback.textContent =
-                    i === target
-                      ? "★ " + idea
-                      : clue +
-                        " Look for the building whose job fits this question.";
+                  for (const b of scene.children) {
+                    b.setAttribute("aria-pressed", String(b === e.currentTarget));
+                    b.classList.remove("won");
+                  }
+                  paintFlow(i);
+                  if (i === target) {
+                    e.currentTarget.classList.add("won");
+                    feedback.textContent = "★ " + idea;
+                    B.sfx?.win();
+                  } else {
+                    feedback.textContent =
+                      clue + " Look for the building whose job fits this step!";
+                    B.sfx?.boing();
+                  }
                 },
               },
               [
@@ -255,8 +309,9 @@
             ),
           );
         });
-        stage.append(E("h2", { text: prompt }), scene);
-        feedback.textContent = "Tap a building to see what it does.";
+        paintFlow(-1);
+        stage.append(E("h2", { text: prompt }), flowSvg, scene);
+        feedback.textContent = "Tap a building to test its role in the case journey.";
         solution(buildings[target][1] + "\n" + idea);
       },
     });

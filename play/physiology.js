@@ -142,10 +142,23 @@
             x: 340,
             y: 43,
             "text-anchor": "middle",
-            "font-size": 22,
+            "font-size": 20,
             style: "fill:#293d34;pointer-events:none",
           },
           "▶",
+        );
+        shape(
+          flow,
+          "text",
+          {
+            x: 340,
+            y: 78,
+            "text-anchor": "middle",
+            "font-size": 11,
+            "font-weight": "bold",
+            style: "fill:#475569;pointer-events:none",
+          },
+          "Move air",
         );
         const stats = E("output", { class: "organ-readout" });
         const steps = E("p", { class: "organ-beats" });
@@ -437,8 +450,8 @@
           lock.disabled = !filtered;
           stats.textContent =
             phase === 0
-              ? "Glomerulus · filtering"
-              : "Tubule · " +
+              ? (kind === "filter" ? "Step 1/1 · " : "Step 1/2 · ") + "Glomerulus · filtering"
+              : "Step 2/2 · Tubule · " +
                 out[2] +
                 " waste in " +
                 out[0] +
@@ -454,14 +467,15 @@
             "Return both sugar pieces and " +
             targetWater +
             " water. Put the remaining water and both waste pieces in the tray.";
-          if (done)
+          if (done) {
+            LessonKit.B.sfx?.win();
             feedback.textContent =
               kind === "filter"
                 ? "★ The small pieces crossed the filter."
                 : kind === "concentrate"
                   ? "★ Same waste, less water. The waste is more concentrated."
                   : "★ Every piece is accounted for.";
-          else feedback.textContent = phase === 0 ? intro : next;
+          } else feedback.textContent = phase === 0 ? intro : next;
           solution(
             phase === 0
               ? "Filter water, sugar and waste. Keep protein in the blood.\nSmall molecules pass through the glomerulus."

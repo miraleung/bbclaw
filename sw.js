@@ -1,5 +1,5 @@
 /* Same-origin assets only. External translation requests and user photos are never cached here. */
-const CACHE = "baby-apps-v30-ui";
+const CACHE = "baby-apps-v31-games";
 const DATA_CACHE = "baby-apps-data-v1";
 
 /* Fast unlock & home shell cached first during install so password unlock works offline immediately. */
@@ -93,6 +93,7 @@ const CORE = [
   "./baby_multivariable/app.js",
   "./baby_multivariable/index.html",
   "./baby_geometry/app.js",
+  "./baby_geometry/style.css",
   "./baby_geometry/index.html",
   "./baby_linear_algebra/app.js",
   "./baby_linear_algebra/index.html",

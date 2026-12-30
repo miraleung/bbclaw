@@ -171,6 +171,8 @@
             stroke: "#739084",
             "stroke-width": 2,
           });
+          shape(board, "text", { x: 40, y: py(lo) + 4, "text-anchor": "end", "font-size": 10.5, fill: "#475569" }, String(lo));
+          shape(board, "text", { x: 40, y: py(hi) + 4, "text-anchor": "end", "font-size": 10.5, fill: "#475569" }, String(hi));
           shape(board, "polyline", {
             points: samples
               .map((x) => [px(x), py(prediction(x))].join(","))
@@ -237,9 +239,13 @@
             (phase === "test"
               ? "New dot error " + fmt(mse(prediction, test))
               : phase === "validate"
-                ? "Checking error " + fmt(checked)
+                ? `Practice ${fmt(trainErrors[model])} · Checking ${fmt(checked)}`
                 : "Practice error " + fmt(trainErrors[model]));
           const good = checked <= best + 1e-7;
+          if (phase === "test") {
+            if (good) LessonKit.B.sfx?.win();
+            else LessonKit.B.sfx?.boing();
+          }
           feedback.textContent =
             phase === "test"
               ? good

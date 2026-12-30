@@ -94,7 +94,7 @@
     [
       "combinatorics",
       "Coin trial tree",
-      "Match the chance that every coin in a row lands heads.",
+      "Match the coin probability curve (all heads vs at least one tail).",
       "Number of tosses",
       ["One", "Two", "Three"],
       "Event",
@@ -280,7 +280,7 @@
   ] of models) {
     (Experiments[id] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback, shuffle }) => {
+      play: ({ B, E, stage, solution, feedback, shuffle }) => {
         const parameters = optionsA.flatMap((_, i) =>
           optionsB.map((_, j) => [i, j]),
         );
@@ -293,27 +293,37 @@
             xs.some((x) => Math.abs(f(x, 0, 0) - f(x, a, b)) > 1e-5),
           ),
         )[0];
+        const sampleVals = parameters.flatMap(([a, b]) =>
+          Array.from({ length: 17 }, (_, i) => f(i / 16, a, b)),
+        );
+        const unitOnly = Math.min(...sampleVals) >= -1e-6 && Math.max(...sampleVals) <= 1.0001;
         const config = [0, 0],
           g = svg(goal);
         g.setAttribute("viewBox", "0 0 500 260");
         g.classList.add("curve-lab");
-        const px = (x) => 30 + 440 * x,
-          py = (y) => 130 - 105 * y;
+        const px = (x) => 38 + 432 * x,
+          py = unitOnly ? (y) => 228 - 190 * y : (y) => 130 - 105 * y;
         for (let i = 0; i <= 8; i++)
           shape(g, "line", {
             x1: px(i / 8),
             x2: px(i / 8),
             y1: 16,
-            y2: 242,
+            y2: 236,
             stroke: "#d7e2dc",
           });
         shape(g, "line", {
-          x1: 25,
+          x1: 34,
           x2: 475,
-          y1: 130,
-          y2: 130,
+          y1: py(0),
+          y2: py(0),
           stroke: "#879b90",
         });
+        for (const [xt, lbl] of [[0, "0"], [0.5, "0.5"], [1, "1"]]) {
+          shape(g, "text", { x: px(xt), y: 252, "text-anchor": "middle", "font-size": 11, fill: "#475569" }, lbl);
+        }
+        for (const [yv, lbl] of unitOnly ? [[0, "0"], [0.5, "0.5"], [1, "1"]] : [[-1, "−1"], [0, "0"], [1, "+1"]]) {
+          shape(g, "text", { x: 28, y: py(yv) + 4, "text-anchor": "end", "font-size": 11, fill: "#475569" }, lbl);
+        }
         const path = (p, n) =>
           Array.from({ length: n + 1 }, (_, i) =>
             [px(i / n), py(f(i / n, ...p))].join(","),
@@ -359,7 +369,7 @@
           }),
         );
         const children = [labelA, labelB];
-        function paint() {
+        function paint(silent) {
           live.setAttribute("points", path(config, 160));
           cards.forEach((b, i) =>
             b.replaceChildren(
@@ -370,16 +380,23 @@
           const win = xs.every(
             (x) => Math.abs(f(x, ...ref) - f(x, ...config)) < 1e-5,
           );
+          const aliased = win && sampled && (config[0] !== ref[0] || config[1] !== ref[1]);
+          if (!silent) {
+            if (win) B.sfx?.win();
+            else B.sfx?.pop();
+          }
           feedback.textContent = win
-            ? "★ The model matches!"
+            ? aliased
+              ? "★ Aliased match! " + idea
+              : "★ The model matches!"
             : "Grab the blue curve and bring it to the gold marks.";
         }
         // Fit several touched positions together. A single crossing can match
         // many curves; dragging through a second location disambiguates them.
         let samples = [];
         LessonKit.drag(g, (gx, gy, event) => {
-          const x = Math.max(0, Math.min(1, (gx - 30) / 440));
-          const y = (130 - gy) / 105;
+          const x = Math.max(0, Math.min(1, (gx - 38) / 432));
+          const y = unitOnly ? (228 - gy) / 190 : (130 - gy) / 105;
           if (event.type === "pointerdown") samples = [];
           samples.push([x, y]);
           if (samples.length > 30) samples.shift();
@@ -413,7 +430,7 @@
             "\n" +
             idea,
         );
-        paint();
+        paint(true);
       },
     });
   }

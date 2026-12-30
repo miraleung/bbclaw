@@ -193,7 +193,7 @@
         }
       };
     }
-    function paint() {
+    function paint(silent) {
       g.replaceChildren();
       indices
         .slice()
@@ -203,16 +203,24 @@
           return depth(a) - depth(b);
         })
         .forEach(drawPost);
+      if (kind === "shadow") {
+        shape(g, "text", { x: 86, y: 268, "font-size": 14, "font-weight": "bold", style: "fill:#1e293b" }, "Front 👁️ ↗");
+      }
       tools.forEach((n, i) =>
         n.setAttribute("aria-pressed", String(i === brush)),
       );
       undo.disabled = !history.length;
       const count = posts.reduce((n, p) => n + p.length, 0);
       level.textContent = "Volume " + count + " unit cubes";
-      feedback.textContent = goal()
+      const ok = goal();
+      if (!silent) {
+        if (ok) LessonKit.B.sfx?.win();
+        else LessonKit.B.sfx?.pop();
+      }
+      feedback.textContent = ok
         ? "★ Your construction matches!"
         : kind === "shadow"
-          ? "Look along each column. Its tallest tower makes its shadow."
+          ? "Look along each column (front view arrow). Its tallest tower makes its shadow."
           : "Tap a stud to build. Turn the board to reach the back.";
       guide.replaceChildren(
         ...(kind === "shadow" ? shadow : target).map((v, i) =>
@@ -258,7 +266,7 @@
             rows.map((r) => r.split("").join("  ")).join("\n") +
             "\nEach level adds one unit of volume per covered stud.",
     );
-    paint();
+    paint(true);
   }
   for (const [id, name, kind] of [
     ["cad", "Build from a blueprint", "build"],

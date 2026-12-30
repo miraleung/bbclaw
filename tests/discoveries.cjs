@@ -32,7 +32,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
   await visit("geometry");
   await page.getByRole("button",{name:"+ Corner",exact:true}).click({clickCount:2});
   assert.match(
-    await page.locator(".discovery-prompt").textContent(),
+    await page.locator(".stem-prompt-text").textContent(),
     /6 sides/,
   );
   await visit("fractions");
@@ -279,6 +279,96 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
   }
   assert.deepEqual(errors, []);
   console.log("PASS home search and responsive layouts");
+
+  // Zero Dead-Click Canvas Probe across Graph Garden, Shape Studio, and /play/ Geometry & Multivariable
+  await page.setViewportSize({ width: 1024, height: 768 });
+
+  // 1. Graph Garden (baby_high_school_math): all 3 modes respond directly on central stage
+  await visit("high_school_math");
+  const coordBtn = page.locator(".coordinate-grid button").first();
+  const coordBefore = await coordBtn.textContent();
+  await coordBtn.click();
+  const coordAfter = await coordBtn.textContent();
+  const coordFeedback = await page.locator(".challenge-result").textContent();
+  assert.notEqual(coordAfter, coordBefore, "Graph Garden coordinates click updates cell");
+  assert.ok(
+    /Tapped|found/i.test(coordFeedback),
+    `Graph Garden coordinates click updates feedback: ${coordFeedback}`,
+  );
+
+  await page.getByLabel("Garden activity", { exact: true }).selectOption("graph");
+  await page.waitForSelector(".discovery-stage svg");
+  const eqBefore = await page.locator(".lesson-equation").textContent();
+  const graphHandleBox = await page.locator('.discovery-stage svg [data-handle="x"]').boundingBox();
+  assert.ok(graphHandleBox, "Graph Garden graph mode renders draggable handle on SVG");
+  await page.mouse.move(graphHandleBox.x + graphHandleBox.width / 2, graphHandleBox.y + graphHandleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(graphHandleBox.x + graphHandleBox.width / 2 + 120, graphHandleBox.y + graphHandleBox.height / 2 - 20, { steps: 6 });
+  await page.mouse.up();
+  const eqAfter = await page.locator(".lesson-equation").textContent();
+  assert.notEqual(eqAfter, eqBefore, "Graph Garden SVG drag updates equation");
+
+  await page.getByLabel("Garden activity", { exact: true }).selectOption("chance");
+  const bag = page.locator('[aria-label="Tap bag to draw a token"]');
+  await bag.click();
+  assert.match(await page.locator(".lesson-note").last().textContent(), /1 tries/);
+  assert.match(await page.locator(".challenge-result").textContent(), /Drew a (?:red|blue) token/);
+
+  // 2. Shape Studio (baby_geometry): shape-builder rotate handle + symmetry-mirror freehand draw
+  await page.goto(base + "/baby_geometry/index.html?chapter=shape-builder");
+  await page.waitForSelector(".stem-stage .geo-rotate-handle");
+  const cornersBefore = await page.locator('.stem-svg [data-corner]').evaluateAll((els) =>
+    els.map((e) => `${e.getAttribute("cx")},${e.getAttribute("cy")}`).join("|"),
+  );
+  const rotBox = await page.locator(".stem-stage .geo-rotate-handle").boundingBox();
+  assert.ok(rotBox, "Shape Studio rotate handle visible");
+  await page.mouse.move(rotBox.x + rotBox.width / 2, rotBox.y + rotBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rotBox.x + rotBox.width / 2 + 95, rotBox.y + rotBox.height / 2 + 55, { steps: 8 });
+  await page.mouse.up();
+  const cornersAfter = await page.locator('.stem-svg [data-corner]').evaluateAll((els) =>
+    els.map((e) => `${e.getAttribute("cx")},${e.getAttribute("cy")}`).join("|"),
+  );
+  assert.notEqual(cornersAfter, cornersBefore, "Shape Studio rotate handle rotates polygon");
+
+  await page.goto(base + "/baby_geometry/index.html?chapter=symmetry-mirror");
+  await page.waitForSelector(".stem-stage svg");
+  const symReadoutBefore = await page.locator(".stem-readout").innerText();
+  const symBox = await page.locator(".stem-stage svg").boundingBox();
+  await page.mouse.move(symBox.x + symBox.width * 0.58, symBox.y + symBox.height * 0.36);
+  await page.mouse.down();
+  await page.mouse.move(symBox.x + symBox.width * 0.68, symBox.y + symBox.height * 0.54, { steps: 8 });
+  await page.mouse.up();
+  const symReadoutAfter = await page.locator(".stem-readout").innerText();
+  assert.notEqual(symReadoutAfter, symReadoutBefore, "Symmetry mirror freehand draw updates strokes/readout");
+
+  // 3. /play/?app=geometry (Polygon angles): corner-to-corner diagonal draw
+  await page.goto(base + "/play/index.html?app=geometry");
+  await page.waitForSelector('[role="tablist"][aria-label="Chapters"]');
+  await page.locator('[role="tablist"][aria-label="Chapters"] [role="tab"]', { hasText: "Polygon angles" }).click();
+  await page.waitForSelector('.game-board svg [aria-label="Corner 1"]');
+  const diagBefore = await page.locator(".game-board svg line").count();
+  await page.locator('.game-board svg [aria-label="Corner 1"]').click();
+  await page.locator('.game-board svg [aria-label="Corner 3"]').click();
+  const diagAfter = await page.locator(".game-board svg line").count();
+  assert.ok(diagAfter > diagBefore, "Polygon angles draws diagonal between non-adjacent corners");
+
+  // 4. /play/?app=multivariable (Hill height = 30 - x^2 - y^2): direct contour hill drag
+  await page.goto(base + "/play/index.html?app=multivariable");
+  await page.waitForSelector('[role="tablist"][aria-label="Chapters"]');
+  await page.locator('[role="tablist"][aria-label="Chapters"] [role="tab"]', { hasText: "Hill height" }).click();
+  await page.waitForSelector(".game-board svg");
+  const hillReadoutBefore = await page.locator('.game-board [aria-live="polite"]').textContent();
+  const hillBox = await page.locator(".game-board svg").boundingBox();
+  await page.mouse.move(hillBox.x + 172 * (hillBox.width / 600), hillBox.y + 142 * (hillBox.height / 280));
+  await page.mouse.down();
+  await page.mouse.move(hillBox.x + 235 * (hillBox.width / 600), hillBox.y + 92 * (hillBox.height / 280), { steps: 6 });
+  await page.mouse.up();
+  const hillReadoutAfter = await page.locator('.game-board [aria-live="polite"]').textContent();
+  assert.notEqual(hillReadoutAfter, hillReadoutBefore, "Hill height contour drag updates (x, y) & height readout");
+
+  assert.deepEqual(errors, []);
+  console.log("PASS Zero Dead-Click Canvas Probe");
   await browser.close();
 })().catch((e) => {
   console.error(e);

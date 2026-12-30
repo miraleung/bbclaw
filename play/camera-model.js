@@ -58,6 +58,31 @@
           },
           "📷",
         );
+        if (dolly) {
+          shape(camera, "rect", {
+            x: 10,
+            y: 44,
+            width: 88,
+            height: 22,
+            rx: 11,
+            fill: "#fde68a",
+            stroke: "#b45309",
+            "stroke-width": 1.5,
+          });
+          shape(
+            camera,
+            "text",
+            {
+              x: 54,
+              y: 59,
+              "font-size": 11,
+              "font-weight": "bold",
+              "text-anchor": "middle",
+              style: "fill:#78350f;pointer-events:none",
+            },
+            "🔍 Zoom (tap)",
+          );
+        }
         const visual = shape(graph, "g", { "aria-hidden": "true" });
         const caption = E("output", { class: "projection-readout" });
         const bx = (n) => 93 + 41 * n;
@@ -217,7 +242,14 @@
             : "Drag the toy or tap a distance." +
               (dolly ? " Tap the camera to change zoom." : "");
           caption.textContent =
-            "Distance " + depth + " · Picture size ×" + zoom.toFixed(2);
+            "Distance " +
+            depth +
+            " · Picture size ×" +
+            zoom.toFixed(2) +
+            (dolly
+              ? ` · ${focal === 4 ? "☑" : "⬜"} Zoom ×4 · ${depth === goal ? "☑" : "⬜"} Match size`
+              : "");
+          if (won) LessonKit.B.sfx?.win();
           solution(
             "Tap distance " +
               goal +

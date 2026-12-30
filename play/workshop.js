@@ -1,6 +1,7 @@
 // Each row describes a real dependency. Jobs take one tick and two can run
-// together. Enumerate valid batches to find a minimum-time schedule.
+// together. Live SVG dependency DAG + Gantt progress strip shows parallel beats.
 (() => {
+  const { shape } = LessonKit;
   const lessons = [
     [
       "computers",
@@ -171,6 +172,9 @@
       "XOR gives the low bit. AND carries one into the next place when both inputs are one.",
     ],
   ];
+
+  const shortName = (lbl) => lbl.replace(/^[^\s]+\s+/, "");
+
   for (const [subject, name, goal, recipe, idea] of lessons) {
     const jobs = recipe.split("|").map((token) => {
       const [label, deps = ""] = token.split(":");
@@ -194,13 +198,24 @@
       cache.set(mask, shortest);
       return shortest;
     }
+
     (Experiments[subject] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback, shuffle }) => {
+      play: ({ B, E, stage, solution, feedback, shuffle }) => {
         let mask = 0,
           ticks = 0,
           selected = [];
+        const logBatches = [];
+        const fastest = best(0).length;
         const order = shuffle(jobs.map((_, i) => i));
+
+        const dagSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        dagSvg.setAttribute("viewBox", "0 0 600 95");
+        dagSvg.setAttribute("role", "img");
+        dagSvg.setAttribute("aria-label", "Dependency graph and parallel schedule");
+        dagSvg.style.width = "100%";
+        dagSvg.style.height = "min(13dvh, 88px)";
+
         const tiles = E("div", { class: "job-tiles" });
         const bench = E("div", {
           class: "job-bench",
@@ -208,12 +223,61 @@
           role: "button",
           "aria-label": "Run selected jobs",
         });
+
+        function paintDag() {
+          dagSvg.replaceChildren();
+          const n = jobs.length;
+          const coords = jobs.map((_, i) => [45 + (i * 270) / Math.max(1, n - 1), i % 2 ? 68 : 26]);
+          jobs.forEach((job, i) => {
+            job.deps.forEach((d) => {
+              const doneDep = !!(mask & (1 << d));
+              shape(dagSvg, "line", {
+                x1: coords[d][0],
+                y1: coords[d][1],
+                x2: coords[i][0],
+                y2: coords[i][1],
+                stroke: doneDep ? "#15803d" : "#cbd5e1",
+                "stroke-width": 2.5,
+              });
+            });
+          });
+          jobs.forEach((job, i) => {
+            const [cx, cy] = coords[i];
+            const done = !!(mask & (1 << i));
+            const rdy = ready(mask, i);
+            const sel = selected.includes(i);
+            shape(dagSvg, "circle", {
+              cx,
+              cy,
+              r: 14,
+              fill: done ? "#D4F3E0" : sel ? "#FDE9C6" : rdy ? "#D9EFFD" : "var(--surface-low)",
+              stroke: done ? "#15803d" : sel ? "#d97706" : rdy ? "#0284c7" : "#94a3b8",
+              "stroke-width": 2.2,
+            });
+            shape(dagSvg, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 14 }, job.label.split(" ")[0]);
+          });
+
+          // Right-side Gantt Beat strip
+          shape(dagSvg, "rect", { x: 356, y: 8, width: 230, height: 78, rx: 12, fill: "var(--surface-low)", stroke: "var(--line)" });
+          shape(dagSvg, "text", { x: 471, y: 26, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--ink)" }, `Beat ${ticks} · Fastest: ${fastest}`);
+          logBatches.slice(0, 5).forEach((batch, bIdx) => {
+            const bx = 368 + bIdx * 42;
+            batch.forEach((jIdx, lane) => {
+              shape(dagSvg, "rect", { x: bx, y: 34 + lane * 22, width: 36, height: 18, rx: 5, fill: "#D4F3E0", stroke: "#15803d" });
+              shape(dagSvg, "text", { x: bx + 18, y: 47 + lane * 22, "text-anchor": "middle", "font-size": 11 }, jobs[jIdx].label.split(" ")[0]);
+            });
+          });
+        }
+
         function advance() {
           if (!selected.length) return;
           for (const i of selected) mask |= 1 << i;
+          logBatches.push(selected.slice());
           ticks++;
           selected = [];
           paint();
+          if (mask === end) B.sfx?.win();
+          else B.sfx?.whoosh();
         }
         bench.onclick = advance;
         bench.onkeydown = (e) => {
@@ -222,48 +286,52 @@
             advance();
           }
         };
+
         function select(i) {
           if (mask & (1 << i)) return;
           if (!ready(mask, i)) {
+            B.sfx?.boing();
             feedback.textContent =
-              "First finish " +
+              "Locked 🔒 — first finish " +
               jobs[i].deps
                 .filter((d) => !(mask & (1 << d)))
-                .map((d) => jobs[d].label)
+                .map((d) => shortName(jobs[d].label))
                 .join(" and ") +
-              ".";
+              "!";
             return;
           }
           if (selected.includes(i)) selected = selected.filter((j) => j !== i);
           else if (selected.length < 2) selected.push(i);
+          B.sfx?.pop();
           paint();
         }
+
         function paint() {
+          paintDag();
           tiles.replaceChildren(
             ...order.map((i) => {
               const job = jobs[i],
-                done = !!(mask & (1 << i));
+                done = !!(mask & (1 << i)),
+                rdy = ready(mask, i);
+              const missing = job.deps.filter((d) => !(mask & (1 << d)));
               const tile = E(
                 "button",
                 {
                   "aria-pressed": selected.includes(i),
+                  style: !done && !rdy ? "opacity:0.68" : "",
                   onclick: () => select(i),
                 },
                 [
                   E("b", { text: job.label }),
                   E("small", {
                     text: done
-                      ? "✓"
-                      : job.deps.length
-                        ? "After " +
-                          job.deps
-                            .map((d) => jobs[d].label.split(" ")[0])
-                            .join(" ")
-                        : "Ready first",
+                      ? "✓ Done"
+                      : missing.length
+                        ? "🔒 Needs: " + missing.map((d) => shortName(jobs[d].label)).join(" & ")
+                        : "✓ Ready",
                   }),
                 ],
               );
-              // Capture the piece so a finger can carry it outside the tile.
               tile.onpointerdown = (e) => {
                 if (e.button !== 0) return;
                 tile.setPointerCapture(e.pointerId);
@@ -307,19 +375,20 @@
             }),
           );
           bench.textContent = selected.length
-            ? "▶ " + selected.map((i) => jobs[i].label).join("  +  ")
-            : "◇     ◇";
+            ? "▶ Run beat: " + selected.map((i) => jobs[i].label).join("  +  ")
+            : "▶ Run beat (pick up to 2 ready tasks above)";
           feedback.textContent =
             mask === end
               ? "★ " +
                 ticks +
                 " beats · fastest " +
-                best(0).length +
+                fastest +
                 ". " +
                 idea
-              : "Drag or tap two ready pictures, then tap the bench to run them.";
+              : "Tap up to 2 ready tasks, then tap the green bar to run them together!";
         }
-        stage.append(E("h2", { text: goal }), tiles, bench);
+
+        stage.append(E("h2", { text: goal }), dagSvg, tiles, bench);
         solution(
           best(0)
             .map(

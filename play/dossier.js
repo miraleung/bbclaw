@@ -1,6 +1,7 @@
 // Every test exposes one column of the table of possible explanations.
-// Keep the explanations that agree with the revealed observation.
+// Live Elimination Lens SVG narrows possibilities as clues are opened.
 (() => {
+  const { shape } = LessonKit;
   const cases = [
     [
       "law",
@@ -184,23 +185,68 @@
       "Equal time intervals let you compare distance directly. The same direction does not tell you whether speed changes.",
     ],
   ];
+
   for (const [id, name, emoji, prompt, hypotheses, probes, idea] of cases) {
     (Experiments[id] ||= []).push({
       name,
-      play: ({ E, stage, solution, feedback }, round) => {
+      play: ({ B, E, stage, solution, feedback }, round) => {
         const hidden = round % hypotheses.length;
         const findings = new Map();
+        const lensSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        lensSvg.setAttribute("viewBox", "0 0 600 72");
+        lensSvg.setAttribute("role", "img");
+        lensSvg.setAttribute("aria-label", "Suspect elimination lens");
+        lensSvg.style.width = "100%";
+        lensSvg.style.height = "min(10.5dvh, 72px)";
+
         const readers = E("div", { class: "choices dossier-clues" });
         const notes = E("p", {
           class: "case-note",
           role: "status",
-          text: "Open a clue.",
+          text: "1. Open clues above · 2. Pick the only remaining explanation.",
         });
         const choices = E("div", { class: "choices dossier-answers" });
         const possible = (i) =>
           [...findings].every(
             ([probe, value]) => probes[probe][1][i] === value,
           );
+        const informativeCount = probes.filter(([, vals]) =>
+          vals.some((v) => v !== vals[hidden]),
+        ).length;
+
+        function paintLens() {
+          lensSvg.replaceChildren();
+          hypotheses.forEach((h, i) => {
+            const ok = possible(i);
+            const x = 32 + i * 186;
+            shape(lensSvg, "rect", {
+              x,
+              y: 12,
+              width: 164,
+              height: 48,
+              rx: 12,
+              fill: ok ? "#D4F3E0" : "var(--surface-low)",
+              stroke: ok ? "#15803d" : "#cbd5e1",
+              "stroke-width": 2,
+              "stroke-dasharray": ok ? "none" : "5 4",
+              opacity: ok ? 1 : 0.5,
+            });
+            shape(
+              lensSvg,
+              "text",
+              {
+                x: x + 82,
+                y: 40,
+                "text-anchor": "middle",
+                "font-size": 12,
+                "font-weight": 800,
+                fill: ok ? "#0f4d27" : "var(--muted)",
+              },
+              (ok ? "✓ " : "✕ ") + (h.length > 18 ? h.slice(0, 17) + "…" : h),
+            );
+          });
+        }
+
         for (const [i, [label, answers]] of probes.entries()) {
           readers.append(
             E(
@@ -209,9 +255,10 @@
                 onclick: (e) => {
                   findings.set(i, answers[hidden]);
                   e.currentTarget.setAttribute("aria-pressed", "true");
+                  B.sfx?.pop();
                   notes.textContent = [...findings]
-                    .map(([j, value]) => probes[j][0] + " · " + value)
-                    .join(" / ");
+                    .map(([j, value]) => probes[j][0] + " → " + value)
+                    .join(" · ");
                   paint();
                 },
               },
@@ -222,7 +269,9 @@
             ),
           );
         }
+
         function paint() {
+          paintLens();
           const remaining = hypotheses.filter((_, i) => possible(i));
           for (const [i, button] of [...choices.children].entries()) {
             button.classList.toggle("eliminated", !possible(i));
@@ -233,29 +282,36 @@
           }
           feedback.textContent =
             remaining.length === 1
-              ? "The clues point to one explanation. Tap it."
-              : remaining.length + " explanations still fit.";
+              ? "One explanation survives! Tap it below."
+              : remaining.length + " explanations still fit — open another clue.";
         }
+
         hypotheses.forEach((hypothesis, i) =>
           choices.append(
             E("button", {
               text: hypothesis,
-              onclick: () => {
+              onclick: (e) => {
                 if (
                   possible(i) &&
                   hypotheses.filter((_, j) => possible(j)).length === 1
-                )
-                  feedback.textContent = "★ " + idea;
-                else
+                ) {
+                  e.currentTarget.classList.add("won");
+                  const bonus =
+                    findings.size <= informativeCount ? " (Minimal probes!) " : " ";
+                  feedback.textContent = "★" + bonus + idea;
+                  B.sfx?.win();
+                } else {
+                  B.sfx?.boing();
                   feedback.textContent = possible(i)
-                    ? "Open a clue that distinguishes the remaining explanations."
-                    : "One of the clues rules that out.";
+                    ? "Open a clue that rules out the other explanations first!"
+                    : "One of the clues already ruled that out.";
+                }
               },
             }),
           ),
         );
-        stage.append(E("h2", { text: prompt }), readers, notes, choices);
-        // A useful hint shows only probes that rule out at least one alternative.
+
+        stage.append(E("h2", { text: prompt }), lensSvg, readers, notes, choices);
         solution(
           hypotheses[hidden] +
             "\n" +
