@@ -706,6 +706,157 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.match(chromeVoiceTest.afterOfflineInfo, /Samantha/);
     assert.doesNotMatch(chromeVoiceTest.afterOfflineInfo, /Google US English/);
 
+    // 25. Verify Little Piano Left/Right/Both Hands support, split zones, multi-touch, dual-hand chords, Teach Me modes, and zero-scroll across 4 viewports
+    for (const vp of [
+      { width: 800, height: 600 },
+      { width: 1024, height: 768 },
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto(base + "/baby_music/index.html");
+      const fit = await page.evaluate(() => ({
+        scrollH: document.documentElement.scrollHeight,
+        innerH: window.innerHeight,
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+      }));
+      assert.ok(
+        fit.scrollH <= fit.innerH + 1 && fit.scrollW <= fit.innerW + 1,
+        `baby_music zero-scroll at ${vp.width}x${vp.height}: ${fit.scrollW}x${fit.scrollH} > ${fit.innerW}x${fit.innerH}`,
+      );
+    }
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(base + "/baby_music/index.html");
+
+    // Verify 2-octave & 4-octave split zones + Settings split point adjustment
+    const twoOctZones = await page.evaluate(() => ({
+      left: document.querySelectorAll('.piano-key:not([hidden])[data-hand="left"]').length,
+      right: document.querySelectorAll('.piano-key:not([hidden])[data-hand="right"]').length,
+      splitNote: Number(document.querySelector(".piano-key.split-start")?.dataset.note),
+      splitLabel: document.querySelector(".rail-split")?.textContent,
+    }));
+    assert.deepEqual(twoOctZones, { left: 12, right: 13, splitNote: 12, splitLabel: "Split · C4" });
+
+    await page.getByLabel("Keyboard range").selectOption("4");
+    const fourOctZones = await page.evaluate(() => ({
+      left: document.querySelectorAll('.piano-key:not([hidden])[data-hand="left"]').length,
+      right: document.querySelectorAll('.piano-key:not([hidden])[data-hand="right"]').length,
+      splitNote: Number(document.querySelector(".piano-key.split-start")?.dataset.note),
+    }));
+    assert.deepEqual(fourOctZones, { left: 24, right: 25, splitNote: 24 });
+    await page.getByLabel("Keyboard range").selectOption("2");
+    await page.getByRole("button", { name: "Settings and help" }).click();
+    await page.locator("#handSplit").selectOption("low");
+    assert.equal(await page.evaluate(() => Number(document.querySelector(".piano-key.split-start").dataset.note)), 5);
+    await page.locator("#handSplit").selectOption("high");
+    assert.equal(await page.evaluate(() => Number(document.querySelector(".piano-key.split-start").dataset.note)), 17);
+    await page.locator("#handSplit").selectOption("auto");
+    await page.getByRole("button", { name: "Close settings" }).click();
+    await page.evaluate(() => document.activeElement?.blur?.());
+
+    // Verify true multi-touch simultaneous Left Hand + Right Hand chord via distinct pointerIds
+    const multiTouch = await page.evaluate(() => {
+      const lhKey = document.querySelector('.piano-key[data-note="0"]');
+      const rhKey = document.querySelector('.piano-key[data-note="16"]');
+      lhKey.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 11, pointerType: "touch" }));
+      rhKey.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 22, pointerType: "touch" }));
+      const bothDown = {
+        playing: document.querySelectorAll(".piano-key.playing").length,
+        lhActive: document.querySelector(".hand-left").classList.contains("active"),
+        rhActive: document.querySelector(".hand-right").classList.contains("active"),
+        lhNotes: document.querySelector(".hand-left .hand-notes").textContent,
+        rhNotes: document.querySelector(".hand-right .hand-notes").textContent,
+      };
+      lhKey.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 11, pointerType: "touch" }));
+      const oneDown = {
+        playing: document.querySelectorAll(".piano-key.playing").length,
+        lhActive: document.querySelector(".hand-left").classList.contains("active"),
+        rhActive: document.querySelector(".hand-right").classList.contains("active"),
+      };
+      rhKey.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 22, pointerType: "touch" }));
+      return { bothDown, oneDown, afterUp: document.querySelectorAll(".piano-key.playing").length };
+    });
+    assert.deepEqual(multiTouch.bothDown, {
+      playing: 2,
+      lhActive: true,
+      rhActive: true,
+      lhNotes: "C",
+      rhNotes: "E",
+    });
+    assert.deepEqual(multiTouch.oneDown, { playing: 1, lhActive: false, rhActive: true });
+    assert.equal(multiTouch.afterUp, 0);
+
+    // Verify dual-hand computer keyboard simultaneous 4-note chord (LH C+E, RH C+G)
+    for (const k of ["a", "d", "z", "b"]) await page.keyboard.down(k);
+    const kbChord = await page.evaluate(() => ({
+      playing: document.querySelectorAll(".piano-key.playing").length,
+      lhNotes: document.querySelector(".hand-left .hand-notes").textContent,
+      rhNotes: document.querySelector(".hand-right .hand-notes").textContent,
+    }));
+    assert.deepEqual(kbChord, { playing: 4, lhNotes: "C · E", rhNotes: "C · G" });
+    for (const k of ["a", "d", "z", "b"]) await page.keyboard.up(k);
+    assert.equal(await page.locator(".piano-key.playing").count(), 0);
+
+    // Verify Right Hand Teach Me + Left Hand auto-accompaniment
+    assert.equal(await page.locator('.hand-switcher [data-hand-mode="right"]').getAttribute("aria-pressed"), "true");
+    await page.getByRole("button", { name: "Teach me", exact: false }).click();
+    assert.equal(await page.locator(".piano-key.next-note.next-right").count(), 1);
+    assert.equal(await page.locator(".piano-key.next-note.next-left").count(), 0);
+    await page.keyboard.press("z");
+    await page.waitForTimeout(30);
+    assert.equal(await page.locator(".hand-left.active").count(), 1, "Right Hand Teach Me auto-plays Left Hand bass");
+
+    // Verify Left Hand Teach Me + Right Hand auto-melody + passing-note skip
+    await page.locator('.hand-switcher [data-hand-mode="left"]').click();
+    assert.equal(await page.locator(".piano-key.next-note.next-left").count(), 1);
+    assert.equal(await page.evaluate(() => Number(document.querySelector(".piano-key.next-note.next-left").dataset.note)), 0);
+    await page.keyboard.press("a");
+    await page.waitForTimeout(30);
+    assert.equal(await page.locator(".hand-right.active").count(), 1, "Left Hand Teach Me auto-plays Right Hand melody");
+    assert.equal(
+      await page.evaluate(() => Number(document.querySelector(".piano-key.next-note.next-left").dataset.note)),
+      4,
+      "Left Hand Teach Me advances past passing note to LH E",
+    );
+
+    // Verify Both Hands Teach Me (dual glowing keys, rolled/simultaneous hit, wrong-key resilience)
+    await page.locator('.hand-switcher [data-hand-mode="both"]').click();
+    assert.equal(await page.locator(".piano-key.next-note").count(), 2);
+    assert.equal(await page.locator(".piano-key.next-note.next-left").count(), 1);
+    assert.equal(await page.locator(".piano-key.next-note.next-right").count(), 1);
+    await page.keyboard.press("f"); // wrong note -> still 2 next-notes
+    assert.equal(await page.locator(".piano-key.next-note").count(), 2);
+    await page.keyboard.press("a"); // hits LH C -> only RH C remains
+    assert.equal(await page.locator(".piano-key.next-note").count(), 1);
+    assert.equal(await page.locator(".piano-key.next-note.next-right").count(), 1);
+    await page.keyboard.press("z"); // completes step 0 -> step 1 has lh=null, rh=C (1 next-right)
+    assert.equal(await page.locator(".piano-key.next-note").count(), 1);
+    assert.equal(await page.locator(".piano-key.next-note.next-right").count(), 1);
+    await page.keyboard.press("z"); // completes step 1 -> step 2 has lh=E(4) + rh=G(19)
+    assert.deepEqual(
+      await page.evaluate(() => ({
+        left: Number(document.querySelector(".piano-key.next-note.next-left")?.dataset.note),
+        right: Number(document.querySelector(".piano-key.next-note.next-right")?.dataset.note),
+      })),
+      { left: 4, right: 19 },
+    );
+
+    // Verify polyphonic two-hand Play song & Stop song + Key/Scale transposition stays inside hand zones
+    await page.getByLabel("Key", { exact: true }).selectOption("7");
+    await page.getByLabel("Scale", { exact: true }).selectOption("minor");
+    const transposed = await page.evaluate(() => ({
+      left: Number(document.querySelector(".piano-key.next-note.next-left")?.dataset.note),
+      right: Number(document.querySelector(".piano-key.next-note.next-right")?.dataset.note),
+    }));
+    assert.ok(transposed.left < 12 && transposed.right >= 12, `Transposed hands stay in zones: ${JSON.stringify(transposed)}`);
+    await page.getByRole("button", { name: "Play song", exact: false }).click();
+    await page.waitForTimeout(40);
+    assert.equal(await page.locator(".hand-left.active").count(), 1, "Play song plays Left Hand");
+    assert.equal(await page.locator(".hand-right.active").count(), 1, "Play song plays Right Hand");
+    await page.getByRole("button", { name: "Stop song", exact: false }).click();
+    assert.equal(await page.locator(".piano-key.playing").count(), 0);
+
     assert.deepEqual(errors, [], "No uncaught page errors");
     console.log(
       `PASS voice ranking (anti-Eloquence), 4-language default & single-language setting, B1–B12 checks, ${stats.totalChapters} deep chapters across ${stats.subjects} subjects, ${imageUrls.length} verified book images, and zero-scroll tablet fit across all ${appDirs.length} baby_* apps`,
