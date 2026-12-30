@@ -1,5 +1,5 @@
 /* Same-origin assets only. External translation requests and user photos are never cached here. */
-const CACHE = "baby-apps-v28-mandarin";
+const CACHE = "baby-apps-v29-rl";
 const DATA_CACHE = "baby-apps-data-v1";
 
 /* Fast unlock & home shell cached first during install so password unlock works offline immediately. */
@@ -18,7 +18,7 @@ const UNLOCK_SHELL = [
   "./assets/vendor/pinyin-pro.js",
 ];
 
-/* Complete lightweight app shell (~2.9 MB total) for all 33 apps, /play/ courses, reader, and OCR loader. */
+/* Complete lightweight app shell (~3.0 MB total) for all 34 apps, /play/ courses, reader, and OCR loader. */
 const CORE = [
   ...UNLOCK_SHELL,
   "./play/experiments.js",
@@ -148,6 +148,11 @@ const CORE = [
   "./baby_self_driving/index.html",
   "./baby_survival/app.js",
   "./baby_survival/index.html",
+  "./baby_rl/index.html",
+  "./baby_rl/style.css",
+  "./baby_rl/characters.js",
+  "./baby_rl/rl-engine.js",
+  "./baby_rl/app.js",
   "./assets/stem-studio.js",
   "./assets/stem-studio.css",
   "./assets/lesson-kit.js",

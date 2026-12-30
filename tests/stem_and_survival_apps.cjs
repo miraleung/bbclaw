@@ -17,6 +17,7 @@ const NEW_APPS = [
   { id: "cars", dir: "baby_cars", title: "Car Garage", group: "Science", practice: "physical", dragChapter: "tire-lugs" },
   { id: "self_driving", dir: "baby_self_driving", title: "Autopilot Lab", group: "Coding", practice: "vision", dragChapter: "pure-pursuit" },
   { id: "survival", dir: "baby_survival", title: "Wilderness Camp", group: "Science", practice: "biology", dragChapter: "shelter-loft" },
+  { id: "rl", dir: "baby_rl", title: "RL Buddy Lab", group: "Coding", practice: "learning", dragChapter: "mdp-discount" },
 ];
 
 const ALL_STEM_SUBJECTS = [
@@ -44,6 +45,9 @@ async function checkStaticInvariants() {
     "assets/stem-studio.js",
     "assets/stem-studio.css",
     "baby_programming/robotics.js",
+    "baby_rl/style.css",
+    "baby_rl/characters.js",
+    "baby_rl/rl-engine.js",
     ...NEW_APPS.flatMap((a) => [`${a.dir}/index.html`, `${a.dir}/app.js`]),
   ];
   for (const file of filesToCheck) {
@@ -55,11 +59,14 @@ async function checkStaticInvariants() {
   }
 
   const swRaw = fs.readFileSync("sw.js", "utf8");
-  assert.ok(swRaw.includes("baby-apps-v28"), "sw.js keeps baby-apps-v28 cache prefix");
+  assert.ok(swRaw.includes("baby-apps-v29"), "sw.js keeps baby-apps-v29 cache prefix");
   for (const required of [
     "./assets/stem-studio.js",
     "./assets/stem-studio.css",
     "./baby_programming/robotics.js",
+    "./baby_rl/style.css",
+    "./baby_rl/characters.js",
+    "./baby_rl/rl-engine.js",
     ...NEW_APPS.flatMap((a) => [`./${a.dir}/index.html`, `./${a.dir}/app.js`]),
   ]) {
     assert.ok(swRaw.includes(required), `sw.js CORE includes ${required}`);
@@ -165,7 +172,7 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
     });
 
     const totalCards = await page.locator(".app-card").count();
-    const expectedCards = 33 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
+    const expectedCards = 34 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
     assert.equal(totalCards, expectedCards, `home app-card count should equal ${expectedCards}`);
 
     for (const app of [...NEW_APPS, { dir: "baby_programming", title: "Robot Workshop" }]) {
@@ -207,7 +214,7 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       );
     }
     await page.getByRole("button", { name: /Coding/ }).click();
-    for (const dir of ["baby_self_driving", "baby_programming"]) {
+    for (const dir of ["baby_self_driving", "baby_programming", "baby_rl"]) {
       assert.ok(
         await page.locator(`.app-card[href="${dir}/index.html"]:visible`).isVisible(),
         `Coding filter shows ${dir}`,
@@ -498,8 +505,8 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       }
     }
 
-    assert.equal(totalVisitedChapters, 96, "visited all 96 chapters across 8 subjects");
-    console.log("PASS all 8 STEM/Robotics apps, zero-scroll viewports, 96 chapters, optional reading, and direct manipulation");
+    assert.equal(totalVisitedChapters, 108, "visited all 108 chapters across 9 subjects");
+    console.log("PASS all 9 STEM/Robotics/RL apps, zero-scroll viewports, 108 chapters, optional reading, and direct manipulation");
 
     // 4. 4-language speech (en-CA, fr-CA, zh-CN, zh-HK): online Chrome/Google preference vs offline fallback
     await page.setViewportSize({ width: 1024, height: 768 });

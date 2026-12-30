@@ -52,6 +52,7 @@
     cars: ["Science", "Car maintenance & repair"],
     self_driving: ["Coding", "Self-driving cars"],
     survival: ["Science", "Basic survival skills"],
+    rl: ["Coding", "Reinforcement learning AI robot training"],
   };
   let group = "All";
   cards.forEach((card) => {

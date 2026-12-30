@@ -1051,6 +1051,7 @@ window.BabyApps = (() => {
         cars: "physical",
         self_driving: "vision",
         survival: "biology",
+        rl: "learning",
       };
       const target = practiceAlias[appId];
       const href = target
