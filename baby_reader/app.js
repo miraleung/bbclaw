@@ -591,6 +591,7 @@
   );
   lang.addEventListener("change", voices);
   document.addEventListener("babyvoiceschanged", voices);
+  document.addEventListener("babyvoiceprefchanged", voices);
   function syncVoiceMode() {
     voices();
     if (lang.value !== "zh") return;

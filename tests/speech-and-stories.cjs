@@ -648,6 +648,196 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     });
     assert.ok(timingResult.postCancelMs >= 40, `post-cancel yield >= 40ms (got ${timingResult.postCancelMs})`);
     assert.ok(timingResult.langSwitchMs >= 100, `language-switch breath gap >= 100ms (got ${timingResult.langSwitchMs})`);
+
+    // 5e. Deep edge cases: offline bundled routing, undefined-localService robotic voice,
+    //     synchronous cold-tap AudioContext unlock, Android Cantonese voice & yue-Hant-HK utterance.lang,
+    //     hung cloud watchdog timeout recovery (no pump deadlock), tightened cleanChineseGloss,
+    //     Story Shelf voicePref sync, and 390x844 mobile expanded voice picker layout.
+    const edgePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    edgePage.on("pageerror", (e) => errors.push(e.message));
+    await edgePage.addInitScript(() => {
+      window.inGesture = false;
+      window.acCreatedInGesture = null;
+      const RealAC = window.AudioContext;
+      window.AudioContext = class extends RealAC {
+        constructor() {
+          super();
+          window.acCreatedInGesture = window.inGesture;
+        }
+      };
+      window.testVoices = [
+        { lang: "en-US", name: "Microsoft Aria Online (Natural) - English (United States)", voiceURI: "ms-aria", localService: false },
+        { lang: "fr-CA", name: "Microsoft Sylvie Online (Natural) - French (Canada)", voiceURI: "ms-sylvie", localService: false },
+        { lang: "zh-CN", name: "Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)", voiceURI: "ms-xiaoxiao", localService: false },
+        { lang: "zh-HK", name: "Microsoft HiuMaan Online (Natural) - Chinese (Cantonese Traditional)", voiceURI: "ms-hiumaan", localService: false },
+      ];
+      window.spoken = [];
+      window.cancelCalls = 0;
+      window.hangFirstSpeak = false;
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) { this.text = text; }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        value: {
+          getVoices: () => window.testVoices,
+          addEventListener() {},
+          removeEventListener() {},
+          cancel() { window.cancelCalls++; },
+          speak(u) {
+            window.spoken.push({ text: u.text, lang: u.lang, voice: u.voice?.voiceURI });
+            if (window.hangFirstSpeak) {
+              window.hangFirstSpeak = false;
+              return; // Simulate stalled cloud TTS that never fires onstart/onend/onerror
+            }
+            queueMicrotask(() => u.onend?.());
+          },
+        },
+      });
+    });
+    await edgePage.goto(base + "/baby_emoji/index.html");
+    await edgePage.getByRole("button", { name: "Settings and help" }).click();
+    await edgePage.locator(".voice-picker-box summary").click();
+    const mobilePickerFit = await edgePage.evaluate(() => {
+      const dlg = document.querySelector(".settings-dialog");
+      const btn = document.querySelector("#voicePref_yue").nextElementSibling;
+      return {
+        scrollW: dlg.scrollWidth,
+        clientW: dlg.clientWidth,
+        btnRight: btn.getBoundingClientRect().right,
+        dlgRight: dlg.getBoundingClientRect().right,
+      };
+    });
+    assert.ok(
+      mobilePickerFit.scrollW <= mobilePickerFit.clientW + 2 &&
+        mobilePickerFit.btnRight <= mobilePickerFit.dlgRight + 2,
+      `Mobile 390px expanded voice picker fits without overflow: ${JSON.stringify(mobilePickerFit)}`,
+    );
+    await edgePage.getByRole("button", { name: "Close settings" }).click();
+
+    const edgeChecks = await edgePage.evaluate(async () => {
+      const onlineDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine");
+      const setOnline = (val) =>
+        Object.defineProperty(navigator, "onLine", { configurable: true, get: () => val });
+      const activeSources = [];
+      const onAct = (e) => { if (e.detail) activeSources.push(e.detail); };
+      document.addEventListener("babyspeechactive", onAct);
+
+      // (1) Synchronous cold-tap AudioContext unlock + robotic voice with localService === undefined
+      window.testVoices = [{ lang: "cmn", name: "Chinese (Mandarin)", voiceURI: "espeak-nolocal" }];
+      window.spoken.length = 0;
+      window.inGesture = true;
+      const p1 = BabyApps.speak("狮子", "zh-CN");
+      window.inGesture = false;
+      const noLocalOk = await p1;
+      const noLocalSynthCount = window.spoken.length;
+
+      // (2) Offline Auto mode plays bundled native Mandarin & Cantonese clips for Word Emoji words,
+      //     and falls back cleanly to local voice for unbundled sentences.
+      setOnline(false);
+      window.testVoices = [
+        { lang: "zh-CN", name: "Microsoft Huihui", voiceURI: "ms-huihui", localService: true },
+        { lang: "zh-HK", name: "Microsoft Tracy", voiceURI: "ms-tracy", localService: true },
+      ];
+      window.spoken.length = 0;
+      activeSources.length = 0;
+      const offZhOk = await BabyApps.speak("狮子", "zh-CN");
+      const offYueOk = await BabyApps.speak("狮子", "zh-HK");
+      const offWordSynthCount = window.spoken.length;
+      const offWordSources = activeSources.map((s) => `${s.lang}:${s.source}`);
+      const offSentenceOk = await BabyApps.speak("今天天气非常好", "zh-CN");
+      const offSentenceVoice = window.spoken[0]?.voice;
+      setOnline(true);
+
+      // (3) Android Cantonese voice not falsely flagged low-quality; Cantonese utterance.lang matches voice.lang
+      const androidYue = { lang: "yue", name: "Cantonese (Hong Kong)", voiceURI: "yue-hk-x-yud-local", localService: true };
+      const androidYueLow = BabyApps.isLowQualityVoice(androidYue);
+      window.testVoices = [
+        { lang: "yue-Hant-HK", name: "Google 粵語（香港）", voiceURI: "google-yue", localService: false },
+      ];
+      window.spoken.length = 0;
+      await BabyApps.speak("今日天氣好好", "zh-HK");
+      const yueUtteranceLang = window.spoken[0]?.lang;
+
+      // (4) Hung cloud voice triggers startup watchdog (~4.5s), cancels, falls back to bundled audio, and never deadlocks pump()
+      window.testVoices = [
+        { lang: "zh-CN", name: "Google 普通话（中国大陆）", voiceURI: "google-zh", localService: false },
+      ];
+      window.spoken.length = 0;
+      window.cancelCalls = 0;
+      activeSources.length = 0;
+      window.hangFirstSpeak = true;
+      const watchdogOk = await BabyApps.speak("狮子", "zh-CN");
+      const watchdogFallbackSources = activeSources.map((s) => s.source);
+      const watchdogCancels = window.cancelCalls;
+      // Next queued utterance runs cleanly (no deadlock)
+      window.spoken.length = 0;
+      const afterWatchdogOk = await BabyApps.speak("测试恢复", "zh-CN");
+
+      // (5) Tightened cleanChineseGloss strips unclosed Cyrillic/Hokkien gloss & inline tone-marked pinyin
+      const gloss1 = BabyApps.cleanChineseGloss("果子kóe-chí или ké-chí)");
+      const gloss2 = BabyApps.cleanChineseGloss("复线铁路 tiě lù 複綫鐵路 鉄路");
+
+      document.removeEventListener("babyspeechactive", onAct);
+      if (onlineDesc) Object.defineProperty(navigator, "onLine", onlineDesc);
+      else delete navigator.onLine;
+      return {
+        acCreatedInGesture: window.acCreatedInGesture,
+        noLocalOk,
+        noLocalSynthCount,
+        offZhOk,
+        offYueOk,
+        offWordSynthCount,
+        offWordSources,
+        offSentenceOk,
+        offSentenceVoice,
+        androidYueLow,
+        yueUtteranceLang,
+        watchdogOk,
+        watchdogFallbackSources,
+        watchdogCancels,
+        afterWatchdogOk,
+        gloss1,
+        gloss2,
+      };
+    });
+    assert.equal(edgeChecks.acCreatedInGesture, true, "AudioContext created synchronously inside user gesture");
+    assert.equal(edgeChecks.noLocalOk, true, "robotic voice with localService=undefined routes to bundled audio");
+    assert.equal(edgeChecks.noLocalSynthCount, 0, "eSpeak with undefined localService NEVER called for bundled word");
+    assert.equal(edgeChecks.offZhOk, true, "offline Mandarin Word Emoji word plays bundled audio");
+    assert.equal(edgeChecks.offYueOk, true, "offline Cantonese Word Emoji word plays bundled audio");
+    assert.equal(edgeChecks.offWordSynthCount, 0, "offline Auto mode prefers bundled audio over generic local voice for 665 words");
+    assert.deepEqual(edgeChecks.offWordSources, ["zh-CN:audio", "zh-HK:audio"]);
+    assert.equal(edgeChecks.offSentenceOk, true, "offline unbundled sentence falls back cleanly to local voice");
+    assert.equal(edgeChecks.offSentenceVoice, "ms-huihui");
+    assert.equal(edgeChecks.androidYueLow, false, "Android Google Cantonese voice not falsely flagged low quality");
+    assert.equal(edgeChecks.yueUtteranceLang, "yue-Hant-HK", "Cantonese utterance.lang matches chosen voice.lang");
+    assert.equal(edgeChecks.watchdogOk, true, "hung cloud voice recovers via watchdog + bundled audio fallback");
+    assert.ok(edgeChecks.watchdogCancels >= 1, "watchdog cancels stalled cloud synth");
+    assert.ok(edgeChecks.watchdogFallbackSources.includes("audio"), "watchdog falls back to bundled audio");
+    assert.equal(edgeChecks.afterWatchdogOk, true, "pump() not deadlocked after watchdog recovery");
+    assert.equal(edgeChecks.gloss1, "果子", "unclosed Cyrillic/Hokkien gloss stripped");
+    assert.equal(edgeChecks.gloss2, "复线铁路 複綫鐵路 鉄路", "inline tone-marked pinyin stripped");
+
+    // (6) Story Shelf syncs voiceWarn when global #voicePref_zh changes
+    await edgePage.goto(base + "/baby_reader/index.html");
+    const readerPrefSync = await edgePage.evaluate(() => {
+      window.testVoices = [
+        { lang: "zh-CN", name: "Tingting", voiceURI: "tingting", localService: true },
+        { lang: "cmn", name: "Chinese (Mandarin)", voiceURI: "espeak-cmn", localService: true },
+      ];
+      document.dispatchEvent(new Event("babyvoiceschanged"));
+      document.getElementById("displayLanguage").value = "zh";
+      document.getElementById("displayLanguage").dispatchEvent(new Event("change"));
+      const before = document.querySelector("#readerVoice + p")?.textContent || "";
+      BabyApps.setVoicePreference("zh-CN", "espeak-cmn");
+      const after = document.querySelector("#readerVoice + p")?.textContent || "";
+      BabyApps.setVoicePreference("zh-CN", "");
+      return { before, after };
+    });
+    assert.equal(readerPrefSync.before, "", "no warning with natural Tingting");
+    assert.match(readerPrefSync.after, /robotic/i, "Story Shelf updates narrator warning when global voicePref changes");
+
+    await edgePage.close();
     await delayedPage.close();
 
     // 6. Story Shelf has Aesop, Chinese Fables, Monkey King, Curious Milo, and STEM stories

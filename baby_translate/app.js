@@ -230,9 +230,10 @@
             text: "🔊",
             onclick: () => {
               B.stop();
-              if (lang === "zh")
-                B.speakChinese(B.cleanChineseGloss(result[lang]) || result[lang]);
-              else B.speak(result[lang], B.voiceLang(lang));
+              if (lang === "zh") {
+                const cleaned = B.cleanChineseGloss(result[lang]);
+                if (cleaned) B.speakChinese(cleaned);
+              } else B.speak(result[lang], B.voiceLang(lang));
             },
           }),
         ]),
@@ -251,7 +252,11 @@
       B.stop();
       const first =
         result.source === "en" ? "fr" : result.source === "fr" ? "zh" : "en";
-      B.speakMultilingual(result, first);
+      const cleanedZh = B.cleanChineseGloss(result.zh);
+      B.speakMultilingual(
+        cleanedZh ? { ...result, zh: cleanedZh } : { en: result.en, fr: result.fr },
+        first,
+      );
     }
   }
   async function translate(useOnline) {

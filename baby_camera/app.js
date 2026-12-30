@@ -304,7 +304,11 @@
           text: "🔊 Listen all languages",
           onclick: () => {
             B.stop();
-            B.speakMultilingual(r, "zh");
+            const cleanedZh = B.cleanChineseGloss(r.zh);
+            B.speakMultilingual(
+              cleanedZh ? { ...r, zh: cleanedZh } : { en: r.en, fr: r.fr },
+              "zh",
+            );
           },
         }),
       ]),
@@ -322,9 +326,10 @@
             text: "🔊 Listen",
             onclick: () => {
               B.stop();
-              if (lang === "zh")
-                B.speakChinese(B.cleanChineseGloss(r[lang]) || r[lang]);
-              else B.speak(r[lang], B.voiceLang(lang));
+              if (lang === "zh") {
+                const cleaned = B.cleanChineseGloss(r[lang]);
+                if (cleaned) B.speakChinese(cleaned);
+              } else B.speak(r[lang], B.voiceLang(lang));
             },
           }),
         ]),

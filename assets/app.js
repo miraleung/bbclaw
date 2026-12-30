@@ -81,7 +81,7 @@ window.BabyApps = (() => {
   const noveltyVoice =
     /^(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b|\b(?:eloquence|espeak|novelty|festival|flite)/i;
   const naturalChineseEngine =
-    /google|chrome|ting|mei|sin|xiao|yun|hui|yao|kang|yu-?shu|li-?li|shanshan|lanlan|huayan|tracy|danny|hiumaan|hiugaa?i|wanlung|siri|piper|neural|natural|premium|enhanced|microsoft|apple|android|samsung|cmn-cn-x-|zh-cn-x-|普通话|普通話|中文|國語|国语|粵語|粤语|廣東話|广东话/i;
+    /google|chrome|ting|mei|sin|xiao|yun|hui|yao|kang|yu-?shu|li-?li|shanshan|lanlan|huayan|tracy|danny|hiumaan|hiugaa?i|wanlung|siri|piper|neural|natural|premium|enhanced|microsoft|apple|android|samsung|cmn-cn-x-|cmn-tw-x-|zh-cn-x-|zh-hk-x-|zh-tw-x-|yue-hk-x-|普通话|普通話|中文|國語|国语|粵語|粤语|廣東話|广东话/i;
   function isLowQualityVoice(voice) {
     if (!voice) return false;
     const name = String(voice.name || "").trim();
@@ -99,7 +99,11 @@ window.BabyApps = (() => {
       )
     )
       return true;
-    if (/^(?:mandarin|cantonese|cmn|zh|yue)$/i.test(name)) return true;
+    if (
+      voice.localService !== undefined &&
+      /^(?:mandarin|cantonese|cmn|zh|yue)$/i.test(name)
+    )
+      return true;
     if (tag === "cmn-latn-pinyin") return true;
     if (
       voice.localService === true &&
@@ -145,7 +149,7 @@ window.BabyApps = (() => {
       lowQuality = isLowQualityVoice(voice);
     let score = 0;
     if (lowQuality) score -= 1500;
-    if (isChromeOrGoogle(label)) score += 260;
+    if (!lowQuality && isChromeOrGoogle(label)) score += 260;
     if (!online || localOnly) {
       if (voice.localService === true) score += 260;
       else if (voice.localService === false) score -= 2000;
@@ -288,11 +292,30 @@ window.BabyApps = (() => {
     },
   };
   let wordAudioCtx = null;
+  function unlockWordAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      wordAudioCtx ||= new AC();
+      if (wordAudioCtx.state === "suspended") {
+        wordAudioCtx.resume().catch(() => {});
+      }
+    } catch {}
+  }
+  async function fetchCachedOrNetwork(url) {
+    try {
+      if (typeof caches !== "undefined") {
+        const hit = await caches.match(url);
+        if (hit && hit.ok) return hit;
+      }
+    } catch {}
+    return fetch(url);
+  }
   function loadWordAudioManifest(packKey) {
     const pack = wordAudioPacks[packKey];
     if (!pack) return Promise.resolve(null);
     if (!pack.manifestPromise) {
-      pack.manifestPromise = fetch(new URL(pack.manifestUrl, rootUrl))
+      pack.manifestPromise = fetchCachedOrNetwork(new URL(pack.manifestUrl, rootUrl))
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => {
           pack.manifestPromise = null;
@@ -305,7 +328,7 @@ window.BabyApps = (() => {
     const pack = wordAudioPacks[packKey];
     if (!pack) return Promise.resolve(null);
     if (!pack.bufferPromise) {
-      pack.bufferPromise = fetch(new URL(pack.audioUrl, rootUrl))
+      pack.bufferPromise = fetchCachedOrNetwork(new URL(pack.audioUrl, rootUrl))
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .catch(() => {
           pack.bufferPromise = null;
@@ -320,7 +343,8 @@ window.BabyApps = (() => {
     const key = String(text || "")
       .trim()
       .replace(/[。！？，、.,!?]+$/g, "");
-    if (!key) return { ok: false, error: "miss" };
+    if (!key || key.length > 8 || /[，。！？；：、\s,.!?]/.test(key))
+      return { ok: false, error: "miss" };
     const manifest = await loadWordAudioManifest(packKey);
     if (token !== generation) return { ok: false, error: "canceled" };
     const span = manifest && manifest[key];
@@ -446,9 +470,11 @@ window.BabyApps = (() => {
       .replace(/【[^】]*】/g, " ")
       .replace(/\([^)]*\)/g, " ")
       .replace(/（[^）]*）/g, " ")
+      .replace(/([\p{Script=Han}])[^\p{Script=Han}()（）]*[)）]/gu, "$1")
+      .replace(/[\u0400-\u04FF]+-?/g, " ")
       .replace(
-        /([\p{Script=Han}])\s*[A-Za-z\u00C0-\u024F\u1E00-\u1EFF'’]+\s*[)）]/gu,
-        "$1",
+        /(?:^|[\s\p{Script=Han}])([A-Za-z]*[\u00C0-\u024F\u1E00-\u1EFF][A-Za-z\u00C0-\u024F\u1E00-\u1EFF'’-]*)(?=$|[\s\p{Script=Han}])/gu,
+        (m) => (m[0] && /\p{Script=Han}/u.test(m[0]) ? m[0] + " " : " "),
       )
       .replace(
         /([\p{Script=Han}])\s+[a-z\u00C0-\u024F\u1E00-\u1EFF'’]+(?:\s+[a-z\u00C0-\u024F\u1E00-\u1EFF'’]+)*$/gu,
@@ -502,15 +528,21 @@ window.BabyApps = (() => {
           );
           const chosen = chooseVoice(lang, item.voiceURI);
           const savedPref = item.voiceURI == null ? voicePreference(lang) : "";
+          const explicitVoice = Boolean(
+            item.voiceURI || (savedPref && savedPref !== "__bundled__"),
+          );
           const preferBundled = Boolean(packKey && savedPref === "__bundled__");
+          const offlineBundled = Boolean(
+            packKey && !isOnline() && !explicitVoice,
+          );
           const isRoboticChinese = Boolean(
-            isChinese &&
-              chosen &&
-              isLowQualityVoice(chosen) &&
-              chosen.localService !== undefined,
+            isChinese && !explicitVoice && chosen && isLowQualityVoice(chosen),
           );
           const t0 = Date.now();
-          if (isChinese && (preferBundled || !chosen || isRoboticChinese)) {
+          if (
+            isChinese &&
+            (preferBundled || offlineBundled || !chosen || isRoboticChinese)
+          ) {
             const bundled = await playBundledWordAudio(
               packKey,
               text,
@@ -533,6 +565,14 @@ window.BabyApps = (() => {
                 status(
                   "No Mandarin voice installed on this device. Install a Mandarin voice in device settings for full sentences.",
                 );
+              } else if (
+                !chosen &&
+                isYue &&
+                (job.items.length === 1 || speechMode() === "yue")
+              ) {
+                status(
+                  "No Cantonese voice installed on this device. Install a Cantonese voice in device settings for full sentences.",
+                );
               }
               continue;
             }
@@ -548,11 +588,25 @@ window.BabyApps = (() => {
             }
             return new Promise((resolve) => {
               let settled = false;
+              let started = false;
               const utterance = new SpeechSynthesisUtterance(text);
-              const estimatedMs = Math.max(
-                4500,
-                Math.min(30000, (text.length * 380) / rate + 3500),
+              const fullMs = Math.max(
+                5000,
+                Math.min(60000, (text.length * 420) / rate + 5000),
               );
+              const initialMs =
+                voice?.localService === false ? Math.min(4500, fullMs) : fullMs;
+              let watchdog = null;
+              const armWatchdog = (ms) => {
+                clearTimeout(watchdog);
+                watchdog = setTimeout(() => {
+                  try {
+                    synth.cancel();
+                    lastCancelAt = Date.now();
+                  } catch {}
+                  finish(false, "timeout");
+                }, ms);
+              };
               const finish = (value, error = "") => {
                 if (settled) return;
                 settled = true;
@@ -565,22 +619,19 @@ window.BabyApps = (() => {
                 }
                 resolve({ ok: value, error });
               };
-              const watchdog = setTimeout(() => {
-                try {
-                  synth.cancel();
-                  lastCancelAt = Date.now();
-                } catch {}
-                finish(false, "timeout");
-              }, estimatedMs);
+              armWatchdog(initialMs);
               try {
                 if (voice) utterance.voice = voice;
                 utterance.lang =
-                  isMandarin && voice?.lang
+                  (isMandarin || (isYue && voice?.localService !== undefined)) &&
+                  voice?.lang
                     ? String(voice.lang).replaceAll("_", "-")
                     : lang;
                 utterance.rate = rate;
                 utterance.pitch = 1.03;
                 utterance.onstart = () => {
+                  started = true;
+                  armWatchdog(fullMs);
                   document.dispatchEvent(
                     new CustomEvent("babyspeechactive", {
                       detail: { lang, text, source: "synth" },
@@ -588,7 +639,10 @@ window.BabyApps = (() => {
                   );
                   job.start?.();
                 };
-                utterance.onboundary = (event) => job.boundary?.(event);
+                utterance.onboundary = (event) => {
+                  if (started) armWatchdog(Math.max(12000, fullMs));
+                  job.boundary?.(event);
+                };
                 utterance.onend = () => finish(true);
                 utterance.onerror = (event) =>
                   finish(false, String(event?.error || ""));
@@ -649,6 +703,15 @@ window.BabyApps = (() => {
     }
   }
   function speakSequence(items, callbacks = {}) {
+    if (
+      Array.isArray(items) &&
+      items.some((item) => {
+        const tag = localeTag(item?.lang);
+        return isMandarinTag(tag) || isCantonese(tag);
+      })
+    ) {
+      unlockWordAudio();
+    }
     return new Promise((resolve) => {
       tasks.push({ items, ...callbacks, resolve });
       pump();
