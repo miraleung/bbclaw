@@ -170,20 +170,40 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       return { subjects, totalChapters };
     });
     assert.ok(stats.subjects >= 24, "at least 24 subject courses: " + stats.subjects);
-    assert.ok(stats.totalChapters >= 660, "deep curriculum 660+ chapters: " + stats.totalChapters);
+    assert.ok(stats.totalChapters >= 850, "deep curriculum 850+ chapters: " + stats.totalChapters);
 
-    // Test level filter inside Chapters picker
+    // Test 6-tier level filter inside Chapters picker
     await page.getByRole("button", { name: "▦ Chapters" }).click();
     const picker = page.getByRole("dialog", { name: "Find a chapter" });
     const levelSelect = picker.locator("select").first();
     const levelOptions = await levelSelect
       .locator("option")
       .evaluateAll((opts) => opts.map((o) => o.value));
-    assert.ok(levelOptions.length >= 4, "multi-tier level filter options: " + levelOptions.join(","));
-    await levelSelect.selectOption(levelOptions[1]);
-    const filteredStatus = await picker.locator('[role="status"]').textContent();
-    assert.ok(filteredStatus && filteredStatus.includes("/"), "level filter updates chapter pages");
+    assert.deepEqual(levelOptions, ["all", "3-6", "7-12", "hs", "ug", "ms", "phd", "deep"]);
+    for (const tier of ["3-6", "7-12", "ug", "ms", "phd", "deep"]) {
+      await levelSelect.selectOption(tier);
+      const count = await picker.locator(".chapter-tiles button").count();
+      assert.ok(count >= 1, `Algorithms has chapters for tier ${tier}`);
+    }
     await picker.getByRole("button", { name: "Close" }).click();
+
+    // Interactive playtest of new mastery-labs.js engines (quantLab + toggleLab)
+    await page.goto(
+      base +
+        "/play/index.html?" +
+        new URLSearchParams({ app: "computation", chapter: "3-SAT solver: satisfy all 3 Boolean clauses" }),
+    );
+    await page.locator(".game-board").getByRole("button", { name: /x₁/ }).click();
+    await page.locator(".game-board").getByRole("button", { name: /x₃/ }).click();
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+
+    await page.goto(
+      base +
+        "/play/index.html?" +
+        new URLSearchParams({ app: "algorithms", chapter: "Master Theorem: divide-and-conquer growth" }),
+    );
+    await page.getByRole("button", { name: "Decrease Subproblems (a)" }).click({ clickCount: 2 });
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
 
     // 9. Verify every StoryLibrary image actually resolves with HTTP 200 (zero broken images!)
     await page.goto(base + "/baby_reader/index.html");
@@ -247,6 +267,23 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       await page.locator(".balance-beam line").getAttribute("transform") || "",
       /rotate\(12/,
       "Mystery Balance tilts on unbalanced tap",
+    );
+
+    // 14. Verify Hill Explorer (baby_multivariable) SVG contour & side-profile have ZERO overlap
+    await page.goto(base + "/baby_multivariable/index.html");
+    const hillLayout = await page.evaluate(() => {
+      const circles = [...document.querySelectorAll(".lesson-svg > circle")].filter(
+        (c) => Number(c.getAttribute("r")) > 20,
+      );
+      const maxContourRight = Math.max(
+        ...circles.map((c) => Number(c.getAttribute("cx")) + Number(c.getAttribute("r"))),
+      );
+      const panelX = Number(document.querySelector(".lesson-svg > rect").getAttribute("x"));
+      return { maxContourRight, panelX };
+    });
+    assert.ok(
+      hillLayout.maxContourRight < hillLayout.panelX,
+      `Hill contour (${hillLayout.maxContourRight}) must not overlap side profile (${hillLayout.panelX})`,
     );
 
     assert.deepEqual(errors, [], "No uncaught page errors");

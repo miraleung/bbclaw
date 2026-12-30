@@ -422,6 +422,12 @@ window.BabyApps = (() => {
     document.addEventListener("babyspeechmodechanged", () => {
       quickVoice.value = speechMode();
     });
+    document.addEventListener("babyspeechactive", (event) => {
+      const lang = event.detail?.lang || "";
+      quickVoice.classList.toggle("is-speaking", Boolean(lang));
+      if (lang) quickVoice.dataset.speakingLang = lang;
+      else delete quickVoice.dataset.speakingLang;
+    });
     window.addEventListener("pageshow", () => {
       quickVoice.value = speechMode();
     });

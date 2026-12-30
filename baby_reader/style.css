@@ -105,3 +105,12 @@
   cursor: pointer;
 }
 @media(min-width:700px) and (max-height:740px){.book-cover img,.book-cover .fable-scene{height:15dvh}.book-cover{padding:5px 10px}.book-shelf{gap:6px}.book-spread {padding:10px}}
+.book-cover {border-left:10px solid var(--accent);border-radius:6px 16px 16px 6px;box-shadow:var(--shadow-sm)}
+.book-cover[data-collection="aesop"] {border-left-color:var(--cat-science,#059669)}
+.book-cover[data-collection="chinese"] {border-left-color:var(--coral,#f97352)}
+.book-cover[data-collection="monkey-king"] {border-left-color:var(--cat-words,#d97706)}
+.book-cover[data-collection="curious"] {border-left-color:var(--sky,#0ea5e9)}
+.book-cover[data-collection="stem"] {border-left-color:var(--cat-coding,#4f46e5)}
+.book-cover[data-collection="classics"] {border-left-color:var(--violet,#7c3aed)}
+.reading {background:var(--yellow-soft,#fef3c7);color:var(--ink);border-radius:8px;padding:0 4px}
+:root[data-theme="dark"] .fable-scene {background:linear-gradient(175deg,#182842 45%,#1d3c34 46%,#142d28 78%,#0e221e 79%)}

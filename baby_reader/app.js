@@ -132,7 +132,7 @@
       ...list
         .slice(pageIndex * 6, pageIndex * 6 + 6)
         .map((item) =>
-          E("button", { class: "book-cover", onclick: () => open(item) }, [
+          E("button", { class: "book-cover", "data-collection": collectionOf(item), onclick: () => open(item) }, [
             cover(item),
             E("strong", { text: item[lang.value].title }),
             E("small", { text: "Level " + item.level }),

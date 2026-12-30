@@ -194,14 +194,32 @@
     E("option", { value: "all", text: "All levels" }),
     E("option", { value: "3-6", text: "🌱 Ages 3–6" }),
     E("option", { value: "7-12", text: "🧭 Ages 7–12" }),
-    E("option", { value: "deep", text: "🔬 Undergrad–PhD" }),
+    E("option", { value: "hs", text: "📐 High School" }),
+    E("option", { value: "ug", text: "🎓 Undergrad" }),
+    E("option", { value: "ms", text: "🧪 Masters" }),
+    E("option", { value: "phd", text: "🔬 PhD" }),
+    E("option", { value: "deep", text: "✨ All HS–PhD" }),
   ]);
   tierMenu.onchange = () => {
     tierFilter = tierMenu.value;
     paintChapters(0);
   };
   const chapterTier = (c) => c.tier || (c.play ? "7-12" : "3-6");
-  const tierBadge = { "3-6": "🌱 3–6", "7-12": "🧭 7–12", deep: "🔬 Deep" };
+  const tierMatches = (c, filter) => {
+    if (filter === "all") return true;
+    const t = chapterTier(c);
+    if (filter === "deep") return ["deep", "hs", "ug", "ms", "phd"].includes(t);
+    return t === filter;
+  };
+  const tierBadge = {
+    "3-6": "🌱 3–6",
+    "7-12": "🧭 7–12",
+    hs: "📐 HS",
+    ug: "🎓 UG",
+    ms: "🧪 MS",
+    phd: "🔬 PhD",
+    deep: "🔬 Deep",
+  };
   const tiles = E("div", { class: "chapter-tiles" });
   const count = E("span", { role: "status" });
   let sheet = 0;
@@ -277,7 +295,7 @@
       .filter(
         ([c]) =>
           c.name.toLowerCase().includes(filter) &&
-          (tierFilter === "all" || chapterTier(c) === tierFilter),
+          tierMatches(c, tierFilter),
       );
     const pages = Math.ceil(shown.length / 6);
     sheet = Math.min(index, Math.max(0, pages - 1));

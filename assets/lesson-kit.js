@@ -77,12 +77,95 @@ window.LessonKit = (() => {
     node.classList.add("lesson-svg");
     return node;
   }
-  function shape(parent, tag, attrs, text) {
+  function shape(parent, tag, attrs = {}, text) {
     const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    Object.entries(attrs || {}).forEach(([k, v]) => n.setAttribute(k, v));
     if (text !== undefined) n.textContent = text;
     parent.append(n);
     return n;
+  }
+  function handle(parent, x, y, opts = {}) {
+    const {
+      color = "var(--accent)",
+      r = 12,
+      label = "",
+      pulse = false,
+      attrs = {},
+    } = opts;
+    const g = shape(parent, "g", { class: "drag-handle", ...attrs });
+    shape(g, "circle", {
+      class: "drag-hit",
+      cx: x,
+      cy: y,
+      r: 24,
+      fill: "transparent",
+    });
+    shape(g, "circle", {
+      class: "drag-halo" + (pulse ? " intro-pulse" : ""),
+      cx: x,
+      cy: y,
+      r: r + 7,
+      fill: color,
+    });
+    shape(g, "circle", {
+      class: "drag-core",
+      cx: x,
+      cy: y,
+      r,
+      fill: "var(--surface)",
+      stroke: color,
+      "stroke-width": 3.5,
+    });
+    if (label) {
+      shape(
+        g,
+        "text",
+        {
+          x,
+          y: y + 6,
+          "text-anchor": "middle",
+          "font-size": r >= 16 ? 22 : 14,
+          "pointer-events": "none",
+        },
+        label,
+      );
+    }
+    return g;
+  }
+  function callout(parent, x, y, text, opts = {}) {
+    const { dy = -28, width = Math.max(76, String(text).length * 7.8 + 18) } =
+      opts;
+    let cx = x;
+    if (cx + width / 2 > 590) cx = 590 - width / 2;
+    if (cx - width / 2 < 10) cx = 10 + width / 2;
+    let cy = y + dy;
+    if (cy < 20) cy = y + Math.abs(dy) + 10;
+    const g = shape(parent, "g", { class: "svg-callout", "pointer-events": "none" });
+    shape(g, "rect", {
+      x: cx - width / 2,
+      y: cy - 13,
+      width,
+      height: 24,
+      rx: 12,
+      fill: "var(--surface)",
+      stroke: "var(--line-strong, var(--line))",
+      "stroke-width": 1.5,
+    });
+    shape(
+      g,
+      "text",
+      {
+        class: "callout-text",
+        x: cx,
+        y: cy + 4,
+        "text-anchor": "middle",
+        "font-size": 12.5,
+        "font-weight": 700,
+        fill: "var(--ink)",
+      },
+      text,
+    );
+    return g;
   }
   function dots(count, icon = "🟡") {
     return E(
@@ -104,12 +187,17 @@ window.LessonKit = (() => {
       update(point.x, point.y, e);
     }
     graph.onpointerdown = (e) => {
+      graph.classList.add("is-dragging");
       graph.setPointerCapture?.(e.pointerId);
       move(e);
     };
     graph.onpointermove = (e) => {
       if (graph.hasPointerCapture?.(e.pointerId)) move(e);
     };
+    const endDrag = () => graph.classList.remove("is-dragging");
+    graph.onpointerup = endDrag;
+    graph.onpointercancel = endDrag;
+    graph.onlostpointercapture = endDrag;
   }
   function setRange(ui, label, value) {
     const input = [...ui.controls.querySelectorAll("input")].find(
@@ -121,5 +209,5 @@ window.LessonKit = (() => {
     input.value = Math.max(min, Math.min(max, value));
     input.dispatchEvent(new Event("input"));
   }
-  return { drag,setRange,B, E, create, slider, select, svg, shape, dots };
+  return { drag, setRange, handle, callout, B, E, create, slider, select, svg, shape, dots };
 })();

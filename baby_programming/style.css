@@ -296,6 +296,6 @@
 .robot-projects {max-width:min(680px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 .robot-test-maps {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .robot-test-maps button {display:grid;justify-items:center;gap:4px;padding:7px;min-width:0}
-.robot-test-maps .test-passed {background:#c5e6cc;color:#24513b}
-.robot-test-maps .test-retry {background:#f8dbc5;color:#623b31}
-.robot-project-hint {background:#fff0be;color:#3a4938;line-height:1.35;padding:8px;font-size:14px;text-align:start}
+.robot-test-maps .test-passed {background:var(--success-soft,#c5e6cc);color:var(--success-ink,#24513b)}
+.robot-test-maps .test-retry {background:var(--warn-soft,#f8dbc5);color:var(--warn-ink,#623b31)}
+.robot-project-hint {background:var(--yellow-soft,#fff0be);color:var(--ink,#3a4938);line-height:1.35;padding:8px;font-size:14px;text-align:start}

@@ -5,25 +5,42 @@
   gap:clamp(4px,2vw,22px);
   background:var(--surface);
   border:1px solid var(--line);
-  border-radius:22px;
+  border-radius:var(--radius-xl,22px);
+  box-shadow:var(--shadow);
   padding:clamp(8px,2vw,22px);
-  margin:clamp(8px,5dvh,34px) auto 12px;
-  max-width:850px;
+  margin:clamp(8px,4dvh,28px) auto 12px;
+  max-width:940px;
 }
 .tower-equation button,.tower-equation b {
   font-size:clamp(25px,5vw,52px);
   text-align:center;
   min-width:0;
 }
-.tower-equation .number-stack {background:var(--soft);padding:6px}
-.tower-equation .answer-stack {background:#fff1bb;color:#31463b;border-color:#d6b754}
-.tower-equation .operation {padding:4px;min-width:44px}
+.tower-equation .number-stack {background:var(--surface-low,var(--soft));padding:8px;border-radius:var(--radius-lg,18px)}
+.tower-equation .answer-stack {
+  background:var(--yellow-soft,#fff1bb);
+  color:var(--yellow-ink,#31463b);
+  border:2px solid var(--yellow,#d6b754);
+  box-shadow:0 4px 0 color-mix(in srgb,var(--yellow,#d6b754) 65%,#000);
+}
+.tower-equation .answer-stack:active {transform:translateY(3px);box-shadow:0 1px 0 color-mix(in srgb,var(--yellow,#d6b754) 65%,#000)}
+.tower-equation .operation {
+  padding:4px;
+  width:clamp(46px,6vw,62px);
+  height:clamp(46px,6vw,62px);
+  border-radius:50%;
+  background:var(--violet-soft,#ede9fe);
+  color:var(--violet,#7c3aed);
+  border:2px solid color-mix(in srgb,var(--violet,#7c3aed) 32%,transparent);
+}
 .tower {
   display:grid;
   grid-template:repeat(5,var(--unit))/repeat(4,var(--unit));
-  --unit:clamp(11px,min(4vw,6dvh),36px);
+  --unit:clamp(11px,min(4vw,6.2dvh),38px);
   justify-content:center;
   gap:2px;
+  background-image:radial-gradient(var(--line) 1.2px,transparent 1.2px);
+  background-size:calc(var(--unit) + 2px) calc(var(--unit) + 2px);
 }
 .tower i {
   background:#ed866d;

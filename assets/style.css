@@ -1,26 +1,90 @@
 :root {
   color-scheme: light;
-  --bg: #f7f6ef;
-  --surface: #fff;
-  --ink: #223d3a;
-  --muted: #687b75;
-  --line: #dbe3db;
-  --accent: #236b57;
-  --soft: #e6f0e4;
-  --yellow: #f5cb61;
-  --shadow: 0 12px 34px #2842380c;
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-low: #eef2f7;
+  --surface-high: #e3eaf3;
+  --ink: #0f172a;
+  --muted: #4b5a6b;
+  --line: #dde4ee;
+  --line-strong: #c2cedd;
+  --accent: #0d7a5f;
+  --accent-hover: #0a634d;
+  --accent-on: #ffffff;
+  --soft: #e3f5ef;
+  --yellow: #f5b82e;
+  --yellow-soft: #fef3c7;
+  --yellow-ink: #6b3b09;
+  --coral: #f97352;
+  --sky: #0ea5e9;
+  --sky-soft: #e0f2fe;
+  --violet: #7c3aed;
+  --violet-soft: #ede9fe;
+  --success: #16a34a;
+  --success-soft: #dcfce7;
+  --success-ink: #14532d;
+  --warn-soft: #ffedd5;
+  --warn-ink: #9a3412;
+  --cat-words: #d97706;
+  --cat-words-bg: #fef3c7;
+  --cat-numbers: #0284c7;
+  --cat-numbers-bg: #e0f2fe;
+  --cat-science: #059669;
+  --cat-science-bg: #d1fae5;
+  --cat-coding: #4f46e5;
+  --cat-coding-bg: #e0e7ff;
+  --cat-music: #db2777;
+  --cat-music-bg: #fce7f3;
+  --cat-arts: #ea580c;
+  --cat-arts-bg: #ffedd5;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.07), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --font-sans: ui-rounded, "SF Pro Rounded", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, "Baby Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #142420;
-  --surface: #20352e;
-  --ink: #f3f5e9;
-  --muted: #bacdc1;
-  --line: #40594e;
-  --accent: #a5dfb5;
-  --soft: #304e3d;
-  --yellow: #efc76b;
-  --shadow: 0 12px 34px #0002;
+  --bg: #0b1319;
+  --surface: #13202a;
+  --surface-low: #1b2c39;
+  --surface-high: #243949;
+  --ink: #f1f5f9;
+  --muted: #94a9bc;
+  --line: #273c4d;
+  --line-strong: #3b576d;
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-on: #042b20;
+  --soft: #13382e;
+  --yellow: #fbbf24;
+  --yellow-soft: #3a2d0f;
+  --yellow-ink: #fde68a;
+  --coral: #fb923c;
+  --sky: #38bdf8;
+  --sky-soft: #0e2e42;
+  --violet: #a78bfa;
+  --violet-soft: #2a2146;
+  --success: #4ade80;
+  --success-soft: #123823;
+  --success-ink: #bbf7d0;
+  --warn-soft: #3f2213;
+  --warn-ink: #fed7aa;
+  --cat-words-bg: #3b2d10;
+  --cat-numbers-bg: #0e2e42;
+  --cat-science-bg: #0f3529;
+  --cat-coding-bg: #232552;
+  --cat-music-bg: #3f1830;
+  --cat-arts-bg: #3f2212;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
 }
 * {
   box-sizing: border-box;
@@ -86,7 +150,14 @@ select:focus-visible {
 button.primary,
 .button.primary {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--accent-on);
+  border-color: transparent;
+  box-shadow: var(--shadow-xs);
+}
+button[aria-pressed="true"],
+.chip.active {
+  background: var(--soft);
+  color: var(--accent);
   border-color: var(--accent);
 }
 a {
@@ -851,8 +922,52 @@ body {font-family:"Trebuchet MS",Arial,system-ui,"Baby Emoji","Apple Color Emoji
 :root[data-pinyin="off"] .pinyin,.pinyin:empty {display:none}
 .book-text span[data-reading]{display:inline-block;text-align:center;vertical-align:bottom}
 .editor-pronunciation{max-height:4.5em;overflow:auto}
-/* Browse the unlocked library as one continuous grid. */
+/* Browse the unlocked library as one continuous grid with semantic category accents. */
+body {font-family:var(--font-sans)}
+.app-header {background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(12px)}
+.home-link {border-radius:var(--radius-pill);background:var(--surface-low);border-color:transparent;font-size:15px;padding:0 14px;width:auto}
+.practice-link {border-radius:var(--radius-pill);background:var(--violet-soft);color:var(--violet);border-color:transparent;padding:0 14px}
+.icon-button {border-radius:50%;background:var(--surface-low);border-color:transparent}
+.header-voice-pill {border-radius:var(--radius-pill);background:var(--soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 24%,transparent);transition:box-shadow .2s,border-color .2s}
+.header-voice-pill.is-speaking {border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 24%,transparent)}
+.app-card[data-group="Words"]   {--cat:var(--cat-words);--cat-bg:var(--cat-words-bg)}
+.app-card[data-group="Numbers"] {--cat:var(--cat-numbers);--cat-bg:var(--cat-numbers-bg)}
+.app-card[data-group="Science"] {--cat:var(--cat-science);--cat-bg:var(--cat-science-bg)}
+.app-card[data-group="Coding"]  {--cat:var(--cat-coding);--cat-bg:var(--cat-coding-bg)}
+.app-card[data-group="Music"]   {--cat:var(--cat-music);--cat-bg:var(--cat-music-bg)}
+.app-card[data-group="Arts"]    {--cat:var(--cat-arts);--cat-bg:var(--cat-arts-bg)}
 .home-main .app-grid {
-  grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));
+  gap:12px;
   align-items:stretch;
+}
+.home-main .app-card {
+  display:grid;
+  grid-template-columns:52px 1fr;
+  align-items:center;
+  gap:12px;
+  padding:13px;
+  border-radius:var(--radius-lg);
+  border:1px solid var(--line);
+  border-top:3px solid var(--cat,var(--accent));
+  background:var(--surface);
+  box-shadow:var(--shadow-sm);
+  text-align:left;
+}
+.home-main .app-card:hover {
+  transform:translateY(-3px);
+  box-shadow:var(--shadow);
+  border-color:var(--cat,var(--accent));
+  animation:none;
+}
+.home-main .app-card .card-icon {
+  width:52px;height:52px;margin:0;border-radius:14px;font-size:28px;
+  background:var(--cat-bg,var(--soft));
+}
+.home-main .app-card .subject-label {
+  display:block;grid-column:2;font-size:10.5px;font-weight:800;
+  color:var(--cat,var(--accent));margin:0 0 2px;
+}
+.home-main .app-card h2 {
+  grid-column:2;font-size:16px;font-weight:750;margin:0;line-height:1.2;
 }

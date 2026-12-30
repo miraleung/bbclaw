@@ -1,10 +1,10 @@
-.game-spread {display:grid;grid-template-columns:minmax(0,2.4fr) minmax(155px,1fr);gap:12px;align-items:stretch}
-.game-board,.answer-panel {padding:clamp(12px,2vw,24px);background:var(--surface);border:1px solid var(--line);border-radius:24px}
+.game-spread {display:grid;grid-template-columns:minmax(0,1fr) clamp(195px,22%,255px);gap:12px;align-items:stretch}
+.game-board,.answer-panel {padding:clamp(12px,2vw,24px);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl,24px);box-shadow:var(--shadow-sm)}
 .game-board {display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-height:min(48dvh,390px);gap:12px;text-align:center}
 .game-board h2,.game-board p {margin:0}
-.answer-panel {display:flex;flex-direction:column;justify-content:center;gap:10px;background:var(--soft)}
-.answer-card {display:grid;gap:12px;align-content:center;min-height:145px;background:#fff2be;color:#36443a;border-color:#e5c673}
-.answer-card[aria-expanded=false] {background:#574987;color:white}
+.answer-panel {display:flex;flex-direction:column;justify-content:center;gap:10px;background:var(--surface-low,var(--soft))}
+.answer-card {display:grid;gap:12px;align-content:center;min-height:145px;max-height:58dvh;overflow:auto;background:var(--yellow-soft,#fff2be);color:var(--ink,#36443a);border-color:color-mix(in srgb,var(--yellow,#e5c673) 55%,transparent)}
+.answer-card[aria-expanded=false] {background:linear-gradient(135deg,#4f46e5,#6d28d9);color:#ffffff;border-color:transparent}
 .answer-card small,.concept {text-transform:uppercase;letter-spacing:.1em;font-weight:bold;font-size:.8rem}
 .choices,.path,.swatches {display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
 .path>span,.choices button {padding:13px 10px;flex:1 1 85px;border-radius:16px}
@@ -21,8 +21,8 @@
 .lab-tray {display:flex;align-items:stretch;justify-content:center;flex-wrap:wrap;gap:8px}
 .lab-tray button {flex:1 1 95px;min-height:100px;display:grid;place-items:center;align-content:center;gap:5px;background:var(--soft)}
 .lab-tray strong {font-size:clamp(18px,2.6vw,32px);overflow-wrap:anywhere}
-.lab-output {display:block;background:#dcebf2;color:#284857;padding:15px;border-radius:16px;font-size:24px;font-weight:800}
-.lab-output.matched {background:#cde9b9}
+.lab-output {display:block;background:var(--sky-soft,#dcebf2);color:var(--ink,#284857);padding:15px;border-radius:16px;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
+.lab-output.matched {background:var(--success-soft,#cde9b9);color:var(--success-ink,#14532d)}
 .machine-trip,.matrix-formula,.compass {display:flex;align-items:center;justify-content:center;gap:8px}
 .machine-trip figure {margin:0;min-width:0;flex:1}.machine-trip figcaption {font-weight:700}
 .game-board .machine-trip svg {height:min(18dvh,145px);background:var(--soft);border-radius:12px}
@@ -40,7 +40,7 @@
 .road-map [role=button] {cursor:pointer}
 .road-map [role=button]:focus-visible circle {stroke:#253b70;stroke-width:4}
 @media(min-width:700px) and (max-height:780px) {
-  .game-spread {grid-template-columns:minmax(0,1.75fr) minmax(220px,1fr)}
+  .game-spread {grid-template-columns:minmax(0,1fr) clamp(235px,28%,300px)}
   .game-board,.answer-panel {padding:10px;gap:7px}
   .app-main:has(.game-spread)>.controls {flex-wrap:nowrap;gap:6px}
   .app-main:has(.game-spread)>.controls>select {min-width:0;max-width:40%;text-overflow:ellipsis}
@@ -186,11 +186,11 @@
 .cs-mini-row {display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 .cs-mini-row button {min-height:40px;padding:4px 9px;font-size:14px}
 .tier-badge {display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;background:var(--soft);color:var(--accent);margin-left:6px}
-.chapter-bar-wrap {display:flex;align-items:center;gap:4px;margin:0 0 6px}
-.chapter-bar {display:flex;overflow-x:auto;gap:6px;flex:1;min-width:0;scrollbar-width:thin;padding:2px 0}
-.chapter-bar button {flex:0 0 auto;min-height:40px;padding:5px 12px;font-size:14px;border-radius:99px;background:var(--soft);white-space:nowrap}
-.chapter-bar button[aria-current="true"] {background:var(--accent);color:var(--bg);border-color:var(--accent)}
-.rail-arrow {flex:0 0 40px;min-height:40px;padding:0;border-radius:12px;font-size:15px}
+.chapter-bar-wrap {display:flex;align-items:center;gap:4px;margin:0 0 4px}
+.chapter-bar {display:flex;overflow-x:auto;gap:6px;flex:1;min-width:0;scrollbar-width:thin;padding:1px 0}
+.chapter-bar button {flex:0 0 auto;min-height:32px;padding:3px 10px;font-size:13px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.chapter-bar button[aria-current="true"] {background:var(--accent);color:var(--accent-on,var(--bg));border-color:var(--accent)}
+.rail-arrow {flex:0 0 34px;min-height:32px;padding:0;border-radius:10px;font-size:14px}
 @media(min-width:700px) and (max-height:740px) {
   .cs-tile {padding:5px 4px;min-height:48px;gap:2px}
   .cs-tile strong {font-size:16px}
@@ -326,15 +326,25 @@
 .paired-science-log button[aria-pressed=true] {background:#c5e8e5;color:#224c47}
 .paired-science-claims button {font-size:14px;line-height:1.24}
 .game-board .paired-science-reset {align-self:center;font-size:14px}
-@media (min-width:700px) and (max-height:740px){
-  .game-board:has(.writing-project-stage) {gap:4px}
-  .writing-project-stage {gap:4px}
-  .writing-project-stage h2 {font-size:19px}
-  .writing-project-stage .case-note,.writing-project-stage .draft-paper {font-size:14px;line-height:1.3;padding:6px}
+@media (min-width:700px) and (max-height:780px){
+  .game-board:has(.writing-project-stage) {gap:3px;padding:7px}
+  .writing-project-stage {gap:3px}
+  .writing-project-stage h2 {font-size:17px;line-height:1.15}
+  .writing-project-tabs button {min-height:36px;padding:3px}
+  .writing-project-stage .case-note,.writing-project-stage .draft-paper {font-size:13px;line-height:1.25;padding:5px}
   .writing-project-stage .controls {margin:0}
-  .writing-project-stage .writing-lines {display:grid;gap:4px}
-  .writing-project-stage .writing-lines button {font-size:14px;line-height:1.25}
-  .game-board:has(.paired-science-board) {gap:5px}
-  .game-board:has(.paired-science-board) h2 {line-height:1.2}
+  .writing-project-stage .writing-lines {display:grid;gap:3px}
+  .writing-project-stage .writing-lines button {font-size:13px;line-height:1.2;min-height:36px;padding:4px 8px}
+  .writing-project-stage textarea {max-height:22dvh;min-height:68px;padding:6px}
+  .game-board:has(.paired-science-board) {gap:4px;padding:7px}
+  .game-board:has(.paired-science-board) h2 {line-height:1.18;font-size:18px}
   .paired-science-claims {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+}
+.mastery-readout {font-size:clamp(15px,2.1vw,21px);padding:10px 12px}
+.mastery-slots {gap:6px}
+.mastery-slots>span {font-size:clamp(13px,1.7vw,16px);padding:8px 6px}
+.mastery-choices button {font-size:clamp(13px,1.7vw,16px);padding:8px 10px;line-height:1.22}
+@media(min-width:700px) and (max-height:740px){
+  .mastery-readout {font-size:15px;padding:7px 10px}
+  .mastery-slots>span,.mastery-choices button {padding:6px 5px;font-size:13px;min-height:40px}
 }
