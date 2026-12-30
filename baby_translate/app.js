@@ -263,7 +263,9 @@
       outputs.replaceChildren();
       online.hidden = false;
       B.status(
-        "This phrase is not in our offline collection. Try another word, or translate this text online.",
+        typeof navigator !== "undefined" && navigator.onLine === false
+          ? "This phrase is not in our curated offline list. Try Big dictionary below for single words, or reconnect to translate full sentences online."
+          : "This phrase is not in our offline collection. Try another word, or translate this text online.",
       );
       return;
     }

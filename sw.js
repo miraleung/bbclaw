@@ -279,24 +279,51 @@ async function cacheBatch(
   cache,
   urls,
   batchSize = 20,
-  { bypassHttpCache = false, existingSet = null } = {},
+  { bypassHttpCache = false, existingSet = null, abortOnZeroSlice = false } = {},
 ) {
   const todo = existingSet
     ? urls.filter((url) => !existingSet.has(toAbs(url)))
     : urls;
+  const succeeded = new Set();
+  let okCount = 0;
+  let failCount = 0;
+  let aborted = false;
   for (let i = 0; i < todo.length; i += batchSize) {
+    if (
+      abortOnZeroSlice &&
+      typeof self.navigator !== "undefined" &&
+      self.navigator.onLine === false
+    ) {
+      aborted = true;
+      break;
+    }
     const slice = todo.slice(i, i + batchSize);
+    let sliceOk = 0;
     await Promise.allSettled(
       slice.map(async (url) => {
         const ok = await cacheOne(cache, url, { bypassHttpCache });
-        if (ok && existingSet) existingSet.add(toAbs(url));
+        if (ok) {
+          sliceOk++;
+          okCount++;
+          const abs = toAbs(url);
+          succeeded.add(abs);
+          if (existingSet) existingSet.add(abs);
+        } else {
+          failCount++;
+        }
       }),
     );
+    if (abortOnZeroSlice && slice.length > 0 && sliceOk === 0) {
+      aborted = true;
+      break;
+    }
   }
+  return { okCount, failCount, aborted, succeeded };
 }
 
 let warmPromise = null;
 let warming = false;
+let warmRetryRequested = false;
 
 async function getOfflineStatus() {
   const [appCache, dataCache, packs] = await Promise.all([
@@ -311,10 +338,11 @@ async function getOfflineStatus() {
   const appSet = new Set(appKeys.map((r) => r.url));
   const dataSet = new Set(dataKeys.map((r) => r.url));
   const cachedCore = CORE.filter((u) => appSet.has(toAbs(u))).length;
-  const appReady =
+  const unlockReady =
     appSet.has(toAbs("./index.html")) &&
     appSet.has(toAbs("./assets/app.js")) &&
     appSet.has(toAbs("./assets/style.css"));
+  const appReady = unlockReady && cachedCore >= CORE.length;
   const packSummary = {};
   let cachedData = 0;
   let totalData = 0;
@@ -328,6 +356,7 @@ async function getOfflineStatus() {
   return {
     type: "OFFLINE_STATUS",
     cacheVersion: CACHE,
+    unlockReady,
     appReady,
     cachedCore,
     totalCore: CORE.length,
@@ -348,29 +377,69 @@ async function broadcastStatus() {
 }
 
 function warmOfflineData({ notify = false } = {}) {
-  if (warmPromise) return warmPromise;
+  if (warmPromise) {
+    warmRetryRequested = true;
+    return warmPromise;
+  }
   warming = true;
+  warmRetryRequested = false;
   warmPromise = (async () => {
     try {
-      const [dataCache, packs] = await Promise.all([
+      const [appCache, dataCache] = await Promise.all([
+        caches.open(CACHE),
         caches.open(DATA_CACHE),
-        getDataPacks(),
       ]);
-      const existingSet = new Set(
-        (await dataCache.keys()).map((request) => request.url),
-      );
-      if (notify) await broadcastStatus();
-      for (const pack of packs) {
-        if (!pack.urls.length) continue;
-        const missing = pack.urls.filter((u) => !existingSet.has(toAbs(u)));
-        if (!missing.length) continue;
-        await cacheBatch(dataCache, missing, pack.batchSize, { existingSet });
+      for (let pass = 0; pass < 3; pass++) {
+        warmRetryRequested = false;
+        const [appKeys, dataKeys, packs] = await Promise.all([
+          appCache.keys(),
+          dataCache.keys(),
+          getDataPacks(),
+        ]);
+        const appSet = new Set(appKeys.map((r) => r.url));
+        const existingSet = new Set(dataKeys.map((r) => r.url));
         if (notify) await broadcastStatus();
+
+        // Repair any core app-shell files missed on a flaky initial install.
+        const missingCore = CORE.filter((u) => !appSet.has(toAbs(u)));
+        let aborted = false;
+        if (missingCore.length) {
+          const coreRes = await cacheBatch(appCache, missingCore, 16, {
+            bypassHttpCache: true,
+            existingSet: appSet,
+            abortOnZeroSlice: true,
+          });
+          if (notify) await broadcastStatus();
+          if (coreRes.aborted) aborted = true;
+        }
+
+        if (!aborted) {
+          for (const pack of packs) {
+            if (!pack.urls.length) continue;
+            const missing = pack.urls.filter((u) => !existingSet.has(toAbs(u)));
+            if (!missing.length) continue;
+            const res = await cacheBatch(dataCache, missing, pack.batchSize, {
+              existingSet,
+              abortOnZeroSlice: true,
+            });
+            if (notify) await broadcastStatus();
+            if (res.aborted) {
+              aborted = true;
+              break;
+            }
+          }
+        }
+
+        const stillOffline =
+          typeof self.navigator !== "undefined" &&
+          self.navigator.onLine === false;
+        if (!warmRetryRequested || stillOffline) break;
       }
     } catch {
       /* Offline or interrupted; safe to resume later. */
     } finally {
       warming = false;
+      warmRetryRequested = false;
       warmPromise = null;
       await broadcastStatus();
     }
@@ -382,22 +451,33 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      await cacheBatch(cache, UNLOCK_SHELL, 12, { bypassHttpCache: true });
+      const unlockRes = await cacheBatch(cache, UNLOCK_SHELL, 12, {
+        bypassHttpCache: true,
+      });
       for (const critical of [
         "./index.html",
         "./assets/app.js",
         "./assets/style.css",
       ]) {
-        if (!(await cache.match(toAbs(critical)))) {
+        if (!unlockRes.succeeded.has(toAbs(critical))) {
           throw new Error("Critical offline shell failed to cache: " + critical);
         }
       }
       await cacheBatch(cache, CORE.slice(UNLOCK_SHELL.length), 20, {
         bypassHttpCache: true,
       });
+      // One quick retry pass for any transient blip during install.
+      const existing = new Set((await cache.keys()).map((r) => r.url));
+      const missing = CORE.filter((u) => !existing.has(toAbs(u)));
+      if (missing.length) {
+        await cacheBatch(cache, missing, 12, {
+          bypassHttpCache: true,
+          existingSet: existing,
+        });
+      }
+      await self.skipWaiting();
     })(),
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -468,7 +548,12 @@ async function matchFromCaches(request, url, isNavigate) {
         new URL(url.pathname + "/index.html", url.origin).href,
         { ignoreSearch: true },
       );
-      if (dirIndexMatch) return dirIndexMatch;
+      if (dirIndexMatch) {
+        return Response.redirect(
+          url.origin + url.pathname + "/" + url.search,
+          302,
+        );
+      }
     }
   }
   return null;
@@ -498,14 +583,16 @@ self.addEventListener("fetch", (event) => {
       if (cached) return cached;
       try {
         const response = await fetch(request);
-        if (response && response.status === 200 && response.type === "basic") {
+        if (
+          response &&
+          response.status === 200 &&
+          response.type === "basic" &&
+          !response.redirected
+        ) {
           const targetCacheName = isDataPathname(url.pathname)
             ? DATA_CACHE
             : CACHE;
-          const storeKey =
-            url.pathname.endsWith(".html") || url.pathname.endsWith("/")
-              ? url.origin + url.pathname
-              : request;
+          const storeKey = url.origin + url.pathname;
           const copy = response.clone();
           event.waitUntil(
             caches
@@ -518,10 +605,17 @@ self.addEventListener("fetch", (event) => {
       } catch (err) {
         if (isNavigate) {
           const appCache = await caches.open(CACHE);
+          const homeHref = toAbs("./index.html");
+          const homePath = new URL(homeHref).pathname;
           const fallback =
-            (await appCache.match(toAbs("./index.html"))) ||
+            (await appCache.match(homeHref)) ||
             (await appCache.match(toAbs("./")));
-          if (fallback) return fallback;
+          if (fallback) {
+            if (url.pathname !== ROOT_PATH && url.pathname !== homePath) {
+              return Response.redirect(homeHref, 302);
+            }
+            return fallback;
+          }
         }
         throw err;
       }

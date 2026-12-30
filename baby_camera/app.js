@@ -254,8 +254,10 @@
     mode.disabled = true;
     progress.hidden = false;
     B.status("Preparing the reader on your device…");
+    let readerReady = false;
     try {
       const reader = await getWorker();
+      readerReady = true;
       const bitmap = await createImageBitmap(selectedPhoto);
       const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement("canvas");
@@ -279,7 +281,9 @@
     } catch {
       if (id === version)
         B.status(
-          typeof navigator !== "undefined" && navigator.onLine === false
+          !readerReady &&
+            typeof navigator !== "undefined" &&
+            navigator.onLine === false
             ? "Offline OCR files are not cached yet. Connect once to finish downloading offline packs."
             : "The reader could not open this image. Try a smaller, clearer photo.",
         );
@@ -366,6 +370,47 @@
         "” in our offline Mandarin dictionary. Photos stay on this device.",
     );
   }
+  function displayDictionary(results, value) {
+    const cards = [];
+    for (const { target, entries } of results) {
+      if (!entries.length) continue;
+      const label = { en: "English", fr: "Français", zh: "中文" }[target];
+      const section = E("div", { class: "translation-card" }, [
+        E("span", { class: "tag", text: "Offline Dictionary · " + label }),
+      ]);
+      for (const [sense, list] of entries.slice(0, 3)) {
+        const terms = list.split(" | ");
+        section.append(
+          E("p", { class: "translated", text: terms.join(" · ") }),
+        );
+        if (target === "zh") {
+          section.append(
+            E("p", { class: "pinyin", text: V.pinyin(terms.join(" · ")) }),
+          );
+        }
+        if (sense) section.append(E("p", { text: sense }));
+        section.append(
+          E("button", {
+            text: "🔊 Listen",
+            onclick: () => {
+              B.stop();
+              if (target === "zh") B.speakChinese(terms[0]);
+              else B.speak(terms[0], B.voiceLang(target));
+            },
+          }),
+        );
+      }
+      cards.push(section);
+    }
+    if (!cards.length) return false;
+    result.replaceChildren(...cards);
+    B.status(
+      "Found “" +
+        value +
+        "” in our offline dictionary. Photos stay on this device.",
+    );
+    return true;
+  }
   function translate() {
     clearResults();
     const value = text.value.trim();
@@ -403,11 +448,12 @@
       );
     } else {
       online.hidden = false;
-      B.status(
-        "Pinyin is shown above. Checking offline Mandarin dictionary…",
-      );
+      const id = version;
       if (isHan) {
-        const id = version;
+        B.status(
+          "Pinyin is shown above. Checking offline Mandarin dictionary…",
+        );
+        const cleanHan = value.replace(/[\s\p{P}\p{S}]+/gu, "");
         loadCedict().then((rows) => {
           if (id !== version || !rows) {
             if (id === version) {
@@ -417,15 +463,41 @@
             }
             return;
           }
-          const exact = rows.filter(([s, t]) => s === value || t === value);
+          const exact = rows.filter(
+            ([s, t]) =>
+              s === value ||
+              t === value ||
+              (cleanHan && (s === cleanHan || t === cleanHan)),
+          );
           if (exact.length) {
-            displayCedict(exact, value);
+            displayCedict(exact, cleanHan || value);
           } else {
             B.status(
               "Pinyin is shown above. This phrase is outside our offline translation collection. Photos stay on this device.",
             );
           }
         });
+      } else if (
+        typeof BabyDictionary !== "undefined" &&
+        value.split(/\s+/).length <= 3
+      ) {
+        B.status("Checking offline dictionary…");
+        const detected = V.detect(value, "en");
+        const langs = detected === "fr" ? ["fr", "en"] : ["en", "fr"];
+        (async () => {
+          for (const lang of langs) {
+            try {
+              const res = await BabyDictionary.lookup(value, lang);
+              if (id !== version) return;
+              if (displayDictionary(res, value)) return;
+            } catch {}
+          }
+          if (id === version) {
+            B.status(
+              "Pinyin is shown above. This phrase is outside our offline translation collection. Photos stay on this device.",
+            );
+          }
+        })();
       } else {
         B.status(
           "Pinyin is shown above. This phrase is outside our offline translation collection. Photos stay on this device.",

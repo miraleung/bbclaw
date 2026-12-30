@@ -1,7 +1,10 @@
 /* Shared browser-only helpers; speech is queued and never cancels a previous word. */
 window.BabyApps = (() => {
   const synth = window.speechSynthesis;
-  const appScriptSrc = document.currentScript?.src || location.href;
+  const appScriptSrc =
+    document.currentScript?.src ||
+    document.querySelector('script[src*="assets/app.js"]')?.src ||
+    location.href;
   const rootUrl = new URL("../", appScriptSrc);
   const tasks = [];
   let running = false,
@@ -640,8 +643,7 @@ window.BabyApps = (() => {
     const availability = el("p", { class: "muted", role: "status" });
     function update() {
       availability.hidden =
-        select.value !== "cantonese" ||
-        getVoices().some((voice) => voiceMatches(voice, "zh-HK"));
+        select.value !== "cantonese" || Boolean(chooseVoice("zh-HK"));
       availability.textContent = availability.hidden
         ? ""
         : "Choose a Cantonese voice in your device’s speech settings to hear Cantonese here.";
@@ -652,6 +654,8 @@ window.BabyApps = (() => {
       document.dispatchEvent(new Event("babychinesevoicechanged"));
     };
     document.addEventListener("babyvoiceschanged", update);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
     function sync() {
       select.value = chineseDialect();
       update();
@@ -786,7 +790,7 @@ window.BabyApps = (() => {
       location.protocol !== "file:"
     );
   }
-  async function activeWorker() {
+  async function activeWorker({ waitForReady = false } = {}) {
     if (!swSupported()) return null;
     if (navigator.serviceWorker.controller)
       return navigator.serviceWorker.controller;
@@ -794,7 +798,15 @@ window.BabyApps = (() => {
       const reg =
         (await swRegistrationPromise) ||
         (await navigator.serviceWorker.getRegistration());
-      return reg?.active || null;
+      if (reg?.active) return reg.active;
+      if (waitForReady) {
+        const readyReg = await Promise.race([
+          navigator.serviceWorker.ready.catch(() => null),
+          new Promise((resolve) => setTimeout(() => resolve(null), 4000)),
+        ]);
+        return navigator.serviceWorker.controller || readyReg?.active || null;
+      }
+      return null;
     } catch {
       return null;
     }
@@ -804,6 +816,7 @@ window.BabyApps = (() => {
       supported: swSupported(),
       controlled: Boolean(swSupported() && navigator.serviceWorker.controller),
       online: isOnline(),
+      unlockReady: false,
       appReady: false,
       cachedCore: 0,
       totalCore: 0,
@@ -847,7 +860,7 @@ window.BabyApps = (() => {
         await navigator.storage?.persist?.();
       } catch {}
     }
-    const worker = await activeWorker();
+    const worker = await activeWorker({ waitForReady: true });
     if (!worker || !isOnline()) return getOfflineStatus();
     try {
       worker.postMessage({ type: "WARM_OFFLINE_DATA" });
@@ -856,7 +869,7 @@ window.BabyApps = (() => {
   }
   function triggerBackgroundWarm() {
     if (!isOnline() || !swSupported()) return;
-    activeWorker().then((worker) => {
+    activeWorker({ waitForReady: true }).then((worker) => {
       if (!worker || !isOnline()) return;
       try {
         worker.postMessage({ type: "WARM_OFFLINE_DATA" });
@@ -870,8 +883,24 @@ window.BabyApps = (() => {
         ? "Offline caching needs HTTPS or localhost."
         : "Offline mode (local files)";
     const conn = st.online ? "Online" : "Offline";
-    if (!st.appReady)
+    if (!st.appReady) {
+      if (st.unlockReady && st.totalCore) {
+        return st.warming
+          ? conn +
+              " · Unlock ready · Saving apps (" +
+              st.cachedCore +
+              "/" +
+              st.totalCore +
+              ")…"
+          : conn +
+              " · Unlock ready · " +
+              st.cachedCore +
+              "/" +
+              st.totalCore +
+              " app files saved";
+      }
       return conn + " · Preparing apps for offline use…";
+    }
     if (st.totalData && st.cachedData >= st.totalData)
       return conn + " · Ready offline (apps + all packs saved)";
     if (st.warming)
@@ -950,6 +979,11 @@ window.BabyApps = (() => {
         autoWarmSent = true;
         triggerBackgroundWarm();
       }
+      getOfflineStatus().then((st) => {
+        document.dispatchEvent(
+          new CustomEvent("babyofflinestatus", { detail: st }),
+        );
+      });
     });
     window.addEventListener("online", () => triggerBackgroundWarm());
     swRegistrationPromise = navigator.serviceWorker
