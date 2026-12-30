@@ -184,6 +184,10 @@ const HANZI_PACKS = Array.from(
 
 const EMOJI_FONT = "./assets/vendor/emoji/noto-color-emoji.woff2";
 const MANDARIN_WORDS = "./assets/mandarin/words.json";
+const MANDARIN_AUDIO = [
+  "./assets/audio/zh-words.json",
+  "./assets/audio/zh-words.mp3",
+];
 
 const ROOT_PATH = new URL("./", self.location.href).pathname;
 const SW_PATH = new URL("./sw.js", self.location.href).pathname;
@@ -196,6 +200,7 @@ function isDataPathname(pathname) {
     /^assets\/dictionary\/(?:en|fr|zh)-(?:en|fr|zh)\.json$/i.test(rel) ||
     rel === "assets/mandarin/words.json" ||
     rel === "assets/vendor/emoji/noto-color-emoji.woff2" ||
+    /^assets\/audio\//i.test(rel) ||
     /^assets\/books\/(?:art|pooh)\//i.test(rel) ||
     /^assets\/vendor\/ocr\/(?:core|lang)\//i.test(rel) ||
     /^play\/hanzi\/\d+\.json$/i.test(rel)
@@ -251,6 +256,7 @@ async function getDataPacks() {
     { key: "hanzi", urls: HANZI_PACKS, batchSize: 12 },
     { key: "font", urls: [EMOJI_FONT], batchSize: 1 },
     { key: "mandarin", urls: [MANDARIN_WORDS], batchSize: 1 },
+    { key: "audio", urls: MANDARIN_AUDIO, batchSize: 2 },
     { key: "ocr", urls: [ocrCore, ...OCR_LANGS], batchSize: 2 },
     { key: "dictionary", urls: DICTIONARY_PAIRS, batchSize: 2 },
   ];
@@ -572,7 +578,7 @@ self.addEventListener("fetch", (event) => {
   const isNavigate = request.mode === "navigate";
   const isStaticAsset =
     url.pathname.endsWith("/") ||
-    /\.(?:js|css|html|gz|json|webp|svg|woff2|wasm|webmanifest|png|md|txt)$/i.test(
+    /\.(?:js|css|html|gz|json|webp|svg|woff2|wasm|webmanifest|png|md|txt|mp3|ogg|opus|m4a|wav)$/i.test(
       url.pathname,
     );
   if (!isNavigate && !isStaticAsset) return;

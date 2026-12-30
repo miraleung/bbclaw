@@ -410,15 +410,245 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     );
 
     // 5. Fallback to zh-TW Mandarin if no zh-CN voice exists (never Eloquence or English)
-    const twChoice = await page.evaluate(() => {
+    //    AND utterance.lang matches chosen.lang for Mandarin (zh-TW / cmn-Hans-CN).
+    const twChoice = await page.evaluate(async () => {
       window.testVoices = [
-        { lang: "en-US", name: "Samantha", voiceURI: "samantha" },
-        { lang: "zh-TW", name: "Meijia", voiceURI: "meijia" },
-        { lang: "zh-HK", name: "Sinji", voiceURI: "sinji" },
+        { lang: "en-US", name: "Samantha", voiceURI: "samantha", localService: true },
+        { lang: "zh-TW", name: "Meijia", voiceURI: "meijia", localService: true },
+        { lang: "zh-HK", name: "Sinji", voiceURI: "sinji", localService: true },
       ];
-      return BabyApps.chooseVoice("zh-CN")?.voiceURI;
+      window.spoken.length = 0;
+      await BabyApps.speak("你好", "zh-CN");
+      return {
+        chosen: BabyApps.chooseVoice("zh-CN")?.voiceURI,
+        utterance: window.spoken[0],
+      };
     });
-    assert.equal(twChoice, "meijia");
+    assert.equal(twChoice.chosen, "meijia");
+    assert.deepEqual(twChoice.utterance, { text: "你好", lang: "zh-TW", voice: "meijia" });
+
+    // 5b. Anti-eSpeak-NG regression: Linux eSpeak, cmn-Latn-pinyin exclusion, ChromeOS offline,
+    //     Piper/Android, Cantonese Tracy vs eSpeak, chosen === null skip, delayed Google voice,
+    //     and Word Emoji bundled native audio + unified Settings dialog (no dead #chineseVoice).
+    await page.goto(base + "/baby_emoji/index.html");
+    await page.waitForSelector(".picture-tile");
+    await page.getByRole("button", { name: "Settings and help" }).click();
+    assert.equal(
+      await page.locator("#chineseVoice").count(),
+      0,
+      "Word Emoji Settings removes conflicting dead #chineseVoice dropdown",
+    );
+    const settingsReadout = await page.locator("#speechMode + p").textContent();
+    assert.match(settingsReadout, /Tingting \(zh-CN, local\)/);
+    await page.getByRole("button", { name: "Close settings" }).click();
+
+    const mandarinGuard = await page.evaluate(async () => {
+      const savedVoices = window.testVoices;
+      const savedAdd = window.speechSynthesis.addEventListener;
+      const savedRemove = window.speechSynthesis.removeEventListener;
+      const onlineDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine");
+      const setOnline = (val) =>
+        Object.defineProperty(navigator, "onLine", { configurable: true, get: () => val });
+
+      // (a) cmn-Latn-pinyin & non-Mandarin Sinitic dialects excluded; eSpeak flagged low quality
+      const espeakZh = { lang: "cmn", name: "Chinese (Mandarin)", voiceURI: "Chinese (Mandarin)", localService: true };
+      const espeakPinyin = { lang: "cmn-Latn-pinyin", name: "Chinese (Mandarin, latin as Pinyin)", voiceURI: "espeak-pinyin", localService: true };
+      const wuVoice = { lang: "zh-wuu", name: "Wu Chinese", voiceURI: "wu", localService: true };
+      const piperZh = { lang: "zh-CN", name: "Piper zh_CN-huayan-medium", voiceURI: "piper-huayan", localService: true };
+      const chromeOsZh = { lang: "zh-CN", name: "Chrome OS 中文（中国）", voiceURI: "chromeos-zh", localService: true };
+      const androidZh = { lang: "cmn-Hans-CN", name: "Chinese China", voiceURI: "cmn-cn-x-ccc-local", localService: true };
+      const espeakYue = { lang: "yue", name: "Chinese (Cantonese)", voiceURI: "Chinese (Cantonese)", localService: true };
+      const tracyYue = { lang: "zh-HK", name: "Microsoft Tracy", voiceURI: "ms-tracy", localService: true };
+
+      const pinyinMatch = BabyApps.voiceMatches(espeakPinyin, "zh-CN");
+      const wuMatch = BabyApps.voiceMatches(wuVoice, "zh-CN");
+      const espeakLow = BabyApps.isLowQualityVoice(espeakZh);
+      const chromeOsLow = BabyApps.isLowQualityVoice(chromeOsZh);
+
+      // (b) Piper beats eSpeak-NG
+      window.testVoices = [espeakZh, espeakPinyin, piperZh];
+      const piperPick = BabyApps.chooseVoice("zh-CN")?.voiceURI;
+
+      // (c) Chrome OS local beats eSpeak-NG OFFLINE (while remote Google is filtered offline)
+      setOnline(false);
+      window.testVoices = [
+        espeakZh,
+        chromeOsZh,
+        { lang: "zh-CN", name: "Google 普通话（中国大陆）", voiceURI: "google-zh", localService: false },
+      ];
+      const chromeOsOfflinePick = BabyApps.chooseVoice("zh-CN")?.voiceURI;
+
+      // (d) Android cmn-Hans-CN beats eSpeak-NG and sets utterance.lang === cmn-Hans-CN
+      setOnline(true);
+      window.testVoices = [espeakZh, androidZh];
+      window.spoken.length = 0;
+      await BabyApps.speak("你好", "zh-CN");
+      const androidUtterance = window.spoken[0];
+
+      // (e) Microsoft Tracy beats eSpeak-NG "Chinese (Cantonese)"
+      window.testVoices = [espeakYue, tracyYue];
+      const yuePick = BabyApps.chooseVoice("zh-HK")?.voiceURI;
+
+      // (f) chosen === null for Mandarin sentence (not in word pack): NEVER calls synth.speak() with voice=undefined!
+      window.testVoices = [{ lang: "en-US", name: "Samantha", voiceURI: "samantha", localService: true }];
+      window.spoken.length = 0;
+      const missingOk = await BabyApps.speak("这是一句很长的测试句子", "zh-CN");
+      const missingSpokenCount = window.spoken.length;
+
+      // (g) eSpeak-only warning appears in Settings readout
+      window.testVoices = [espeakZh];
+      document.dispatchEvent(new Event("babyvoiceschanged"));
+      const espeakWarning = document.querySelector("#speechMode + p")?.textContent || "";
+
+      // (h) Word Emoji word ("狮子") with ONLY eSpeak installed routes to bundled native audio (NOT eSpeak synth!)
+      const activeSources = [];
+      const onAct = (e) => { if (e.detail) activeSources.push(e.detail); };
+      document.addEventListener("babyspeechactive", onAct);
+      window.spoken.length = 0;
+      // Ensure bundled manifest & MP3 exist and decode cleanly
+      const manifestRes = await fetch("../assets/audio/zh-words.json");
+      const manifest = await manifestRes.json();
+      const mp3Res = await fetch("../assets/audio/zh-words.mp3");
+      const mp3Len = (await mp3Res.arrayBuffer()).byteLength;
+      // Trigger Word Emoji Mandarin pill on lion ("狮子") with only eSpeak installed (real click = user gesture)
+      await BabyApps.speak("狮子", "zh-CN");
+      const espeakSynthCalls = window.spoken.slice();
+      document.removeEventListener("babyspeechactive", onAct);
+
+      // Restore
+      window.testVoices = savedVoices;
+      window.speechSynthesis.addEventListener = savedAdd;
+      window.speechSynthesis.removeEventListener = savedRemove;
+      if (onlineDesc) Object.defineProperty(navigator, "onLine", onlineDesc);
+      else delete navigator.onLine;
+      document.dispatchEvent(new Event("babyvoiceschanged"));
+
+      return {
+        pinyinMatch,
+        wuMatch,
+        espeakLow,
+        chromeOsLow,
+        piperPick,
+        chromeOsOfflinePick,
+        androidUtterance,
+        yuePick,
+        missingOk,
+        missingSpokenCount,
+        espeakWarning,
+        manifestCount: Object.keys(manifest).length,
+        hasLion: Array.isArray(manifest["狮子"]),
+        mp3Len,
+        activeSources,
+        espeakSynthCalls,
+      };
+    });
+    assert.equal(mandarinGuard.pinyinMatch, false, "cmn-Latn-pinyin excluded from Mandarin");
+    assert.equal(mandarinGuard.wuMatch, false, "zh-wuu excluded from Mandarin");
+    assert.equal(mandarinGuard.espeakLow, true, "eSpeak-NG Chinese (Mandarin) flagged low quality");
+    assert.equal(mandarinGuard.chromeOsLow, false, "Chrome OS 中文（中国） is natural quality");
+    assert.equal(mandarinGuard.piperPick, "piper-huayan", "Piper beats eSpeak-NG");
+    assert.equal(mandarinGuard.chromeOsOfflinePick, "chromeos-zh", "Chrome OS offline beats eSpeak-NG");
+    assert.deepEqual(mandarinGuard.androidUtterance, {
+      text: "你好",
+      lang: "cmn-Hans-CN",
+      voice: "cmn-cn-x-ccc-local",
+    });
+    assert.equal(mandarinGuard.yuePick, "ms-tracy", "Microsoft Tracy beats eSpeak Cantonese");
+    assert.equal(mandarinGuard.missingOk, false, "missing Mandarin voice returns false for unbundled sentence");
+    assert.equal(mandarinGuard.missingSpokenCount, 0, "NEVER calls synth.speak with voice=undefined for Mandarin");
+    assert.match(mandarinGuard.espeakWarning, /robotic/i, "Settings warns when only robotic eSpeak voice exists");
+    assert.equal(mandarinGuard.manifestCount, 665, "all 665 Word Emoji Mandarin clips in manifest");
+    assert.equal(mandarinGuard.hasLion, true, "lion clip present in manifest");
+    assert.ok(mandarinGuard.mp3Len > 1_000_000, "bundled MP3 pack populated");
+    assert.equal(mandarinGuard.espeakSynthCalls.length, 0, "eSpeak-NG NEVER called for bundled Word Emoji word");
+    assert.ok(
+      mandarinGuard.activeSources.some((s) => s.source === "audio" && s.text === "狮子"),
+      "bundled native Mandarin audio played for 狮子 when only eSpeak installed",
+    );
+
+    // 5c. Delayed Chrome Google voice arrival AFTER local eSpeak populates first (fresh page session!)
+    const delayedPage = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    delayedPage.on("pageerror", (e) => errors.push(e.message));
+    await delayedPage.addInitScript(() => {
+      const listeners = new Set();
+      window.delayedVoices = [
+        { lang: "cmn", name: "Chinese (Mandarin)", voiceURI: "espeak-cmn", localService: true },
+      ];
+      window.delayedSpoken = [];
+      window.SpeechSynthesisUtterance = class {
+        constructor(text) { this.text = text; }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        value: {
+          getVoices: () => window.delayedVoices,
+          addEventListener(type, fn) { if (type === "voiceschanged") listeners.add(fn); },
+          removeEventListener(type, fn) { if (type === "voiceschanged") listeners.delete(fn); },
+          cancel() {},
+          speak(u) {
+            window.delayedSpoken.push({ text: u.text, lang: u.lang, voice: u.voice?.voiceURI });
+            queueMicrotask(() => u.onend?.());
+          },
+        },
+      });
+      window.fireGoogleVoices = () => {
+        window.delayedVoices.push({
+          lang: "zh-CN",
+          name: "Google 普通话（中国大陆）",
+          voiceURI: "google-zh",
+          localService: false,
+        });
+        for (const fn of [...listeners]) fn();
+      };
+    });
+    await delayedPage.goto(base + "/baby_emoji/index.html");
+    const delayedResult = await delayedPage.evaluate(async () => {
+      setTimeout(() => window.fireGoogleVoices(), 80);
+      await BabyApps.speak("测试句子", "zh-CN");
+      return window.delayedSpoken;
+    });
+    assert.deepEqual(delayedResult, [
+      { text: "测试句子", lang: "zh-CN", voice: "google-zh" },
+    ]);
+
+    // 5d. Chromium stability guards: post-cancel yield (~50ms) and language-switch breath gap (~110ms)
+    const timingResult = await delayedPage.evaluate(async () => {
+      window.delayedVoices = [
+        { lang: "en-CA", name: "Samantha", voiceURI: "samantha", localService: true },
+        { lang: "zh-CN", name: "Tingting", voiceURI: "tingting", localService: true },
+      ];
+      const events = [];
+      const synth = window.speechSynthesis;
+      synth.speaking = false;
+      synth.pending = false;
+      synth.cancel = () => {
+        events.push({ type: "cancel", t: performance.now() });
+        synth.speaking = false;
+      };
+      synth.speak = (u) => {
+        synth.speaking = true;
+        events.push({ type: "speak", lang: u.lang, t: performance.now() });
+        setTimeout(() => {
+          synth.speaking = false;
+          u.onend?.();
+        }, 5);
+      };
+      // Trigger cancel while speaking, then speak two different languages
+      synth.speaking = true;
+      BabyApps.stop();
+      await BabyApps.speakSequence([
+        { text: "lion", lang: "en-CA" },
+        { text: "测试", lang: "zh-CN" },
+      ]);
+      const cancelEvt = events.find((e) => e.type === "cancel");
+      const speaks = events.filter((e) => e.type === "speak");
+      return {
+        postCancelMs: speaks[0].t - cancelEvt.t,
+        langSwitchMs: speaks[1].t - speaks[0].t,
+      };
+    });
+    assert.ok(timingResult.postCancelMs >= 40, `post-cancel yield >= 40ms (got ${timingResult.postCancelMs})`);
+    assert.ok(timingResult.langSwitchMs >= 100, `language-switch breath gap >= 100ms (got ${timingResult.langSwitchMs})`);
+    await delayedPage.close();
 
     // 6. Story Shelf has Aesop, Chinese Fables, Monkey King, Curious Milo, and STEM stories
     await page.goto(base + "/baby_reader/index.html");

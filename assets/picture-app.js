@@ -18,7 +18,6 @@
     help: isEmoji
       ? "Tap a letter or type one to meet words beginning with that letter. Tap any picture to see and hear its name. Change language for English, French, or Chinese; Chinese letters use pinyin. Categories help you explore. Repeatedly tap a letter to cycle through its friends."
       : "Type an English, French, or Chinese word, or pinyin, and tap Find. A phrase can become a row of pictures. Tap a picture to hear its name. Unknown words are marked with a question mark rather than an invented picture. Browse categories to discover more. No hidden shortcuts.",
-    settings: B.chineseSetting(),
   });
   const input = E("input", {
     type: "search",

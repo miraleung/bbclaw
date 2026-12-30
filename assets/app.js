@@ -68,18 +68,52 @@ window.BabyApps = (() => {
     /^(?:yue|zh-(?:yue|(?:hant-)?(?:hk|mo)))(?:-|$)/.test(tag);
   const isCantoneseVoice = (voice) =>
     isCantonese(localeTag(voice.lang)) ||
-    /cantonese|sin-?ji|hiumaan|hiugai|wanlung|[粵粤][語语]|廣東話|广东话/i.test(
+    /cantonese|sin-?ji|hiumaan|hiugai|wanlung|tracy|danny|[粵粤][語语]|廣東話|广东话/i.test(
       voice.name || "",
     );
+  const isNonMandarinChinese = (tag) =>
+    tag === "cmn-latn-pinyin" ||
+    /^zh-(?:wuu|nan|min|hak|gan|hsn)(?:-|$)/.test(tag);
   const isMandarinTag = (tag) =>
-    /^(?:zh|cmn)(?:-|$)/.test(tag) && !isCantonese(tag);
+    /^(?:zh|cmn)(?:-|$)/.test(tag) &&
+    !isCantonese(tag) &&
+    !isNonMandarinChinese(tag);
   const noveltyVoice =
-    /^(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b|\b(?:eloquence|espeak|novelty)\b/i;
+    /^(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b|\b(?:eloquence|espeak|novelty|festival|flite)/i;
+  const naturalChineseEngine =
+    /google|chrome|ting|mei|sin|xiao|yun|hui|yao|kang|yu-?shu|li-?li|shanshan|lanlan|huayan|tracy|danny|hiumaan|hiugai|wanlung|siri|piper|neural|natural|premium|enhanced|microsoft|apple|android|samsung|cmn-cn-x-|zh-cn-x-|普通话|普通話|中文|國語|国语|粵語|粤语|廣東話|广东话/i;
+  function isLowQualityVoice(voice) {
+    if (!voice) return false;
+    const name = String(voice.name || "").trim();
+    const uri = String(voice.voiceURI || "").trim();
+    const label = name + " " + uri;
+    const tag = localeTag(voice.lang);
+    if (
+      noveltyVoice.test(name) ||
+      /\b(?:eloquence|espeak|novelty|festival|flite)/i.test(label)
+    )
+      return true;
+    if (
+      /^chinese\s*\((?:mandarin|cantonese)(?:,\s*latin\s+as\s+(?:english|pinyin))?\)$/i.test(
+        name,
+      )
+    )
+      return true;
+    if (/^(?:mandarin|cantonese|cmn|zh)$/i.test(name)) return true;
+    if (tag === "cmn-latn-pinyin") return true;
+    if (
+      voice.localService === true &&
+      /^(?:cmn|zh)$/.test(tag) &&
+      !naturalChineseEngine.test(label)
+    )
+      return true;
+    return false;
+  }
   const preferredByLang = {
-    zh: /ting-?ting|li-?li|yu-?shu|xiaoxiao|yunxi|xiaoyi|huihui|yaoyao|kangkang|putonghua|普通话|mandarin|meijia/i,
-    yue: /sin-?ji|hiumaan|hiugai|wanlung|cantonese|[粵粤][語语]|廣東話|广东话/i,
-    fr: /am[ée]lie|audrey|thomas|denise|sylvie|antoine|chlo[ée]|l[ée]a|fran[çc]ais|french/i,
-    en: /samantha|karen|moira|daniel|tessa|ava|allison|alex|aria|jenny|guy|zira|susan|english/i,
+    zh: /ting-?ting|li-?li|yu-?shu|xiaoxiao|yunxi|xiaoyi|huihui|yaoyao|kangkang|putonghua|普通话|普通話|mei-?jia|中文|國語|国语|huayan|shanshan|lanlan|yunjian|xiaochen|hsiaochen/i,
+    yue: /sin-?ji|hiumaan|hiugai|wanlung|tracy|danny|[粵粤][語语]|廣東話|广东话/i,
+    fr: /am[ée]lie|audrey|thomas|denise|sylvie|antoine|chlo[ée]|l[ée]a|fran[çc]ais/i,
+    en: /samantha|karen|moira|daniel|tessa|ava|allison|alex|aria|jenny|guy|zira|susan/i,
   };
   function voiceMatches(voice, lang) {
     const requested = localeTag(lang),
@@ -87,7 +121,9 @@ window.BabyApps = (() => {
     if (isCantonese(requested)) return isCantoneseVoice(voice);
     if (isMandarinTag(requested))
       return (
-        /^(?:zh|cmn)(?:-|$)/.test(available) && !isCantoneseVoice(voice)
+        /^(?:zh|cmn)(?:-|$)/.test(available) &&
+        !isCantoneseVoice(voice) &&
+        !isNonMandarinChinese(available)
       );
     return requested.split("-")[0] === available.split("-")[0];
   }
@@ -98,17 +134,19 @@ window.BabyApps = (() => {
       name = String(voice.name || ""),
       uri = String(voice.voiceURI || ""),
       label = name + " " + uri,
-      online = typeof navigator === "undefined" || navigator.onLine !== false;
+      online = typeof navigator === "undefined" || navigator.onLine !== false,
+      lowQuality = isLowQualityVoice(voice);
     let score = 0;
-    if (noveltyVoice.test(name) || /eloquence|espeak/i.test(uri)) score -= 1000;
+    if (lowQuality) score -= 1500;
+    if (isChromeOrGoogle(label)) score += 260;
     if (!online || localOnly) {
       if (voice.localService === true) score += 260;
       else if (voice.localService === false) score -= 2000;
     } else {
-      if (isChromeOrGoogle(label)) score += 260;
       if (voice.localService === false) score += 60;
     }
-    if (/premium|enhanced|neural|natural|siri/i.test(label)) score += 120;
+    if (!lowQuality && /premium|enhanced|neural|natural|siri|piper/i.test(label))
+      score += 120;
     if (voice.default) score += 10;
     if (isCantonese(requested)) {
       if (
@@ -118,7 +156,7 @@ window.BabyApps = (() => {
       )
         score += 45;
       else if (isCantonese(available)) score += 30;
-      if (preferredByLang.yue.test(name)) score += 80;
+      if (!lowQuality && preferredByLang.yue.test(name)) score += 80;
       return score;
     }
     if (isMandarinTag(requested)) {
@@ -126,13 +164,13 @@ window.BabyApps = (() => {
       else if (/^(?:zh-hans|cmn-hans|zh-sg|cmn)$/.test(available)) score += 40;
       else if (/^zh$/.test(available)) score += 25;
       else if (/^zh-(?:tw|hant)/.test(available)) score += 10;
-      if (preferredByLang.zh.test(name)) score += 80;
+      if (!lowQuality && preferredByLang.zh.test(name)) score += 80;
       return score;
     }
     const base = requested.split("-")[0];
     if (available === requested) score += 40;
     else if (available.startsWith(base + "-")) score += 20;
-    if (preferredByLang[base]?.test(name)) score += 70;
+    if (!lowQuality && preferredByLang[base]?.test(name)) score += 70;
     return score;
   }
   function rankVoices(lang, opts = {}) {
@@ -156,17 +194,194 @@ window.BabyApps = (() => {
       null
     );
   }
-  function waitForVoices() {
-    if (!synth || getVoices().length) return Promise.resolve();
+  const waitedVoiceLangs = new Set();
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const isRealSynth = () =>
+    Boolean(
+      synth &&
+        typeof synth.speaking === "boolean" &&
+        typeof synth.pending === "boolean",
+    );
+  let lastCancelAt = 0;
+  function voiceFamily(lang) {
+    const tag = localeTag(lang);
+    if (isCantonese(tag)) return "yue";
+    if (isMandarinTag(tag)) return "zh";
+    return tag.split("-")[0] || "en";
+  }
+  function hasNaturalVoice(lang) {
+    return rankVoices(lang).some((v) => !isLowQualityVoice(v));
+  }
+  function waitForVoices(lang = "") {
+    if (!synth) return Promise.resolve();
+    const voices = getVoices();
+    const online =
+      typeof navigator === "undefined" || navigator.onLine !== false;
+    const fam = lang ? voiceFamily(lang) : "";
+    const needColdWait = !voices.length;
+    const needBetterVoice =
+      Boolean(lang) &&
+      online &&
+      !waitedVoiceLangs.has(fam) &&
+      !hasNaturalVoice(lang) &&
+      voices.some((v) => v.localService === true);
+    if (!needColdWait && !needBetterVoice) return Promise.resolve();
+    if (fam && needBetterVoice) waitedVoiceLangs.add(fam);
     return new Promise((resolve) => {
       const done = () => {
         clearTimeout(timer);
-        synth.removeEventListener?.("voiceschanged", done);
+        synth.removeEventListener?.("voiceschanged", check);
         resolve();
       };
-      const timer = setTimeout(done, 200);
-      synth.addEventListener?.("voiceschanged", done);
+      const check = () => {
+        const current = getVoices();
+        if (!current.length) return;
+        if (!lang || !online || hasNaturalVoice(lang)) done();
+      };
+      const timer = setTimeout(done, 1000);
+      synth.addEventListener?.("voiceschanged", check);
     });
+  }
+  // Bundled native offline Mandarin audio fallback (665 Word Emoji / Picture Words clips).
+  let zhAudioManifestPromise = null;
+  let zhAudioBufferPromise = null;
+  let zhAudioCtx = null;
+  function loadZhAudioManifest() {
+    if (!zhAudioManifestPromise) {
+      zhAudioManifestPromise = fetch(
+        new URL("assets/audio/zh-words.json", rootUrl),
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => {
+          zhAudioManifestPromise = null;
+          return null;
+        });
+    }
+    return zhAudioManifestPromise;
+  }
+  function loadZhAudioBuffer() {
+    if (!zhAudioBufferPromise) {
+      zhAudioBufferPromise = fetch(
+        new URL("assets/audio/zh-words.mp3", rootUrl),
+      )
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .catch(() => {
+          zhAudioBufferPromise = null;
+          return null;
+        });
+    }
+    return zhAudioBufferPromise;
+  }
+  async function playBundledMandarin(text, rate, job, token) {
+    const key = String(text || "")
+      .trim()
+      .replace(/[。！？，、.,!?]+$/g, "");
+    if (!key) return { ok: false, error: "miss" };
+    const manifest = await loadZhAudioManifest();
+    if (token !== generation) return { ok: false, error: "canceled" };
+    const span = manifest && manifest[key];
+    if (!Array.isArray(span) || span.length < 2)
+      return { ok: false, error: "miss" };
+    const buf = await loadZhAudioBuffer();
+    if (token !== generation) return { ok: false, error: "canceled" };
+    if (!buf) return { ok: false, error: "audio-unavailable" };
+    const clip = buf.slice(span[0], span[0] + span[1]);
+    const playbackRate = Math.max(0.65, Math.min(1.2, rate || 0.85));
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      try {
+        zhAudioCtx ||= new AC();
+        if (zhAudioCtx.state === "suspended") {
+          await zhAudioCtx.resume().catch(() => {});
+        }
+        if (token !== generation) return { ok: false, error: "canceled" };
+        if (zhAudioCtx.state === "running") {
+          const decoded = await zhAudioCtx.decodeAudioData(clip.slice(0));
+          if (token !== generation) return { ok: false, error: "canceled" };
+          return await new Promise((resolve) => {
+            let settled = false;
+            const source = zhAudioCtx.createBufferSource();
+            source.buffer = decoded;
+            source.playbackRate.value = playbackRate;
+            source.connect(zhAudioCtx.destination);
+            const finish = (value, error = "") => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(watchdog);
+              try {
+                source.onended = null;
+                if (!value) source.stop();
+              } catch {}
+              if (active?.source === source) {
+                active = null;
+                document.dispatchEvent(
+                  new CustomEvent("babyspeechactive", { detail: null }),
+                );
+              }
+              resolve({ ok: value, error, via: "audio" });
+            };
+            const watchdog = setTimeout(
+              () => finish(false, "timeout"),
+              Math.max(8000, (decoded.duration / playbackRate) * 1000 + 6000),
+            );
+            source.onended = () => finish(true);
+            active = { source, finish: (v) => finish(v, "canceled") };
+            document.dispatchEvent(
+              new CustomEvent("babyspeechactive", {
+                detail: { lang: "zh-CN", text: key, source: "audio" },
+              }),
+            );
+            job.start?.();
+            source.start(0);
+          });
+        }
+      } catch {}
+    }
+    if (typeof Audio === "function" && typeof URL?.createObjectURL === "function") {
+      return await new Promise((resolve) => {
+        let settled = false;
+        const blobUrl = URL.createObjectURL(
+          new Blob([clip], { type: "audio/mpeg" }),
+        );
+        const audio = new Audio(blobUrl);
+        audio.playbackRate = playbackRate;
+        const finish = (value, error = "") => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(watchdog);
+          try {
+            audio.onended = null;
+            audio.onerror = null;
+            audio.pause();
+          } catch {}
+          try {
+            URL.revokeObjectURL(blobUrl);
+          } catch {}
+          if (active?.audio === audio) {
+            active = null;
+            document.dispatchEvent(
+              new CustomEvent("babyspeechactive", { detail: null }),
+            );
+          }
+          resolve({ ok: value, error, via: "audio" });
+        };
+        const watchdog = setTimeout(() => finish(false, "timeout"), 8000);
+        audio.onended = () => finish(true);
+        audio.onerror = () => finish(false, "audio-error");
+        active = { audio, finish: (v) => finish(v, "canceled") };
+        document.dispatchEvent(
+          new CustomEvent("babyspeechactive", {
+            detail: { lang: "zh-CN", text: key, source: "audio" },
+          }),
+        );
+        job.start?.();
+        const p = audio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => finish(false, "audio-blocked"));
+        }
+      });
+    }
+    return { ok: false, error: "audio-unsupported" };
   }
   function cleanSpeechText(text) {
     return String(text || "")
@@ -186,25 +401,84 @@ window.BabyApps = (() => {
           job.resolve(false);
           continue;
         }
-        if (!getVoices().length) await waitForVoices();
         let ok = true;
+        let lastSpokenFamily = "";
+        let lastSpokenMs = 0;
         for (const item of job.items) {
           if (token !== generation) break;
           const text = String(item.text || "").trim();
           if (!text) continue;
           const lang = (item.lang || "en-CA").replaceAll("_", "-");
+          const tag = localeTag(lang);
+          const isMandarin = isMandarinTag(tag);
+          const fam = voiceFamily(lang);
+          await waitForVoices(lang);
+          if (token !== generation) break;
+          if (
+            lastSpokenFamily &&
+            lastSpokenFamily !== fam &&
+            isRealSynth()
+          ) {
+            await sleep(110);
+            if (token !== generation) break;
+          }
+          const rate = Math.max(
+            0.5,
+            Math.min(1.2, Number(load("rate", 0.85)) || 0.85),
+          );
           const chosen = chooseVoice(lang, item.voiceURI);
-          if (isCantonese(localeTag(lang)) && !chosen) {
+          if (isCantonese(tag) && !chosen) {
             ok = false;
             continue;
           }
-          const speakOnce = (voice) =>
-            new Promise((resolve) => {
+          const isRoboticMandarin = Boolean(
+            isMandarin &&
+              chosen &&
+              isLowQualityVoice(chosen) &&
+              chosen.localService !== undefined,
+          );
+          const t0 = Date.now();
+          if (isMandarin && (!chosen || isRoboticMandarin)) {
+            const bundled = await playBundledMandarin(text, rate, job, token);
+            if (token !== generation || bundled.error === "canceled") {
+              ok = false;
+              break;
+            }
+            if (bundled.ok) {
+              lastSpokenFamily = fam;
+              lastSpokenMs = Date.now() - t0;
+              continue;
+            }
+            if (!chosen || bundled.via === "audio") {
+              ok = false;
+              if (!chosen) {
+                status(
+                  "No Mandarin voice installed on this device. Install a Mandarin voice in device settings for full sentences.",
+                );
+              }
+              continue;
+            }
+          }
+          const speakOnce = async (voice) => {
+            if (lastCancelAt && isRealSynth()) {
+              const sinceCancel = Date.now() - lastCancelAt;
+              if (sinceCancel < 50) {
+                await sleep(50 - sinceCancel);
+                if (token !== generation)
+                  return { ok: false, error: "canceled" };
+              }
+            }
+            return new Promise((resolve) => {
               let settled = false;
               const utterance = new SpeechSynthesisUtterance(text);
+              const estimatedMs = Math.max(
+                4500,
+                Math.min(30000, (text.length * 380) / rate + 3500),
+              );
               const finish = (value, error = "") => {
                 if (settled) return;
                 settled = true;
+                clearTimeout(watchdog);
                 if (active?.utterance === utterance) {
                   active = null;
                   document.dispatchEvent(
@@ -213,35 +487,63 @@ window.BabyApps = (() => {
                 }
                 resolve({ ok: value, error });
               };
+              const watchdog = setTimeout(() => {
+                try {
+                  synth.cancel();
+                  lastCancelAt = Date.now();
+                } catch {}
+                finish(false, "timeout");
+              }, estimatedMs);
               try {
                 if (voice) utterance.voice = voice;
-                utterance.lang = lang;
-                utterance.rate = Math.max(0.5, Math.min(1.2, Number(load("rate", 0.85)) || 0.85));
+                utterance.lang =
+                  isMandarin && voice?.lang
+                    ? String(voice.lang).replaceAll("_", "-")
+                    : lang;
+                utterance.rate = rate;
                 utterance.onstart = () => {
                   document.dispatchEvent(
-                    new CustomEvent("babyspeechactive", { detail: { lang, text } }),
+                    new CustomEvent("babyspeechactive", {
+                      detail: { lang, text, source: "synth" },
+                    }),
                   );
                   job.start?.();
                 };
                 utterance.onboundary = (event) => job.boundary?.(event);
                 utterance.onend = () => finish(true);
-                utterance.onerror = (event) => finish(false, String(event?.error || ""));
+                utterance.onerror = (event) =>
+                  finish(false, String(event?.error || ""));
                 active = { utterance, finish: (v) => finish(v, "canceled") };
                 synth.speak(utterance);
               } catch (err) {
                 finish(false, err?.message || "synthesis-failed");
               }
             });
+          };
           let result = await speakOnce(chosen);
           const canceled =
             token !== generation ||
             result.error === "canceled" ||
             result.error === "interrupted";
-          if (!result.ok && !canceled && chosen && chosen.localService === false) {
-            const fallback = chooseVoice(lang, null, { localOnly: true });
-            if (fallback && fallback !== chosen) {
-              result = await speakOnce(fallback);
+          if (!result.ok && !canceled) {
+            if (chosen && chosen.localService === false) {
+              const fallback = chooseVoice(lang, null, { localOnly: true });
+              if (
+                fallback &&
+                fallback !== chosen &&
+                (!isMandarin || !isLowQualityVoice(fallback))
+              ) {
+                result = await speakOnce(fallback);
+              }
             }
+            if (!result.ok && isMandarin && token === generation) {
+              const bundled = await playBundledMandarin(text, rate, job, token);
+              if (bundled.ok) result = bundled;
+            }
+          }
+          if (result.ok) {
+            lastSpokenFamily = fam;
+            lastSpokenMs = Date.now() - t0;
           }
           ok = ok && result.ok;
           if (
@@ -273,7 +575,9 @@ window.BabyApps = (() => {
       j.resolve(false);
     });
     const previous = active;
+    const wasSpeaking = Boolean(previous || synth?.speaking || synth?.pending);
     synth?.cancel();
+    if (wasSpeaking) lastCancelAt = Date.now();
     previous?.finish(false);
   }
   function el(tag, attrs = {}, children = []) {
@@ -375,31 +679,50 @@ window.BabyApps = (() => {
     function update() {
       select.value = speechMode();
       const m = select.value;
-      const missing = [];
-      if ((m === "all" || m === "zh") && !chooseVoice("zh-CN"))
-        missing.push("Mandarin");
-      if ((m === "all" || m === "yue") && !chooseVoice("zh-HK"))
-        missing.push("Cantonese");
+      const zhVoice = chooseVoice("zh-CN");
+      const yueVoice = chooseVoice("zh-HK");
+      const warnings = [];
+      if (m === "all" || m === "zh") {
+        if (!zhVoice) {
+          warnings.push(
+            "No Mandarin system voice installed (built-in Mandarin word audio is used where available; install a Mandarin voice in device settings for full sentences).",
+          );
+        } else if (isLowQualityVoice(zhVoice)) {
+          warnings.push(
+            "Only a robotic Mandarin voice (" +
+              zhVoice.name +
+              ") is installed (built-in Mandarin word audio is used where available; install a natural Mandarin voice in device settings).",
+          );
+        }
+      }
+      if ((m === "all" || m === "yue") && !yueVoice) {
+        warnings.push(
+          "Install a Cantonese voice in device settings for clearest Cantonese speech.",
+        );
+      }
+      const formatVoice = (v) =>
+        v.name +
+        " (" +
+        (v.lang || "?") +
+        ", " +
+        (v.localService === false ? "online" : "local") +
+        ")";
       const picked = [
         ["EN", chooseVoice("en-CA")],
         ["FR", chooseVoice("fr-CA")],
-        ["普通话", chooseVoice("zh-CN")],
-        ["粤语", chooseVoice("zh-HK")],
+        ["普通话", zhVoice],
+        ["粤语", yueVoice],
       ]
         .filter(([, v]) => v)
-        .map(([tag, v]) => tag + ": " + v.name)
+        .map(([tag, v]) => tag + ": " + formatVoice(v))
         .join(" · ");
       const offlineNote =
         typeof navigator !== "undefined" && navigator.onLine === false
-          ? "Offline · using device voices. "
+          ? "Offline · using device voices & built-in Mandarin word audio. "
           : "";
       info.textContent =
         offlineNote +
-        (missing.length
-          ? "Install a " +
-            missing.join(" & ") +
-            " voice in device settings for clearest speech. "
-          : "") +
+        (warnings.length ? warnings.join(" ") + " " : "") +
         (picked ? "Active voices: " + picked : "");
       info.hidden = !info.textContent;
     }
@@ -1231,6 +1554,7 @@ window.BabyApps = (() => {
     voiceMatches,
     rankVoices,
     chooseVoice,
+    isLowQualityVoice,
     cleanSpeechText,
     speechMode,
     tier,

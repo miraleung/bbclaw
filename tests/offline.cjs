@@ -28,6 +28,7 @@ const MIME = {
   ".png": "image/png",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
+  ".mp3": "audio/mpeg",
   ".gz": "application/gzip",
   ".md": "text/markdown; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
@@ -406,6 +407,7 @@ function checkStaticOfflineCoverage() {
       assert.equal(statusOnline.packs.hanzi.cached, 100);
       assert.equal(statusOnline.packs.font.cached, 1);
       assert.equal(statusOnline.packs.mandarin.cached, 1);
+      assert.equal(statusOnline.packs.audio.cached, 2);
       assert.equal(statusOnline.packs.ocr.cached, 4);
       assert.equal(statusOnline.packs.dictionary.cached, 6);
 
@@ -734,6 +736,7 @@ function checkStaticOfflineCoverage() {
           !u.startsWith("/bbclaw/play/hanzi/") &&
           !u.startsWith("/bbclaw/assets/vendor/emoji/") &&
           !u.startsWith("/bbclaw/assets/mandarin/") &&
+          !u.startsWith("/bbclaw/assets/audio/") &&
           !u.startsWith("/bbclaw/assets/vendor/ocr/") &&
           !u.startsWith("/bbclaw/assets/dictionary/"),
       );

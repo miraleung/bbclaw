@@ -706,6 +706,38 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.match(chromeVoiceTest.afterOfflineInfo, /Samantha/);
     assert.doesNotMatch(chromeVoiceTest.afterOfflineInfo, /Google US English/);
 
+    // 26b. Verify Word Emoji clean Mandarin speech: online Google fallback to bundled audio on error
+    //      (never falling back to eSpeak!), and eSpeak-only offline/online bundled audio playback.
+    await page.goto(base + "/baby_emoji/index.html");
+    await page.waitForSelector(".picture-tile");
+    const wordEmojiFallback = await page.evaluate(async () => {
+      const savedVoices = window.testVoices;
+      const savedSpeak = window.speechSynthesis.speak;
+      window.testVoices = [
+        { lang: "cmn", name: "Chinese (Mandarin)", voiceURI: "espeak-cmn", localService: true },
+        { lang: "zh-CN", name: "Google 普通话（中国大陆）", voiceURI: "google-zh", localService: false },
+      ];
+      const synthCalls = [];
+      const activeEvents = [];
+      const onActive = (e) => { if (e.detail) activeEvents.push(e.detail); };
+      document.addEventListener("babyspeechactive", onActive);
+      window.speechSynthesis.speak = (u) => {
+        synthCalls.push(u.voice?.voiceURI);
+        queueMicrotask(() => u.onerror?.({ error: "network" }));
+      };
+      const ok = await BabyApps.speak("狮子", "zh-CN");
+      document.removeEventListener("babyspeechactive", onActive);
+      window.speechSynthesis.speak = savedSpeak;
+      window.testVoices = savedVoices;
+      return { ok, synthCalls, activeEvents };
+    });
+    assert.equal(wordEmojiFallback.ok, true, "online Google network error falls back cleanly to bundled native Mandarin audio");
+    assert.deepEqual(wordEmojiFallback.synthCalls, ["google-zh"], "never falls back to eSpeak-NG when bundled audio succeeds");
+    assert.ok(
+      wordEmojiFallback.activeEvents.some((e) => e.source === "audio" && e.text === "狮子"),
+      "fallback played bundled native Mandarin audio",
+    );
+
     // 25. Verify Little Piano Left/Right/Both Hands support, split zones, multi-touch, dual-hand chords, Teach Me modes, and zero-scroll across 4 viewports
     for (const vp of [
       { width: 800, height: 600 },
