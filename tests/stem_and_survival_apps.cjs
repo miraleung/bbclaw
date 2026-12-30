@@ -1,0 +1,799 @@
+/* Comprehensive black-box verification for the 7 new STEM/Survival apps,
+ * Robot Workshop Robotics extension, home discovery, 4-language Chrome/offline
+ * speech, zero-scroll viewports, optional reading, direct manipulation, and all
+ * 96 chapters (12 x 8 subjects).
+ */
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { chromium } = require("playwright");
+
+const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
+
+const NEW_APPS = [
+  { id: "circuits", dir: "baby_circuits", title: "Circuit Studio", group: "Science", practice: "electricity", dragChapter: "ohms-divider" },
+  { id: "electrical", dir: "baby_electrical", title: "Power & Signal Lab", group: "Science", practice: "electricity", dragChapter: "static-fields" },
+  { id: "mechanical", dir: "baby_mechanical", title: "Machine Studio", group: "Science", practice: "physical", dragChapter: "levers-balance" },
+  { id: "civil", dir: "baby_civil", title: "Structure Lab", group: "Science", practice: "civil", dragChapter: "soil-foundations" },
+  { id: "cars", dir: "baby_cars", title: "Car Garage", group: "Science", practice: "physical", dragChapter: "tire-lugs" },
+  { id: "self_driving", dir: "baby_self_driving", title: "Autopilot Lab", group: "Coding", practice: "vision", dragChapter: "pure-pursuit" },
+  { id: "survival", dir: "baby_survival", title: "Wilderness Camp", group: "Science", practice: "biology", dragChapter: "shelter-loft" },
+];
+
+const ALL_STEM_SUBJECTS = [
+  ...NEW_APPS.map((a) => ({
+    ...a,
+    url: `/${a.dir}/index.html`,
+  })),
+  {
+    id: "robotics",
+    dir: "baby_programming",
+    title: "Robot Workshop",
+    group: "Coding",
+    practice: "programming",
+    dragChapter: "sense-think-act",
+    url: "/baby_programming/index.html?mode=robotics",
+  },
+];
+
+const FORBIDDEN_EMOJIS = ["🛝", "🪄", "🫀", "🪞", "🛞", "🫶", "🪨", "🪙", "🪜", "🪟", "🪣", "🫧"];
+const TIERS = ["3-6", "7-12", "hs", "ug", "ms", "phd"];
+
+async function checkStaticInvariants() {
+  const filesToCheck = [
+    "index.html",
+    "assets/stem-studio.js",
+    "assets/stem-studio.css",
+    "baby_programming/robotics.js",
+    ...NEW_APPS.flatMap((a) => [`${a.dir}/index.html`, `${a.dir}/app.js`]),
+  ];
+  for (const file of filesToCheck) {
+    assert.ok(fs.existsSync(file), `Expected file exists: ${file}`);
+    const raw = fs.readFileSync(file, "utf8");
+    for (const bad of FORBIDDEN_EMOJIS) {
+      assert.ok(!raw.includes(bad), `${file} must not contain forbidden emoji ${bad}`);
+    }
+  }
+
+  const swRaw = fs.readFileSync("sw.js", "utf8");
+  assert.ok(swRaw.includes("baby-apps-v27"), "sw.js keeps baby-apps-v27 cache prefix");
+  for (const required of [
+    "./assets/stem-studio.js",
+    "./assets/stem-studio.css",
+    "./baby_programming/robotics.js",
+    ...NEW_APPS.flatMap((a) => [`./${a.dir}/index.html`, `./${a.dir}/app.js`]),
+  ]) {
+    assert.ok(swRaw.includes(required), `sw.js CORE includes ${required}`);
+  }
+}
+
+async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
+  const box = await handleLocator.boundingBox();
+  assert.ok(box && box.width > 0 && box.height > 0, "handle has visible bounding box");
+  const startX = box.x + box.width / 2;
+  const startY = box.y + box.height / 2;
+  await page.mouse.move(startX, startY);
+  await page.mouse.down();
+  await page.mouse.move(startX + dx, startY + dy, { steps: 6 });
+  await page.mouse.up();
+}
+
+(async () => {
+  await checkStaticInvariants();
+
+  const browser = await chromium.launch();
+  const context = await browser.newContext({
+    viewport: { width: 1024, height: 768 },
+    serviceWorkers: "block",
+  });
+  const page = await context.newPage();
+
+  const pageErrors = [];
+  const consoleErrors = [];
+  const externalRequests = [];
+  page.on("pageerror", (e) => pageErrors.push(`${page.url()}: ${e.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(`${page.url()}: ${msg.text()}`);
+  });
+  page.on("request", (req) => {
+    const url = req.url();
+    if (
+      !url.startsWith(base) &&
+      !url.startsWith("data:") &&
+      !url.startsWith("blob:") &&
+      !url.startsWith("about:")
+    ) {
+      externalRequests.push(url);
+    }
+  });
+
+  await page.addInitScript(() => {
+    window.testVoices = [
+      { lang: "en-US", name: "Albert", voiceURI: "albert", localService: true },
+      { lang: "en-US", name: "Eddy (English (US))", voiceURI: "eddy-en", localService: true },
+      { lang: "en-US", name: "Samantha", voiceURI: "samantha", localService: true },
+      { lang: "en-US", name: "Google US English", voiceURI: "google-en", localService: false },
+      { lang: "fr-CA", name: "Amélie", voiceURI: "amelie", localService: true },
+      { lang: "fr-FR", name: "Google français", voiceURI: "google-fr", localService: false },
+      { lang: "zh-CN", name: "Flo (Chinese)", voiceURI: "flo-zh", localService: true },
+      { lang: "zh-CN", name: "Tingting", voiceURI: "tingting", localService: true },
+      { lang: "zh-CN", name: "Google 普通话（中国大陆）", voiceURI: "google-zh", localService: false },
+      { lang: "zh-HK", name: "Sinji", voiceURI: "sinji", localService: true },
+      { lang: "zh-HK", name: "Google 粵語（香港）", voiceURI: "google-yue", localService: false },
+    ];
+    window.spoken = [];
+    window.failRemoteVoiceOnce = false;
+    window.SpeechSynthesisUtterance = class {
+      constructor(text) {
+        this.text = text;
+      }
+    };
+    Object.defineProperty(window, "speechSynthesis", {
+      configurable: true,
+      value: {
+        getVoices: () => window.testVoices,
+        addEventListener() {},
+        removeEventListener() {},
+        cancel() {},
+        speak(u) {
+          if (window.failRemoteVoiceOnce && u.voice && u.voice.localService === false) {
+            window.failRemoteVoiceOnce = false;
+            queueMicrotask(() => u.onerror?.({ error: "network" }));
+            return;
+          }
+          window.spoken.push({
+            text: u.text,
+            lang: u.lang,
+            uri: u.voice?.voiceURI || null,
+            localService: u.voice?.localService ?? null,
+          });
+          queueMicrotask(() => {
+            u.onstart?.();
+            u.onend?.();
+          });
+        },
+      },
+    });
+  });
+
+  try {
+    // 1. Home screen discovery, search, category filters, and zero collisions
+    await page.goto(base + "/index.html");
+    assert.ok(await page.locator("#locked").isVisible(), "home starts on blank unlock screen");
+    await page.evaluate(() => {
+      document.getElementById("locked").remove();
+      document.getElementById("content").hidden = false;
+    });
+
+    const totalCards = await page.locator(".app-card").count();
+    const expectedCards = 33 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
+    assert.equal(totalCards, expectedCards, `home app-card count should equal ${expectedCards}`);
+
+    for (const app of [...NEW_APPS, { dir: "baby_programming", title: "Robot Workshop" }]) {
+      const card = page.locator(`.app-card[href="${app.dir}/index.html"]`);
+      assert.equal(await card.count(), 1, `card present for ${app.dir}`);
+      assert.ok(await card.isVisible(), `card visible for ${app.dir}`);
+    }
+
+    const searchBox = page.getByRole("searchbox", { name: "Find an app" });
+    await searchBox.fill("quantum");
+    assert.equal(await page.locator(".app-card:visible").count(), 1, "quantum search returns 1 card");
+    await searchBox.fill("linear algebra");
+    assert.equal(await page.locator(".app-card:visible").count(), 1, "linear algebra search returns 1 card");
+
+    for (const [query, expectedHref] of [
+      ["circuits", "baby_circuits/index.html"],
+      ["electrical", "baby_electrical/index.html"],
+      ["mechanical", "baby_mechanical/index.html"],
+      ["civil", "baby_civil/index.html"],
+      ["maintenance", "baby_cars/index.html"],
+      ["self-driving", "baby_self_driving/index.html"],
+      ["survival", "baby_survival/index.html"],
+      ["robot", "baby_programming/index.html"],
+    ]) {
+      await searchBox.fill(query);
+      assert.ok(
+        await page.locator(`.app-card[href="${expectedHref}"]:visible`).isVisible(),
+        `search "${query}" finds ${expectedHref}`,
+      );
+    }
+    await searchBox.fill("");
+
+    // Category filtering
+    await page.getByRole("button", { name: /Science/ }).click();
+    for (const app of NEW_APPS.filter((a) => a.group === "Science")) {
+      assert.ok(
+        await page.locator(`.app-card[href="${app.dir}/index.html"]:visible`).isVisible(),
+        `Science filter shows ${app.dir}`,
+      );
+    }
+    await page.getByRole("button", { name: /Coding/ }).click();
+    for (const dir of ["baby_self_driving", "baby_programming"]) {
+      assert.ok(
+        await page.locator(`.app-card[href="${dir}/index.html"]:visible`).isVisible(),
+        `Coding filter shows ${dir}`,
+      );
+    }
+    await page.getByRole("button", { name: /All/ }).click();
+    assert.equal(await page.locator(".app-card:visible").count(), expectedCards);
+    console.log("PASS home screen cards, search, category filters, and zero collisions");
+
+    // 2. Robot Workshop Block Mode + Mode Switcher + New Templates
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(base + "/baby_programming/index.html");
+    assert.ok(await page.locator(".workshop").isVisible(), "Robot Workshop defaults to Block Workshop");
+    assert.equal(await page.locator(".robotics-pane").isHidden(), true, "Robotics Lab hidden by default");
+    assert.equal(await page.locator("h1").count(), 1);
+    assert.equal(await page.locator(".app-header").count(), 1);
+
+    // Zero-scroll checks for Block Workshop across viewports
+    for (const vp of [
+      { width: 1024, height: 768 },
+      { width: 768, height: 1024 },
+      { width: 800, height: 600 },
+    ]) {
+      await page.setViewportSize(vp);
+      const fit = await page.evaluate(() => ({
+        sh: document.documentElement.scrollHeight,
+        ih: window.innerHeight,
+        sw: document.documentElement.scrollWidth,
+        iw: window.innerWidth,
+      }));
+      assert.ok(fit.sh <= fit.ih + 2, `Block Workshop height ${fit.sh} <= ${fit.ih} at ${vp.width}x${vp.height}`);
+      assert.ok(fit.sw <= fit.iw + 2, `Block Workshop width ${fit.sw} <= ${fit.iw} at ${vp.width}x${vp.height}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2),
+      "Block Workshop zero horizontal overflow at 390x844",
+    );
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    // Load the 2 new Robotics templates in Block Workshop
+    for (const tpl of ["wall-follower", "beacon-sweep"]) {
+      await page.getByLabel("Example project").selectOption(tpl);
+      assert.ok((await page.locator(".code-block").count()) >= 1, `template ${tpl} loads blocks`);
+      await page.getByRole("button", { name: "▶ Run" }).click();
+      await page.waitForTimeout(80);
+      await page.getByRole("button", { name: "■ Stop" }).click();
+    }
+
+    // Switch to Robotics Lab & back
+    await page.getByRole("button", { name: /Robotics Lab/ }).click();
+    assert.ok(await page.locator(".robotics-pane .stem-app").isVisible(), "Robotics Lab mounted");
+    assert.equal(await page.locator("h1").count(), 1, "single h1 in Robotics Lab mode");
+    assert.equal(await page.locator(".app-header").count(), 1, "single header in Robotics Lab mode");
+    await page.getByRole("button", { name: /Block Workshop/ }).click();
+    assert.ok(await page.locator(".workshop").isVisible(), "switched back to Block Workshop");
+    assert.equal(await page.locator(".robotics-pane .stem-app").count(), 0, "Robotics Lab cleanly unmounted");
+    const worldH = await page.evaluate(() => Math.round(document.querySelector(".robot-world").getBoundingClientRect().height));
+    assert.ok(worldH >= 320, `robot-world height >= 320px (got ${worldH})`);
+    console.log("PASS Robot Workshop Block Mode, templates, and Robotics Lab switcher");
+
+    // 3. Visit all 8 STEM/Robotics subjects and all 96 chapters
+    let totalVisitedChapters = 0;
+
+    for (const subj of ALL_STEM_SUBJECTS) {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.goto(base + subj.url);
+      await page.waitForSelector(".stem-app");
+
+      // Back link navigates cleanly to index.html
+      assert.ok(await page.locator(".home-link").isVisible(), `${subj.id}: .home-link visible`);
+      await page.locator(".home-link").click();
+      await page.waitForURL(/\/index\.html$/);
+
+      // Re-open app and check ✦ Games link
+      await page.goto(base + subj.url);
+      await page.waitForSelector(".stem-app");
+      assert.ok(await page.locator(".practice-link").isVisible(), `${subj.id}: .practice-link visible`);
+      await page.locator(".practice-link").click();
+      await page.waitForSelector(".game-board");
+      const boardText = await page.locator(".game-board").innerText();
+      assert.ok(!boardText.includes("Choose a game from the library."), `${subj.id}: live Games target`);
+
+      // Re-open app for viewport & chapter audit
+      await page.goto(base + subj.url);
+      await page.waitForSelector(".stem-app");
+
+      // Viewport zero-scroll tests (collapsed AND with .stem-bigger-idea open!)
+      for (const vp of [
+        { width: 1024, height: 768 },
+        { width: 768, height: 1024 },
+        { width: 800, height: 600 },
+      ]) {
+        await page.setViewportSize(vp);
+        for (const openIdea of [false, true]) {
+          const details = page.locator("details.stem-bigger-idea");
+          const isOpen = await details.evaluate((el) => el.open);
+          if (isOpen !== openIdea) {
+            await details.locator("summary").click();
+          }
+          const fit = await page.evaluate(() => ({
+            sh: document.documentElement.scrollHeight,
+            ih: window.innerHeight,
+            sw: document.documentElement.scrollWidth,
+            iw: window.innerWidth,
+          }));
+          assert.ok(
+            fit.sh <= fit.ih + 2,
+            `${subj.id} scrollHeight ${fit.sh} <= ${fit.ih} at ${vp.width}x${vp.height} (ideaOpen=${openIdea})`,
+          );
+          assert.ok(
+            fit.sw <= fit.iw + 2,
+            `${subj.id} scrollWidth ${fit.sw} <= ${fit.iw} at ${vp.width}x${vp.height} (ideaOpen=${openIdea})`,
+          );
+        }
+        // Leave bigger idea collapsed
+        if (await page.locator("details.stem-bigger-idea").evaluate((el) => el.open)) {
+          await page.locator("details.stem-bigger-idea summary").click();
+        }
+      }
+
+      // Phone horizontal overflow check
+      await page.setViewportSize({ width: 390, height: 844 });
+      const phoneOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth + 2,
+      );
+      assert.ok(phoneOverflow, `${subj.id} zero horizontal overflow at 390x844`);
+
+      // Restore tablet landscape viewport
+      await page.setViewportSize({ width: 1024, height: 768 });
+
+      // All Chapters dialog + tier filters + search
+      await page.locator(".stem-all-btn").click();
+      const dialog = page.locator("dialog.stem-chapter-dialog");
+      assert.ok(await dialog.evaluate((el) => el.open), `${subj.id}: All Chapters dialog opens`);
+      assert.equal(await dialog.locator(".stem-dialog-card").count(), 12, `${subj.id}: 12 chapters in modal`);
+      for (const tier of TIERS) {
+        await dialog.locator(`.stem-tier-filter[data-tier="${tier}"]`).click();
+        assert.equal(
+          await dialog.locator(".stem-dialog-card").count(),
+          2,
+          `${subj.id}: tier ${tier} has 2 chapters`,
+        );
+      }
+      await dialog.locator('.stem-tier-filter[data-tier="all"]').click();
+      const secondTitle = await dialog.locator(".stem-dialog-card-title span:last-child").nth(1).innerText();
+      await dialog.locator(".stem-dialog-search").fill(secondTitle.trim().slice(0, 8));
+      assert.ok((await dialog.locator(".stem-dialog-card").count()) >= 1, `${subj.id}: modal search matches`);
+      await dialog.locator(".stem-dialog-search").fill("");
+      await dialog.locator(".stem-dialog-card").nth(5).click();
+      assert.equal(await dialog.evaluate((el) => el.open), false, `${subj.id}: modal closes on select`);
+
+      // Verify ?chapter= URL deep-linking (jump to chapter 0 and chapter 11 via URL)
+      const pillIds = await page.locator(".stem-chapter-pill").evaluateAll((els) =>
+        els.map((el) => el.dataset.chapterId),
+      );
+      assert.equal(pillIds.length, 12, `${subj.id}: 12 chapter pills`);
+      const deepSep = subj.url.includes("?") ? "&" : "?";
+      await page.goto(`${base}${subj.url}${deepSep}chapter=${pillIds[11]}`);
+      await page.waitForSelector(".stem-app");
+      assert.equal(
+        await page.locator(".stem-chapter-pill.is-active").getAttribute("data-chapter-id"),
+        pillIds[11],
+        `${subj.id}: ?chapter=${pillIds[11]} deep link`,
+      );
+
+      // Start at chapter 0 and visit ALL 12 chapters via Next ▶
+      await page.goto(`${base}${subj.url}${deepSep}chapter=${pillIds[0]}`);
+      await page.waitForSelector(".stem-app");
+
+      const seenIds = new Set();
+      const seenTiers = [];
+      for (let idx = 0; idx < 12; idx++) {
+        const chId = await page.locator(".stem-chapter-pill.is-active").getAttribute("data-chapter-id");
+        const chTier = await page.locator(".stem-chapter-pill.is-active").getAttribute("data-tier");
+        assert.equal(chId, pillIds[idx], `${subj.id}: chapter ${idx} active id`);
+        assert.ok(page.url().includes(`chapter=${chId}`), `${subj.id}: URL synced to chapter=${chId}`);
+        seenIds.add(chId);
+        seenTiers.push(chTier);
+
+        // Zero <input type="range"> inside .stem-app
+        assert.equal(
+          await page.locator('.stem-app input[type="range"]').count(),
+          0,
+          `${subj.id}/${chId}: zero range sliders in gameplay`,
+        );
+
+        // Stage renders visible SVG or Canvas
+        const stageBox = await page.locator(".stem-stage svg, .stem-stage canvas").first().boundingBox();
+        assert.ok(
+          stageBox && stageBox.width > 100 && stageBox.height > 80,
+          `${subj.id}/${chId}: visible interactive stage`,
+        );
+
+        // No NaN or undefined rendered in stage, readout, or status
+        const texts = await page.evaluate(() => ({
+          stage: document.querySelector(".stem-stage")?.textContent || "",
+          readout: document.querySelector(".stem-readout")?.textContent || "",
+          status: document.querySelector(".stem-status-pill")?.textContent || "",
+        }));
+        for (const [zone, txt] of Object.entries(texts)) {
+          assert.ok(!/\bNaN\b|\bundefined\b/.test(txt), `${subj.id}/${chId} ${zone} has no NaN/undefined: ${txt}`);
+        }
+
+        // Ordinary / Cantonese pills carry data-own-reading and no injected ruby
+        for (const langCode of ["zh-CN", "zh-HK"]) {
+          const pill = page.locator(`.stem-lang-pill[data-lang="${langCode}"]`);
+          assert.equal(
+            await pill.evaluate((el) => el.hasAttribute("data-own-reading")),
+            true,
+            `${subj.id}/${chId}: ${langCode} pill has data-own-reading`,
+          );
+          assert.equal(
+            await pill.locator("ruby, [data-reading]").count(),
+            0,
+            `${subj.id}/${chId}: ${langCode} pill has no ruby injected`,
+          );
+        }
+
+        // Optional reading: .stem-bigger-idea starts collapsed and opens cleanly with non-empty text
+        const details = page.locator("details.stem-bigger-idea");
+        assert.equal(await details.evaluate((el) => el.open), false, `${subj.id}/${chId}: bigger idea starts closed`);
+        await details.locator("summary").click();
+        assert.equal(await details.evaluate((el) => el.open), true, `${subj.id}/${chId}: bigger idea opens`);
+        const ideaSummary = (await details.locator(".stem-idea-summary").innerText()).trim();
+        assert.ok(ideaSummary.length > 10, `${subj.id}/${chId}: bigger idea has explanation text`);
+        await details.locator("summary").click();
+
+        totalVisitedChapters++;
+        if (idx < 11) {
+          await page.getByRole("button", { name: "Next chapter" }).click();
+        }
+      }
+      assert.equal(seenIds.size, 12, `${subj.id}: all 12 distinct chapters visited`);
+      for (const t of TIERS) {
+        assert.equal(
+          seenTiers.filter((x) => x === t).length,
+          2,
+          `${subj.id}: 2 chapters for tier ${t}`,
+        );
+      }
+
+      // Direct manipulation & optional reading check BEFORE opening .stem-bigger-idea
+      await page.goto(`${base}${subj.url}${deepSep}chapter=${subj.dragChapter}`);
+      await page.waitForSelector(".stem-app");
+      assert.equal(
+        await page.locator("details.stem-bigger-idea").evaluate((el) => el.open),
+        false,
+        `${subj.id}: bigger idea closed during direct manipulation`,
+      );
+      const handleCount = await page.locator(".stem-stage .stem-handle").count();
+      assert.ok(handleCount >= 1, `${subj.id}/${subj.dragChapter}: has draggable .stem-handle`);
+      const beforeDrag = await page.evaluate(() => {
+        const g = document.querySelector(".stem-stage .stem-handle");
+        const h = g?.querySelector("circle");
+        return {
+          transform: g?.getAttribute("transform"),
+          cx: h?.getAttribute("cx"),
+          cy: h?.getAttribute("cy"),
+          readout: document.querySelector(".stem-readout")?.textContent || "",
+          status: document.querySelector(".stem-status-pill")?.textContent || "",
+        };
+      });
+      await dragHandle(page, page.locator(".stem-stage .stem-handle").first(), 48, -28);
+      await page.waitForTimeout(60);
+      const afterDrag = await page.evaluate(() => {
+        const g = document.querySelector(".stem-stage .stem-handle");
+        const h = g?.querySelector("circle");
+        return {
+          transform: g?.getAttribute("transform"),
+          cx: h?.getAttribute("cx"),
+          cy: h?.getAttribute("cy"),
+          readout: document.querySelector(".stem-readout")?.textContent || "",
+          status: document.querySelector(".stem-status-pill")?.textContent || "",
+        };
+      });
+      const changed =
+        beforeDrag.transform !== afterDrag.transform ||
+        beforeDrag.cx !== afterDrag.cx ||
+        beforeDrag.cy !== afterDrag.cy ||
+        beforeDrag.readout !== afterDrag.readout ||
+        beforeDrag.status !== afterDrag.status;
+      assert.ok(changed, `${subj.id}/${subj.dragChapter}: pointer drag updates stage/readout without opening reading`);
+
+      // Also verify tactile control buttons work with bigger idea still closed
+      if ((await page.locator(".stem-controls button").count()) > 0) {
+        await page.locator(".stem-controls button").first().click();
+      }
+    }
+
+    assert.equal(totalVisitedChapters, 96, "visited all 96 chapters across 8 subjects");
+    console.log("PASS all 8 STEM/Robotics apps, zero-scroll viewports, 96 chapters, optional reading, and direct manipulation");
+
+    // 4. 4-language speech (en-CA, fr-CA, zh-CN, zh-HK): online Chrome/Google preference vs offline fallback
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(base + "/baby_circuits/index.html");
+    await page.waitForSelector(".stem-app");
+
+    // Online: Chrome/Google voices selected for all 4 languages
+    const onlinePicked = await page.evaluate(() => ({
+      online: navigator.onLine,
+      en: BabyApps.chooseVoice("en-CA")?.voiceURI,
+      fr: BabyApps.chooseVoice("fr-CA")?.voiceURI,
+      zh: BabyApps.chooseVoice("zh-CN")?.voiceURI,
+      yue: BabyApps.chooseVoice("zh-HK")?.voiceURI,
+    }));
+    assert.equal(onlinePicked.online, true);
+    assert.deepEqual(
+      { en: onlinePicked.en, fr: onlinePicked.fr, zh: onlinePicked.zh, yue: onlinePicked.yue },
+      { en: "google-en", fr: "google-fr", zh: "google-zh", yue: "google-yue" },
+      "online picks Chrome/Google voices over Eloquence/local",
+    );
+
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator(".stem-speak-btn").click();
+    await page.waitForFunction(() => window.spoken.length === 4);
+    assert.deepEqual(
+      await page.evaluate(() => window.spoken.map((s) => [s.lang, s.uri])),
+      [
+        ["en-CA", "google-en"],
+        ["fr-CA", "google-fr"],
+        ["zh-CN", "google-zh"],
+        ["zh-HK", "google-yue"],
+      ],
+      "🔊 speaks 4 languages online using Chrome/Google voices",
+    );
+
+    // Individual language pill taps
+    for (const [langAttr, expectedUri] of [
+      ["en-CA", "google-en"],
+      ["fr-CA", "google-fr"],
+      ["zh-CN", "google-zh"],
+      ["zh-HK", "google-yue"],
+    ]) {
+      await page.evaluate(() => { window.spoken.length = 0; });
+      await page.locator(`.stem-lang-pill[data-lang="${langAttr}"]`).click();
+      await page.waitForFunction(() => window.spoken.length === 1);
+      const item = await page.evaluate(() => window.spoken[0]);
+      assert.equal(item.lang, langAttr);
+      assert.equal(item.uri, expectedUri);
+    }
+
+    // Online remote voice synthesis failure falls back cleanly to local voice
+    await page.evaluate(() => {
+      window.spoken.length = 0;
+      window.failRemoteVoiceOnce = true;
+    });
+    await page.locator('.stem-lang-pill[data-lang="en-CA"]').click();
+    await page.waitForFunction(() => window.spoken.length === 1);
+    assert.equal(
+      await page.evaluate(() => window.spoken[0].uri),
+      "samantha",
+      "remote voice error falls back cleanly to local voice",
+    );
+
+    // Offline mode: skips localService=false Google voices and uses local voices (never Eloquence)
+    await context.setOffline(true);
+    const offlinePicked = await page.evaluate(() => ({
+      online: navigator.onLine,
+      en: BabyApps.chooseVoice("en-CA")?.voiceURI,
+      fr: BabyApps.chooseVoice("fr-CA")?.voiceURI,
+      zh: BabyApps.chooseVoice("zh-CN")?.voiceURI,
+      yue: BabyApps.chooseVoice("zh-HK")?.voiceURI,
+    }));
+    assert.equal(offlinePicked.online, false);
+    assert.deepEqual(
+      { en: offlinePicked.en, fr: offlinePicked.fr, zh: offlinePicked.zh, yue: offlinePicked.yue },
+      { en: "samantha", fr: "amelie", zh: "tingting", yue: "sinji" },
+      "offline picks local natural voices and skips remote/Eloquence voices",
+    );
+
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator(".stem-speak-btn").click();
+    await page.waitForFunction(() => window.spoken.length === 4);
+    assert.deepEqual(
+      await page.evaluate(() => window.spoken.map((s) => [s.lang, s.uri])),
+      [
+        ["en-CA", "samantha"],
+        ["fr-CA", "amelie"],
+        ["zh-CN", "tingting"],
+        ["zh-HK", "sinji"],
+      ],
+      "🔊 speaks 4 languages offline using local voices",
+    );
+    await context.setOffline(false);
+    console.log("PASS 4-language Chrome/Google online speech & local offline fallback");
+
+    // 5. Gate 2 Permanent Regressions: SVG contrast, >=44px touch targets, and physics/solver invariants
+    await page.setViewportSize({ width: 1024, height: 768 });
+
+    // 5a. SVG contrast & CSS specificity in light & dark themes + >=44px touch targets
+    await page.goto(base + "/baby_circuits/index.html?chapter=mna-spice");
+    await page.waitForSelector(".stem-svg");
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((t) => BabyApps.setTheme(t), theme);
+      const svgColors = await page.evaluate(() => {
+        const inkText = [...document.querySelectorAll(".stem-svg text")].find((el) => !el.hasAttribute("fill"));
+        const explicitLightText = [...document.querySelectorAll(".stem-svg text[fill='#0f172a']")][0];
+        const explicitCyanText = [...document.querySelectorAll(".stem-svg text[fill='#38bdf8']")][0];
+        const rootInk = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+        return {
+          inkFill: inkText ? getComputedStyle(inkText).fill : null,
+          lightFill: explicitLightText ? getComputedStyle(explicitLightText).fill : null,
+          cyanFill: explicitCyanText ? getComputedStyle(explicitCyanText).fill : null,
+          rootInk,
+        };
+      });
+      assert.equal(svgColors.lightFill, "rgb(15, 23, 42)", `${theme}: explicit fill="#0f172a" not overridden by --ink`);
+      assert.equal(svgColors.cyanFill, "rgb(56, 189, 248)", `${theme}: explicit fill="#38bdf8" not overridden by --ink`);
+      assert.ok(svgColors.inkFill && svgColors.inkFill !== svgColors.cyanFill, `${theme}: un-filled <text> uses --ink`);
+    }
+    await page.evaluate(() => BabyApps.setTheme("light"));
+
+    const stemTouch = await page.evaluate(() => {
+      const box = (sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return { w: r.width, h: r.height };
+      };
+      const pills = [...document.querySelectorAll(".stem-lang-pill")].map((el) => {
+        const r = el.getBoundingClientRect();
+        return { text: el.textContent, w: r.width, h: r.height };
+      });
+      return {
+        speak: box(".stem-speak-btn"),
+        ideaSummary: box("details.stem-bigger-idea summary"),
+        pills,
+      };
+    });
+    assert.ok(stemTouch.speak.w >= 44 && stemTouch.speak.h >= 44, `speak btn >=44px: ${JSON.stringify(stemTouch.speak)}`);
+    assert.ok(stemTouch.ideaSummary.h >= 44, `bigger-idea summary height >=44px: ${stemTouch.ideaSummary.h}`);
+    for (const p of stemTouch.pills) {
+      assert.ok(p.w >= 44 && p.h >= 44, `lang pill "${p.text}" >=44px: ${p.w}x${p.h}`);
+    }
+
+    // 5b. MNA SPICE Shockley diode convergence (realistic Vd 0.4..1.0V, Id > 0.5mA)
+    const mnaReadout = await page.locator(".stem-readout").innerText();
+    const vdMatch = mnaReadout.match(/Diode Drop Vd\s*([0-9.]+)\s*V/);
+    const idMatch = mnaReadout.match(/Diode Current Id\s*([0-9.]+)\s*mA/);
+    assert.ok(vdMatch && idMatch, `MNA SPICE readout includes Vd and Id: ${mnaReadout}`);
+    const vdVal = Number(vdMatch[1]);
+    const idVal = Number(idMatch[1]);
+    assert.ok(vdVal >= 0.4 && vdVal <= 1.0, `MNA SPICE Vd in [0.4, 1.0]V (got ${vdVal})`);
+    assert.ok(idVal > 0.5, `MNA SPICE Id > 0.5 mA (got ${idVal})`);
+
+    // 5c. Faraday induction Auto Slide Magnet produces peak |EMF| > 5 V
+    await page.goto(base + "/baby_electrical/index.html?chapter=faraday-induction");
+    await page.waitForSelector(".stem-app");
+    await page.getByRole("button", { name: "Auto Slide Magnet" }).click();
+    let peakEmf = 0;
+    for (let i = 0; i < 16; i++) {
+      await page.waitForTimeout(45);
+      const txt = await page.locator(".stem-readout").innerText();
+      const m = txt.match(/Induced EMF\s*(-?[0-9.]+)\s*V/);
+      if (m) peakEmf = Math.max(peakEmf, Math.abs(Number(m[1])));
+    }
+    assert.ok(peakEmf > 5, `Faraday Auto Slide peak |EMF| > 5 V (got ${peakEmf})`);
+
+    // 5d. Smart Grid OPF Solve Min-Cost OPF -> $2,640 / hr and 0 overloads
+    await page.goto(base + "/baby_electrical/index.html?chapter=smart-grid-opf");
+    await page.waitForSelector(".stem-app");
+    await page.getByRole("button", { name: "Solve Min-Cost OPF" }).click();
+    const opfText = await page.locator(".stem-readout").innerText();
+    assert.match(opfText, /\$2,?640\s*\/\s*hr/, `OPF cost matches $2,640 / hr: ${opfText}`);
+    assert.match(opfText, /Overloaded Lines\s*0\b/, `OPF has 0 overloaded lines: ${opfText}`);
+
+    // 5e. Geometry/SVG viewBox bounds check (topology-fem, beam-bending, pure-pursuit, arm-fk, arm-ik)
+    for (const [url, action] of [
+      ["/baby_mechanical/index.html?chapter=topology-fem", async () => {
+        await page.getByRole("button", { name: /Step SIMP/i }).click().catch(() => {});
+      }],
+      ["/baby_civil/index.html?chapter=beam-bending", async () => {
+        await dragHandle(page, page.locator(".stem-stage .stem-handle").first(), 30, 30);
+      }],
+      ["/baby_self_driving/index.html?chapter=pure-pursuit", async () => {
+        await dragHandle(page, page.locator(".stem-stage .stem-handle").first(), 80, 0);
+      }],
+      ["/baby_programming/index.html?mode=robotics&chapter=arm-fk", null],
+      ["/baby_programming/index.html?mode=robotics&chapter=arm-ik", null],
+    ]) {
+      await page.goto(base + url);
+      await page.waitForSelector(".stem-svg");
+      if (action) await action();
+      const bounds = await page.evaluate(() => {
+        const svg = document.querySelector(".stem-svg");
+        const sr = svg.getBoundingClientRect();
+        const clipped = [];
+        for (const el of svg.querySelectorAll("path, polygon, circle, rect, line")) {
+          if (el.closest("defs, clipPath") || el.classList.contains("stem-handle-hit")) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          if (
+            r.left < sr.left - 3 ||
+            r.right > sr.right + 3 ||
+            r.top < sr.top - 3 ||
+            r.bottom > sr.bottom + 3
+          ) {
+            clipped.push({
+              tag: el.tagName,
+              left: Math.round(r.left - sr.left),
+              right: Math.round(r.right - sr.right),
+              top: Math.round(r.top - sr.top),
+              bottom: Math.round(r.bottom - sr.bottom),
+            });
+          }
+        }
+        return clipped;
+      });
+      assert.deepEqual(bounds, [], `All visible SVG elements inside viewBox bounds on ${url}`);
+    }
+
+    // 5f. Car Garage brake-bleed full pad swap + 3-bubble bleed -> Firm (100%)
+    await page.goto(base + "/baby_cars/index.html?chapter=brake-bleed");
+    await page.waitForSelector(".stem-svg");
+    await page.locator(".stem-svg g", { hasText: "2mm Worn" }).click();
+    await page.locator('.stem-svg rect[x="165"][y="164"]').click();
+    await page.locator(".stem-svg g", { hasText: "New 12mm Pad" }).click();
+    for (let b = 0; b < 3; b++) {
+      await page.getByRole("button", { name: "1. Pedal Down" }).click();
+      await page.getByRole("button", { name: "2. Open Bleeder" }).click();
+      await page.getByRole("button", { name: "3. Close Bleeder" }).click();
+      await page.getByRole("button", { name: "4. Release Pedal" }).click();
+    }
+    const bleedReadout = await page.locator(".stem-readout").innerText();
+    assert.match(bleedReadout, /Firm \(100%\)/, `brake-bleed reaches Firm (100%): ${bleedReadout}`);
+    assert.match(bleedReadout, /0 remaining/, `brake-bleed purges all 3 bubbles: ${bleedReadout}`);
+
+    // 5g. Robot Workshop touch targets + wall-follower template reaches "Maze solved!"
+    await page.goto(base + "/baby_programming/index.html");
+    await page.waitForSelector(".robot-mode-bar");
+    const modeBtns = await page.locator(".robot-mode-bar button").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { text: el.textContent, w: r.width, h: r.height };
+      }),
+    );
+    for (const mb of modeBtns) {
+      assert.ok(mb.h >= 44, `.robot-mode-bar button "${mb.text}" height >=44px: ${mb.h}`);
+    }
+    await page.evaluate(() => {
+      const speed = document.getElementById("robotSpeed");
+      speed.value = "80";
+      speed.dispatchEvent(new Event("input"));
+    });
+    await page.getByLabel("Example project").selectOption("wall-follower");
+    await page.getByRole("button", { name: "▶ Run" }).click();
+    await page.waitForFunction(
+      () => document.querySelector(".robot-bubble")?.textContent.includes("Maze solved!"),
+      null,
+      { timeout: 12000 },
+    );
+    assert.ok(
+      !(await page.locator("#status").innerText()).includes("stopped after"),
+      "wall-follower completes without hitting loop cap",
+    );
+
+    // 5h. Survival fire-triangle & water-purify direct stage interaction + ↺ Reset restores initial state
+    await page.goto(base + "/baby_survival/index.html?chapter=fire-triangle");
+    await page.waitForSelector(".stem-svg");
+    await page.locator('.stem-svg g[style*="cursor:pointer"]', { hasText: "Tap to Clear Safe Ring!" }).click();
+    await page.locator('.stem-svg g[style*="cursor:pointer"]', { hasText: "Tap Pit to Stack Fuel" }).click();
+    await page.locator('.stem-svg g[style*="cursor:pointer"]', { hasText: "⚡ Spark" }).click();
+    assert.match(await page.locator(".stem-readout").innerText(), /Burning/, "fire-triangle lights via stage clicks");
+    await page.getByRole("button", { name: "↺ Reset" }).click();
+    const fireReset = await page.locator(".stem-readout").innerText();
+    assert.match(fireReset, /Cleared Ring\s*No/, `fire-triangle reset clears ring: ${fireReset}`);
+    assert.match(fireReset, /Fire State\s*Ready/, `fire-triangle reset restores state: ${fireReset}`);
+
+    await page.goto(base + "/baby_survival/index.html?chapter=water-purify");
+    await page.waitForSelector(".stem-svg");
+    await page.locator('.stem-svg g[style*="cursor:pointer"]', { hasText: "Cloth" }).click();
+    await page.locator('.stem-svg g[style*="cursor:pointer"]', { hasText: "Charcoal" }).click();
+    assert.match(await page.locator(".stem-readout").innerText(), /Filter Layers\s*2 \/ 4/, "water-purify stage tray clicks add filter layers");
+    await page.getByRole("button", { name: "↺ Reset" }).click();
+    const waterReset = await page.locator(".stem-readout").innerText();
+    assert.match(waterReset, /Filter Layers\s*0 \/ 4/, `water-purify reset clears filter layers: ${waterReset}`);
+    assert.match(waterReset, /Live Microbes\s*10/, `water-purify reset restores microbes: ${waterReset}`);
+
+    console.log("PASS Gate 2 permanent regressions (SVG contrast, touch targets, physics/solvers, bounds, reset)");
+
+    assert.deepEqual(pageErrors, [], "zero pageerror across entire suite");
+    assert.deepEqual(consoleErrors, [], "zero console.error across entire suite");
+    assert.deepEqual(externalRequests, [], "zero external network requests");
+  } finally {
+    await browser.close();
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
