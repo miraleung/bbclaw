@@ -424,14 +424,20 @@ input[type="search"] {
   font-size: 15px;
 }
 .pop {
-  animation: pop 0.35s ease-out;
+  animation: pop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @keyframes pop {
-  from {
-    transform: scale(0.85);
+  0% {
+    transform: scale(0.76) rotate(-6deg);
   }
-  to {
-    transform: scale(1);
+  55% {
+    transform: scale(1.1) rotate(5deg);
+  }
+  80% {
+    transform: scale(0.97) rotate(-2deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
   }
 }
 .chip.active,
@@ -785,8 +791,8 @@ button:disabled {
 .app-card:nth-child(5n+1){--card-bg:#ffe4b8}.app-card:nth-child(5n+2){--card-bg:#e7def9}.app-card:nth-child(5n+3){--card-bg:#cbe9e6}.app-card:nth-child(5n+4){--card-bg:#ffdfdf}
 .app-main .intro{display:block;position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
 @font-face{font-family:"Baby Emoji";src:url(vendor/emoji/noto-color-emoji.woff2) format("woff2");font-display:swap}
-body {font-family:"Trebuchet MS",Arial,system-ui,"Baby Emoji",sans-serif}
-.card-icon,.big-emoji,.picture-tile>span,.quiz-choice>span {font-family:"Baby Emoji","Apple Color Emoji",sans-serif}
+body {font-family:"Trebuchet MS",Arial,system-ui,"Baby Emoji","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.card-icon,.big-emoji,.picture-tile>span,.quiz-choice>span {font-family:"Baby Emoji","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .practice-link {text-decoration:none;display:grid;place-items:center;min-height:44px}
 @media(min-width:700px){.app-main:has(.camera-preview){display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:12px}.app-main:has(.camera-preview)>.panel{margin:0!important}.app-main:has(.camera-preview) .tile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){.app-card:hover{animation:card-nudge .4s ease-out}}

@@ -160,16 +160,13 @@
         stroke: "#236b57",
         "stroke-width": 3,
       });
-      g.onclick = (e) => {
-        const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
-          g.getScreenCTM().inverse(),
-        );
+      LessonKit.drag(g, (pxVal) => {
         LessonKit.setRange(
           ui,
           "Across",
-          Math.max(0, Math.min(5, Math.round((point.x - 60) / 90))),
+          Math.max(0, Math.min(5, Math.round((pxVal - 60) / 90))),
         );
-      };
+      });
       stage.append(
         g,
         E("p", {
@@ -189,9 +186,19 @@
         ".";
     } else {
       ui.say(red + " red tokens out of ten. What might we pick?");
+      const bag = E(
+        "button",
+        {
+          type: "button",
+          class: "panel",
+          style: "width:100%;cursor:pointer",
+          "aria-label": "Tap bag to draw a token",
+          onclick: () => chanceControls.querySelector("button").click(),
+        },
+        [LessonKit.dots(red, "🔴"), LessonKit.dots(10 - red, "🔵")],
+      );
       stage.append(
-        LessonKit.dots(red, "🔴"),
-        LessonKit.dots(10 - red, "🔵"),
+        bag,
         E("p", {
           class: "lesson-equation",
           text: red * 10 + "% chance of red",

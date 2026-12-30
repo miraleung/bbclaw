@@ -150,7 +150,11 @@
             entry.append(
               E("button", {
                 text: term + " 🔊",
-                onclick: () => B.speak(term, B.voiceLang(target)),
+                onclick: () => {
+                  B.stop();
+                  if (target === "zh") B.speakChinese(term);
+                  else B.speak(term, B.voiceLang(target));
+                },
               }),
             );
           if (target === "zh")
@@ -217,7 +221,11 @@
           E("button", {
             "aria-label": "Listen in " + label,
             text: "🔊",
-            onclick: () => B.speak(result[lang], B.voiceLang(lang)),
+            onclick: () => {
+              B.stop();
+              if (lang === "zh") B.speakChinese(result[lang]);
+              else B.speak(result[lang], B.voiceLang(lang));
+            },
           }),
         ]),
         box,
@@ -231,12 +239,12 @@
         ? "Online translation · Check unfamiliar phrases together."
         : "🌱 From our offline word collection.",
     );
-    if (speak)
-      B.speakSequence(
-        ["en", "fr", "zh"]
-          .filter((l) => l !== result.source)
-          .map((l) => ({ text: result[l], lang: B.voiceLang(l) })),
-      );
+    if (speak) {
+      B.stop();
+      const first =
+        result.source === "en" ? "fr" : result.source === "fr" ? "zh" : "en";
+      B.speakMultilingual(result, first);
+    }
   }
   async function translate(useOnline) {
     clearTimeout(timer);

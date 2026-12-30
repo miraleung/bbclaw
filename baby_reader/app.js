@@ -8,7 +8,8 @@
     settings: B.chineseSetting(),
   });
   const lang = B.languageSelect(),
-    level = E("select", { "aria-label": "Reading level" });
+    level = E("select", { "aria-label": "Reading level" }),
+    collection = E("select", { "aria-label": "Story collection" });
   [
     "All levels",
     "First words",
@@ -17,6 +18,17 @@
     "Longer stories",
     "Advanced stories",
   ].forEach((s, i) => level.append(E("option", { value: i, text: s })));
+  [
+    ["all", "All stories"],
+    ["aesop", "Aesop & Fables"],
+    ["chinese", "Chinese Fables"],
+    ["monkey-king", "Monkey King"],
+    ["curious", "Curious Milo"],
+    ["stem", "STEM Stories"],
+    ["classics", "Classic Tales"],
+  ].forEach(([value, text]) =>
+    collection.append(E("option", { value, text })),
+  );
   const search = E("input", {
     type: "search",
     placeholder: "Find a book",
@@ -25,7 +37,7 @@
   const shelf = E("section", { class: "book-shelf" }),
     bookView = E("section", { class: "book-view", hidden: "" });
   const pager = E("nav", { class: "controls center" }),
-    controls = E("div", { class: "controls" }, [lang, level, search]);
+    controls = E("div", { class: "controls" }, [lang, collection, level, search]);
   const message = E("p", { role: "status", class: "status" });
   const library = E("section", {}, [controls, shelf, pager]);
   main.append(library, bookView, message);
@@ -53,10 +65,17 @@
     playing = false;
     B.stop();
   }
+  function collectionOf(item) {
+    if (item.collection) return item.collection;
+    if (item.id.startsWith("fontaine-")) return "aesop";
+    if (item.id.startsWith("hanfei-") || ["donkey", "snake", "shell", "tiger", "boat"].includes(item.id)) return "chinese";
+    return "classics";
+  }
   function catalog() {
     return [...imports, ...StoryLibrary].filter(
       (item) =>
         item[lang.value] &&
+        (collection.value === "all" || collectionOf(item) === collection.value) &&
         (!Number(level.value) || item.level === Number(level.value)) &&
         item[lang.value].title
           .toLowerCase()
@@ -332,7 +351,7 @@
       word = after;
     }
   }
-  [lang, level].forEach((node) =>
+  [lang, collection, level].forEach((node) =>
     node.addEventListener("change", () => {
       pageIndex = 0;
       showShelf();
@@ -493,9 +512,7 @@
     "readerVoice." + (B.voiceLang(lang.value) === "zh-HK" ? "yue" : lang.value);
   function voices() {
     const locale = B.voiceLang(lang.value);
-    const available = B.getVoices().filter((voice) =>
-      B.voiceMatches(voice, locale),
-    );
+    const available = B.rankVoices(locale);
     voiceMenu.replaceChildren(
       E("option", { value: "", text: "Device default" }),
       ...available.map((v) =>

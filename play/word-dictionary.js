@@ -74,7 +74,7 @@ function wordDictionary(E, B) {
               "aria-label": "读 " + simple,
               onclick: () => {
                 B.stop();
-                B.speak(simple, B.voiceLang("zh"));
+                B.speakChinese(simple);
               },
             },
             [term, E("small", { class: "pinyin", text: sound })],

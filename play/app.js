@@ -80,7 +80,9 @@
     text: "🔊 Listen",
     onclick: () => {
       B.stop();
-      B.speak(stage.innerText, id === "mandarin" ? B.voiceLang("zh") : "en-CA");
+      const spoken = B.cleanSpeechText(stage.innerText);
+      if (id === "mandarin") B.speakChinese(spoken);
+      else B.speak(spoken, "en-CA");
     },
   });
   function choose(title, choices, correct, why) {

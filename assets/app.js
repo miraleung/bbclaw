@@ -18,17 +18,102 @@ window.BabyApps = (() => {
     }
   };
   const getVoices = () => synth?.getVoices() || [];
-  const localeTag = (lang) => String(lang || "").replaceAll("_", "-").toLowerCase();
+  const localeTag = (lang) =>
+    String(lang || "")
+      .replaceAll("_", "-")
+      .toLowerCase();
   const isCantonese = (tag) =>
     /^(?:yue|zh-(?:yue|(?:hant-)?(?:hk|mo)))(?:-|$)/.test(tag);
+  const isCantoneseVoice = (voice) =>
+    isCantonese(localeTag(voice.lang)) ||
+    /cantonese|sin-?ji|hiumaan|hiugai|wanlung|粵語|粤语|廣東話|广东话/i.test(
+      voice.name || "",
+    );
+  const isMandarinTag = (tag) =>
+    /^(?:zh|cmn)(?:-|$)/.test(tag) && !isCantonese(tag);
+  const noveltyVoice =
+    /^(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b|\b(?:eloquence|espeak|novelty)\b/i;
+  const preferredByLang = {
+    zh: /ting-?ting|li-?li|yu-?shu|xiaoxiao|yunxi|xiaoyi|huihui|yaoyao|kangkang|putonghua|普通话|mandarin|meijia/i,
+    yue: /sin-?ji|hiumaan|hiugai|wanlung|cantonese|粵語|粤语|廣東話|广东话/i,
+    fr: /am[ée]lie|audrey|thomas|denise|sylvie|antoine|chlo[ée]|l[ée]a|fran[çc]ais|french/i,
+    en: /samantha|karen|moira|daniel|tessa|ava|allison|alex|aria|jenny|guy|zira|susan|english/i,
+  };
   function voiceMatches(voice, lang) {
-    const requested = localeTag(lang), available = localeTag(voice.lang);
-    if (isCantonese(requested)) return isCantonese(available);
-    if (/^(?:zh|cmn)(?:-|$)/.test(requested))
-      return /^(?:zh|cmn)(?:-|$)/.test(available) &&
-        !isCantonese(available) &&
-        !/^zh-(?:tw|hant)(?:-|$)/.test(available);
+    const requested = localeTag(lang),
+      available = localeTag(voice.lang);
+    if (isCantonese(requested)) return isCantoneseVoice(voice);
+    if (isMandarinTag(requested))
+      return (
+        /^(?:zh|cmn)(?:-|$)/.test(available) && !isCantoneseVoice(voice)
+      );
     return requested.split("-")[0] === available.split("-")[0];
+  }
+  function voiceScore(voice, lang) {
+    const requested = localeTag(lang),
+      available = localeTag(voice.lang),
+      name = String(voice.name || ""),
+      uri = String(voice.voiceURI || ""),
+      label = name + " " + uri;
+    let score = 0;
+    if (noveltyVoice.test(name) || /eloquence|espeak/i.test(uri)) score -= 1000;
+    if (/premium|enhanced|neural|natural|siri|google/i.test(label)) score += 120;
+    if (voice.default) score += 10;
+    if (isCantonese(requested)) {
+      if (
+        available === "zh-hk" ||
+        available === "yue-hk" ||
+        available === "zh-hant-hk"
+      )
+        score += 45;
+      else if (isCantonese(available)) score += 30;
+      if (preferredByLang.yue.test(name)) score += 80;
+      return score;
+    }
+    if (isMandarinTag(requested)) {
+      if (/^(?:zh-cn|cmn-hans-cn|zh-hans-cn)$/.test(available)) score += 60;
+      else if (/^(?:zh-hans|cmn-hans|zh-sg|cmn)$/.test(available)) score += 40;
+      else if (/^zh$/.test(available)) score += 25;
+      else if (/^zh-(?:tw|hant)/.test(available)) score += 10;
+      if (preferredByLang.zh.test(name)) score += 80;
+      return score;
+    }
+    const base = requested.split("-")[0];
+    if (available === requested) score += 40;
+    else if (available.startsWith(base + "-")) score += 20;
+    if (preferredByLang[base]?.test(name)) score += 70;
+    return score;
+  }
+  function rankVoices(lang) {
+    return getVoices()
+      .filter((v) => voiceMatches(v, lang))
+      .sort((a, b) => voiceScore(b, lang) - voiceScore(a, lang));
+  }
+  function chooseVoice(lang, preferredURI = null) {
+    const voices = rankVoices(lang);
+    return (
+      (preferredURI && voices.find((v) => v.voiceURI === preferredURI)) ||
+      voices[0] ||
+      null
+    );
+  }
+  function waitForVoices() {
+    if (!synth || getVoices().length) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        synth.removeEventListener?.("voiceschanged", done);
+        resolve();
+      };
+      const timer = setTimeout(done, 200);
+      synth.addEventListener?.("voiceschanged", done);
+    });
+  }
+  function cleanSpeechText(text) {
+    return String(text || "")
+      .replace(/[\p{Extended_Pictographic}\uFE0F\u200D□■▶★✦↻↶↺▦🔊→←↑↓]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
   }
   async function pump() {
     if (running) return;
@@ -41,24 +126,23 @@ window.BabyApps = (() => {
         job.resolve(false);
         continue;
       }
+      if (!getVoices().length) await waitForVoices();
       let ok = true;
       for (const item of job.items) {
         if (token !== generation) break;
-        const lang = item.lang || "en-CA";
-        const voices = getVoices().filter((v) => voiceMatches(v, lang));
-        const chosen =
-          voices.find((v) => v.voiceURI === item.voiceURI) ||
-          voices.find((v) => localeTag(v.lang) === localeTag(lang)) ||
-          voices[0];
+        const text = String(item.text || "").trim();
+        if (!text) continue;
+        const lang = (item.lang || "en-CA").replaceAll("_", "-");
+        const chosen = chooseVoice(lang, item.voiceURI);
         if (isCantonese(localeTag(lang)) && !chosen) {
           ok = false;
           continue;
         }
         const success = await new Promise((resolve) => {
-          const utterance = new SpeechSynthesisUtterance(item.text);
+          const utterance = new SpeechSynthesisUtterance(text);
           if (chosen) utterance.voice = chosen;
-          utterance.lang = chosen?.lang || lang;
-          utterance.rate = load("rate", 0.85);
+          utterance.lang = lang;
+          utterance.rate = Math.max(0.5, Math.min(1.2, Number(load("rate", 0.85)) || 0.85));
           utterance.onstart = () => job.start?.();
           utterance.onboundary = (event) => job.boundary?.(event);
           const finish = (value) => {
@@ -122,6 +206,67 @@ window.BabyApps = (() => {
     );
     return select;
   }
+  function speechMode() {
+    const mode = load("speechMode", "all");
+    return ["all", "en", "fr", "zh", "yue"].includes(mode) ? mode : "all";
+  }
+  function speechModeSetting() {
+    const box = el("div");
+    const select = el("select", { id: "speechMode" });
+    for (const [value, text] of [
+      ["all", "All four · English, French, Mandarin, Cantonese"],
+      ["en", "English only"],
+      ["fr", "Français only"],
+      ["zh", "Mandarin 普通话 only"],
+      ["yue", "Cantonese 粤语 only"],
+    ])
+      select.append(el("option", { value, text }));
+    const info = el("p", { class: "muted", role: "status" });
+    function update() {
+      select.value = speechMode();
+      const m = select.value;
+      const missing = [];
+      if ((m === "all" || m === "zh") && !chooseVoice("zh-CN"))
+        missing.push("Mandarin");
+      if ((m === "all" || m === "yue") && !chooseVoice("zh-HK"))
+        missing.push("Cantonese");
+      const picked = [
+        ["EN", chooseVoice("en-CA")],
+        ["FR", chooseVoice("fr-CA")],
+        ["普通话", chooseVoice("zh-CN")],
+        ["粤语", chooseVoice("zh-HK")],
+      ]
+        .filter(([, v]) => v)
+        .map(([tag, v]) => tag + ": " + v.name)
+        .join(" · ");
+      info.textContent =
+        (missing.length
+          ? "Install a " +
+            missing.join(" & ") +
+            " voice in device settings for clearest speech. "
+          : "") + (picked ? "Active voices: " + picked : "");
+      info.hidden = !info.textContent;
+    }
+    select.onchange = () => {
+      save("speechMode", select.value);
+      update();
+      document.dispatchEvent(new Event("babyspeechmodechanged"));
+    };
+    document.addEventListener("babyvoiceschanged", update);
+    window.addEventListener("pageshow", update);
+    window.addEventListener("storage", (event) => {
+      if (event.key !== "babyApps_speechMode") return;
+      update();
+      document.dispatchEvent(new Event("babyspeechmodechanged"));
+    });
+    update();
+    box.append(
+      el("label", { for: "speechMode", text: "Spoken voices" }),
+      select,
+      info,
+    );
+    return box;
+  }
   function shell({ title, icon, subtitle, help, settings }) {
     document.title = title + " · Baby Apps";
     const header = el("header", { class: "app-header" }, [
@@ -174,6 +319,7 @@ window.BabyApps = (() => {
       theme,
       el("label", { for: "speechRate", text: "Speaking speed" }),
       rate,
+      speechModeSetting(),
     );
     if (settings) dialog.append(settings);
     dialog.append(
@@ -203,14 +349,75 @@ window.BabyApps = (() => {
     const target = document.getElementById("status");
     if (target) target.textContent = message;
   }
+  function chineseDialect() {
+    const stored = load("chineseVoice", "mandarin");
+    return stored === "cantonese" || stored === "yue" ? "cantonese" : "mandarin";
+  }
   function voiceLang(lang) {
-    return lang === "zh"
-      ? load("chineseVoice", "mandarin") === "cantonese"
+    if (lang === "yue") return "zh-HK";
+    if (lang === "zh")
+      return chineseDialect() === "cantonese" || speechMode() === "yue"
         ? "zh-HK"
-        : "zh-CN"
-      : lang === "fr"
-        ? "fr-CA"
-        : "en-CA";
+        : "zh-CN";
+    if (lang === "fr") return "fr-CA";
+    return "en-CA";
+  }
+  function speakChinese(text, voiceURI = null, callbacks = {}) {
+    const content = String(text || "").trim();
+    if (!content) return Promise.resolve(false);
+    const mode = speechMode();
+    if (mode === "yue" || chineseDialect() === "cantonese")
+      return speakSequence([{ text: content, lang: "zh-HK", voiceURI }], callbacks);
+    if (mode === "zh")
+      return speakSequence([{ text: content, lang: "zh-CN", voiceURI }], callbacks);
+    return speakSequence(
+      [
+        { text: content, lang: "zh-CN", voiceURI },
+        { text: content, lang: "zh-HK" },
+      ],
+      callbacks,
+    );
+  }
+  function speakMultilingual(word, preferredLang = "en", callbacks = {}) {
+    if (!word) return Promise.resolve(false);
+    const mode = speechMode();
+    const textFor = (code) =>
+      code === "yue" ? word.yue || word.zh || "" : word[code] || "";
+    const localeFor = (code) =>
+      code === "yue"
+        ? "zh-HK"
+        : code === "zh"
+          ? chineseDialect() === "cantonese"
+            ? "zh-HK"
+            : "zh-CN"
+          : code === "fr"
+            ? "fr-CA"
+            : "en-CA";
+    if (mode !== "all") {
+      const text = textFor(mode);
+      if (!text) return Promise.resolve(false);
+      const lang =
+        mode === "yue"
+          ? "zh-HK"
+          : mode === "zh"
+            ? "zh-CN"
+            : mode === "fr"
+              ? "fr-CA"
+              : "en-CA";
+      return speakSequence([{ text: String(text), lang }], callbacks);
+    }
+    const order =
+      chineseDialect() === "cantonese"
+        ? ["en", "fr", "zh"]
+        : ["en", "fr", "zh", "yue"];
+    const start = Math.max(0, order.indexOf(preferredLang));
+    const items = [];
+    for (let i = 0; i < order.length; i++) {
+      const code = order[(start + i) % order.length];
+      const text = textFor(code);
+      if (text) items.push({ text: String(text), lang: localeFor(code) });
+    }
+    return items.length ? speakSequence(items, callbacks) : Promise.resolve(false);
   }
   function chineseSetting() {
     const box = el("div");
@@ -219,13 +426,15 @@ window.BabyApps = (() => {
       el("option", { value: "mandarin", text: "Mandarin 普通话" }),
       el("option", { value: "cantonese", text: "Cantonese 粤语" }),
     );
-    select.value = load("chineseVoice", "mandarin");
+    select.value = chineseDialect();
     const availability = el("p", { class: "muted", role: "status" });
     function update() {
-      availability.hidden = select.value !== "cantonese" ||
+      availability.hidden =
+        select.value !== "cantonese" ||
         getVoices().some((voice) => voiceMatches(voice, "zh-HK"));
-      availability.textContent = availability.hidden ? "" :
-        "Choose a Cantonese voice in your device’s speech settings to hear Cantonese here.";
+      availability.textContent = availability.hidden
+        ? ""
+        : "Choose a Cantonese voice in your device’s speech settings to hear Cantonese here.";
     }
     select.onchange = () => {
       save("chineseVoice", select.value);
@@ -234,7 +443,7 @@ window.BabyApps = (() => {
     };
     document.addEventListener("babyvoiceschanged", update);
     function sync() {
-      select.value = load("chineseVoice", "mandarin");
+      select.value = chineseDialect();
       update();
     }
     window.addEventListener("pageshow", sync);
@@ -292,8 +501,14 @@ window.BabyApps = (() => {
     load,
     getVoices,
     voiceMatches,
+    rankVoices,
+    chooseVoice,
+    cleanSpeechText,
+    speechMode,
     speak,
     speakSequence,
+    speakChinese,
+    speakMultilingual,
     stop,
     el,
     setTheme,

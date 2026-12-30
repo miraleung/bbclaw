@@ -1,1 +1,670 @@
-window.StoryLibrary=[{"id":"0001","en":{"title":"A very tall man","pages":["His hoe was too short.","His doorway was too low.","His bed was too short.","His bicycle was too short.","This man was too tall!","He made a very long hoe handle.","He made very high door frames.","He made a very long bed.","He bought a very high bicycle.","He sat on a very high chair. He ate with a very long fork.","He left his house and lived in a big forest. He lived for many years."],"credit":"Written by Cornelius Gulere, Illustrated by Catherine Groenewald","url":"https://www.storybookscanada.ca/stories/en/0001/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":2,"images":["0001/0.webp","0001/1.webp","0001/2.webp","0001/3.webp","0001/4.webp","0001/5.webp","0001/6.webp","0001/7.webp","0001/8.webp","0001/9.webp","0001/10.webp"],"alt":["A very tall man holding a hoe too small for him.","A very tall man and a boy standing outside a house; the doorway is too low for him.","A very tall man in bed with his feet hanging off the edge of the bed, and a boy standing next to him looking at his feet.","A very tall man riding a bicycle too small for him.","A very tall man standing in front of a crowd of people.","A very tall man holding a hoe.","A very tall man standing outside a house.","A man in a long bed and a boy standing next to him.","A very tall man riding a high bicycle and a boy sitting in a basket on the back.","A very tall man sitting on a very high chair eating with a long fork, and a boy sitting next to him at the top of a ladder.","A house in a forest."]},{"id":"0004","en":{"title":"Goat, Dog, and Cow","pages":["Goat, Dog, and Cow\nwere great friends. One\nday they went on a\njourney in a taxi.","When they reached the\nend of their journey, the\ndriver asked them to\npay their fares. Cow\npaid her fare.","Dog paid a bit extra,\nbecause he did not\nhave the correct money.","The driver was about to\ngive Dog his change\nwhen Goat ran away\nwithout paying\nanything.","The driver was very\nannoyed. He drove\naway without giving\nDog his change.","That is why, even\ntoday, Dog runs\ntowards a car to peep\ninside and find the\ndriver who owes him his\nchange.","Goat runs away from\nthe sound of a car. She\nis afraid she will be\narrested for not paying\nher fare.","And Cow is not\nbothered when a car is\ncoming. Cow takes her\ntime crossing the road\nbecause she knows she\npaid her fare in full."],"credit":"Written by Fabian Wakholi, Illustrated by Marleen Visser, Ingrid Schechter","url":"https://www.storybookscanada.ca/stories/en/0004/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":2,"images":["0004/0.webp","0004/1.webp","0004/2.webp","0004/3.webp","0004/4.webp","0004/5.webp","0004/6.webp","0004/7.webp"],"alt":["A man driving a taxi, and a goat, dog and cow sitting in the back.","A cow paying a taxi driver.","A dog paying a taxi driver.","A taxi driver holding his hand out with money and a goat running away. A dog and cow looking at the goat.","A cow and dog looking at a taxi driving away.","A dog looking inside a car driving past.","A goat running across a road in front of a car.","A cow walking across a road in front of a few cars."],"fr":{"title":"Chèvre, Chien et Vache","pages":["Chèvre, Chien et Vache étaient de très bons amis. Un jour ils firent un voyage en taxi.","Quand ils atteignirent la fin de leur voyage, le chauffeur leur demanda de payer leurs tarifs. Vache paya son tarif.","Chien paya un petit peu plus parce qu’il n’avait pas la monnaie exacte.","Le chauffeur était prêt à donner Chien sa monnaie quand Chèvre est partie sans payer du tout.","Le chauffeur était très contrarié. Il partit sans donner Chien sa monnaie.","Voilà pourquoi, même aujourd’hui, Chien court vers une voiture pour jeter un coup d’œil à l’intérieur et trouver le chauffeur qui lui doit sa monnaie.","Chèvre fuit le son d’une voiture. Elle a peur qu’elle soit arrêtée pour ne pas avoir payé son tarif.","Et Vache n’est pas gênée quand une voiture arrive. Vache prend son temps pour traverser la rue parce qu’elle sait qu’elle a payé son tarif en intégralité."],"credit":"Written by Fabian Wakholi, Illustrated by Marleen Visser, Ingrid Schechter, Translated by Alexandra Danahy","url":"https://www.storybookscanada.ca/stories/fr/0004/","license":"https://creativecommons.org/licenses/by/3.0/"},"zh":{"title":"山羊、野狗、和水牛","pages":["山羊、野狗、和水牛是很要好的朋友。有一天，他们一起坐出租车。","当他们到了目的地的时候，司机叫他们交车费。水牛把她自己的那份交了。","野狗没有带零钱，所以他就多给了一点儿。","司机正要找钱给野狗，没想到山羊没有给钱就跑掉了。","司机很生气，结果他没有给野狗找钱就开走了。","所以，现在你可以看到野狗看到车子就拼命追上去，因为他想叫司机给他找钱。","山羊呢，一听到有车来就吓得赶快逃走，因为她怕没交车费被人抓起来。","可是水牛听到车来一点儿都不急。她不慌不忙地过马路，因为她知道她已经把她自己那份交了。"],"credit":"Written by Fabian Wakholi, Illustrated by Marleen Visser, Ingrid Schechter, Translated by dohliam","url":"https://www.storybookscanada.ca/stories/zh/0004/","license":"https://creativecommons.org/licenses/by/3.0/"}},{"id":"0006","en":{"title":"Anansi and Wisdom","pages":["Long long ago people didn’t\nknow anything. They didn’t\nknow how to plant crops, or\nhow to weave cloth, or how to\nmake iron tools.\nThe god Nyame up in the sky\nhad all the wisdom of the world.\nHe kept it safe in a clay pot.","One day, Nyame decided that\nhe would give the pot of\nwisdom to Anansi.\nEvery time Anansi looked in the\nclay pot, he learned something\nnew. It was so exciting!","Greedy Anansi thought, “I’ll\nkeep the pot safe at the top of a\ntall tree. Then I can have it all\nto myself!”\nHe spun a long thread, wound it\nround the clay pot, and tied it to\nhis stomach.\nHe began to climb the tree. But\nit was hard climbing the tree\nwith the pot bumping him in the\nknees all the time.","All the time Anansi’s young son\nhad been standing at the\nbottom of the tree watching. He\nsaid, “Wouldn’t it be easier to\nclimb if you tied the pot to your\nback instead?”\nAnansi tried tying the clay pot\nfull of wisdom to his back, and it\nreally was a lot easier.","In no time he reached the top of\nthe tree.\nBut then he stopped and\nthought, “I’m supposed to be\nthe one with all the wisdom,\nand here my son was cleverer\nthan me!”\nAnansi was so angry about this\nthat he threw the clay pot down\nout of the tree.","It smashed into pieces on the\nground. The wisdom was free\nfor everyone to share.\n\nAnd that is how people learned\nto farm, to weave cloth, to\nmake iron tools, and all the\nother things that people know\nhow to do."],"credit":"Written by Ghanaian folktale, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0006/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":3,"images":["0006/0.webp","0006/1.webp","0006/2.webp","0006/3.webp","0006/4.webp","0006/5.webp"],"alt":["A god in the sky holding a clay pot and four people looking confused.","A spider standing in front of a clay pot.","A spider climbing a tall tree with a clay pot tied to its stomach and a boy standing at the bottom of the tree.","A spider climbing a tall tree with a clay pot tied to its back and a boy standing at the bottom of the tree.","A spider at the top of a tree throwing a clay pot down.","Pieces of clay and wisdom scattered on the ground."],"fr":{"title":"Anansi et la sagesse","pages":["Il y a longtemps, les gens ne savaient rien. Ils ne savaient pas comment ensemmencer et cultiver leurs champs, ou comment tisser, ou comment fabriquer des outils de fer. Le dieu Nyame dans le ciel avait toute la sagesse du monde. Il la gardait en sécurité dans un pot en argile.","Un jour, Nyame décida qu’il donnerait le pot de la sagesse à Anansi. Chaque fois qu’Anansi regardait dans le pot en argile, il apprenait quelque chose de nouveau. C’était tellement excitant !","Anansi, l’avide, pensa: « Je vais garder le pot en sécurité en haut d’un grand arbre. Comme ça je pourrai l’avoir à moi seul ! » Il fila un fil long, l’enroula autour du pot en argile et l’attacha à son estomac. Il commença à grimper à l’arbre. Mais c’était difficile de grimper à l’arbre avec le pot qui lui cognait les genoux tout le temps.","Pendant tout ce temps, le jeune fils d’Anansi était debout en bas de l’arbre en train de regarder. « Au lieu de faire ceci, ne serait-il pas plus facile d’attacher le pot à ton dos ? » Anansi essaya d’attacher le pot rempli de sagesse à son dos et ce fut vraiment plus facile.","En peu de temps il atteignit le sommet de l’arbre. Mais il arrêta et pensa, « Je suis censé être celui qui a toute la sagesse et voici que mon fils est plus sage que moi ! » Anansi était tellement fâché à propos de ceci qu’il lança le pot en argile en bas de l’arbre.","Le pot se cassa en mille morceaux sur le sol. La sagesse fut accessible à tous. Et c’est ainsi que les gens apprirent à cultiver, tisser, fabriquer des outils de fer, et toutes les autres choses que les gens savent faire."],"credit":"Written by Ghanaian folktale, Illustrated by Wiehan de Jager, Translated by Alexandra Danahy","url":"https://www.storybookscanada.ca/stories/fr/0006/","license":"https://creativecommons.org/licenses/by/3.0/"},"zh":{"title":"阿南西和智慧","pages":["很久很久以前，人们什么都不知道。\n他们不知道怎么耕田织布，也不知道怎么制造铁器。\n天上的尼亚美神把世界所有的智慧都藏在一个砂锅里面。","有一天，尼亚美决定把藏有智慧的砂锅交给蜘蛛神阿南西。\n每当阿南西揭开砂锅往里看，他就会学到新的东西。他感到很兴奋！","贪心的阿南西跟自己说，\n“我把砂锅安放在树顶上，那样所有的智慧就都只属于我了！”\n所以，他织出了一条长长的丝线，把砂锅牢牢地拴住，然后把丝线的另一端系在自己的肚子上。\n他开始往那棵树上爬，\n可是砂锅总是撞到他的腿，爬起来很辛苦。","阿南西的儿子在树底下看到了一切。\n他跟阿南西说，“把砂锅扛在背上不就容易了吗？”\n于是阿南西就试着把砂锅扛在背上，果然容易很多。","阿南西很快就爬到树顶上。\n可是他突然想到一个问题：\n“拥有所有智慧的人应该是我，可是刚才我儿子居然比我还聪明！”\n阿南西气得差点跳起来了，一气之下竟把砂锅扔到树下。","砂锅一落地就碎成小片。\n砂锅碎了，所有的智慧也跑了出来，大家可以自由分享了。\n就是这样，世上的人们才学会如何耕田、如何织布，如何打铁做铁器，还有所有现在人会做的一切。"],"credit":"Written by Ghanaian folktale, Illustrated by Wiehan de Jager, Translated by dohliam","url":"https://www.storybookscanada.ca/stories/zh/0006/","license":"https://creativecommons.org/licenses/by/3.0/"}},{"id":"0008","en":{"title":"What are you doing?","pages":["I am singing.","She is waving.","I am clapping.","She is stretching.","He is calling.","I am answering.","She is listening.","What are you doing?"],"credit":"Written by Nina Orange, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0008/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":1,"images":["0008/0.webp","0008/1.webp","0008/2.webp","0008/3.webp","0008/4.webp","0008/5.webp","0008/6.webp","0008/7.webp"],"alt":["A boy singing.","A girl waving.","A boy clapping.","A girl stretching out her arms.","A boy calling for someone.","A boy speaking.","A girl listening.","A girl asking a question."]},{"id":"0027","en":{"title":"Decision","pages":["My village had many problems.\n\nWe made a long line to fetch water from one tap.","We waited for food donated by others.","We locked our houses early because of thieves.","Many children dropped out of school.","Young girls worked as maids in other villages.","Young boys roamed around the village while others worked on people’s farms.","When the wind blew, waste paper hung on trees and fences.","People were cut by broken glass that was thrown carelessly.","Then one day, the tap dried up and our containers were empty.","My father walked from house to house asking people to attend a village meeting.","People gathered under a big tree and listened.","My father stood up and said, “We need to work together to solve our problems.”","Eight-year-old Juma, sitting on a tree trunk shouted, “I can help with cleaning up.”","One woman said, “The women can join me to grow food.”","Another man stood up and said, “The men will dig a well.”","We all shouted with one voice, “We must change our lives.”\n\nFrom that day we worked together to solve our problems."],"credit":"Written by Ursula Nafula, Illustrated by Vusi Malindi","url":"https://www.storybookscanada.ca/stories/en/0027/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":2,"images":["0027/0.webp","0027/1.webp","0027/2.webp","0027/3.webp","0027/4.webp","0027/5.webp","0027/6.webp","0027/7.webp","0027/8.webp","0027/9.webp","0027/10.webp","0027/11.webp","0027/12.webp","0027/13.webp","0027/14.webp","0027/15.webp"],"alt":["A crowd of people standing around a water tap.","A line of people waiting for food donations.","A woman locking her front door.","A man and woman standing next to a boy outside a school.","Two girls dressed as maids walking through a village.","Boys roaming around a village and a woman carrying shopping on her head.","Gusts of wind blowing waste paper onto trees.","A boy sitting holding his injured foot.","People standing around a water tap.","A man standing outside a house with two children talking with a woman.","People sitting under a big tree listening to a man speaking.","A man speaking to a crowd of people sitting under a tree.","A boy sitting on a tree trunk raising his hand.","A woman suggesting women join her to grow food.","A man suggesting men help to dig a well.","A crowd of people standing together smiling."]},{"id":"0052","en":{"title":"Simbegwire","pages":["When Simbegwire’s mother died,\nshe was very sad. Simbegwire’s\nfather did his best to take care of\nhis daughter. Slowly, they learned\nto feel happy again, without\nSimbegwire’s mother.\nEvery morning they sat and talked\nabout the day ahead. Every evening\nthey made dinner together. After\nthey washed the dishes,\nSimbegwire’s father helped her with\nhomework.","One day, Simbegwire’s father came\nhome later than usual. “Where are\nyou my child?” he called.\nSimbegwire ran to her father. She\nstopped still when she saw that he\nwas holding a woman’s hand. “I\nwant you to meet someone special,\nmy child. This is Anita,” he said\nsmiling.","“Hello Simbegwire, your father told\nme a lot about you,” said Anita. But\nshe did not smile or take the girl’s\nhand.\nSimbegwire’s father was happy and\nexcited. He talked about the three\nof them living together, and how\ngood their life would be. “My child, I\nhope you will accept Anita as your\nmother,” he said.","Simbegwire’s life changed. She no\nlonger had time to sit with her\nfather in the mornings. Anita gave\nher so many household chores that\nshe was too tired to do her school\nwork in the evenings. She went\nstraight to bed after dinner.\nHer only comfort was the colourful\nblanket her mother gave her.\nSimbegwire’s father did not seem to\nnotice that his daughter was\nunhappy.","After a few months, Simbegwire’s\nfather told them that he would be\naway from home for a while. “I have\nto travel for my job,” he said. “But I\nknow you will look after each other.”\nSimbegwire’s face fell, but her\nfather did not notice. Anita did not\nsay anything. She was not happy\neither.","Things got worse for Simbegwire. If\nshe didn’t finish her chores, or she\ncomplained, Anita hit her. And at\ndinner, the woman ate most of the\nfood, leaving Simbegwire with only\na few scraps.\nEach night Simbegwire cried herself\nto sleep, hugging her mother’s\nblanket.","One morning, Simbegwire was late\ngetting out of bed. “You lazy girl!”\nAnita shouted. She pulled\nSimbegwire out of bed. The\nprecious blanket caught on a nail,\nand tore in two.","Simbegwire was very upset. She\ndecided to run away from home.\nShe took the pieces of her mother’s\nblanket, packed some food, and left\nthe house. She followed the road\nher father had taken.","When it came to evening, she\nclimbed a tall tree near a stream\nand made a bed for herself in the\nbranches.\nAs she went to sleep, she sang:\n“Maama, maama, maama, you left\nme.\nYou left me and never came back.\nFather doesn’t love me anymore.\nMother, when are you coming back?\nYou left me.”","The next morning, Simbegwire sang\nthe song again. When the women\ncame to wash their clothes at the\nstream, they heard the sad song\ncoming from the tall tree.\nThey thought it was only the wind\nrustling the leaves, and carried on\nwith their work. But one of the\nwomen listened very carefully to\nthe song.","This woman looked up into the tree.\nWhen she saw the girl and the\npieces of colourful blanket, she\ncried, “Simbegwire, my brother’s\nchild!”\nThe other women stopped washing\nand helped Simbegwire to climb\ndown from the tree. Her aunt\nhugged the little girl and tried to\ncomfort her.","Simbegwire’s aunt took the child to\nher own house. She gave\nSimbegwire warm food, and tucked\nher in bed with her mother’s\nblanket.\nThat night, Simbegwire cried as she\nwent to sleep. But they were tears\nof relief. She knew her aunt would\nlook after her.","When Simbegwire’s father returned\nhome, he found her room empty.\n“What happened, Anita?” he asked\nwith a heavy heart. The woman\nexplained that Simbegwire had run\naway. “I wanted her to respect me,”\nshe said. “But perhaps I was too\nstrict.”\nSimbegwire’s father left the house\nand went in the direction of the\nstream. He continued to his sister’s\nvillage to find out if she had seen\nSimbegwire.","Simbegwire was playing with her\ncousins when she saw her father\nfrom far away. She was scared he\nmight be angry, so she ran inside\nthe house to hide.\nBut her father went to her and said,\n“Simbegwire, you have found a\nperfect mother for yourself. One\nwho loves you and understands\nyou. I am proud of you and I love\nyou.”\nThey agreed that Simbegwire would\nstay with her aunt as long as she\nwanted to.","Her father visited her every day.\nEventually, he came with Anita. She\nreached out for Simbegwire’s hand.\n“I’m so sorry little one, I was\nwrong,” she cried. “Will you let me\ntry again?”\nSimbegwire looked at her father\nand his worried face. Then she\nstepped forward slowly and put her\narms around Anita.","The next week, Anita invited\nSimbegwire, with her cousins and\naunt, to the house for a meal. What\na feast! Anita prepared all of\nSimbegwire’s favourite foods, and\neveryone ate until they were full.\nThen the children played while the\nadults talked.\nSimbegwire felt happy and brave.\nShe decided that soon, very soon,\nshe would return home to live with\nher father and her stepmother."],"credit":"Written by Rukia Nantale, Illustrated by Benjamin Mitchley","url":"https://www.storybookscanada.ca/stories/en/0052/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":5,"images":["0052/0.webp","0052/1.webp","0052/2.webp","0052/3.webp","0052/4.webp","0052/5.webp","0052/6.webp","0052/7.webp","0052/8.webp","0052/9.webp","0052/10.webp","0052/11.webp","0052/12.webp","0052/13.webp","0052/14.webp","0052/15.webp"],"alt":["A girl sitting on a man's lap.","A girl looking at a man holding hands with a woman.","A girl looking at a woman holding hands with a man.","A sad-looking girl in bed cuddling up to a blanket.","A sad-looking girl and woman waving to a man leaving home.","A woman holding a stick pointing at a frightened-looking girl.","A woman pointing at a girl kneeling on the floor holding a blanket.","A sad-looking girl walking carrying a bag.","A girl sitting in a tree singing.","A girl sitting in a tree singing and a woman and a girl nearby listening.","A woman kneeling hugging a little girl.","A girl in bed cuddling up to a blanket.","An empty room.","A man kneeling down talking to a girl.","A woman kneeling hugging a girl.","A family standing around a table full of food smiling."]},{"id":"0066","en":{"title":"Nozibele and the three hairs","pages":["A long time ago, three girls went\nout to collect wood.","It was a hot day so they went down\nto the river to swim.\nThey played and splashed and\nswam in the water.","Suddenly, they realised that it was\nlate.\nThey hurried back to the village.","When they were nearly home,\nNozibele put her hand to her neck.\nShe had forgotten her necklace!\n“Please come back with me!” she\nbegged her friends.\nBut her friends said it was too late.","So Nozibele went back to the river\nalone.\nShe found her necklace and hurried\nhome.\nBut she got lost in the dark.","In the distance she saw light\ncoming from a hut.\nShe hurried towards it and knocked\nat the door.","To her surprise, a dog opened the\ndoor and said, “What do you want?”\n“I’m lost and I need a place to\nsleep,” said Nozibele.\n“Come in, or I’ll bite you!” said the\ndog.\nSo Nozibele went in.","Then the dog said, “Cook for me!”\n“But I’ve never cooked for a dog\nbefore,” she answered.\n“Cook, or I’ll bite you!” said the dog.\nSo Nozibele cooked some food for\nthe dog.","Then the dog said, “Make the bed\nfor me!”\nNozibele answered, “I’ve never\nmade a bed for a dog.”\n“Make the bed, or I’ll bite you!” the\ndog said.\nSo Nozibele made the bed.","Every day she had to cook and\nsweep and wash for the dog.\nThen one day the dog said,\n“Nozibele, today I have to visit\nsome friends. Sweep the house,\ncook the food and wash my things\nbefore I come back.”","As soon as the dog had gone,\nNozibele took three hairs from her\nhead.\nShe put one hair under the bed, one\nbehind the door, and one in the\nkraal.\nThen she ran home as fast as she\ncould.","When the dog came back, he looked\nfor Nozibele.\n“Nozibele, where are you?” he\nshouted.\n“I’m here, under the bed,” said the\nfirst hair.\n“I’m here, behind the door,” said the\nsecond hair.\n“I’m here, in the kraal,” said the\nthird hair.","Then the dog knew that Nozibele\nhad tricked him.\nSo he ran and ran all the way to the\nvillage.\nBut Nozibele’s brothers were\nwaiting there with big sticks.\nThe dog turned and ran away and\nhas never been seen since."],"credit":"Written by Tessa Welch, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0066/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":3,"images":["0066/0.webp","0066/1.webp","0066/2.webp","0066/3.webp","0066/4.webp","0066/5.webp","0066/6.webp","0066/7.webp","0066/8.webp","0066/9.webp","0066/10.webp","0066/11.webp","0066/12.webp"],"alt":["Three girls carrying wood on their heads.","Three girls swimming in a river.","A silhouette of three girls carrying wood on their heads at sunset.","Three girls carrying wood on their heads and one girl putting her hand to her neck.","Someone picking up a necklace sitting on a rock near a river.","A girl carrying wood on her head at night time and looking at a lit-up hut.","A dog answering the door to a girl carrying wood on her head.","A girl cooking and a dog standing next to her with their arms folded.","A girl making a bed with a dog standing next to her with their arms folded.","A dog standing next to an open door talking to a girl and pointing.","Someone putting a hair under a bed, behind a door and by a fence.","An angry-looking dog.","Three boys waving sticks and a girl standing behind them."]},{"id":"0072","en":{"title":"The Honeyguide’s revenge","pages":["This is the story of Ngede, the Honeyguide, and a greedy young man named Gingile.\n\nOne day while Gingile was out hunting he heard the call of Ngede. Gingile’s mouth began to water at the thought of honey. He stopped and listened carefully, searching until he saw the bird in the branches above his head.\n\n“Chitik-chitik-chitik,” the little bird rattled, as he flew to the next tree, and the next.\n\n“Chitik, chitik, chitik,” he called, stopping from time to time to be sure that Gingile followed.","After half an hour, they reached a huge wild fig tree.\n\nNgede hopped about madly among the branches. He then settled on one branch and cocked his head at Gingile as if to say, “Here it is! Come now! What is taking you so long?”\n\nGingile couldn’t see any bees from under the tree, but he trusted Ngede.","So Gingile put down his hunting spear under the tree, gathered some dry twigs and made a small fire.\n\nWhen the fire was burning well, he put a long dry stick into the heart of the fire. This wood was especially known to make lots of smoke while it burned.\n\nHe began climbing, holding the cool end of the smoking stick in his teeth.","Soon he could hear the loud buzzing of the busy bees. They were coming in and out of a hollow in the tree trunk – their hive.\n\nWhen Gingile reached the hive he pushed the smoking end of the stick into the hollow.\n\nThe bees came rushing out, angry and mean. They flew away because they didn’t like the smoke – but not before they had given Gingile some painful stings!","When the bees were out, Gingile pushed his hands into the nest. He took out handfuls of the heavy comb, dripping with rich honey and full of fat, white grubs.\n\nHe put the comb carefully in the pouch he carried on his shoulder, and started to climb down the tree.","Ngede eagerly watched everything that Gingile was doing. He was waiting for him to leave a fat piece of honeycomb as a thank-you offering to the Honeyguide.\n\nNgede flittered from branch to branch, closer and closer to the ground. Finally Gingile reached the bottom of the tree.\n\nNgede perched on a rock near the boy and waited for his reward.","But, Gingile put out the fire, picked up his spear and started walking home, ignoring the bird.\n\nNgede called out angrily, “VIC-torr! VIC-torrr!”\n\nGingile stopped, stared at the little bird and laughed aloud. “You want some honey, do you, my friend? Ha! But I did all the work, and got all the stings. Why should I share any of this lovely honey with you?” Then he walked off.\n\nNgede was furious! This was no way to treat him! But he would get his revenge.","One day several weeks later Gingile again heard the honey call of Ngede. He remembered the delicious honey, and eagerly followed the bird once again.\n\nAfter leading Gingile along the edge of the forest, Ngede stopped to rest in a great umbrella thorn. “Ahh,” thought Gingile. “The hive must be in this tree.” He quickly made his small fire and began to climb, the smoking branch in his teeth. Ngede sat and watched.","Gingile climbed, wondering why he didn’t hear the usual buzzing. “Perhaps the hive is deep in the tree,” he thought to himself. He pulled himself up another branch. But instead of the hive, he was staring into the face of a leopard!\n\nLeopard was very angry at having her sleep so rudely interrupted. She narrowed her eyes, opened her mouth to reveal her very large and very sharp teeth.","Before Leopard could take a swipe at Gingile, he rushed down the tree.\n\nIn his hurry he missed a branch, and landed with a heavy thud on the ground twisting his ankle. He hobbled off as fast as he could. Luckily for him, Leopard was still too sleepy to chase him. Ngede, the Honeyguide, had his revenge.\n\nAnd Gingile learned his lesson.","And so, when the children of Gingile hear the story of Ngede they have respect for the little bird. Whenever they harvest honey, they make sure to leave the biggest part of the comb for Honeyguide!"],"credit":"Written by Zulu folktale, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0072/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":4,"images":["0072/0.webp","0072/1.webp","0072/2.webp","0072/3.webp","0072/4.webp","0072/5.webp","0072/6.webp","0072/7.webp","0072/8.webp","0072/9.webp","0072/10.webp"],"alt":["A man standing holding a spear and a bird sitting on a tree branch.","A man looking up at a tree and a bird sitting on a branch.","A man putting a long stick into a fire.","A man pushing a stick into a hollow of a tree and bees flying out.","Someone putting honeycomb into a pouch.","A bird sitting on a rock and a man climbing down from a tree.","A bird flying above a man raising one of his hands.","A man standing holding a spear and a bird sitting on a tree branch.","An angry-looking leopard with its arms wide open and a man with his hands in the air.","A bird sitting on a rock next to some honeycomb.","A bird flying above a man raising one of his hands."]},{"id":"0087","en":{"title":"I like to read!","pages":["I like to read.","Who can I read to?","My sister is asleep.","Who can I read to?","My mother and grandmother are busy.","Who can I read to?","My father and grandfather are busy.","Who can I read to? I can read to myself!"],"credit":"Written by Letta Machoga, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0087/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":1,"images":["0087/0.webp","0087/1.webp","0087/2.webp","0087/3.webp","0087/4.webp","0087/5.webp","0087/6.webp","0087/7.webp"],"alt":["A boy sitting on a chair reading a book.","A boy holding a book standing in the doorway of a bedroom.","A boy holding a book looking at a baby sleeping in a cot.","A boy holding a book walking in a hallway.","A boy holding a book and two women cooking in a kitchen.","A boy holding a book thinking about two men.","A boy holding a book and two men working on a car.","A happy-looking boy reading in bed."]},{"id":"0089","en":{"title":"Khalai talks to plants","pages":["This is Khalai. She is seven years old. Her name means ‘the good one’ in her language, Lubukusu.","Khalai wakes up and talks to the orange tree. “Please orange tree, grow big and give us lots of ripe oranges.”","Khalai walks to school. On the way she talks to the grass. “Please grass, grow greener and don’t dry up.”","Khalai passes wild flowers. “Please flowers, keep blooming so I can put you in my hair.”","At school, Khalai talks to the tree in the middle of the compound. “Please tree, put out big branches so we can read under your shade.”","Khalai talks to the hedge around her school. “Please grow strong and stop bad people from coming in.”","When Khalai returns home from school, she visits the orange tree. “Are your oranges ripe yet?” asks Khalai.","“The oranges are still green,” sighs Khalai. “I will see you tomorrow orange tree,” says Khalai. “Perhaps then you will have a ripe orange for me!”"],"credit":"Written by Ursula Nafula, Illustrated by Jesse Pietersen","url":"https://www.storybookscanada.ca/stories/en/0089/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":2,"images":["0089/0.webp","0089/1.webp","0089/2.webp","0089/3.webp","0089/4.webp","0089/5.webp","0089/6.webp","0089/7.webp"],"alt":["A girl in a field waving.","A girl talking to an orange tree.","A girl kneeling on the ground talking to grass.","A girl looking at wild flowers.","A girl next to a tree in a school playground.","A girl talking to a hedge outside a school.","A girl next to an orange tree.","A girl next to an orange tree."]},{"id":"0095","en":{"title":"Zama is great!","pages":["My little brother sleeps very late. I wake early, because I am great!","I am the one who lets in the sun.","“You’re my morning star,” says Ma.","I wash myself, I don’t need any help.","I can cope with cold water and blue smelly soap.","Ma reminds, “Don’t forget teeth.” I reply, “Never, not me!”","After washing, I greet Grandpa and Auntie, and wish them a good day.","Then I dress myself, “I’m big now Ma,” I say.","I can close my buttons and buckle my shoes.","And I make sure little brother knows all the school news.","In class I do my best in every way.","I do all these good things every day. But the thing I like most, is to play and play!"],"credit":"Written by Michael Oguttu, Illustrated by Vusi Malindi","url":"https://www.storybookscanada.ca/stories/en/0095/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":2,"images":["0095/0.webp","0095/1.webp","0095/2.webp","0095/3.webp","0095/4.webp","0095/5.webp","0095/6.webp","0095/7.webp","0095/8.webp","0095/9.webp","0095/10.webp","0095/11.webp"],"alt":["A boy sleeping in his bed and a girl sitting up in her bed stretching.","A girl opening a wooden window.","A woman standing in a bedroom doorway holding a bucket and a girl making her bed.","A girl washing herself outside.","A girl leaning over a bucket washing her face.","A woman thinking about brushing teeth and a girl brushing her teeth.","A girl waving at a man and woman.","A girl dressing herself and a woman sitting.","A girl buckling up her shoes.","A girl holding a bag walking and chatting to a boy with a backpack.","A teacher standing and four students learning.","Children playing together in a playground."]},{"id":"0110","en":{"title":"A Tiny Seed: The Story of Wangari Maathai","pages":["In a village on the slopes of Mount Kenya in East Africa, a little girl worked in the fields with her mother. Her name was Wangari.","Wangari loved being outside. In her family’s food garden she broke up the soil with her machete. She pressed tiny seeds into the warm earth.","Her favourite time of day was just after sunset. When it got too dark to see the plants, Wangari knew it was time to go home.\n\nShe would follow the narrow paths through the fields, crossing rivers as she went.","Wangari was a clever child and couldn’t wait to go to school. But her mother and father wanted her to stay and help them at home.\n\nWhen she was seven years old, her big brother persuaded her parents to let her go to school.","She liked to learn! Wangari learnt more and more with every book she read. She did so well at school that she was invited to study in the United States of America.\n\nWangari was excited! She wanted to know more about the world.","At the American university Wangari learnt many new things. She studied plants and how they grow. And she remembered how she grew: playing games with her brothers in the shade of the trees in the beautiful Kenyan forests.","The more she learnt, the more she realised that she loved the people of Kenya. She wanted them to be happy and free.\n\nThe more she learnt, the more she remembered her African home.","When she had finished her studies, she returned to Kenya. But her country had changed. Huge farms stretched across the land. Women had no wood to make cooking fires. The people were poor and the children were hungry.","Wangari knew what to do. She taught the women how to plant trees from seeds. The women sold the trees and used the money to look after their families. The women were very happy. Wangari had helped them to feel powerful and strong.","As time passed, the new trees grew into forests, and the rivers started flowing again. Wangari’s message spread across Africa. Today, millions of trees have grown from Wangari’s seeds.","Wangari had worked hard. People all over the world took notice, and gave her a famous prize. It is called the Nobel Peace Prize, and she was the first African woman ever to receive it.","Wangari died in 2011, but we can think of her every time we see a beautiful tree."],"credit":"Written by Nicola Rijsdijk, Illustrated by Maya Marshak","url":"https://www.storybookscanada.ca/stories/en/0110/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":3,"images":["0110/0.webp","0110/1.webp","0110/2.webp","0110/3.webp","0110/4.webp","0110/5.webp","0110/6.webp","0110/7.webp","0110/8.webp","0110/9.webp","0110/10.webp","0110/11.webp"],"alt":["A girl and a woman in a field and a zebra and a giraffe nearby.","A girl scattering seeds in a food garden.","A girl standing in a field at sunset.","A girl and a boy holding hands in a field.","A book open to a map of the world and a pencil.","A magnifying glass and a flower.","A girl sitting reading thinking of home.","A gazelle.","Two women planting trees.","A variety of trees.","A woman surrounded by trees.","A butterfly flying near a beautiful tree."]},{"id":"0111","en":{"title":"Why hippos have no hair","pages":["One day, Rabbit was walking by the riverside.","Hippo was there too, going for a stroll and eating some nice green grass.","Hippo didn’t see that Rabbit was there and she accidentally stepped on Rabbit’s foot.\n\nRabbit started screaming at Hippo, “You Hippo! Can’t you see that you’re stepping on my foot?”","Hippo apologised to Rabbit, “I’m so sorry. I didn’t see you. Please forgive me!”\n\nBut Rabbit wouldn’t listen and he shouted at Hippo, “You did that on purpose! Someday, you’ll see! You’re going to pay!”","Rabbit went to find Fire and said, “Go, burn Hippo when she comes out of the water to eat grass. She stepped on me!”\n\nFire answered, “No problem, Rabbit, my friend. I’ll do just what you ask.”","Later, Hippo was eating grass far from the river when, “Whoosh!” Fire burst into flame. The flames began to burn Hippo’s hair.","Hippo started to cry and ran for the water. All her hair was burned off by the fire.\n\nHippo kept crying, “My hair has burned in the fire! My hair is all gone! My beautiful hair!”","Rabbit was happy that Hippo’s hair was burned.\n\nAnd to this day, for fear of fire, the hippo never goes far from the water."],"credit":"Written by Basilio Gimo, David Ker, Illustrated by Carol Liddiment","url":"https://www.storybookscanada.ca/stories/en/0111/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":2,"images":["0111/0.webp","0111/1.webp","0111/2.webp","0111/3.webp","0111/4.webp","0111/5.webp","0111/6.webp","0111/7.webp"],"alt":["A rabbit walking by a riverside.","A hippo eating grass by a riverside.","A hippo stepping on a rabbit's foot.","A rabbit holding its injured foot looking up at a hippo.","A rabbit jumping next to fire.","A hippo running away from fire.","A hippo crying in the river.","A rabbit jumping by the riverside."],"fr":{"title":"Pourquoi les hippopotames n’ont pas de poils","pages":["Un jour, Lapin marchait le long de la rivière.","Hippo était là aussi pour se promener et manger de la bonne herbe verte.","Hippo ne voyait pas que Lapin se trouvait là et elle piétina le pied de Lapin. Lapin cria et hurla « Hippo ! Tu vois pas que tu me piétines le pied ? »","Hippo s’excusa à Lapin : « Je suis si désolé, mon ami. Je ne te voyais pas. Pardonne-moi, s’il-te-plaît ! » Mais Lapin n’écoutait pas et cria à Hippo : « Tu l’as fait exprès ! Un jour, tu verras ! Tu paieras pour ça ! »","Puis Lapin partit chercher Feu et lui dit : « Va brûler Hippo quand elle sort de l’eau pour manger l’herbe. Elle m’a piétiné le pied ! » Feu répondit : « Pas de souci, Lapin, mon ami. Je ferai ce que tu as demandé. »","Plus tard, Hippo mangeait l’herbe loin de la rivière lorsque soudain « ZOUM ! » Feu s’enflamma. Les flammes commencèrent à brûler les poils de Hippo.","Hippo se mit à pleurer et se réfugia dans l’eau. Le feu avait brûlé tous ses cheveux. Hippo continua à pleurer : « Mes poils ont brûlé. Tu as brûlé tous mes poils ! Mes poils ont disparu ! Mes si beaux poils ! »","Lapin était content que les poils de Hippo soient brulés. Et jusqu’à ce jour, de crainte du feu, les hippopotames ne s’éloignent jamais de l’eau."],"credit":"Written by Basilio Gimo, David Ker, Illustrated by Carol Liddiment, Translated by Benjamin Chau","url":"https://www.storybookscanada.ca/stories/fr/0111/","license":"https://creativecommons.org/licenses/by/3.0/"},"zh":{"title":"为什么河马没有毛发","pages":["有一天，兔子在河边散步。","河马也在那儿，一边闲逛，一边找些美味的野草来吃。","河马没有看见兔子，她不小心踩到了兔子的脚。兔子尖叫了一声，朝着河马大喊：“该死的河马！没看到你踩到我的脚了吗？”","河马赶紧给兔子道歉：“真不好意思，我的朋友！我没看见你！请原谅我！”兔子哪里会听河马的解释，他气极了，朝着河马大吼：“你肯定是故意的！总有一天你会受到惩罚！”","兔子找到了火，他对火说：“趁河马从水里出来吃草的时候，朝她放一把火。她竟敢踩我的脚。”火回答说：“没问题，我的朋友！我这就按你说的做。”","过了一会儿，河马正在离河岸很远的地方吃草。呼的一声，火突然烧起来了，烧到了河马的身上。","河马尖叫着，赶紧跑向河边，但是她的毛发已经全部烧毁了。河马伤心地说：“我的毛都被火烧掉了！你烧了我的毛！它们全都不见了！我美丽的毛！”","兔子终于报了仇，他高兴坏了；直到现在，河马也不敢离河岸太远，因为她害怕又要被火烧。"],"credit":"Written by Basilio Gimo, David Ker, Illustrated by Carol Liddiment, Translated by Vicky Liu","url":"https://www.storybookscanada.ca/stories/zh/0111/","license":"https://creativecommons.org/licenses/by/3.0/"}},{"id":"0141","en":{"title":"Chicken and Millipede","pages":["Chicken and Millipede were friends. But they were always competing with each other. One day they decided to play football to see who the best player was.","They went to the football field and started their game. Chicken was fast, but Millipede was faster. Chicken kicked far, but Millipede kicked further. Chicken started to feel grumpy.","They decided to play a penalty shoot-out. First Millipede was goal keeper. Chicken scored only one goal. Then it was the chicken’s turn to defend the goal.","Millipede kicked the ball and scored.\n\nMillipede dribbled the ball and scored. Millipede headed the ball and scored. Millipede scored five goals.","Chicken was furious that she lost. She was a very bad loser. Millipede started laughing because his friend was making such a fuss.","Chicken was so angry that she opened her beak wide and swallowed the millipede.","As Chicken was walking home, she met Mother Millipede. Mother Millipede asked, “Have you seen my child?” Chicken didn’t say anything.\n\nMother Millipede was worried.","Then Mother Millipede heard a tiny voice. “Help me mom!” cried the voice. Mother Millipede looked around and listened carefully. The voice came from inside the chicken.","Mother Millipede shouted, “Use your special power my child!” Millipedes can make a bad smell and a terrible taste. Chicken began to feel ill.","Chicken burped. Then she swallowed and spat. Then she sneezed and coughed. And coughed. The millipede was disgusting!","Chicken coughed until she coughed out the millipede that was in her stomach. Mother Millipede and her child crawled up a tree to hide.","From that time, chickens and millipedes were enemies."],"credit":"Written by Winny Asara, Illustrated by Magriet Brink","url":"https://www.storybookscanada.ca/stories/en/0141/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":3,"images":["0141/0.webp","0141/1.webp","0141/2.webp","0141/3.webp","0141/4.webp","0141/5.webp","0141/6.webp","0141/7.webp","0141/8.webp","0141/9.webp","0141/10.webp","0141/11.webp"],"alt":["A chicken and a millipede walking along a road.","A chicken and a millipede playing football.","A chicken standing in front of a football net.","Millipede scoring a goal.","An angry-looking chicken.","A chicken opening its beak wide to eat the millipede.","A chicken walking with a ball under its arm talking to a millipede.","A voice coming from inside a chicken standing next to a millipede.","An ill-looking chicken.","A chicken coughing.","A millipede in a puddle of spit.","Two millipedes hiding up a tree and a chicken nearby."],"fr":{"title":"La poule et le millepatte","pages":["La poule et le millepatte étaient amis. Mais ils étaient toujours en compétition l’un contre l’autre. Un jour, ils décidèrent de jouer au football pour voir qui était le meilleur joueur.","Ils allèrent au terrain de football et commencèrent à jouer. La poule était rapide, mais le millepatte était encore plus rapide. La poule envoyait le ballon loin, mais le millepatte l’envoyait encore plus loin. La poule commençait à être de mauvaise humeur.","Ils décidèrent de faire des tirs au but. Au début, le millepatte était gardien de but. La poule marqua un seul but. Puis ce fut au tour de la poule d’être le gardien de but.","Le millepatte tira dans le ballon et marqua. Le millepatte dribbla avec le ballon et marqua. Le millepatte fit une tête avec le ballon et marqua. Le millepatte marqua cinq buts.","La poule était furieuse d’avoir perdu. C’était une très mauvaise perdante. Le millepatte commença à rire parce que son amie en faisait toute une histoire.","La poule était tellement en colère qu’elle ouvrit tout grand son bec et avala le millepatte.","Alors que la poule rentrait à la maison, elle rencontra la maman millepatte. La maman millepatte demanda, « as-tu vu mon enfant ? » La poule ne répondit pas. La maman millepatte était inquiète.","Puis la maman millepatte entendit une petite voix. « Aide-moi maman ! » criait la voix. La maman millepatte regarda autour et écouta attentivement. La voix venait de l’intérieur de la poule.","La maman millepatte s’écria « Utilise tes pouvoirs spéciaux mon enfant ! » Les millepattes peuvent faire une mauvaise odeur et donner un mauvais goût. La poule commença à se sentir mal.","La poule fit un rot. Puis elle déglutit et cracha. Puis elle éternua et toussa. Et toussa. Le millepatte était dégoûtant !","La poule toussa jusqu’à ce qu’elle recrache le millepatte qui était dans son estomac. La maman millepatte et son enfant rampèrent jusqu’à un arbre pour se cacher.","Depuis ce temps, les poules et les millepattes sont ennemis."],"credit":"Written by Winny Asara, Illustrated by Magriet Brink, Translated by Isabelle Duston, Véronique Biddau","url":"https://www.storybookscanada.ca/stories/fr/0141/","license":"https://creativecommons.org/licenses/by/3.0/"},"zh":{"title":"鸡和千足虫","pages":["鸡和千足虫是好朋友，但是它们又互相竞争。有一天，它们决定进行一场足球比赛，看看谁是最棒的球员。","它们去了球场，开始比赛。鸡跑得飞快，但是千足虫跑得更快。鸡把球踢得很远，但是千足虫踢得更远。鸡开始有点闷闷不乐。","最后，它们决定来一场点球大战。第一轮中，千足虫当守门员，鸡只拿到了一分。然后，在第二轮中，鸡做守门员。","千足虫猛地一踢，球进了。千足虫运球飞快，又进了一球。千足虫跳起来，打了个头球，又得了一分。千足虫一共得了五分。","鸡输了，它很生气。千足虫哈哈大笑，因为它的朋友输了球，就无理取闹。","鸡生气极了，它张开嘴，一口把千足虫吞了下去。","鸡回家的路上，遇到了千足虫妈妈。千足虫妈妈问它：“你看见我的孩子了吗？”鸡什么都没说，千足虫妈妈很担心。","千足虫妈妈突然听到了一阵微弱的声音：“快帮我，妈妈！”千足虫妈妈看了看周围，仔细地听着，声音是从鸡身体里传出来的。","千足虫妈妈大喊道：“快用你神奇的能力！”千足虫会产生一种很难闻的味道，会让鸡觉得很恶心。","鸡打了一个嗝，咕噜咕噜要吐了，又是打喷嚏又是咳嗽。千足虫太恶心了！","鸡不停地咳嗽，直到把千足虫从胃里咳了出来。千足虫妈妈和孩子赶紧爬上树，藏了起来。","从此以后，鸡和千足虫就变成了敌人。"],"credit":"Written by Winny Asara, Illustrated by Magriet Brink, Translated by Vicky Liu","url":"https://www.storybookscanada.ca/stories/zh/0141/","license":"https://creativecommons.org/licenses/by/3.0/"}},{"id":"0156","en":{"title":"The hungry crocodile","pages":["Once there was a very hungry crocodile.","He searched for food slowly and quietly. And then…","POW!!! The crocodile strikes!","After that he is no longer hungry, and he is happy.","Until he gets hungry again."],"credit":"Written by Christian G., Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0156/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":1,"images":["0156/0.webp","0156/1.webp","0156/2.webp","0156/3.webp","0156/4.webp"],"alt":["A crocodile in water.","A crocodile swimming in water.","A crocodile jumping out of the water.","A crocodile holding a tray of food.","A crocodile disappearing into the water."],"fr":{"title":"Le crocodile qui avait très faim","pages":["Il était une fois un crocodile qui avait très faim.","Il cherchait de quoi manger, doucement et sans faire de bruit. Et soudain …","TCHAK !!! Le crocodile attaque !","Après cela, sa faim est calmée, et il est content.","Jusqu’à ce qu’il ait faim de nouveau."],"credit":"Written by Christian G., Illustrated by Wiehan de Jager, Translated by Marianne Pasty-Abdul Wahid, Translators without Borders","url":"https://www.storybookscanada.ca/stories/fr/0156/","license":"https://creativecommons.org/licenses/by/3.0/"}},{"id":"0158","en":{"title":"Hen and Eagle","pages":["Once upon a time, Hen and\nEagle were friends. They lived\nin peace with all the other birds.\nNone of them could fly.","One day, there was famine in\nthe land. Eagle had to walk very\nfar to find food. She came back\nvery tired.\n“There must be an easier way\nto travel!” said Eagle.","After a good night’s sleep, Hen\nhad a brilliant idea. She began\ncollecting the fallen feathers\nfrom all their bird friends.\n“Let’s sew them together on top\nof our own feathers,” she said.\n“Perhaps that will make it easier\nto travel.”","Eagle was the only one in the\nvillage with a needle, so she\nstarted sewing first.\nShe made herself a pair of\nbeautiful wings and flew high\nabove Hen.\nHen borrowed the needle but\nshe soon got tired of sewing.\nShe left the needle on the\ncupboard and went into the\nkitchen to prepare food for her\nchildren.","But the other birds had seen\nEagle flying away. They asked\nHen to lend them the needle to\nmake wings for themselves too.\nSoon there were birds flying all\nover the sky.","When the last bird returned the\nborrowed needle, Hen was not\nthere. So her children took the\nneedle and started playing with\nit.\nWhen they got tired of the\ngame, they left the needle in\nthe sand.","Later that afternoon, Eagle\nreturned. She asked for the\nneedle to fix some feathers that\nhad loosened on her journey.\nHen looked on the cupboard.\nShe looked in the kitchen. She\nlooked in the yard. But the\nneedle was nowhere to be\nfound.","“Just give me a day,” Hen\nbegged Eagle. “Then you can\nfix your wing and fly away to\nget food again.”\n“Just one more day,” said Eagle.\n“If you can’t find the needle,\nyou’ll have to give me one of\nyour chicks as payment.”","When Eagle came the next day,\nshe found Hen scratching in the\nsand, but no needle.\nSo Eagle flew down very fast\nand caught one of the chicks.\nShe carried it away.\nForever after that, whenever\nEagle appears, she finds Hen\nscratching in the sand for the\nneedle.","As the shadow of Eagle’s wing\nfalls on the ground, Hen warns\nher chicks. “Get out of the bare\nand dry land.”\nAnd they respond:\n“We are not fools. We will run.”"],"credit":"Written by Ann Nduku, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0158/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":3,"images":["0158/0.webp","0158/1.webp","0158/2.webp","0158/3.webp","0158/4.webp","0158/5.webp","0158/6.webp","0158/7.webp","0158/8.webp","0158/9.webp"],"alt":["A hen and an eagle jumping.","A tired-looking eagle sitting next to a bare tree.","A hen surrounded by a variety of bird feathers.","An eagle with beautiful wings flying above a hen.","Lots of birds with beautiful wings flying.","Three birds looking at a needle.","An eagle sitting on a tree branch and a hen looking for something in her kitchen.","An eagle standing on a rock looking down at a hen.","A hen scratching in the sand and an eagle flying above.","The shadow of an eagle in the sand and three chicks running."],"fr":{"title":"Poule et Aigle","pages":["Il était une fois deux amies: Poule et Aigle. Elles habitaient en paix avec tous les autres oiseaux. Pas un seul ne pouvait voler.","Un jour, il y a eu une famine dans le pays. Aigle devait marcher très loin pour trouver de la nourriture. Elle revenait épuisée. « Il doit y avoir une façon plus simple de voyager ! » dit Aigle.","Après une bonne nuit de sommeil, Poule eut une idée de génie. Elle commença à recueillir les plumes tombées de tous leurs amis oiseaux. « Cousons-les ensemble par-dessus nos propres plumes, » dit-elle. « Peut-être que cela rendra nos voyages plus faciles. »","Aigle était la seule dans le village qui avait une aiguille, alors elle commença à coudre la première. Elle se fabriqua une belle paire d’ailes et vola au-dessus de Poule. Poule emprunta l’aiguille, mais elle se fatigua de coudre. Elle laissa l’aiguille sur l’armoire et se rendit dans la cuisine pour préparer de la nourriture pour ses enfants.","Mais les autres oiseaux avaient vu Aigle s’envoler. Ils demandèrent à Poule de leur prêter l’aiguille pour qu’ils puissent se faire des ailes aussi. Bientôt il y avait des oiseaux qui volaient partout dans le ciel.","Quand le dernier oiseau retourna l’aiguille empruntée, Poule n’était pas là. Donc, ses enfants prirent l’aiguille et commencèrent à jouer avec elle. Lorsqu’ils se fatiguèrent de ce jeu, ils laissèrent l’aiguille dans le sable.","Plus tard cet après-midi-là, Aigle revint. Elle demanda d’avoir l’aiguille pour réparer quelques plumes qui s’étaient desserrées durant son voyage. Poule jeta un coup d’œil sur l’armoire. Elle regarda dans la cuisine. Elle regarda dans la cour. Mais on ne pouvait pas trouver l’aiguille.","« Donne-moi un autre jour, » Poule supplia Aigle. « Ensuite, tu pourras réparer ton aile et t’envoler pour aller chercher de la nourriture encore une fois. » « Seulement un autre jour, » dit Aigle. « Si tu ne peux pas trouver l’aiguille, tu devras me donner un de tes poussins comme paiement. »","Quand Aigle arriva le jour suivant, elle trouva Poule en train de gratter dans le sable, mais pas d’aiguille. Alors, Aigle descendit très vite en vol, attrapa un des poussins et l’emporta avec elle. À jamais après cela, chaque fois qu’Aigle apparaît, elle trouve Poule qui gratte dans le sable pour essayer de retrouver l’aiguille.","Lorsque l’ombre de l’aile d’Aigle tombe par terre, Poule avertit ses poussins. « Tassez-vous du terrain sec et dégagé. » Et ils répondent, « Nous ne sommes pas imbéciles. Nous courrons. »"],"credit":"Written by Ann Nduku, Illustrated by Wiehan de Jager, Translated by Alexandra Danahy","url":"https://www.storybookscanada.ca/stories/fr/0158/","license":"https://creativecommons.org/licenses/by/3.0/"},"zh":{"title":"母鸡和老鹰","pages":["很久很久以前，母鸡和老鹰是好朋友。他们和其他的鸟儿住在一起，相安无事，但是他们都不会飞。","有一天，他们住的地方发生了饥荒。老鹰要走很远很远的路才能找到食物。她回来的时候看起来非常疲倦。老鹰说：“这样走太累了！肯定有一种更省力的方法。”","母鸡饱饱地睡了一觉，想到了一个好主意。她开始搜集其他鸟儿掉下来的羽毛，说：“让我们把这些羽毛都缝在我们身上吧，也许这样我们走路就不吃力了。”","老鹰是村庄里唯一一个有银针的，所以她第一个开始缝羽毛。她给自己做了一双非常漂亮的翅膀，做完之后，在母鸡头上飞来飞去。母鸡问老鹰借了针，但她很快就厌烦了缝纫。她把银针留在柜子上，跑到厨房里，给她的孩子做饭。","其他的鸟儿看到老鹰飞得又高又远，非常羡慕。他们问母鸡借了银针，这样他们也可以给自己做翅膀了。过了不久，其他的鸟儿也都能上天飞翔了。","当最后一只鸟儿归还银针的时候，母鸡不在家。她的孩子拿走了银针，玩来玩去。他们玩厌的时候，就把银针落在了沙地里。","那天下午，老鹰回来了，她问母鸡要回自己的银针，因为她要修补一些松散的羽毛。母鸡找遍了柜子、厨房和后院，都找不到银针。","母鸡求老鹰：“再给我一天吧！明天你就能修补翅膀，飞着去找食物了。”老鹰说：“好，就一天。如果你找不到银针的话，你就要把一个孩子给我作为补偿。”","第二天，老鹰来了，她看到母鸡正在沙地里翻来翻去，但是银针还是没有找到。老鹰从天上俯冲下来，抓了一只小鸡就飞走了。从那以后，无论老鹰什么时候出现，她都看到母鸡在沙地里找银针。","当母鸡在地上看到老鹰的影子时，她就警告自己的孩子：“快躲起来！别呆在这空旷干燥的地上。”孩子们回答她说：“我们不是傻瓜，我们会跑的。”"],"credit":"Written by Ann Nduku, Illustrated by Wiehan de Jager, Translated by Vicky Liu","url":"https://www.storybookscanada.ca/stories/zh/0158/","license":"https://creativecommons.org/licenses/by/3.0/"}},{"id":"0201","en":{"title":"Donkey Child","pages":["It was a little girl who first saw the mysterious shape in the distance.","As the shape moved closer, she saw that it was a heavily pregnant woman.","Shy but brave, the little girl moved nearer to the woman.\n\n“We must keep her with us,” the little girl’s people decided. “We’ll keep her and her child safe.”","The child was soon on its way.\n\n“Push!”\n\n“Bring blankets!”\n\n“Water!”\n\n“Puuuuussssshhh!!!”","But when they saw the baby, everyone jumped back in shock.\n\n“A donkey?!”","Everyone began to argue.\n\n“We said we would keep mother and child safe, and that’s what we’ll do,” said some.\n\n“But they will bring us bad luck!” said others.","And so the woman found herself alone again.\n\nShe wondered what to do with this awkward child.\n\nShe wondered what to do with herself.","But finally she had to accept that he was her child and she was his mother.","Now, if the child had stayed that same, small size, everything might have been different. But the donkey child grew and grew until he could no longer fit on his mother’s back.\n\nAnd no matter how hard he tried, he could not behave like a human being. His mother was often tired and frustrated. Sometimes she made him do work meant for animals.","Confusion and anger built up inside Donkey. He couldn’t do this and he couldn’t do that. He couldn’t be like this and he couldn’t be like that.\n\nHe became so angry that, one day, he kicked his mother to the ground.","Donkey was filled with shame. He started to run away as far and fast as he could.","By the time he stopped running, it was night, and Donkey was lost.\n\n“Hee haw?” he whispered to the darkness.\n\n“Hee Haw?” it echoed back. He was alone.\n\nCurling himself into a tight ball, he fell into a deep and troubled sleep.","Donkey woke up to find a strange old man staring down at him. He looked into the old man’s eyes and started to feel a twinkle of hope.","Donkey went to stay with the old man, who taught him many different ways to survive.\n\nDonkey listened and learned, and so did the old man. They helped each other, and they laughed together.","One morning, the old man asked Donkey to carry him to the top of a mountain.","High up amongst the clouds they fell asleep.\n\nDonkey dreamed that his mother was sick and calling to him.\n\nAnd when he woke up…","… the clouds had disappeared along with his friend, the old man.","Donkey finally knew what to do.","Donkey found his mother, alone and mourning her lost child. They stared at each other for a long time.\n\nAnd then hugged each other very hard.","The donkey child and his mother have grown together and found many ways of living side by side.\n\nSlowly, all around them, other families have started to settle."],"credit":"Written by Lindiwe Matshikiza, Illustrated by Meghan Judge","url":"https://www.storybookscanada.ca/stories/en/0201/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":3,"images":["0201/0.webp","0201/1.webp","0201/2.webp","0201/3.webp","0201/4.webp","0201/5.webp","0201/6.webp","0201/7.webp","0201/8.webp","0201/9.webp","0201/10.webp","0201/11.webp","0201/12.webp","0201/13.webp","0201/14.webp","0201/15.webp","0201/16.webp","0201/17.webp","0201/18.webp","0201/19.webp"],"alt":["A girl standing on a rock looking at woman in the distance.","A girl standing on a rock and a pregnant woman kneeling down holding her tummy.","A pregnant woman surrounded by women hugging her.","A woman in labour and other women helping her and bringing her water and blankets.","A baby donkey.","A group of women arguing.","A woman holding a donkey in her arms.","A woman hugging a donkey.","A woman with a donkey tied to her back.","A donkey kicking a woman.","A donkey running away.","A donkey sleeping.","A man dressed in a fur coat staring down at a donkey.","A man carrying a donkey.","A man sitting on a donkey walking up a mountain.","A donkey and a man sleeping on the top of a mountain surrounded by clouds. The donkey dreaming of a woman.","A donkey sitting on the top of a mountain with the sun shining on him.","A donkey running.","A sad-looking woman standing amongst some trees and a donkey looking at her.","A woman sitting on top of a donkey near adults and children."]},{"id":"0210","en":{"title":"Tingi and the cows","pages":["Tingi lived with his grandmother.","He used to look after the cows with her.","One day the soldiers came.","They took the cows away.","Tingi and his grandmother ran away and hid.","They hid in the bush until night.","Then the soldiers came back.","Grandmother hid Tingi under the leaves.","One of the soldiers put his foot right on him, but he kept quiet.","When it was safe, Tingi and his grandmother came out.","They crept home very quietly."],"credit":"Written by Ingrid Schechter, Illustrated by Ingrid Schechter","url":"https://www.storybookscanada.ca/stories/en/0210/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":2,"images":["0210/0.webp","0210/1.webp","0210/2.webp","0210/3.webp","0210/4.webp","0210/5.webp","0210/6.webp","0210/7.webp","0210/8.webp","0210/9.webp","0210/10.webp"],"alt":["A woman with her arm around a boy.","A woman sitting against a tree and a boy petting a cow.","A woman with her arm around a boy and soldiers marching.","A soldier pointing and two cows walking away.","A woman and a boy running through a forest.","A woman with her arm around a boy sitting in a dark forest.","A woman and a boy hiding in a forest and soldiers walking around.","A woman hiding a boy under leaves in a dark forest.","A soldier stepping on a boy hiding under leaves in a dark forest.","A woman and a boy walking out of the forest.","A woman and a boy walking to a house."]},{"id":"0243","en":{"title":"Holidays with grandmother","pages":["Odongo and Apiyo lived in the city with their father.\n\nThey looked forward to the holidays. Not just because school was closed, but because they went to visit their grandmother. She lived in a fishing village near a large lake.","Odongo and Apiyo were excited because it was time to visit their grandmother again.\n\nThe night before, they packed their bags and got ready for the long journey to her village. They could not sleep and talked the whole night about the holiday.","Early the next morning, they left for the village in their father’s car.\n\nThey drove past mountains, wild animals and tea plantations. They counted cars and sang songs.","After a while, the children were tired and fell asleep.","Father woke up Odongo and Apiyo as they arrived in the village.\n\nThey found Nyar-Kanyada, their grandmother, resting on a mat under a tree.\n\nNyar-Kanyada in Luo, means ‘daughter of the people of Kanyada’. She was a strong and beautiful woman.","Nyar-Kanyada welcomed them into the house and danced around the room singing with joy.\n\nHer grandchildren were excited to give her the presents they brought from the city.\n\n“First open my gift,” said Odongo.\n\n“No, my gift first!” said Apiyo.","After she opened the presents, Nyar-Kanyada blessed her grandchildren in a traditional way.","Then Odongo and Apiyo went outside. They chased butterflies and birds.","They climbed trees and splashed in the water of the lake.","When it was dark they returned to the house for dinner. Before they could finish eating, they were falling asleep!","The next day, the children’s father drove back to the city leaving them with Nyar-Kanyada.","Odongo and Apiyo helped their grandmother with household chores. They fetched water and firewood. They collected eggs from the chickens and picked greens from the garden.","Nyar-Kanyada taught her grandchildren to make soft ugali to eat with stew. She showed them how to make coconut rice to eat with roast fish.","One morning, Odongo took his grandmother’s cows to graze. They ran onto a neighbour’s farm.\n\nThe farmer was angry with Odongo. He threatened to keep the cows for eating his crops. After that day, the boy made sure that the cows did not get into trouble again.","On another day, the children went to the marketplace with Nyar-Kanyada. She had a stall selling vegetables, sugar and soap.\n\nApiyo liked to tell customers the price of items. Odongo would pack the items that customers bought.","At the end of the day they drank chai tea together. They helped grandmother to count the money she earned.","But too soon the holidays were over and the children had to go back to the city.\n\nNyar-Kanyada gave Odongo a cap and Apiyo a sweater. She packed food for their journey.","When their father came to fetch them, they did not want to leave. The children begged Nyar-Kanyada to go with them to the city.\n\nShe smiled and said, “I am too old for the city. I will be waiting for you to come to my village again.”","Odongo and Apiyo both hugged her tightly and said goodbye.","When Odongo and Apiyo went back to school they told their friends about life in the village. Some children felt that life in the city was good. Others felt that the village was better.\n\nBut most of all, everyone agreed that Odongo and Apiyo had a wonderful grandmother!"],"credit":"Written by Violet Otieno, Illustrated by Catherine Groenewald","url":"https://www.storybookscanada.ca/stories/en/0243/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":4,"images":["0243/0.webp","0243/1.webp","0243/2.webp","0243/3.webp","0243/4.webp","0243/5.webp","0243/6.webp","0243/7.webp","0243/8.webp","0243/9.webp","0243/10.webp","0243/11.webp","0243/12.webp","0243/13.webp","0243/14.webp","0243/15.webp","0243/16.webp","0243/17.webp","0243/18.webp","0243/19.webp"],"alt":["A man walking between a boy and girl all smiling.","A boy in a bed chatting with a girl in a bed next to him, with luggage at the bottom of their beds.","A car driving past mountains and wild animals.","A boy and girl sleeping in a car.","A woman sitting between a boy and a girl each holding luggage.","A happy-looking boy and girl holding out gifts to give to a woman.","A boy and girl bowing their heads and a woman touching the boy's head.","A boy and girl outside chasing butterflies and birds.","A boy hanging upside down from a tree and a girl splashing in a lake.","A boy and girl falling asleep eating dinner.","A boy, a girl and a woman waving goodbye to a man driving off in a car.","A boy fetching water and firewood and a girl carrying eggs and a basket of vegetables.","A woman with her arms around a boy and girl sitting at a table eating dinner.","Two cows eating crops and a farmer and a boy shouting at the cows.","A boy and a girl helping a woman sell vegetables to customers at a marketplace.","A boy, a girl and a woman drinking tea together.","A girl wearing a new sweater and a boy wearing a new cap next to a woman holding lots of luggage.","A boy and girl hugging a man standing next to a woman with her arms open wide.","A boy and girl hugging a woman tightly.","A boy and girl talking with school friends."]},{"id":"0262","en":{"title":"Magozwe","pages":["In the busy city of Nairobi, far away from a caring life at home, lived a group of homeless boys. They welcomed each day just as it came.\n\nOn one morning, the boys were packing their mats after sleeping on cold pavements. To chase away the cold they lit a fire with rubbish.\n\nAmong the group of boys was Magozwe. He was the youngest.","When Magozwe’s parents died, he was only five years old. He went to live with his uncle. This man did not care about the child. He did not give Magozwe enough food. He made the boy do a lot of hard work.","If Magozwe complained or questioned, his uncle beat him. When Magozwe asked if he could go to school, his uncle beat him and said, “You’re too stupid to learn anything.”\n\nAfter three years of this treatment Magozwe ran away from his uncle. He started living on the street.","Street life was difficult and most of the boys struggled daily just to get food. Sometimes they were arrested, sometimes they were beaten. When they were sick, there was no one to help.\n\nThe group depended on the little money they got from begging, and from selling plastics and other recycling.\n\nLife was even more difficult because of fights with rival groups who wanted control of parts of the city.","One day while Magozwe was looking through the dustbins, he found an old tattered storybook. He cleaned the dirt from it and put it in his sack.\n\nEvery day after that he would take out the book and look at the pictures. He did not know how to read the words.","The pictures told the story of a boy who grew up to be a pilot.\n\nMagozwe would daydream of being a pilot. Sometimes, he imagined that he was the boy in the story.","It was cold and Magozwe was standing on the road begging. A man walked up to him. “Hello, I’m Thomas. I work near here, at a place where you can get something to eat,” said the man.\n\nHe pointed to a yellow house with a blue roof. “I hope you will go there to get some food?” he asked.\n\nMagozwe looked at the man, and then at the house. “Maybe,” he said, and walked away.","Over the months that followed, the homeless boys got used to seeing Thomas around. He liked to talk to people, especially people living on the streets.\n\nThomas listened to the stories of people’s lives. He was serious and patient, never rude or disrespectful. Some of the boys started going to the yellow and blue house to get food at midday.","Magozwe was sitting on the pavement looking at his picture book when Thomas sat down next to him.\n\n“What is the story about?” asked Thomas.\n\n“It’s about a boy who becomes a pilot,” replied Magozwe.\n\n“What’s the boy’s name?” asked Thomas.\n\n“I don’t know, I can’t read,” said Magozwe quietly.","When they met, Magozwe began to tell his own story to Thomas. It was the story of his uncle and why he ran away.\n\nThomas didn’t talk a lot, and he didn’t tell Magozwe what to do, but he always listened carefully.\n\nSometimes they would talk while they ate at the house with the blue roof.","Around Magozwe’s tenth birthday, Thomas gave him a new storybook. It was a story about a village boy who grew up to be a famous soccer player.\n\nThomas read that story to Magozwe many times, until one day he said, “I think it’s time you went to school and learned to read. What do you think?” Thomas explained that he knew of a place where children could stay, and go to school.","Magozwe thought about this new place, and about going to school. What if his uncle was right and he was too stupid to learn anything?\n\nWhat if they beat him at this new place? He was afraid. “Maybe it is better to stay living on the street,” he thought.","He shared his fears with Thomas. Over time the man reassured the boy that life could be better at the new place.","And so Magozwe moved into a room in a house with a green roof. He shared the room with two other boys.\n\nAltogether there were ten children living at that house. Along with Auntie Cissy and her husband, three dogs, a cat, and an old goat.","Magozwe started school and it was difficult. He had a lot to catch up. Sometimes he wanted to give up.\n\nBut he thought about the pilot and the soccer player in the storybooks. Like them, he did not give up.","Magozwe was sitting in the yard at the house with the green roof, reading a storybook from school. Thomas came up and sat next to him.\n\n“What is the story about?” asked Thomas.\n\n“It’s about a boy who becomes a teacher,” replied Magozwe.\n\n“What’s the boy’s name?” asked Thomas.\n\n“His name is Magozwe,” said Magozwe with a smile."],"credit":"Written by Lesley Koyi, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0262/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":5,"images":["0262/0.webp","0262/1.webp","0262/2.webp","0262/3.webp","0262/4.webp","0262/5.webp","0262/6.webp","0262/7.webp","0262/8.webp","0262/9.webp","0262/10.webp","0262/11.webp","0262/12.webp","0262/13.webp","0262/14.webp","0262/15.webp"],"alt":["Five boys standing around a fire.","A man looking down at a young boy.","An angry-looking man raising his hand to hit a young boy.","Boys begging people in passing cars.","A boy looking through a dustbin.","A boy daydreaming about being a pilot.","A man speaking to a boy on a street.","A man sitting at a table with three boys eating.","A man sitting next to a boy reading a book on a pavement.","A man sitting next to a boy thinking about an angry man.","A man sitting next to a boy reading a book.","A worried-looking boy thinking about going to school, being hit and living on the streets.","A man and a boy walking in a park.","Ten children sitting around a dinner table and a man and woman serving them food and drink.","A boy sitting at a desk studying.","A man sitting next to a boy reading a book."]},{"id":"0291","en":{"title":"What Vusi’s sister said","pages":["Early one morning Vusi’s granny\ncalled him, “Vusi, please take this\negg to your parents. They want to\nmake a large cake for your sister’s\nwedding.”","On his way to his parents, Vusi met\ntwo boys picking fruit. One boy\ngrabbed the egg from Vusi and shot\nit at a tree. The egg broke.","“What have you done?” cried Vusi.\n“That egg was for a cake. The cake\nwas for my sister’s wedding. What\nwill my sister say if there is no\nwedding cake?”","The boys were sorry for teasing\nVusi.\n“We can’t help with the cake, but\nhere is a walking stick for your\nsister,” said one.\nVusi continued on his journey.","Along the way he met two men\nbuilding a house. “Can we use that\nstrong stick?” asked one.\nBut the stick was not strong enough\nfor building, and it broke.","“What have you done?” cried Vusi.\n“That stick was a gift for my sister.\nThe fruit pickers gave me the stick\nbecause they broke the egg for the\ncake. The cake was for my sister’s\nwedding. Now there is no egg, no\ncake, and no gift. What will my\nsister say?”","The builders were sorry for breaking\nthe stick.\n“We can’t help with the cake, but\nhere is some thatch for your sister,”\nsaid one.\nAnd so Vusi continued on his\njourney.","Along the way, Vusi met a farmer\nand a cow. “What delicious thatch,\ncan I have a nibble?” asked the cow.\nBut the thatch was so tasty that the\ncow ate it all!","“What have you done?” cried Vusi.\n“That thatch was a gift for my\nsister. The builders gave me the\nthatch because they broke the stick\nfrom the fruit pickers. The fruit\npickers gave me the stick because\nthey broke the egg for my sister’s\ncake. The cake was for my sister’s\nwedding. Now there is no egg, no\ncake, and no gift. What will my\nsister say?”","The cow was sorry she was greedy.\nThe farmer agreed that the cow\ncould go with Vusi as a gift for his\nsister. And so Vusi carried on.","But the cow ran back to the farmer\nat supper time.\nAnd Vusi got lost on his journey.\nHe arrived very late for his sister’s\nwedding. The guests were already\neating.","“What shall I do?” cried Vusi.\n“The cow that ran away was a gift,\nin return for the thatch the builders\ngave me. The builders gave me the\nthatch because they broke the stick\nfrom the fruit pickers. The fruit\npickers gave me the stick because\nthey broke the egg for the cake.\nThe cake was for the wedding. Now\nthere is no egg, no cake, and no\ngift.”","Vusi’s sister thought for a while,\nthen she said,\n“Vusi my brother, I don’t really care\nabout gifts. I don’t even care about\nthe cake! We are all here together, I\nam happy. Now put on your smart\nclothes and let’s celebrate this\nday!”\nAnd so that’s what Vusi did."],"credit":"Written by Nina Orange, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0291/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":4,"images":["0291/0.webp","0291/1.webp","0291/2.webp","0291/3.webp","0291/4.webp","0291/5.webp","0291/6.webp","0291/7.webp","0291/8.webp","0291/9.webp","0291/10.webp","0291/11.webp","0291/12.webp"],"alt":["An old woman thinking of a wedding, giving a boy an egg.","A boy standing between two boys picking fruit and one of them holding a slingshot.","A boy telling the fruit pickers about the egg and the wedding.","Two fruit pickers giving a boy a walking stick.","A worried-looking boy standing next to two men building a house. One of the builders is holding a broken stick.","A boy telling the builders about the egg, the wedding and the walking stick.","Two builders giving a boy some thatch.","A worried-looking boy standing next to a farmer feeding a cow some thatch.","A boy telling the farmer about the egg, the wedding, the walking stick and the thatch.","A farmer giving a boy a cow.","A boy standing next to wedding guests eating.","A boy telling the wedding guests about the cow, the thatch, the walking stick, the egg and the wedding.","A bride surrounded by wedding guests cheering."]},{"id":"0294","en":{"title":"Grandma’s bananas","pages":["Grandma’s garden was wonderful, full of sorghum, millet, and cassava.\n\nBut best of all were the bananas.\n\nAlthough Grandma had many grandchildren, I secretly knew that I was her favourite. She invited me often to her house. She also told me little secrets.\n\nBut there was one secret she did not share with me: where she ripened bananas.","One day I saw a big straw basket placed in the sun outside Grandma’s house. When I asked what it was for, the only answer I got was, “It’s my magic basket.”\n\nNext to the basket, there were several banana leaves that Grandma turned from time to time. I was curious. “What are the leaves for, Grandma?” I asked. The only answer I got was, “They are my magic leaves.”","It was so interesting watching Grandma, the bananas, the banana leaves and the big straw basket. But Grandma sent me off to my mother on an errand.\n\n“Grandma, please, let me watch as you prepare…”\n\n“Don’t be stubborn, child, do as you are told,” she insisted. I took off running.","When I returned, Grandma was sitting outside but with neither the basket nor the bananas.\n\n“Grandma, where is the basket, where are all the bananas, and where…”\n\nBut the only answer I got was, “They are in my magic place.” It was so disappointing!","Two days later, Grandma sent me to fetch her walking stick from her bedroom.\n\nAs soon as I opened the door, I was welcomed by the strong smell of ripening bananas. In the inner room was grandma’s big magic straw basket. It was well hidden by an old blanket. I lifted it and sniffed that glorious smell.","Grandma’s voice startled me when she called, “What are you doing? Hurry up and bring me the stick.”\n\nI hurried out with her walking stick. “What are you smiling about?” Grandma asked.\n\nHer question made me realise that I was still smiling at the discovery of her magic place.","The following day when grandma came to visit my mother, I rushed to her house to check the bananas once more.\n\nThere was a bunch of very ripe ones. I picked one and hid it in my dress. After covering the basket again, I went behind the house and quickly ate it. It was the sweetest banana I had ever tasted.","The following day, when grandma was in the garden picking vegetables, I sneaked in and peered at the bananas.\n\nNearly all were ripe. I couldn’t help taking a bunch of four.\n\nAs I tiptoed towards the door, I heard grandma coughing outside. I just managed to hide the bananas under my dress and walked past her.","The following day was market day. Grandma woke up early. She always took ripe bananas and cassava to sell at the market.\n\nI did not hurry to visit her that day. But I could not avoid her for long.","Later that evening I was called by my mother and father, and Grandma. I knew why.\n\nThat night as I lay down to sleep, I knew I could never steal again, not from grandma, not from my parents, and certainly not from anyone else."],"credit":"Written by Ursula Nafula, Illustrated by Catherine Groenewald","url":"https://www.storybookscanada.ca/stories/en/0294/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":4,"images":["0294/0.webp","0294/1.webp","0294/2.webp","0294/3.webp","0294/4.webp","0294/5.webp","0294/6.webp","0294/7.webp","0294/8.webp","0294/9.webp"],"alt":["A girl hugging a woman in a garden.","A woman standing in her garden smiling, next to some banana leaves and a basket.","A woman pointing at a girl and a chicken running off.","A girl talking to a woman sitting in a garden.","A girl holding and smelling a big banana leaf and a basket near her.","A girl passing a walking stick to a woman.","A girl sitting eating a banana next to a big bunch of ripe bananas.","A girl holding her tummy sneaking past a woman picking vegetables.","A woman walking with a basket of fruit on her head and a girl standing behind her looking sad.","A girl standing in a garden with her Grandma and parents."]},{"id":"0296","en":{"title":"Tom the banana seller","pages":["Tom carries a tray of ripe bananas.","Tom goes to the market to sell bananas.","People at the market are buying fruit.","But no one is buying\n\nTom’s bananas.\n\nThey prefer to buy fruit from women.","“In our community, only women sell fruit,” people say. “What kind of a man is this?” people ask.","But Tom does not give up.\n\nHe calls, “Buy my bananas!\n\nBuy my sweet ripe bananas!”","One woman picks up a bunch of bananas from the tray.\n\nShe looks at the bananas carefully.","The woman buys the bananas.","More people come to the stall.\n\nThey buy Tom’s bananas and eat them.","Soon, the tray is empty.\n\nTom counts the money he earned.","Then Tom buys soap, sugar, and bread.\n\nHe puts the things in his tray.","Tom balances the tray on his head and goes home."],"credit":"Written by Humphreys Odunga, Illustrated by Zablon Alex Nguku","url":"https://www.storybookscanada.ca/stories/en/0296/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":2,"images":["0296/0.webp","0296/1.webp","0296/2.webp","0296/3.webp","0296/4.webp","0296/5.webp","0296/6.webp","0296/7.webp","0296/8.webp","0296/9.webp","0296/10.webp","0296/11.webp"],"alt":["A man carrying a tray of bananas on his head.","A man walking with a tray of bananas on his head.","People buying fruit at a market.","A man standing at a banana stall.","A man sitting at a banana stall.","A man standing at a banana stall and people walking towards him.","A woman holding a bunch of bananas and a man standing at a banana stall passing her bananas.","A woman holding up a bunch or bananas in a market.","A man standing at a banana stall and people walking towards him.","A man standing with an empty tray at a market stall and people eating bananas.","A man buying items from a market stall and putting them in a tray.","A man carrying a tray on his head."]},{"id":"0302","en":{"title":"Fire","pages":["Look, fire!","Fire burns.","Fire cooks.","Fire gives warmth.","Fire gives light.","Look, fire!","Fire is wonderful.","And it is powerful."],"credit":"Written by Deborah Namugosa, Beatrice Nabune, Alison Tukei, Rose Sabano, Illustrated by Rob Owen","url":"https://www.storybookscanada.ca/stories/en/0302/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":1,"images":["0302/0.webp","0302/1.webp","0302/2.webp","0302/3.webp","0302/4.webp","0302/5.webp","0302/6.webp","0302/7.webp"],"alt":["A boy blowing onto a small fire and another boy pointing to the fire.","A forest on fire and deer running away.","A cooking pot on a campfire next to a bowl and spoon.","Five people standing around a campfire keeping warm.","A house at nighttime with the lights on inside.","A man fire breathing, holding two sticks lit with fire.","A family chatting in their lounge with the fire lit.","Fire burning small huts, and people and animals escaping."]},{"id":"0315","en":{"title":"Sakima’s song","pages":["Sakima lived with his parents and his four year old sister.\n\nThey lived on a rich man’s land.\n\nTheir grass-thatched hut was at the end of a row of trees.","When Sakima was three years old, he fell sick and lost his sight.\n\nSakima was a talented boy.","Sakima did many things that other six year old boys did not do.\n\nFor example, he could sit with older members of the village and discuss important matters.","The parents of Sakima worked at the rich man’s house.\n\nThey left home early in the morning and returned late in the evening.\n\nSakima was left with his little sister.","Sakima loved to sing songs.\n\nOne day his mother asked him, “Where do you learn these songs from, Sakima?”","Sakima answered, “They just come, mother. I hear them in my head and then I sing.”","Sakima liked to sing for his little sister, especially, if she felt hungry.\n\nHis sister would listen to him singing his favourite song.\n\nShe would sway to the soothing tune.","“Can you sing it again and again, Sakima,” his sister would beg him.\n\nSakima would accept and sing it over and over again.","One evening when his parents returned home, they were very quiet.\n\nSakima knew that there was something wrong.","“What is wrong, mother, father?” Sakima asked.\n\nSakima learned that the rich man’s son was missing.\n\nThe man was very sad and lonely.","“I can sing for him. He might be happy again,” Sakima told his parents.\n\nBut his parents dismissed him.\n\n“He is very rich. You are only a blind boy. Do you think your song will help him?”","However, Sakima did not give up.\n\nHis little sister supported him.\n\nShe said, “Sakima’s songs soothe me when I am hungry. They will soothe the rich man too.”","The following day, Sakima asked his little sister to lead him to the rich man’s house.","He stood below one big window and began to sing his favourite song.\n\nSlowly, the head of the rich man began to show through the big window.","The workers stopped what they were doing. They listened to Sakima’s beautiful song.\n\nBut one man said, “Nobody has been able to console the boss. Does this blind boy think he will console him?”","Sakima finished singing his song and turned to leave.\n\nBut the rich man rushed out and said, “Please sing again.”","At that very moment, two men came carrying someone on a stretcher.\n\nThey had found the rich man’s son beaten up and left on the side of the road.","The rich man was so happy to see his son again.\n\nHe rewarded Sakima for consoling him.\n\nHe took his son and Sakima to hospital so Sakima could regain his sight."],"credit":"Written by Ursula Nafula, Illustrated by Peris Wachuka","url":"https://www.storybookscanada.ca/stories/en/0315/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":3,"images":["0315/0.webp","0315/1.webp","0315/2.webp","0315/3.webp","0315/4.webp","0315/5.webp","0315/6.webp","0315/7.webp","0315/8.webp","0315/9.webp","0315/10.webp","0315/11.webp","0315/12.webp","0315/13.webp","0315/14.webp","0315/15.webp","0315/16.webp","0315/17.webp"],"alt":["A man, a woman, a boy and a girl standing outside a hut and some trees.","A boy thinking about when he was ill in bed.","A boy talking to three women.","A boy and girl waving to a man and woman leaving.","A boy singing to a woman.","A boy talking with a woman.","A boy singing to a girl smiling.","A boy sitting and a girl standing next to him.","A sad-looking man and woman sitting with their heads in their hands and a boy and girl next them.","A boy talking to a man and woman and a girl standing next to them.","A boy talking to a woman with her arms crossed and a man.","A girl with her hand on her tummy talking to a man, a woman and a boy.","A girl leading a blind boy with a stick through a forest.","A boy standing outside a building singing to a man looking out of the window, and a girl standing next to him.","A boy singing outside a building singing to a man looking out of the window, and a girl and some workers standing next to him.","A man standing outside a building calling a boy and girl walking away.","Two men carrying a boy on a stretcher towards a man standing next to a boy and girl.","A man standing between two boys in hospital beds and a girl standing in front of him."]},{"id":"0324","en":{"title":"The day I left home for the city","pages":["The small bus stop in my village was busy with people and overloaded buses. On the ground were even more things to load. Touts were shouting the names where their buses were going.","“City! City! Going west!” I heard a tout shouting. That was the bus I needed to catch.","The city bus was almost full, but more people were still pushing to get on. Some packed their luggage under the bus. Others put theirs on the racks inside.","New passengers clutched their tickets as they looked for somewhere to sit in the crowded bus. Women with young children made them comfortable for the long journey.","I squeezed in next to a window. The person sitting next to me was holding tightly to a green plastic bag. He wore old sandals, a worn out coat, and he looked nervous.","I looked outside the bus and realised that I was leaving my village, the place where I had grown up. I was going to the big city.","The loading was completed and all passengers were seated. Hawkers still pushed their way into the bus to sell their goods to the passengers. Everyone was shouting the names of what was available for sale. The words sounded funny to me.","A few passengers bought drinks, others bought small snacks and began to chew. Those who did not have any money, like me, just watched.","These activities were interrupted by the hooting of the bus, a sign that we were ready to leave. The tout yelled at the hawkers to get out.","Hawkers pushed each other to make their way out of the bus. Some gave back change to the travellers. Others made last minute attempts to sell more items.","As the bus left the bus stop, I stared out of the window. I wondered if I would ever go back to my village again.","As the journey progressed, the inside of the bus got very hot. I closed my eyes hoping to sleep.","But my mind drifted back home. Will my mother be safe? Will my rabbits fetch any money? Will my brother remember to water my tree seedlings?","On the way, I memorised the name of the place where my uncle lived in the big city. I was still mumbling it when I fell asleep.","Nine hours later, I woke up with loud banging and calling for passengers going back to my village. I grabbed my small bag and jumped out of the bus.","The return bus was filling up quickly. Soon it would make its way back east. The most important thing for me now, was to start looking for my uncle’s house."],"credit":"Written by Lesley Koyi, Ursula Nafula, Illustrated by Brian Wambi","url":"https://www.storybookscanada.ca/stories/en/0324/","license":"https://creativecommons.org/licenses/by/4.0/"},"level":3,"images":["0324/0.webp","0324/1.webp","0324/2.webp","0324/3.webp","0324/4.webp","0324/5.webp","0324/6.webp","0324/7.webp","0324/8.webp","0324/9.webp","0324/10.webp","0324/11.webp","0324/12.webp","0324/13.webp","0324/14.webp","0324/15.webp"],"alt":["A bus stop busy with people and overloaded with buses.","People carrying various items walking to a bus.","People trying to get on a packed bus.","Passengers looking for somewhere to sit in a crowded bus.","A boy sitting next to a man and a woman on bus.","A boy looking out of a bus window.","A crowded bus with people standing in the aisle selling items.","Passengers sitting on a bus eating and drinking.","A bus driver telling some people to get off the bus.","People carrying food making their way out of the bus.","A boy staring out of a bus window.","A boy sleeping on a bus next to a man wiping his forehead with a tissue.","A boy thinking about his family.","A boy, a man and a woman sleeping on a bus.","A boy sitting on an empty bus and a bus conductor talking to him and pointing.","A boy standing next to a bus."]},{"id":"0327","en":{"title":"Counting animals","pages":["One elephant is going to drink water.","Two giraffes are going to drink water.","Three buffaloes and four birds are also going to drink water.","Five impalas and six warthogs are walking to the water.","Seven zebras are running to the water.","Eight frogs and nine fish are swimming in the water.","One lion roars. He also wants to drink. Who is afraid of the lion?","One elephant is drinking water with the lion."],"credit":"Written by Zanele Buthelezi, Thembani Dladla, Clare Verbeek, Illustrated by Rob Owen","url":"https://www.storybookscanada.ca/stories/en/0327/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":1,"images":["0327/0.webp","0327/1.webp","0327/2.webp","0327/3.webp","0327/4.webp","0327/5.webp","0327/6.webp","0327/7.webp"],"alt":["An elephant near water.","Two giraffes drinking water.","Three buffaloes and four birds near water.","Impalas and warthogs near water.","Zebras running to the water.","Frogs and fish swimming in water.","A lion roaring at animals next to the water.","An elephant and lion drinking water."],"fr":{"title":"Compter les animaux","pages":["Un éléphant va boire de l’eau.","Deux girafes vont boire de l’eau.","Trois bœufs et quatre oiseaux vont boire de l’eau.","Cinq impalas et six phacochères vont boire de l’eau.","Sept zèbres courent vers l’eau.","Huit grenouilles et neuf poissons nagent dans l’eau.","Un lion rugit. Il veut boire aussi. Qui a peur du lion ?","Un éléphant boit de l’eau avec le lion."],"credit":"Written by Zanele Buthelezi, Thembani Dladla, Clare Verbeek, Illustrated by Rob Owen, Translated by Alexandra Danahy","url":"https://www.storybookscanada.ca/stories/fr/0327/","license":"https://creativecommons.org/licenses/by/3.0/"}},{"id":"0337","en":{"title":"Children of wax","pages":["Once upon a time,\nthere lived a happy\nfamily.","They never fought with\neach other. They helped\ntheir parents at home\nand in the fields.","But they were not\nallowed to go near a\nfire.","They had to do all their\nwork during the night.\n\nBecause they were made of wax!","But one of the boys\nlonged to go out in the\nsunlight.","One day the longing\nwas too strong. His\nbrothers warned him…","But it was too late!\nHe melted in the hot\nsun.","The wax children were\nso sad to see their\nbrother melting away.","But they made a plan.\nThey shaped the lump\nof melted wax into a\nbird.","They took their bird\nbrother up to a high\nmountain.","And as the sun rose, he\nflew away singing into\nthe morning light."],"credit":"Written by Southern African Folktale, Illustrated by Wiehan de Jager","url":"https://www.storybookscanada.ca/stories/en/0337/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":2,"images":["0337/0.webp","0337/1.webp","0337/2.webp","0337/3.webp","0337/4.webp","0337/5.webp","0337/6.webp","0337/7.webp","0337/8.webp","0337/9.webp","0337/10.webp"],"alt":["A man, a woman and three boys standing.","Three boys doing chores and working in a field.","A man standing in front of a campfire holding his hand up and three boys standing next to him.","Half a house in daytime with the sun above it and the other half at nighttime with the moon and stars.","A boy thinking about daytime.","A boy walking through a bright doorway and two boys covering their eyes.","A boy melting.","Two sad-looking boys with their arms around each other.","Two boys shaping a lump of melted wax into a bird.","A wax bird on a high mountain at sunrise.","A wax bird flying in the sunshine."]},{"id":"0342","en":{"title":"Punishment","pages":["One day, mama got a lot of fruit.","“When can we have some fruit?” we ask.\n\n“We will have the fruit tonight,” says mama.","My brother Rahim is greedy. He tastes all the fruit. He eats a lot of it.","“Look at what Rahim did!” shouts my little brother.\n\n“Rahim is naughty and selfish,” I say.","Mother is angry with Rahim.","We are also angry with Rahim. But Rahim is not sorry.","“Aren’t you going to punish Rahim?” asks little brother.","“Rahim, soon you will be sorry,” warns mama.","Rahim starts to feel sick.","“My tummy is so sore,” whispers Rahim.","Mama knew this would happen. The fruit is punishing Rahim!","Later, Rahim says sorry to us. “I will never be so greedy again,” he promises.\n\nAnd we all believe him."],"credit":"Written by Adelheid Marie Bwire, Illustrated by Melany Pietersen","url":"https://www.storybookscanada.ca/stories/en/0342/","license":"https://creativecommons.org/licenses/by/3.0/"},"level":2,"images":["0342/0.webp","0342/1.webp","0342/2.webp","0342/3.webp","0342/4.webp","0342/5.webp","0342/6.webp","0342/7.webp","0342/8.webp","0342/9.webp","0342/10.webp","0342/11.webp"],"alt":["A woman carrying a basket of fruit on her head and three children watching her from a house.","A girl and two boys looking at a basket of fruit.","A boy eating lots of fruit.","A sad-looking boy and girl looking at a half-eaten fruit basket.","An angry-looking woman standing in front of a half-eaten fruit basket.","An angry-looking boy and girl glaring at another boy.","A woman sitting on a chair knitting and a boy talking to her.","A woman, boy and girl talking to a boy standing in front of them.","An ill-looking boy.","An ill-looking boy holding his tummy standing in front of a woman.","An ill-looking boy holding his tummy and covering his mouth leaving a room.","A woman, a boy and a girl putting their arms around another boy."]}];
+window.StoryLibrary = [
+  // === AESOP'S FABLES (7 EN, 3 FR) ===
+  {
+    id: "aesop-tortoise-hare",
+    level: 1,
+    collection: "aesop",
+    scene: "🐇🏁🐢🌳🏆",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Tortoise and the Hare",
+      pages: [
+        "Hare loved to brag about his fast feet. Tortoise smiled and asked, \"Shall we race to the oak tree?\"",
+        "Ready, set, go! Hare zoomed far ahead like a puff of wind while Tortoise took steady little steps.",
+        "Halfway there, Hare yawned beside a clover patch. \"I have plenty of time for a nap,\" he thought.",
+        "Step, step, step went Tortoise, never rushing and never stopping, right past sleeping Hare.",
+        "Hare woke up and sprinted, but Tortoise was already cheering at the oak tree! Slow and steady wins the race."
+      ],
+      credit: "Retold from Aesop’s Fables"
+    },
+    fr: {
+      title: "Le Lièvre et la Tortue",
+      pages: [
+        "Le lièvre aimait dire qu’il courait très vite. La tortue sourit et proposa une course jusqu’au grand chêne.",
+        "À vos marques, partez ! Le lièvre fila comme le vent tandis que la tortue avançait pas à pas.",
+        "À mi-chemin, le lièvre bâilla près des trèfles. « J’ai bien le temps de faire une petite sieste », dit-il.",
+        "Pas à pas, la tortue continua sans jamais s’arrêter et dépassa doucement le lièvre endormi.",
+        "Quand le lièvre se réveilla, la tortue franchissait déjà la ligne ! Rien ne sert de courir, il faut partir à point."
+      ],
+      credit: "D’après les fables d’Ésope"
+    }
+  },
+  {
+    id: "aesop-lion-mouse",
+    level: 1,
+    collection: "aesop",
+    scene: "🦁😴🐭🕸️🤝",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Lion and the Mouse",
+      pages: [
+        "A tiny mouse accidentally scampered across a sleeping lion’s paw. The big lion woke up with a rumble!",
+        "\"Please let me go,\" squeaked the mouse. \"One day, even a tiny friend might help you.\"",
+        "The lion chuckled kindly and lifted his huge paw so the little mouse could scurry safely home.",
+        "Days later, the lion stepped into a tangled rope net and could not wiggle free. The mouse heard his roar!",
+        "Nibble, nibble, nibble! With sharp little teeth, the mouse chewed the rope until the lion was free. No friend is ever too small."
+      ],
+      credit: "Retold from Aesop’s Fables"
+    },
+    fr: {
+      title: "Le Lion et le Rat",
+      pages: [
+        "Une petite souris courut par erreur sur la patte d’un lion endormi. Le grand lion se réveilla en grondant.",
+        "« Laisse-moi partir, je t’en prie ! » dit la souris. « Un jour, même un tout petit ami pourra t’aider. »",
+        "Le lion rit doucement et leva sa grande patte pour laisser la petite souris rentrer chez elle.",
+        "Quelques jours plus tard, le lion fut pris dans un filet de cordes. La souris entendit son rugissement !",
+        "Grignote, grignote ! Avec ses petites dents, elle coupa la corde et libéra le lion. On a toujours besoin d’un plus petit que soi."
+      ],
+      credit: "D’après les fables d’Ésope"
+    }
+  },
+  {
+    id: "aesop-crow-pitcher",
+    level: 2,
+    collection: "aesop",
+    scene: "🐦☀️🏺🪨💧",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Crow and the Pitcher",
+      pages: [
+        "On a hot summer afternoon, a thirsty crow spotted a tall clay pitcher in the garden.",
+        "She peeked inside and saw cool water glittering near the bottom, far below the tip of her beak.",
+        "She tried pushing the pitcher over, but it was much too heavy. So the clever crow paused and thought.",
+        "She picked up a smooth pebble and dropped it in. Plop! The water rose a tiny bit higher.",
+        "Pebble by pebble, the stones took up space at the bottom until the cool water rose to the rim. Little steps solve big puzzles!"
+      ],
+      credit: "Retold from Aesop’s Fables"
+    },
+    fr: {
+      title: "La Corneille et la Cruche",
+      pages: [
+        "Par un après-midi très chaud, une corneille assoiffée aperçut une grande cruche dans le jardin.",
+        "De l’eau fraîche brillait tout au fond, mais son bec était trop court pour l’atteindre.",
+        "La cruche était trop lourde pour être renversée. Alors la corneille prit un moment pour réfléchir.",
+        "Elle laissa tomber un petit caillou dedans. Plouf ! L’eau monta un tout petit peu.",
+        "Caillou après caillou, l’eau monta jusqu’au bord et la corneille put enfin boire. La patience et l’astuce trouvent toujours une solution !"
+      ],
+      credit: "D’après les fables d’Ésope"
+    }
+  },
+  {
+    id: "aesop-ant-grasshopper",
+    level: 2,
+    collection: "aesop",
+    scene: "🐜🌾🦗🎵❄️",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Ant and the Grasshopper",
+      pages: [
+        "All summer long, a line of ants carried golden wheat seeds down into their cozy underground pantry.",
+        "Nearby, Grasshopper played his fiddle on a sunny clover leaf. \"Come dance with me!\" he sang.",
+        "\"We will dance later,\" smiled Ant. \"First we are storing food for the snowy winter days.\"",
+        "When white snowflakes finally drifted down, the meadow was bare and Grasshopper’s tummy rumbled.",
+        "Ant invited him inside to share warm soup, and Grasshopper played a joyful song while promising to help gather grain next summer."
+      ],
+      credit: "Retold from Aesop’s Fables"
+    }
+  },
+  {
+    id: "aesop-boy-wolf",
+    level: 2,
+    collection: "aesop",
+    scene: "🐑🏔️📣🐺🏡",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Shepherd Boy and the Wolf",
+      pages: [
+        "A young shepherd watched woolly sheep on a sunny hillside above the village.",
+        "Feeling bored, he shouted, \"Wolf! Wolf!\" The neighbors dropped their tools and ran up the hill, only to find the sheep peacefully grazing.",
+        "The next day he played the same trick again. The villagers sighed and walked slowly back down.",
+        "On the third evening, a real gray wolf crept out of the pines! The boy shouted for help, but nobody believed him at first.",
+        "Luckily the sheepdog barked loudly and scared the wolf away. From that day on, the boy knew that honesty builds trust."
+      ],
+      credit: "Retold from Aesop’s Fables"
+    }
+  },
+  {
+    id: "aesop-town-country-mouse",
+    level: 2,
+    collection: "aesop",
+    scene: "🌾🐭🏙️🧀🏡",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Town Mouse and Country Mouse",
+      pages: [
+        "Country Mouse welcomed her cousin Town Mouse with sweet berries, crisp oats, and fresh spring water.",
+        "\"Come see the city!\" said Town Mouse. \"We have frosted cakes and golden cheese every night.\"",
+        "In the grand city dining room, the table sparkled with treats. Country Mouse took one tiny nibble.",
+        "Suddenly the door swung open and a huge house cat padded in! Both mice zipped into a wall hole, hearts thumping.",
+        "\"Thank you for the adventure,\" whispered Country Mouse. \"I prefer my quiet oats in peace to fancy cake in fear!\""
+      ],
+      credit: "Retold from Aesop’s Fables"
+    }
+  },
+  {
+    id: "aesop-wind-sun",
+    level: 1,
+    collection: "aesop",
+    scene: "🌬️🧥☀️🚶😊",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The North Wind and the Sun",
+      pages: [
+        "North Wind and Sun had a friendly contest: who could make the traveler on the road take off his coat?",
+        "North Wind went first and blew a chilly gust. Whoosh! The traveler buttoned his coat tighter.",
+        "North Wind puffed even harder, swirling leaves everywhere, so the traveler wrapped his scarf snugly around his chin.",
+        "Then Sun peeked out from behind a cloud and sent down gentle, golden warmth.",
+        "Soon the traveler smiled, unbuttoned his warm coat, and draped it over his arm. Kindness is stronger than force."
+      ],
+      credit: "Retold from Aesop’s Fables"
+    }
+  },
+
+  // === CLASSICAL CHINESE FABLES (5 EN + 5 ZH) ===
+  {
+    id: "cn-frog-well",
+    level: 2,
+    collection: "chinese",
+    scene: "🐸🕳️🐢🌊🌌",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Frog at the Bottom of the Well",
+      pages: [
+        "A cheerful green frog lived at the bottom of a small stone well. Looking up, he saw a round circle of blue sky.",
+        "One day, a sea turtle stopped by the rim of the well and peered down.",
+        "\"Come splash in my well!\" boasted the frog. \"Surely no home in the world is bigger than this!\"",
+        "The turtle smiled gently and described the vast ocean, wider than a thousand wells and deeper than a mountain is tall.",
+        "The little frog blinked in wonder and hopped up to see the wide sky for himself. There is always a bigger world to discover!"
+      ],
+      credit: "Retold from Zhuangzi · 秋水"
+    },
+    zh: {
+      title: "井底之蛙",
+      pages: [
+        "一只快乐的小青蛙住在一口旧水井的井底。它抬头一看，天空就像井口那么圆。",
+        "有一天，一只来自东海的大海龟路过井边，低头向井里打招呼。",
+        "小青蛙自豪地说：“我的水井真宽敞！世界上没有比这里更大的地方了吧？”",
+        "海龟微笑着说：“大海宽得望不到边，深得连山都装得下，比水井大得多呢！”",
+        "小青蛙睁大了眼睛，决定跳出井口去看看广阔的世界。多看多学，眼界才会越来越大。"
+      ],
+      original: "井蛙不可以语于海者，拘于虚也。",
+      credit: "改编自《庄子·秋水》"
+    }
+  },
+  {
+    id: "cn-pulling-sprouts",
+    level: 2,
+    collection: "chinese",
+    scene: "🌱👨‍🌾🌾☀️💧",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Helping the Sprouts Grow",
+      pages: [
+        "A farmer planted rows of green rice sprouts and checked them every morning, wishing they would grow taller overnight.",
+        "\"They look just the same as yesterday!\" he sighed. \"Maybe they need my help to stretch.\"",
+        "All afternoon, he walked through the field gently tugging each little sprout upward an inch.",
+        "He went home proudly telling his family, \"I helped every sprout grow taller today!\"",
+        "The next morning, the sprouts were drooping because their roots had been lifted from the soil. Good growth takes water, sunshine, and patience."
+      ],
+      credit: "Retold from Mencius · 公孙丑上"
+    },
+    zh: {
+      title: "拔苗助长",
+      pages: [
+        "从前有个农夫，每天都去田里看自己种的禾苗，恨不得它们一夜之间就长高。",
+        "过了几天，他觉得禾苗好像一点也没长，心里急得团团转。",
+        "于是他走进田里，把每一棵禾苗都往上拔了一小截，累得满头大汗。",
+        "回到家，他得意地对家人说：“今天我帮禾苗长高了不少！”",
+        "第二天早上大家去田里一看，禾苗全枯萎了。原来植物生长有规律，不能急于求成。"
+      ],
+      original: "宋人有闵其苗之不长而揠之者，芒芒然归，谓其人曰：今日病矣，予助苗长矣。",
+      credit: "改编自《孟子·公孙丑上》"
+    }
+  },
+  {
+    id: "cn-yugong-mountain",
+    level: 3,
+    collection: "chinese",
+    scene: "🏔️⛏️🧺👨‍👩‍👧‍👦🛤️",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Old Man Who Moved Mountains",
+      pages: [
+        "Two steep mountains stood right outside Grandpa Yu’s front door, making every trip to town a long detour.",
+        "He gathered his family and said, \"Together, let us carry stones away basket by basket to open a straight road!\"",
+        "A neighbor laughed and asked, \"You are nearly ninety! How can you move two whole mountains?\"",
+        "Grandpa Yu smiled calmly: \"After me come my children, and after them their children. The mountain cannot grow, while our family keeps going.\"",
+        "Touched by his steady courage, everyone lent a hand, and a bright road opened through the hills. Persistence moves mountains!"
+      ],
+      credit: "Retold from Liezi · 汤问"
+    },
+    zh: {
+      title: "愚公移山",
+      pages: [
+        "愚公家门前有两座大山，每次出门都要绕很远的路。",
+        "九十岁的愚公叫来家人说：“我们一筐一筐把石头搬走，修一条平路吧！”",
+        "邻居笑着问：“你年纪这么大了，怎么可能搬得动两座大山呢？”",
+        "愚公笑着回答：“子子孙孙无穷尽，山却不会再长高，总有一天能挖平！”",
+        "大家被愚公坚持不懈的精神感动，一起帮忙开出了一条宽阔的大路。"
+      ],
+      original: "子子孙孙无穷匮也，而山不加增，何苦而不平？",
+      credit: "改编自《列子·汤问》"
+    }
+  },
+  {
+    id: "cn-stealing-bell",
+    level: 2,
+    collection: "chinese",
+    scene: "🔔🙉🏃👀😄",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Covering His Ears to Hide a Bell",
+      pages: [
+        "A foolish fellow saw a shiny bronze bell hanging outside a courtyard and wanted to carry it home.",
+        "The bell was far too big to hide in his pocket, so he tapped it gently with a wooden mallet. Dong! It rang loudly!",
+        "Startled, he clapped both hands tightly over his own ears. Suddenly the ringing sounded muffled!",
+        "\"Aha!\" he chuckled. \"If I cannot hear the bell, then nobody else can hear it either!\"",
+        "Of course, the moment he struck it again, everyone in the street heard the loud dong! Hiding from the truth does not change reality."
+      ],
+      credit: "Retold from Lüshi Chunqiu · 自知"
+    },
+    zh: {
+      title: "掩耳盗铃",
+      pages: [
+        "从前有个人，看见大门口挂着一口闪亮的大铜钟，非常想把它搬回家。",
+        "钟太重搬不动，他想把钟敲碎。可是轻轻一敲，钟就发出“咚”的一声巨响。",
+        "他吓了一跳，连忙用双手紧紧捂住自己的耳朵，觉得声音一下子变小了。",
+        "他高兴地想：“我自己听不见，别人肯定也听不见了！”",
+        "结果他一动手，清脆的钟声传遍了整条街。自己骗自己，事情并不会改变。"
+      ],
+      original: "恶人闻之，可也；恶己自闻之，悖矣。",
+      credit: "改编自《吕氏春秋·自知》"
+    }
+  },
+  {
+    id: "cn-caochong-elephant",
+    level: 3,
+    collection: "chinese",
+    scene: "🐘⛵✏️🪨⚖️",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Cao Chong Weighs the Elephant",
+      pages: [
+        "A giant elephant arrived at the palace, and everyone wondered, \"How much does such a huge animal weigh?\"",
+        "No scale in the kingdom was large enough to hold an elephant. Grown-ups scratched their heads.",
+        "Seven-year-old Cao Chong stepped forward with a bright idea: \"Lead the elephant onto a wooden boat in the river!\"",
+        "When the boat sank lower in the water, Cao Chong drew a chalk mark right at the waterline, then led the elephant back ashore.",
+        "Next they loaded stones into the boat until it sank to the exact same mark, and weighed the stones bit by bit. Equal water displacement means equal weight!"
+      ],
+      credit: "Retold from Records of the Three Kingdoms · 曹冲传"
+    },
+    zh: {
+      title: "曹冲称象",
+      pages: [
+        "有人送来一头大象，大家都很好奇：这么大的象到底有多重呢？",
+        "大人们议论纷纷，可谁也找不到装得下大象的大秤。",
+        "七岁的曹冲想出了一个妙计：“把大象牵到河里的大船上！”",
+        "船身往下沉了一些，曹冲沿着水面在船舷上画了一条线，再把大象牵上岸。",
+        "接着往船里装石头，一直装到船沉到画线处，再称出石头的总重量，就知道大象有多重了！"
+      ],
+      original: "置象大船之上，而刻其水痕所至，称物以载之，则校可知矣。",
+      credit: "改编自《三国志·魏书·邓哀王冲传》"
+    }
+  },
+
+  // === MONKEY KING / JOURNEY TO THE WEST (5 EN, 1 FR) ===
+  {
+    id: "mk-flower-fruit",
+    level: 2,
+    collection: "monkey-king",
+    scene: "🪨🐒🌺💦👑",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Stone Monkey of Flower-Fruit Mountain",
+      pages: [
+        "High atop Flower-Fruit Mountain sat a magic stone warmed by the sun and kissed by the moon. One spring morning, it cracked open and out hopped a bright-eyed little monkey!",
+        "He made friends with all the monkeys in the forest, swinging through peach trees and skipping stones across clear streams.",
+        "One hot day, they discovered a roaring silver waterfall. \"Whoever leaps through and finds what is behind it shall be our king!\" they cheered.",
+        "Brave little Monkey closed his eyes, jumped straight through the cool curtain of water, and landed on a stone bridge inside a glowing crystal cave!",
+        "Inside were stone tables, cozy bowls, and dry mossy beds. He invited every monkey home to Water-Curtain Cave, and they crowned him the Handsome Monkey King!"
+      ],
+      credit: "Retold from Journey to the West (Wu Cheng’en, 1592)"
+    }
+  },
+  {
+    id: "mk-golden-staff",
+    level: 2,
+    collection: "monkey-king",
+    scene: "🐒🌊🐉✨📏",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Monkey King and the Golden Staff",
+      pages: [
+        "The Monkey King dove deep beneath the Eastern Sea to visit the Dragon King’s sparkling coral palace.",
+        "He was searching for a staff strong enough for his acrobatic tricks, but every sword and spear felt as light as a twig.",
+        "Then he spotted a glowing iron pillar banded in gold that had steadied the ocean floor for a thousand years.",
+        "\"Shrink!\" whispered Monkey King, and to everyone’s amazement the giant pillar shrank to the size of a bright bamboo pole—and even tiny as a sewing needle to tuck behind his ear!",
+        "With a cheerful bow of thanks to the Dragon King, Sun Wukong somersaulted back to the clouds with his wondrous Golden Staff."
+      ],
+      credit: "Retold from Journey to the West (Wu Cheng’en, 1592)"
+    },
+    fr: {
+      title: "Le Roi Singe et le Bâton d’Or",
+      pages: [
+        "Le Roi Singe plongea au fond de la mer d’Orient pour visiter le palais de corail du Roi Dragon.",
+        "Il cherchait un bâton assez solide pour ses acrobaties, mais tous les objets semblaient légers comme des plumes.",
+        "Soudain, il vit un pilier brillant cerclé d’or qui illuminait tout le fond de l’océan.",
+        "« Deviens tout petit ! » souffla le Roi Singe. Le pilier rétrécit jusqu’à devenir aussi fin qu’une aiguille pour se glisser derrière son oreille !",
+        "Après avoir remercié le Roi Dragon avec un grand sourire, Sun Wukong rebondit sur un nuage avec son merveilleux bâton d’or."
+      ],
+      credit: "D’après La Pérégrination vers l’Ouest (Wu Cheng’en, 1592)"
+    }
+  },
+  {
+    id: "mk-peach-garden",
+    level: 3,
+    collection: "monkey-king",
+    scene: "☁️🍑🐒🧺🌟",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Monkey King in the Sky Peach Garden",
+      pages: [
+        "In the Cloud Palace, the Monkey King was given a very important job: guarding the royal Peach Garden.",
+        "The orchard held three thousand magical trees whose rosy peaches smelled sweeter than honey and ripened only once every few thousand years.",
+        "At first Sun Wukong patrolled carefully, counting every branch. Then one juicy pink peach bounced right into his paw!",
+        "He took one curious bite, then another, until he fell fast asleep right in the sunny branches like a tiny kitten.",
+        "When the garden fairies arrived with baskets, they giggled to find a pile of peach pits and a snoring Monkey King—who soon learned that responsibility matters even in the clouds!"
+      ],
+      credit: "Retold from Journey to the West (Wu Cheng’en, 1592)"
+    }
+  },
+  {
+    id: "mk-buddha-palm",
+    level: 3,
+    collection: "monkey-king",
+    scene: "🐒☁️✋🏛️😄",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Monkey King’s Cloud-Somersault Bet",
+      pages: [
+        "Sun Wukong could leap a hundred and eight thousand miles in a single somersault on his golden cloud!",
+        "The wise Buddha smiled and held out one open hand. \"If you can jump off my palm, you win our contest.\"",
+        "\"Easy!\" laughed the Monkey King. He flipped across skies, stars, and misty oceans until he reached five towering pink pillars at the edge of the universe.",
+        "To prove he had been there, he wrote \"The Great Sage was here!\" on the middle pillar and zipped triumphantly back.",
+        "Buddha gently turned his palm—and there on his middle finger was Sun Wukong’s own handwriting! Even the fastest jumper still has plenty to learn."
+      ],
+      credit: "Retold from Journey to the West (Wu Cheng’en, 1592)"
+    }
+  },
+  {
+    id: "mk-banana-fan",
+    level: 3,
+    collection: "monkey-king",
+    scene: "🔥🏔️🐒🍃🌧️",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Monkey King and the Banana-Leaf Fan",
+      pages: [
+        "On their long journey west, Monkey King and his friends reached the Flaming Mountains, where the road shimmered with heat.",
+        "Only Princess Iron Fan’s magical Palm-Leaf Fan could wave away the fire and bring cool rain to the valley.",
+        "On his first try, a giant gust from the fan blew Sun Wukong spinning fifty thousand miles through the sky like a kite!",
+        "Instead of giving up, Monkey King listened carefully, asked for help from his friends, and used clever teamwork instead of impatience.",
+        "Three gentle waves of the green fan cooled the mountains, brought silver rain to the farmers’ fields, and opened the road westward."
+      ],
+      credit: "Retold from Journey to the West (Wu Cheng’en, 1592)"
+    }
+  },
+
+  // === CURIOUS MILO THE LITTLE MONKEY (CURIOUS-GEORGE-STYLE ORIGINAL STORIES: 6 EN, 2 FR) ===
+  {
+    id: "milo-red-balloon",
+    level: 1,
+    collection: "curious",
+    scene: "🐒🎈☁️🌳😊",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Milo and the Big Red Balloon",
+      pages: [
+        "Milo was a very curious little monkey who lived in a sunny yellow house at the end of Maple Street.",
+        "At the park, Milo saw a shiny red balloon floating on a long ribbon. How high could it go?",
+        "Milo held the ribbon tight, and a playful breeze lifted his little shoes right above the dandelions!",
+        "Up, up past the apple tree! Milo spotted a lost blue kite tangled in a branch and gently freed its string.",
+        "Then the breeze dipped softly back to the grass, where a grateful child cheered for Milo and his red balloon!"
+      ],
+      credit: "Original Curious Milo story · Baby Apps"
+    },
+    fr: {
+      title: "Milo et le Grand Ballon Rouge",
+      pages: [
+        "Milo était un petit singe très curieux qui habitait une jolie maison jaune au bout de la rue des Érables.",
+        "Au parc, Milo vit un ballon rouge tout brillant qui flottait au bout d’un ruban. Jusqu’où pouvait-il monter ?",
+        "Milo tint bien le ruban, et une brise légère souleva ses petites chaussures au-dessus des fleurs !",
+        "Tout près du pommier, Milo aperçut un cerf-volant bleu coincé dans une branche et le délivra doucement.",
+        "Puis le vent le ramena sur l’herbe douce, où un enfant ravi remercia Milo et son ballon rouge !"
+      ],
+      credit: "Histoire originale de Milo · Baby Apps"
+    }
+  },
+  {
+    id: "milo-fire-station",
+    level: 1,
+    collection: "curious",
+    scene: "🐒🚒🪜🐱🔔",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Milo Visits the Fire Station",
+      pages: [
+        "Clang, clang! Milo loved watching the bright red fire truck roll past Maple Street.",
+        "On Open House Day, Captain Maya showed Milo the shiny brass bell, the tall folding ladder, and the curled yellow hose.",
+        "Curious Milo peeked inside a big rubber boot—and found a tiny orange kitten hiding near the laces!",
+        "Milo carried the sleepy kitten carefully to Captain Maya, who recognized Mrs. Chen’s missing pet from next door.",
+        "Captain Maya placed a shiny paper firefighter hat on Milo’s head and thanked him for being such an observant helper!"
+      ],
+      credit: "Original Curious Milo story · Baby Apps"
+    },
+    fr: {
+      title: "Milo à la Caserne des Pompiers",
+      pages: [
+        "Ding, ding ! Milo adorait regarder passer le grand camion rouge des pompiers.",
+        "Lors de la journée portes ouvertes, la capitaine Maya lui montra la cloche brillante, la grande échelle et le tuyau jaune.",
+        "Milo, toujours curieux, regarda dans une grande botte en caoutchouc et y trouva un tout petit chaton roux !",
+        "Milo apporta doucement le chaton à la capitaine Maya, qui reconnut le chaton de la voisine.",
+        "La capitaine posa un beau chapeau de pompier en papier sur la tête de Milo pour le remercier !"
+      ],
+      credit: "Histoire originale de Milo · Baby Apps"
+    }
+  },
+  {
+    id: "milo-pancake-tower",
+    level: 1,
+    collection: "curious",
+    scene: "🐒🥣🥞🫐🍯",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Milo’s Blueberry Pancake Tower",
+      pages: [
+        "Sunday morning smelled like warm vanilla! Milo climbed onto his wooden stool to help make breakfast.",
+        "One cup of flour, one splash of milk, and a handful of round blue berries. Stir, stir, stir!",
+        "When the first golden pancake popped onto the plate, Milo wondered: how many pancakes can balance in one tower?",
+        "One, two, three, four, five! The tower wobbled like a funny leaning chimney—so Milo widened the bottom with a big base pancake.",
+        "Now the pancake tower stood tall and sturdy until everyone drizzled maple syrup and shared every bite!"
+      ],
+      credit: "Original Curious Milo story · Baby Apps"
+    }
+  },
+  {
+    id: "milo-library-kitten",
+    level: 2,
+    collection: "curious",
+    scene: "🐒📚🔍🐾✨",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Milo and the Library Book Cart",
+      pages: [
+        "Milo loved the quiet neighborhood library, especially the rolling cart of picture books waiting to go back on the shelves.",
+        "Curious Milo noticed each book had a letter sticker on its spine: A for Ant, B for Bear, C for Cloud.",
+        "He wanted to help! Carefully lining up the letters in alphabet order, Milo matched every book to its shelf.",
+        "Behind the M shelf, he found a misplaced book about the Moon and rolled it right into its home.",
+        "The librarian beamed and stamped Milo’s very own library card with a gold star!"
+      ],
+      credit: "Original Curious Milo story · Baby Apps"
+    }
+  },
+  {
+    id: "milo-garden-hose",
+    level: 2,
+    collection: "curious",
+    scene: "🐒🌻💧🌈🪣",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Milo and the Rainbow Sprinkler",
+      pages: [
+        "The thirsty sunflowers drooped in the warm afternoon sun, so Milo uncoiled the green garden hose.",
+        "When Milo twisted the nozzle wide open, the water splashed in fat drops. When he turned it just a tiny bit, it turned into a misty silver spray!",
+        "Suddenly, where the sunlight shone right through the fine mist, a bright mini rainbow glowed across the yard!",
+        "Milo moved the spray left and right to see the rainbow follow the sunlight and water droplets.",
+        "Soon the sunflowers stood tall, the birds took a tiny shower, and Milo learned how light and water paint rainbows."
+      ],
+      credit: "Original Curious Milo story · Baby Apps"
+    }
+  },
+  {
+    id: "milo-harbor-ferry",
+    level: 2,
+    collection: "curious",
+    scene: "🐒⛴️🌊🦆🧭",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Milo Rides the Harbor Ferry",
+      pages: [
+        "Toot, toot! Milo stepped aboard the blue-and-white harbor ferry to visit the island lighthouse.",
+        "He watched the round brass compass near the captain’s wheel. Even when the boat curved around a buoy, the red needle kept pointing North!",
+        "A wooden toy boat bobbed on the waves while a heavy iron anchor sank straight down. Why did the big steel ferry float?",
+        "The captain explained that the ferry’s wide hollow hull pushes aside lots of water, lifting the whole boat gently upward.",
+        "Milo waved to the seagulls and built a floating foil boat in his bathtub that very evening!"
+      ],
+      credit: "Original Curious Milo story · Baby Apps"
+    }
+  },
+
+  // === STEM DISCOVERY STORIES (6 EN, 1 FR) ===
+  {
+    id: "stem-ada-bridge",
+    level: 2,
+    collection: "stem",
+    scene: "👧📄🔺🌉🚚",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Ada’s Bridge of Paper Triangles",
+      pages: [
+        "Ada wanted to build a paper bridge between two stacks of books so her little wooden truck could roll across.",
+        "Her first flat sheet of paper sagged right down in the middle the moment the truck’s front wheels rolled on.",
+        "Ada noticed how bridge towers outside used criss-cross triangles instead of floppy squares. She folded her paper back and forth like a zigzag accordion!",
+        "Each tiny fold made a row of sturdy triangles that shared the weight all the way to the book stacks on both sides.",
+        "Vroom! Not only did the wooden truck roll across smoothly, Ada’s folded paper bridge held six shiny coins too!"
+      ],
+      credit: "Original STEM Story · Baby Apps"
+    },
+    fr: {
+      title: "Le Pont de Triangles en Papier d’Ada",
+      pages: [
+        "Ada voulait construire un pont en papier entre deux piles de livres pour faire passer son petit camion en bois.",
+        "Sa première feuille toute plate plia aussitôt sous les roues du camion.",
+        "Ada se souvint des triangles solides qu’elle avait vus sur un vrai pont. Elle plia sa feuille en accordéon !",
+        "Chaque pli formait de petits triangles qui répartissaient le poids jusqu’aux piles de livres.",
+        "Vroum ! Le camion traversa sans problème, et le pont en papier porta même six pièces de monnaie !"
+      ],
+      credit: "Histoire STEM originale · Baby Apps"
+    }
+  },
+  {
+    id: "stem-pip-packet",
+    level: 3,
+    collection: "stem",
+    scene: "🖼️✉️📡🗺️🧩",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Pip the Packet’s Internet Journey",
+      pages: [
+        "Maya drew a painting of a purple dinosaur and wanted to send it to Grandpa across the ocean.",
+        "The picture was too big to travel in one lump, so the computer sliced it into four numbered postcards. Postcard #2 was named Pip!",
+        "At each busy router crossroads, helpful signs pointed Pip down the fastest open wire—even taking a different road from Postcard #1.",
+        "When Postcard #3 got stuck behind traffic, Grandpa’s computer saw the gap between #2 and #4 and kindly asked for #3 again.",
+        "Click! All four postcards snapped back together in exact 1-2-3-4 order, and Grandpa smiled at Maya’s purple dinosaur!"
+      ],
+      credit: "Original STEM Story · Baby Apps"
+    }
+  },
+  {
+    id: "stem-luna-shadow-clock",
+    level: 1,
+    collection: "stem",
+    scene: "☀️🌳🕰️🌍🌙",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Luna and the Spinning Shadow Clock",
+      pages: [
+        "In the morning, Luna placed a tall stick in the sunny sandbox and traced its long shadow with a pebble.",
+        "By lunchtime, the shadow had shrunk short and swung to a brand-new spot! \"Did the stick walk away?\" giggled Luna.",
+        "Her dad held a flashlight like the Sun and slowly spun a soccer ball like Planet Earth.",
+        "Luna saw that Earth gently turns all day long, making sunlight hit the sandbox from different angles.",
+        "She placed pebbles for morning, noon, and snack time—building her very own sundial clock!"
+      ],
+      credit: "Original STEM Story · Baby Apps"
+    }
+  },
+  {
+    id: "stem-seed-sun",
+    level: 2,
+    collection: "stem",
+    scene: "🌰💧🌱☀️🍃",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "How a Tiny Seed Drinks the Sun",
+      pages: [
+        "Inside a speckled bean seed sleeps a tiny baby plant with its own packed lunch box.",
+        "When warm rain softens the soil, a white root uncurls downward like a straw to sip water and minerals.",
+        "Next, two bright green leaves push up into the daylight like tiny solar panels.",
+        "Inside each leaf, sunlight, water, and invisible air mix together to bake sweet plant food—a recipe called photosynthesis!",
+        "Day by day, sunlight turns into stems, blossoms, and new seeds for next spring’s garden."
+      ],
+      credit: "Original STEM Story · Baby Apps"
+    }
+  },
+  {
+    id: "stem-turing-binary",
+    level: 3,
+    collection: "stem",
+    scene: "💡🌑🗺️🔢💎",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "The Lantern Map of Zeroes and Ones",
+      pages: [
+        "Sami hid a sparkly marble inside one of sixteen numbered boxes and challenged his sister Lin to find it in just four guesses.",
+        "\"Four guesses for sixteen boxes?\" asked Lin. Then she had an idea: \"Is the marble in the bigger half, above box 8?\"",
+        "\"Yes!\" said Sami, lighting a golden lantern for 1. That single question ruled out eight boxes all at once!",
+        "Lin asked three more half-and-half questions: Yes (1), No (0), Yes (1). Each answer cut the remaining boxes in half again!",
+        "Four questions—1, 0, 1, 1—pointed straight to Box 13, where the sparkly marble waited! Halving the search is the magic of binary."
+      ],
+      credit: "Original STEM Story · Baby Apps"
+    }
+  },
+  {
+    id: "stem-newton-cart",
+    level: 3,
+    collection: "stem",
+    scene: "🍎🛒⛰️💨🛑",
+    images: ["", "", "", "", ""],
+    en: {
+      title: "Newton’s Rolling Apple Cart",
+      pages: [
+        "Leo built a wooden cart for his red apples and set it on a flat floor. It stayed completely still until Leo gave it a push.",
+        "On smooth kitchen tiles, one gentle push sent the cart coasting far across the room! On thick shaggy carpet, it slowed down quickly.",
+        "\"Moving things like to keep moving,\" explained his aunt. \"It takes a push or rub—like friction—to slow them down!\"",
+        "Next Leo rolled the cart down a low ramp and then a steeper ramp. Higher up gave the cart more stored energy to turn into speed.",
+        "Leo added soft felt brakes so his apple cart rolled fast down the hill and stopped right at the picnic blanket!"
+      ],
+      credit: "Original STEM Story · Baby Apps"
+    }
+  }
+];

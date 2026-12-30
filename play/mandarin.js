@@ -190,7 +190,7 @@
         let filled = 0;
         function speak(text) {
           B.stop();
-          B.speak(text, B.voiceLang("zh"));
+          B.speakChinese(text);
         }
         for (const [part, index] of parts.map((part, index) => [part, index])) {
           line.append(

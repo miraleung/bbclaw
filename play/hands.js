@@ -69,13 +69,18 @@ Hands.alphabet=({E,B,row,stage,solution,select,feedback,shuffle})=>{
  let language="en",letter="A",puzzle=0;
  const lang=select("Alphabet language",["English","Français"],i=>{language=i?"fr":"en";render()}),letters=E("div",{class:"letter-rail"});
  const first=w=>BabyVocabulary.normalize(w[language]).charAt(0).toUpperCase();
- const speak=s=>{B.stop();B.speak(s,B.voiceLang(language))};
+ const speak=(s,word)=>{
+   B.stop();
+   if(word&&B.speechMode()==="all")return B.speakMultilingual(word,language);
+   if(word&&B.speechMode()!=="all")return B.speakMultilingual(word,language);
+   B.speak(s,B.voiceLang(language));
+ };
  function render(){
    const words=BabyVocabulary.words.filter(w=>first(w)===letter),word=shuffle(puzzle===2?words.filter(w=>[...w[language]].length<=9):words)[0];
    const fallback={fr:{W:["🛤️","wagon"],X:["🎶","xylophone"],Y:["🛥️","yacht"]},en:{X:["🎶","xylophone"]}};
    const [icon,label]=word?[word.emoji,word[language]]:fallback[language]?.[letter]||["🔤",letter];
    const pieces=shuffle([letter,...shuffle([..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter(c=>c!==letter)).slice(0,2)]);
-   stage.replaceChildren(E("button",{class:"alphabet-picture",text:icon,onclick:()=>speak(label)}),E("h2",{text:puzzle?label:letter+" "+letter.toLowerCase()+" · "+label}));
+   stage.replaceChildren(E("button",{class:"alphabet-picture",text:icon,onclick:()=>speak(label,word)}),E("h2",{text:puzzle?label:letter+" "+letter.toLowerCase()+" · "+label}));
    if(puzzle===2){
      const glyphs=[...label.toLocaleUpperCase(language)].filter(c=>/\p{L}/u.test(c)),placed=[];
      const paper=E("output",{class:"word-tiles"});
@@ -84,7 +89,7 @@ Hands.alphabet=({E,B,row,stage,solution,select,feedback,shuffle})=>{
      for(const ch of shuffle(glyphs))pool.append(E("button",{text:ch,onclick:e=>{
        if(ch!==glyphs[placed.length]){feedback.textContent=language==="fr"?"Écoute le mot, puis regarde la lettre suivante.":"Listen and look for the next letter.";return}
        placed.push(ch);e.currentTarget.disabled=true;paintWord();
-       if(placed.length===glyphs.length){feedback.textContent="★ "+label;speak(label)}
+       if(placed.length===glyphs.length){feedback.textContent="★ "+label;speak(label,word)}
      }}));
      stage.append(paper,pool);paintWord();
    }
@@ -246,6 +251,6 @@ Hands.hanzi=async({B,E,row,stage,solution,select,feedback})=>{
  },fromPicture?.zh);
  row.append(topicsMenu,characters,shelf,
    E("button",{text:"再写一次",onclick:reset}),
-   E("button",{text:"🔊 读一读",onclick:()=>{B.stop();B.speak(words[idx][3]||words[idx][2],B.voiceLang("zh"))}}));
+   E("button",{text:"🔊 读一读",onclick:()=>{B.stop();B.speakChinese(words[idx][3]||words[idx][2])}}));
  topic(0);if(fromPicture)shelf.click();
 };

@@ -122,7 +122,10 @@
         }),
         E("button", {
           text: "🔊 Read Chinese",
-          onclick: () => B.speak(text.value, B.voiceLang("zh")),
+          onclick: () => {
+            B.stop();
+            B.speakChinese(text.value);
+          },
         }),
         online,
       ]),
@@ -285,7 +288,17 @@
     }
   }
   function display(r) {
-    result.replaceChildren();
+    result.replaceChildren(
+      E("div", { class: "controls" }, [
+        E("button", {
+          text: "🔊 Listen all languages",
+          onclick: () => {
+            B.stop();
+            B.speakMultilingual(r, "zh");
+          },
+        }),
+      ]),
+    );
     for (const [lang, label] of Object.entries({
       en: "English",
       fr: "Français",
@@ -297,7 +310,11 @@
           E("p", { class: "translated", text: r[lang] }),
           E("button", {
             text: "🔊 Listen",
-            onclick: () => B.speak(r[lang], B.voiceLang(lang)),
+            onclick: () => {
+              B.stop();
+              if (lang === "zh") B.speakChinese(r[lang]);
+              else B.speak(r[lang], B.voiceLang(lang));
+            },
           }),
         ]),
       );

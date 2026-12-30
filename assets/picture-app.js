@@ -74,16 +74,8 @@
     lastLetter = "",
     cycle = 0;
   function say(w) {
-    if (!isEmoji) return B.speak(w[lang.value], B.voiceLang(lang.value));
-    const languages = ["en", "fr", "zh"];
-    const first = languages.indexOf(lang.value);
     B.stop();
-    return B.speakSequence(
-      languages.map((_, i) => {
-        const language = languages[(first + i) % 3];
-        return { text: w[language], lang: B.voiceLang(language) };
-      }),
-    );
+    return B.speakMultilingual(w, lang.value);
   }
   function show(w, speak = true) {
     selected = w;
