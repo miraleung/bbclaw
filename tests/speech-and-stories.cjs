@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const { chromium } = require("playwright");
 const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
 
@@ -46,13 +47,168 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       });
     });
 
-    // 1. Blank front screen retains commented-out welcome UI and unlocks cleanly.
+    // 1. Blank front screen retains commented-out welcome UI and unlocks cleanly
+    //    on desktop, mobile, and non-HTTPS insecure contexts (crypto.subtle === undefined).
     await page.goto(base + "/index.html");
     const rawHtml = await page.evaluate(() => document.getElementById("locked").innerHTML);
     assert.match(rawHtml, /<!--[\s\S]*lock-card[\s\S]*-->/);
     assert.equal(await page.locator("#locked .lock-card").count(), 0);
-    await page.locator("#unlockInput").click();
-    assert.equal(await page.evaluate(() => document.activeElement.id), "unlockInput");
+    const blankMetrics = await page.evaluate(() => {
+      const locked = document.getElementById("locked");
+      const inp = document.getElementById("unlockInput");
+      const rect = inp.getBoundingClientRect();
+      const cs = getComputedStyle(inp);
+      const lcs = getComputedStyle(locked);
+      return {
+        bg: lcs.backgroundColor,
+        statusText: document.getElementById("status").textContent,
+        width: rect.width,
+        height: rect.height,
+        opacity: parseFloat(cs.opacity),
+        fontSize: parseFloat(cs.fontSize),
+        outlineStyle: cs.outlineStyle,
+        autocomplete: inp.getAttribute("autocomplete"),
+        autocapitalize: inp.getAttribute("autocapitalize"),
+        autocorrect: inp.getAttribute("autocorrect"),
+        spellcheck: inp.getAttribute("spellcheck"),
+        activeId: document.activeElement?.id,
+      };
+    });
+    assert.equal(blankMetrics.bg, "rgb(255, 255, 255)");
+    assert.equal(blankMetrics.statusText, "");
+    assert.ok(blankMetrics.width >= 1024 && blankMetrics.height >= 768);
+    assert.ok(blankMetrics.opacity > 0 && blankMetrics.opacity < 0.01);
+    assert.ok(blankMetrics.fontSize >= 16);
+    assert.equal(blankMetrics.outlineStyle, "none");
+    assert.equal(blankMetrics.autocomplete, "off");
+    assert.equal(blankMetrics.autocapitalize, "none");
+    assert.equal(blankMetrics.autocorrect, "off");
+    assert.equal(blankMetrics.spellcheck, "false");
+    assert.equal(blankMetrics.activeId, "unlockInput");
+
+    // Wrong password on the real unmodified page stays locked.
+    await page.keyboard.type("definitely-wrong-password");
+    assert.equal(await page.locator("#locked").isVisible(), true);
+    assert.equal(await page.locator("#content").isVisible(), false);
+
+    // End-to-end desktop + mobile + insecure-context unlock with a known test password hash
+    // (swapping only the hash constant in assets/app.js so 100% of real unlock code & pure-JS SHA-256 run).
+    const testPass = "test-pass-123";
+    const testHash = crypto.createHash("sha256").update(testPass, "utf8").digest("hex");
+    const realHash = "56965e2a1a995c74da500088947af11dfa27951cc350d0b97d0633075969c31b";
+    const stubAppHash = async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      assert.ok(body.includes(realHash), "production unlock hash intact in assets/app.js");
+      await route.fulfill({ response, body: body.replace(realHash, testHash) });
+    };
+
+    // 1a. Desktop unlock WITHOUT clicking (even after blur to body), Enter/Escape clear,
+    //     case sensitivity, typo/suffix recovery, and trailing whitespace.
+    const deskCtx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+    try {
+      await deskCtx.route("**/assets/app.js", stubAppHash);
+      const dp = await deskCtx.newPage();
+      dp.on("pageerror", (e) => errors.push(e.message));
+      await dp.goto(base + "/index.html");
+      // Wrong password + Enter clears buffer and stays locked
+      await dp.keyboard.type("wrong-attempt");
+      assert.equal(await dp.locator("#content").isVisible(), false);
+      await dp.keyboard.press("Enter");
+      assert.equal(await dp.locator("#unlockInput").inputValue(), "");
+      assert.equal(await dp.locator("#content").isVisible(), false);
+      // Wrong case stays locked; Escape clears buffer
+      await dp.keyboard.type("TEST-PASS-123");
+      assert.equal(await dp.locator("#content").isVisible(), false);
+      await dp.keyboard.press("Escape");
+      assert.equal(await dp.locator("#unlockInput").inputValue(), "");
+      // Blur focus back to body, then type directly WITHOUT clicking
+      await dp.evaluate(() => document.activeElement?.blur());
+      assert.equal(await dp.evaluate(() => document.activeElement?.id), "");
+      await dp.keyboard.type(testPass);
+      assert.equal(await dp.locator("#locked").count(), 0);
+      assert.equal(await dp.locator("#content").isVisible(), true);
+      assert.equal(await dp.evaluate(() => history.state?.libraryOpen), true);
+      // After unlock, typing into the home search box works normally (no stolen keys).
+      const searchBox = dp.getByRole("searchbox", { name: "Find an app" });
+      await searchBox.click();
+      await dp.keyboard.type("piano");
+      assert.equal(await searchBox.inputValue(), "piano");
+
+      // Typo prefix followed immediately by right password recovers via suffix matching.
+      const dp2 = await deskCtx.newPage();
+      dp2.on("pageerror", (e) => errors.push(e.message));
+      await dp2.goto(base + "/index.html");
+      await dp2.keyboard.type("oops-typo" + testPass);
+      assert.equal(await dp2.locator("#locked").count(), 0);
+      assert.equal(await dp2.locator("#content").isVisible(), true);
+
+      // Trailing whitespace (e.g. mobile paste/swipe) unlocks cleanly.
+      const dp3 = await deskCtx.newPage();
+      dp3.on("pageerror", (e) => errors.push(e.message));
+      await dp3.goto(base + "/index.html");
+      await dp3.locator("#unlockInput").fill(testPass + " ");
+      assert.equal(await dp3.locator("#locked").count(), 0);
+      assert.equal(await dp3.locator("#content").isVisible(), true);
+    } finally {
+      await deskCtx.close();
+    }
+
+    // 1b. Mobile (touchscreen, 390x844) + insecure context (crypto.subtle === undefined,
+    //     e.g. HTTP over LAN IP or file://) + dark theme contrast check.
+    const mobileCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    try {
+      await mobileCtx.addInitScript(() => {
+        Object.defineProperty(window.crypto, "subtle", {
+          value: undefined,
+          configurable: true,
+        });
+      });
+      await mobileCtx.route("**/assets/app.js", stubAppHash);
+      const mp = await mobileCtx.newPage();
+      mp.on("pageerror", (e) => errors.push(e.message));
+      await mp.goto(base + "/index.html");
+      await mp.evaluate(() => {
+        localStorage.setItem("babyApps_theme", JSON.stringify("dark"));
+      });
+      await mp.reload();
+      assert.equal(await mp.evaluate(() => window.crypto.subtle), undefined);
+      assert.equal(
+        await mp.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+        false,
+        "mobile blank unlock has no horizontal overflow",
+      );
+      const darkLockColors = await mp.evaluate(() => {
+        const cs = getComputedStyle(document.getElementById("locked"));
+        return { bg: cs.backgroundColor, color: cs.color };
+      });
+      assert.equal(darkLockColors.bg, "rgb(255, 255, 255)");
+      assert.equal(darkLockColors.color, "rgb(15, 23, 42)");
+
+      // Simulate mobile browser ignoring autofocus; tapping anywhere on blank screen focuses input.
+      await mp.evaluate(() => document.activeElement?.blur());
+      await mp.touchscreen.tap(320, 720);
+      assert.equal(await mp.evaluate(() => document.activeElement?.id), "unlockInput");
+
+      // Wrong password stays locked and shows no HTTPS error even without crypto.subtle.
+      await mp.keyboard.type("wrong-mobile");
+      assert.equal(await mp.locator("#content").isVisible(), false);
+      assert.equal(await mp.locator("#status").textContent(), "");
+      await mp.keyboard.press("Enter");
+      assert.equal(await mp.locator("#unlockInput").inputValue(), "");
+
+      // Right password unlocks cleanly on mobile without crypto.subtle!
+      await mp.keyboard.type(testPass);
+      assert.equal(await mp.locator("#locked").count(), 0);
+      assert.equal(await mp.locator("#content").isVisible(), true);
+      assert.ok((await mp.locator(".app-card:visible").count()) >= 30);
+    } finally {
+      await mobileCtx.close();
+    }
 
     // 2. Emoji Safari defaults to ALL FOUR languages starting with selected language,
     //    always choosing natural voices (never Eddy/Albert/Flo/Grandma)!

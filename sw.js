@@ -1,5 +1,5 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v27-stem";
+const CACHE = "baby-apps-v27-unlock";
 const CORE = [
   "./",
   "./assets/catalog.js",
