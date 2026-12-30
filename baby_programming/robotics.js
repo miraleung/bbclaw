@@ -2,6 +2,23 @@
 window.RoboticsLab = (() => {
   const S = window.StemStudio;
 
+  function playWin(ctx) {
+    if (ctx.sfx?.win) ctx.sfx.win();
+    else ctx.sfx?.pop?.();
+  }
+
+  function wrapCtx(ctx) {
+    const origShape = ctx.shape;
+    ctx.shape = (parent, tag, attrs, text) =>
+      origShape(
+        parent,
+        tag,
+        tag === "text" ? { fill: "#0f172a", ...(attrs || {}) } : attrs,
+        text,
+      );
+    return ctx;
+  }
+
   function setReadout(ctx, rows) {
     ctx.readout.replaceChildren(
       ...rows.map(([label, val]) =>
@@ -437,7 +454,7 @@ window.RoboticsLab = (() => {
       bot.y = clamp(bot.y + Math.sin(bot.theta) * 3.6, 30, 370);
       if (Math.hypot(bot.x - goal.x, bot.y - goal.y) < 30) {
         won = true;
-        ctx.sfx.win?.() || ctx.sfx.pop();
+        playWin(ctx);
         ctx.status("Ultrasonic bot avoided all crates and reached the goal!", "good");
       }
       render();
@@ -732,7 +749,7 @@ window.RoboticsLab = (() => {
       }),
       ctx.btn("PID Tuned ✅", () => {
         kp = 0.65; ki = 0.08; kd = 0.45;
-        ctx.sfx.win?.() || ctx.sfx.pop();
+        playWin(ctx);
         render();
       }, { primary: true }),
       ctx.btn("Kp +0.2", () => { kp = clamp(kp + 0.2, 0.1, 1.8); ctx.sfx.pop(); render(); }),
@@ -746,8 +763,8 @@ window.RoboticsLab = (() => {
     const svg = ctx.svg("2-link robotic arm forward kinematics", "0 0 640 400");
     ctx.stage.append(svg);
 
-    const base = { x: 295, y: 245 };
-    const L1 = 115, L2 = 85;
+    const base = { x: 295, y: 215 };
+    const L1 = 98, L2 = 77;
     let th1 = -0.75; // rad
     let th2 = 1.05;
     let trail = [];
@@ -857,9 +874,9 @@ window.RoboticsLab = (() => {
     const svg = ctx.svg("2-link robotic arm inverse kinematics", "0 0 640 400");
     ctx.stage.append(svg);
 
-    const base = { x: 295, y: 245 };
-    const L1 = 115, L2 = 85;
-    let target = { x: 425, y: 155 };
+    const base = { x: 295, y: 215 };
+    const L1 = 98, L2 = 77;
+    let target = { x: 405, y: 155 };
     let elbowSign = -1; // -1 elbow-up, +1 elbow-down
 
     ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#eef2ff", stroke: "#4338ca", "stroke-width": 2 });
@@ -912,7 +929,7 @@ window.RoboticsLab = (() => {
       ctx.shape(armLayer, "circle", { cx: base.x, cy: base.y, r: 9, fill: "#0f172a" });
       ctx.shape(armLayer, "circle", { cx: j1.x, cy: j1.y, r: 8, fill: "#ffffff", stroke: "#0284c7", "stroke-width": 3 });
 
-      const singular = detJ < 1800;
+      const singular = detJ < 1200;
       ctx.status(
         !reachable
           ? "Out of workspace! Clamped to nearest boundary point."
@@ -943,7 +960,7 @@ window.RoboticsLab = (() => {
         },
       ),
       ctx.btn("↺ Center Target", () => {
-        target = { x: 425, y: 155 };
+        target = { x: 405, y: 155 };
         ctx.sfx.pop();
         render();
       }),
@@ -1892,14 +1909,19 @@ window.RoboticsLab = (() => {
     },
   ];
 
+  const wrappedChapters = chapters.map((ch) => ({
+    ...ch,
+    mount: (ctx) => ch.mount(wrapCtx(ctx)),
+  }));
+
   function mount(container) {
     return S.mount(container, {
       id: "robotics",
       title: "Robotics Lab",
       icon: "⚙️",
-      chapters,
+      chapters: wrappedChapters,
     });
   }
 
-  return { mount, chapters };
+  return { mount, chapters: wrappedChapters };
 })();

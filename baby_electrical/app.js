@@ -277,8 +277,11 @@
         const svg = ctx.svg("Faraday electromagnetic induction", "0 0 640 400");
         ctx.stage.append(svg);
 
-        const state = { magX: 165, prevX: 165, polarity: 1, turns: 12, emf: 0, dragging: false };
+        const state = { magX: 165, prevX: 165, polarity: 1, turns: 12, emf: 0, dragging: false, slideRaf: 0 };
         const coilX = 355, coilY = 230;
+        ctx.onCleanup(() => {
+          if (state.slideRaf) cancelAnimationFrame(state.slideRaf);
+        });
 
         ctx.shape(svg, "rect", { x: 20, y: 20, width: 600, height: 360, rx: 22, fill: "var(--surface-low)", stroke: "var(--line)", "stroke-width": 2 });
 
@@ -325,6 +328,12 @@
         ctx.shape(svg, "text", { x: 495, y: 128, "text-anchor": "middle", "font-size": 11, "font-weight": 800, text: "Induced Bulb" });
 
         ctx.drag(magGroup, {
+          onStart() {
+            if (state.slideRaf) {
+              cancelAnimationFrame(state.slideRaf);
+              state.slideRaf = 0;
+            }
+          },
           onMove(px) {
             state.magX = clamp(px, 95, 545);
             magGroup.setAttribute("transform", `translate(${state.magX.toFixed(1)}, ${coilY})`);
@@ -352,10 +361,24 @@
           ctx.sfx.pop();
         });
         const btnPulse = ctx.btn("Auto Slide Magnet", () => {
-          const target = state.magX < coilX ? 510 : 140;
-          state.magX = target;
-          magGroup.setAttribute("transform", `translate(${state.magX}, ${coilY})`);
+          if (state.slideRaf) cancelAnimationFrame(state.slideRaf);
+          const startX = state.magX;
+          const targetX = state.magX < coilX ? 515 : 135;
+          const startTime = performance.now();
+          const duration = 680;
           ctx.sfx.whoosh();
+          function stepSlide(now) {
+            const p = clamp((now - startTime) / duration, 0, 1);
+            const ease = 0.5 - 0.5 * Math.cos(Math.PI * p);
+            state.magX = startX + (targetX - startX) * ease;
+            magGroup.setAttribute("transform", `translate(${state.magX.toFixed(1)}, ${coilY})`);
+            if (p < 1) {
+              state.slideRaf = requestAnimationFrame(stepSlide);
+            } else {
+              state.slideRaf = 0;
+            }
+          }
+          state.slideRaf = requestAnimationFrame(stepSlide);
         }, { primary: true });
         ctx.controls.append(turnChips, btnFlip, btnPulse);
 
@@ -433,9 +456,11 @@
         ctx.shape(svg, "text", { x: 81, y: 218, "text-anchor": "middle", "font-size": 12, "font-weight": 800, text: "Generator" });
         ctx.shape(svg, "text", { x: 81, y: 236, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "var(--muted)", text: "1.2 kV AC" });
 
-        // Transformer Iron Core (center-left x=190)
-        ctx.shape(svg, "rect", { x: 168, y: 138, width: 78, height: 124, rx: 10, fill: "#94a3b8", stroke: "var(--ink)", "stroke-width": 2 });
-        ctx.shape(svg, "rect", { x: 186, y: 160, width: 42, height: 80, rx: 6, fill: "var(--surface-low)" });
+        // Transformer Iron Core (center-left x=190, clickable to cycle ratio)
+        const txGroup = ctx.shape(svg, "g", { style: "cursor: pointer" });
+        ctx.shape(txGroup, "rect", { x: 168, y: 138, width: 78, height: 124, rx: 10, fill: "#94a3b8", stroke: "var(--ink)", "stroke-width": 2 });
+        ctx.shape(txGroup, "rect", { x: 186, y: 160, width: 42, height: 80, rx: 6, fill: "var(--surface-low)" });
+        ctx.shape(txGroup, "rect", { x: 158, y: 128, width: 98, height: 144, fill: "transparent" });
         const txRatioLbl = ctx.shape(svg, "text", { x: 207, y: 124, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, text: "1 : 10 Step-Up" });
 
         // Transmission Wires & Towers (x=246..475)
@@ -474,6 +499,14 @@
           },
         );
         ctx.controls.append(ratioChips, loadChips);
+
+        const ratioOrder = ["10:1", "1:1", "1:10"];
+        txGroup.addEventListener("click", () => {
+          state.ratio = ratioOrder[(ratioOrder.indexOf(state.ratio) + 1) % ratioOrder.length];
+          ratioChips.setValue(state.ratio);
+          ctx.sfx.pop();
+          update();
+        });
 
         function update() {
           const mult = state.ratio === "1:10" ? 10 : state.ratio === "10:1" ? 0.1 : 1;
@@ -549,11 +582,22 @@
           { name: "Phase B", angle: Math.PI / 2 + (2 * Math.PI) / 3, color: "#f59e0b" },
           { name: "Phase C", angle: Math.PI / 2 + (4 * Math.PI) / 3, color: "#0ea5e9" },
         ];
-        const coilCircles = coilSpecs.map((c) => {
+        const coilCircles = coilSpecs.map((c, idx) => {
           const x = cx + Math.cos(c.angle) * 106;
           const y = cy - Math.sin(c.angle) * 106;
-          const circle = ctx.shape(svg, "circle", { cx: x, cy: y, r: 18, fill: c.color, stroke: "#ffffff", "stroke-width": 2 });
-          const lbl = ctx.shape(svg, "text", { x, y: y + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "#ffffff", text: c.name.slice(-1) });
+          const g = ctx.shape(svg, "g", { style: "cursor: pointer" });
+          const circle = ctx.shape(g, "circle", { cx: x, cy: y, r: 18, fill: c.color, stroke: "#ffffff", "stroke-width": 2 });
+          const lbl = ctx.shape(g, "text", { x, y: y + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "#ffffff", text: c.name.slice(-1) });
+          g.addEventListener("click", () => {
+            if (idx === 0) {
+              state.running = !state.running;
+              btnRun.textContent = state.running ? "Pause" : "Run Motor";
+              ctx.sfx.pop();
+            } else {
+              state.swapped = !state.swapped;
+              ctx.sfx.chime();
+            }
+          });
           return { circle, lbl, color: c.color, angle: c.angle };
         });
 
@@ -602,7 +646,8 @@
         rafLoop(ctx, (dt) => {
           if (state.running) {
             state.theta += dt * 2.4 * state.speed;
-            state.rotorAngle += (state.swapped ? -1 : 1) * dt * 135 * state.speed;
+            // SVG rotate(+) is CW and rotate(-) is CCW; A-B-C spins CCW, A-C-B spins CW
+            state.rotorAngle += (state.swapped ? 1 : -1) * dt * 135 * state.speed;
           }
           const phases = state.swapped
             ? [0, (4 * Math.PI) / 3, (2 * Math.PI) / 3]
@@ -1091,14 +1136,14 @@
         // Top: Simplified converter schematic + live Vout bar
         ctx.shape(svg, "rect", { x: 32, y: 34, width: 576, height: 112, rx: 16, fill: "var(--surface)", stroke: "var(--line)", "stroke-width": 2 });
         ctx.shape(svg, "rect", { x: 54, y: 66, width: 72, height: 48, rx: 10, fill: "#fef3c7", stroke: "#d97706", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 90, y: 95, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "#92400e", text: "12 V In" });
+        ctx.shape(svg, "text", { x: 90, y: 95, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "#0f172a", text: "12 V In" });
         ctx.shape(svg, "line", { x1: 126, y1: 90, x2: 472, y2: 90, stroke: "#d97706", "stroke-width": 4 });
         const swBox = ctx.shape(svg, "rect", { x: 188, y: 68, width: 88, height: 44, rx: 10, fill: "#e0f2fe", stroke: "#0284c7", "stroke-width": 2.2 });
-        const swLbl = ctx.shape(svg, "text", { x: 232, y: 94, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0369a1", text: "MOSFET" });
+        const swLbl = ctx.shape(svg, "text", { x: 232, y: 94, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f172a", text: "MOSFET" });
         ctx.shape(svg, "rect", { x: 318, y: 72, width: 92, height: 36, rx: 10, fill: "#ede9fe", stroke: "#7c3aed", "stroke-width": 2.2 });
-        ctx.shape(svg, "text", { x: 364, y: 94, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#5b21b6", text: "Inductor L" });
+        ctx.shape(svg, "text", { x: 364, y: 94, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f172a", text: "Inductor L" });
         ctx.shape(svg, "rect", { x: 472, y: 60, width: 112, height: 60, rx: 12, fill: "#dcfce7", stroke: "#16a34a", "stroke-width": 2.5 });
-        const voutTxt = ctx.shape(svg, "text", { x: 528, y: 96, "text-anchor": "middle", "font-size": 18, "font-weight": 900, fill: "#14532d", text: "6.0 V" });
+        const voutTxt = ctx.shape(svg, "text", { x: 528, y: 96, "text-anchor": "middle", "font-size": 18, "font-weight": 900, fill: "#0f172a", text: "6.0 V" });
 
         // Bottom: PWM Gate Pulse & Inductor Ripple I_L (two cycles)
         const gx0 = 64, gx1 = 584;
@@ -1236,8 +1281,16 @@
         ctx.shape(svg, "rect", { x: sOriginX, y: sy0, width: sx1 - sOriginX, height: sy1 - sy0, fill: "rgba(239, 68, 68, 0.16)" });
         ctx.shape(svg, "line", { x1: sx0, y1: sOriginY, x2: sx1, y2: sOriginY, stroke: "#475569", "stroke-width": 1.5 });
         ctx.shape(svg, "line", { x1: sOriginX, y1: sy0, x2: sOriginX, y2: sy1, stroke: "#ef4444", "stroke-width": 2, "stroke-dasharray": "4 4" });
-        const poleMarkers = [0, 1].map(() =>
-          ctx.shape(svg, "text", { x: sOriginX - 30, y: sOriginY, "text-anchor": "middle", "font-size": 18, "font-weight": 900, fill: "#38bdf8", text: "×" }),
+        const poleMarkers = [0, 1, 2].map((idx) =>
+          ctx.shape(svg, "text", {
+            x: sOriginX - 30,
+            y: sOriginY,
+            "text-anchor": "middle",
+            "font-size": 18,
+            "font-weight": 900,
+            fill: idx === 0 ? "#4ade80" : "#38bdf8",
+            text: "×",
+          }),
         );
 
         const yToVal = (y) => clamp(((ty1 - y) / (ty1 - ty0)) * 1.8, 0.3, 1.4);
@@ -1320,20 +1373,32 @@
           spLine.setAttribute("y2", spy.toFixed(1));
           moveHandle(spHandle, tx1 - 24, spy);
 
-          // Approximate dominant poles of s^2 + (1.2 + kd)s + (1 + kp) = 0
-          const a1 = 1.2 + state.kd;
-          const a0 = 1.0 + state.kp;
-          const disc = a1 * a1 - 4 * a0;
-          let p1, p2;
+          // Solve 3rd-order characteristic cubic: s^3 + (1.2 + kd)s^2 + (1 + kp)s + ki = 0
+          const a2 = 1.2 + state.kd;
+          const a1 = 1.0 + state.kp;
+          const a0 = state.ki;
+          const poly = (s) => ((s + a2) * s + a1) * s + a0;
+          let lo = -30, hi = 5;
+          for (let step = 0; step < 50; step++) {
+            const mid = 0.5 * (lo + hi);
+            if (poly(mid) <= 0) lo = mid;
+            else hi = mid;
+          }
+          const r1 = 0.5 * (lo + hi);
+          const b1 = a2 + r1;
+          const b0 = a1 + r1 * b1;
+          const disc = b1 * b1 - 4 * b0;
+          const p1 = { re: r1, im: 0 };
+          let p2, p3;
           if (disc >= 0) {
-            p1 = { re: (-a1 + Math.sqrt(disc)) / 2, im: 0 };
-            p2 = { re: (-a1 - Math.sqrt(disc)) / 2, im: 0 };
+            p2 = { re: (-b1 + Math.sqrt(disc)) / 2, im: 0 };
+            p3 = { re: (-b1 - Math.sqrt(disc)) / 2, im: 0 };
           } else {
-            p1 = { re: -a1 / 2, im: Math.sqrt(-disc) / 2 };
-            p2 = { re: -a1 / 2, im: -Math.sqrt(-disc) / 2 };
+            p2 = { re: -b1 / 2, im: Math.sqrt(-disc) / 2 };
+            p3 = { re: -b1 / 2, im: -Math.sqrt(-disc) / 2 };
           }
 
-          [p1, p2].forEach((p, idx) => {
+          [p1, p2, p3].forEach((p, idx) => {
             const px = clamp(sOriginX + p.re * 18, sx0 + 12, sx1 - 12);
             const py = clamp(sOriginY - p.im * 22, sy0 + 16, sy1 - 16);
             poleMarkers[idx].setAttribute("x", px.toFixed(1));
@@ -1341,15 +1406,16 @@
           });
 
           const overshoot = Math.max(0, ((maxY - state.setpoint) / state.setpoint) * 100);
+          const allStable = p1.re < 0 && p2.re < 0 && p3.re < 0;
           ctx.status(
-            `Setpoint = ${state.setpoint.toFixed(2)} · Overshoot = ${overshoot.toFixed(1)}% · Poles in LHP ✓`,
-            overshoot < 8 ? "good" : "warn",
+            `Setpoint = ${state.setpoint.toFixed(2)} · Overshoot = ${overshoot.toFixed(1)}% · 3 Poles in ${allStable ? "LHP ✓" : "RHP ⚠️"}`,
+            allStable && overshoot < 8 ? "good" : "warn",
           );
           addReadout(ctx, [
             ["PID Gains", `Kp=${state.kp.toFixed(1)}, Ki=${state.ki.toFixed(1)}, Kd=${state.kd.toFixed(1)}`],
             ["Overshoot", overshoot.toFixed(1) + "%", overshoot < 8 ? "var(--success)" : "var(--coral)"],
-            ["Dominant Pole", `${p1.re.toFixed(2)} ± j${Math.abs(p1.im).toFixed(2)}`],
-            ["Steady Error", Math.abs(state.setpoint - y).toFixed(3)],
+            ["Integrator Pole", `s1 = ${p1.re.toFixed(2)}`],
+            ["Oscillatory Poles", `${p2.re.toFixed(2)} ± j${Math.abs(p2.im).toFixed(2)}`],
           ]);
         }
 
@@ -1743,10 +1809,10 @@
 
         ctx.controls.append(
           ctx.btn("Solve Min-Cost OPF", () => {
-            // Optimal valid dispatch under 100MW line limit: Solar 100, Wind 70, Hydro 70, Gas 0 -> 240MW
-            gens[0].mw = 100;
-            gens[1].mw = 70;
-            gens[2].mw = 70;
+            // True constrained DC-OPF optimum under 100 MW line limit: Solar 110, Wind 110, Hydro 20, Gas 0 -> $2,640/hr
+            gens[0].mw = 110;
+            gens[1].mw = 110;
+            gens[2].mw = 20;
             gens[3].mw = 0;
             ctx.sfx.win();
             solveOPF();
@@ -1826,7 +1892,7 @@
             ["Total Gen / Load", `${totalGen} MW / ${totalLoad} MW`, balanced ? "var(--success)" : "var(--coral)"],
             ["Overloaded Lines", overloads ? `${overloads} (>100 MW!)` : "0 (All Safe ✓)", overloads ? "var(--coral)" : "var(--success)"],
             ["Dispatch Cost", `$${totalCost} / hr`],
-            ["Optimum Target", "$2,480 / hr (0 Gas)"],
+            ["Optimum Target", "$2,640 / hr (0 Gas)"],
           ]);
         }
 

@@ -286,14 +286,17 @@
 }
 
 .stem-speak-btn {
-  min-height: 36px;
-  min-width: 40px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: var(--soft);
   color: var(--accent);
   border: 1.5px solid color-mix(in srgb, var(--accent) 28%, transparent);
   font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .stem-lang-pills {
@@ -304,14 +307,18 @@
 }
 
 .stem-lang-pill {
-  min-height: 34px;
-  padding: 3px 9px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
   font-size: 12px;
   font-weight: 800;
   background: var(--surface-low);
   color: var(--muted);
   border: 1.5px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   transition: background 0.16s, color 0.16s, border-color 0.16s, transform 0.16s;
 }
 
@@ -360,9 +367,12 @@
   user-select: none;
 }
 
+.stem-svg text:not([fill]) {
+  fill: var(--ink);
+}
+
 .stem-svg text {
   font-family: var(--font-sans);
-  fill: var(--ink);
   user-select: none;
 }
 
@@ -554,7 +564,7 @@
   font-weight: 800;
   font-size: 13.5px;
   color: var(--violet);
-  min-height: 36px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 6px;

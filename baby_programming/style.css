@@ -319,12 +319,12 @@
   box-shadow: var(--shadow-xs);
 }
 .robot-mode-bar button {
-  min-height: 32px;
-  padding: 4px 12px;
+  min-height: 44px;
+  padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -333,15 +333,22 @@
   color: var(--accent-on);
   border-color: transparent;
 }
-@media (min-width: 640px) and (max-height: 780px) {
+@media (min-width: 640px) and (min-height: 661px) and (max-height: 780px) {
+  .app-main:has(.robot-mode-bar) {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
   .robot-mode-bar {
     margin-bottom: 4px;
     padding: 2px;
   }
   .robot-mode-bar button {
-    min-height: 30px;
-    padding: 3px 10px;
-    font-size: 12.5px;
+    min-height: 44px;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+  .robot-world {
+    width: min(42.5dvh, 100%);
   }
   .workshop .robot-controls button {
     min-height: 44px;
@@ -349,6 +356,41 @@
   }
   .workshop .status {
     margin-top: 4px;
+    min-height: 0;
+  }
+}
+@media (min-width: 640px) and (max-height: 660px) {
+  .app-main:has(.robot-mode-bar) {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .robot-mode-bar {
+    margin-bottom: 3px;
+    padding: 2px;
+  }
+  .robot-mode-bar button {
+    min-height: 44px;
+    padding: 4px 10px;
+    font-size: 12.5px;
+  }
+  .workshop .panel {
+    padding: 6px;
+  }
+  .workshop .controls {
+    margin: 2px 0;
+  }
+  .workshop .robot-world {
+    width: min(31dvh, 100%);
+  }
+  .workshop .code-container {
+    max-height: 17dvh;
+  }
+  .workshop .robot-controls button {
+    min-height: 44px;
+    padding: 4px;
+  }
+  .workshop .status {
+    margin-top: 2px;
     min-height: 0;
   }
 }
@@ -385,7 +427,7 @@
     border-radius: 16px;
   }
   .robot-mode-bar button {
-    min-height: 36px;
+    min-height: 44px;
     font-size: 12.5px;
     padding: 4px 10px;
   }

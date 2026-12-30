@@ -84,7 +84,7 @@
         ctx.shape(carG, "rect", { x: 18, y: 192, width: 62, height: 26, rx: 10, fill: "#bae6fd" });
         ctx.shape(carG, "circle", { cx: 24, cy: 258, r: 12, fill: "#0f172a" });
         ctx.shape(carG, "circle", { cx: 80, cy: 258, r: 12, fill: "#0f172a" });
-        ctx.shape(carG, "text", { x: 52, y: 238, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "AUTO");
+        ctx.shape(carG, "text", { x: 52, y: 238, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent-on)" }, "AUTO");
 
         ctx.drag(carG, {
           onMove(x) {
@@ -244,7 +244,7 @@
 
         // Ego car
         ctx.shape(svg, "rect", { x: cx - 22, y: cy - 38, width: 44, height: 76, rx: 12, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
-        ctx.shape(svg, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fff" }, "EGO");
+        ctx.shape(svg, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--accent-on)" }, "EGO");
 
         function isSeen(x, y) {
           if (fusionOn) return Math.hypot(x - cx, y - cy) <= 185;
@@ -343,9 +343,9 @@
 
         const lidarOrigin = { x: 110, y: 200 };
         const obstacles = [
-          { id: "car", label: "Car", x: 380, y: 120, r: 34, color: "#3b82f6" },
-          { id: "cone", label: "Cone", x: 280, y: 268, r: 18, color: "#f97316" },
-          { id: "tree", label: "Tree", x: 495, y: 245, r: 28, color: "#10b981" },
+          { id: "car", label: "Car", x: 380, y: 120, r: 34, color: "#2563eb" },
+          { id: "cone", label: "Cone", x: 280, y: 268, r: 18, color: "#c2410c" },
+          { id: "tree", label: "Tree", x: 495, y: 245, r: 28, color: "#047857" },
         ];
 
         ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#0f172a" });
@@ -512,16 +512,20 @@
         const svg = ctx.svg("Pure Pursuit Path Tracking and Lookahead Distance Ld");
         ctx.stage.append(svg);
 
-        let lookahead = 88; // px (25..170)
+        let lookahead = 80; // px (25..170)
         let simT = 0;
         let playing = false;
         let trail = [];
-        let carState = { x: 60, y: 260, heading: -0.3 };
+        let carState = { x: 118, y: 260, heading: -0.3 };
         let rafId = null;
 
         function pathY(x) {
-          return 200 + Math.sin(((x - 60) / 520) * Math.PI * 2) * 85;
+          return 184 + Math.sin(((x - 110) / 440) * Math.PI * 2) * 76;
         }
+
+        const defs = ctx.shape(svg, "defs", {});
+        const clip = ctx.shape(defs, "clipPath", { id: "pp-stage-clip" });
+        ctx.shape(clip, "rect", { x: 14, y: 14, width: 612, height: 306, rx: 18 });
 
         ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "var(--surface-low)", stroke: "var(--line)" });
         // Road & centerline
@@ -531,9 +535,9 @@
         ctx.shape(svg, "path", { d: roadPts.join(" "), fill: "none", stroke: "#fde047", "stroke-width": 2.5, "stroke-dasharray": "8 6" });
 
         const trailPath = ctx.shape(svg, "path", { fill: "none", stroke: "#38bdf8", "stroke-width": 3.5 });
-        const lookCircle = ctx.shape(svg, "circle", { cx: 60, cy: 200, r: lookahead, fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "5 4" });
+        const lookCircle = ctx.shape(svg, "circle", { cx: 118, cy: 184, r: lookahead, fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "5 4", "clip-path": "url(#pp-stage-clip)" });
         const chordLine = ctx.shape(svg, "line", { stroke: "#f97316", "stroke-width": 2.5 });
-        const targetDot = ctx.shape(svg, "circle", { cx: 140, cy: 200, r: 7, fill: "#f97316", stroke: "#fff", "stroke-width": 2 });
+        const targetDot = ctx.shape(svg, "circle", { cx: 188, cy: 184, r: 7, fill: "#f97316", stroke: "#fff", "stroke-width": 2 });
         const carBox = ctx.shape(svg, "rect", { x: -18, y: -11, width: 36, height: 22, rx: 6, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2 });
 
         // Direct Ld drag bar at bottom of stage
@@ -552,7 +556,7 @@
         });
 
         function resetSim() {
-          carState = { x: 60, y: pathY(60), heading: -0.6 };
+          carState = { x: 118, y: pathY(118), heading: -0.6 };
           trail = [[carState.x, carState.y]];
           simT = 0;
         }
@@ -674,10 +678,10 @@
         // Ego car at fixed x=90; radar beam -> lead car
         const radarCone = ctx.shape(svg, "polygon", { fill: "rgba(16,185,129,0.22)", stroke: "#10b981", "stroke-width": 1.5 });
         ctx.shape(svg, "rect", { x: 64, y: 148, width: 82, height: 40, rx: 10, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 105, y: 172, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "EGO ACC");
+        ctx.shape(svg, "text", { x: 105, y: 172, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent-on)" }, "EGO ACC");
 
         const leadCar = ctx.shape(svg, "g", {});
-        ctx.shape(leadCar, "rect", { x: 0, y: 148, width: 82, height: 40, rx: 10, fill: "#f97316", stroke: "#fff", "stroke-width": 2 });
+        ctx.shape(leadCar, "rect", { x: 0, y: 148, width: 82, height: 40, rx: 10, fill: "#c2410c", stroke: "#fff", "stroke-width": 2 });
         ctx.shape(leadCar, "text", { x: 41, y: 172, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "LEAD");
 
         // Lead speed drag bar
@@ -965,8 +969,40 @@
         const gpsDotsG = ctx.shape(svg, "g", {});
         const kfPathEl = ctx.shape(svg, "path", { fill: "none", stroke: "#a855f7", "stroke-width": 3.5 });
         const covEllipse = ctx.shape(svg, "ellipse", { cx: 320, cy: 200, rx: 28, ry: 22, fill: "rgba(168,85,247,0.22)", stroke: "#c084fc", "stroke-width": 2 });
-        const trueDot = ctx.shape(svg, "circle", { cx: 530, cy: 200, r: 8, fill: "#22c55e", stroke: "#fff", "stroke-width": 2 });
+        const trueDot = ctx.shape(svg, "circle", { cx: 530, cy: 200, r: 9, fill: "#22c55e", stroke: "#fff", "stroke-width": 2, style: "cursor:grab" });
         const kfDot = ctx.shape(svg, "circle", { cx: 530, cy: 200, r: 7, fill: "#a855f7", stroke: "#fff", "stroke-width": 2 });
+
+        // Interactive stage toggle pills on dark canvas
+        const makeStageToggle = (x, y, label, onTap) => {
+          const g = ctx.shape(svg, "g", { style: "cursor:pointer" });
+          const rect = ctx.shape(g, "rect", { x, y, width: 176, height: 30, rx: 15, fill: "#1e293b", stroke: "#64748b", "stroke-width": 1.5 });
+          const txt = ctx.shape(g, "text", { x: x + 88, y: y + 19, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#f8fafc", "pointer-events": "none" }, label);
+          g.addEventListener("click", onTap);
+          return { rect, txt };
+        };
+        const gpsBadge = makeStageToggle(28, 28, "🛰️ GPS Noise: ON", () => { gpsMultipath = !gpsMultipath; ctx.sfx.pop(); updateStageBadges(); });
+        const imuBadge = makeStageToggle(214, 28, "🧭 IMU Drift: ON", () => { imuDrift = !imuDrift; ctx.sfx.pop(); updateStageBadges(); });
+        const kfBadge = makeStageToggle(400, 28, "🎯 Kalman: ON", () => { kalmanOn = !kalmanOn; ctx.sfx.chime(); updateStageBadges(); });
+
+        function updateStageBadges() {
+          gpsBadge.txt.textContent = `🛰️ GPS Noise: ${gpsMultipath ? "ON" : "OFF"}`;
+          gpsBadge.rect.setAttribute("stroke", gpsMultipath ? "#38bdf8" : "#475569");
+          imuBadge.txt.textContent = `🧭 IMU Drift: ${imuDrift ? "ON" : "OFF"}`;
+          imuBadge.rect.setAttribute("stroke", imuDrift ? "#f97316" : "#475569");
+          kfBadge.txt.textContent = `🎯 Kalman: ${kalmanOn ? "ON" : "OFF"}`;
+          kfBadge.rect.setAttribute("stroke", kalmanOn ? "#a855f7" : "#ef4444");
+        }
+        updateStageBadges();
+
+        ctx.drag(trueDot, {
+          onMove(x, y) {
+            t = Math.atan2((y - 200) / 124, (x - 320) / 210);
+            const nx = 320 + Math.cos(t) * 210;
+            const ny = 200 + Math.sin(t) * 124;
+            kfPose = { x: nx, y: ny };
+            imuPose = { x: nx, y: ny };
+          },
+        });
 
         function resetTrack() {
           t = 0;
@@ -1057,9 +1093,9 @@
         ctx.onCleanup(() => cancelAnimationFrame(rafId));
 
         ctx.controls.append(
-          ctx.btn("🛰️ Toggle GPS Multipath", () => { gpsMultipath = !gpsMultipath; ctx.sfx.pop(); }),
-          ctx.btn("🧭 Toggle IMU Drift", () => { imuDrift = !imuDrift; ctx.sfx.pop(); }),
-          ctx.btn("🎯 Toggle Kalman Fusion", () => { kalmanOn = !kalmanOn; ctx.sfx.chime(); }, { primary: true }),
+          ctx.btn("🛰️ Toggle GPS Multipath", () => { gpsMultipath = !gpsMultipath; ctx.sfx.pop(); updateStageBadges(); }),
+          ctx.btn("🧭 Toggle IMU Drift", () => { imuDrift = !imuDrift; ctx.sfx.pop(); updateStageBadges(); }),
+          ctx.btn("🎯 Toggle Kalman Fusion", () => { kalmanOn = !kalmanOn; ctx.sfx.chime(); updateStageBadges(); }, { primary: true }),
           ctx.btn("↺ Reset Trace", () => { resetTrack(); ctx.sfx.pop(); }),
         );
       },
@@ -1100,7 +1136,7 @@
         const cellsGroup = ctx.shape(svg, "g", {});
         const pathLine = ctx.shape(svg, "path", { fill: "none", stroke: "#10b981", "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round" });
         ctx.shape(svg, "circle", { cx: ox + (start.c + 0.5) * cw, cy: oy + (start.r + 0.5) * ch, r: 12, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
-        ctx.shape(svg, "text", { x: ox + (start.c + 0.5) * cw, y: oy + (start.r + 0.5) * ch + 4, "text-anchor": "middle", "font-size": 10, "font-weight": 800, fill: "#fff" }, "S");
+        ctx.shape(svg, "text", { x: ox + (start.c + 0.5) * cw, y: oy + (start.r + 0.5) * ch + 4, "text-anchor": "middle", "font-size": 10, "font-weight": 800, fill: "var(--accent-on)" }, "S");
 
         const goalHandle = ctx.handle(svg, 0, 0, {
           color: "#f59e0b",
@@ -1286,16 +1322,40 @@
           { idx: 12, label: "L3 Arch" },
           { idx: 18, label: "L4 Cafe" },
         ];
+        const odomPath = ctx.shape(svg, "path", { fill: "none", stroke: "#a855f7", "stroke-width": 3.5, "pointer-events": "none" });
+        const odomDots = ctx.shape(svg, "g", { "pointer-events": "none" });
+        const loopEdge = ctx.shape(svg, "line", { stroke: "#38bdf8", "stroke-width": 3, "stroke-dasharray": "5 4", opacity: 0, "pointer-events": "none" });
+
         landmarks.forEach((lm) => {
           const p = truePose(lm.idx);
-          ctx.shape(svg, "circle", { cx: p.x, cy: p.y, r: 9, fill: "#eab308", stroke: "#fff", "stroke-width": 2 });
-          ctx.shape(svg, "text", { x: p.x, y: p.y - 14, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fde047" }, lm.label);
+          const lg = ctx.shape(svg, "g", { style: "cursor:pointer" });
+          ctx.shape(lg, "circle", { cx: p.x, cy: p.y, r: 22, fill: "transparent" });
+          ctx.shape(lg, "circle", { cx: p.x, cy: p.y, r: 10, fill: "#eab308", stroke: "#fff", "stroke-width": 2 });
+          ctx.shape(lg, "text", { x: p.x, y: p.y - 14, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fde047", "pointer-events": "none" }, lm.label);
+          lg.addEventListener("click", () => {
+            playing = false;
+            if (lm.idx === 0 && stepIdx >= 12) {
+              stepIdx = totalSteps;
+              closed = true;
+              ctx.sfx.win();
+            } else {
+              stepIdx = lm.idx;
+              closed = false;
+              ctx.sfx.pop();
+            }
+            render();
+          });
         });
 
-        const odomPath = ctx.shape(svg, "path", { fill: "none", stroke: "#a855f7", "stroke-width": 3.5 });
-        const odomDots = ctx.shape(svg, "g", {});
-        const loopEdge = ctx.shape(svg, "line", { stroke: "#38bdf8", "stroke-width": 3, "stroke-dasharray": "5 4", opacity: 0 });
-        const egoDot = ctx.shape(svg, "circle", { cx: 320, cy: 76, r: 10, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
+        const egoDot = ctx.shape(svg, "circle", { cx: 320, cy: 76, r: 11, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5, style: "cursor:pointer" });
+        egoDot.addEventListener("click", () => {
+          playing = false;
+          if (stepIdx >= totalSteps) { stepIdx = 0; closed = false; }
+          else stepIdx = Math.min(totalSteps, stepIdx + 2);
+          if (stepIdx === totalSteps) { closed = true; ctx.sfx.win(); }
+          else ctx.sfx.pop();
+          render();
+        });
 
         timer = setInterval(() => {
           if (!playing) return;
@@ -1414,10 +1474,24 @@
         // Oncoming Car
         const oncomingCar = ctx.shape(svg, "rect", { x: 248, y: 36, width: 48, height: 64, rx: 10, fill: "#f97316", stroke: "#fff", "stroke-width": 2 });
         const v2xWave = ctx.shape(svg, "circle", { cx: 272, cy: 68, r: 46, fill: "none", stroke: "#38bdf8", "stroke-width": 2.5, "stroke-dasharray": "5 4", opacity: 0 });
-        ctx.shape(svg, "text", { x: 182, y: 66, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#bae6fd" }, "📡 V2X");
+        const v2xBeacon = ctx.shape(svg, "g", { style: "cursor:pointer" });
+        ctx.shape(v2xBeacon, "rect", { x: 144, y: 42, width: 76, height: 36, rx: 10, fill: "#1e293b", stroke: "#38bdf8", "stroke-width": 1.8 });
+        ctx.shape(v2xBeacon, "text", { x: 182, y: 65, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#bae6fd", "pointer-events": "none" }, "📡 V2X");
+        v2xBeacon.addEventListener("click", () => {
+          v2xOn = !v2xOn;
+          outcome = "";
+          ctx.sfx.chime();
+          render();
+        });
 
-        // Ego Car
-        const egoCar = ctx.shape(svg, "rect", { x: 332, y: 288, width: 48, height: 68, rx: 10, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
+        // Ego Car (tap on stage to creep forward!)
+        const egoCar = ctx.shape(svg, "rect", { x: 332, y: 288, width: 48, height: 68, rx: 10, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5, style: "cursor:pointer" });
+        egoCar.addEventListener("click", () => {
+          egoCreep = Math.min(3, egoCreep + 1);
+          outcome = "";
+          ctx.sfx.pop();
+          render();
+        });
 
         // Belief Meter on right
         ctx.shape(svg, "rect", { x: 448, y: 28, width: 162, height: 96, rx: 12, fill: "var(--surface)", stroke: "var(--line)" });
@@ -1474,7 +1548,7 @@
             render();
           }),
           ctx.btn("✋ Wait", () => {
-            outcome = trueYield ? "safe_wait" : "safe_wait";
+            outcome = "safe_wait";
             ctx.sfx.chime();
             render();
           }),
@@ -1625,7 +1699,7 @@
         ctx.shape(svg, "text", { x: 310, y: 56, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fca5a5" }, "RSS d_min Envelope");
 
         ctx.shape(svg, "rect", { x: 64, y: 78, width: 82, height: 40, rx: 10, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 105, y: 102, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "EGO");
+        ctx.shape(svg, "text", { x: 105, y: 102, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent-on)" }, "EGO");
         const leadCar = ctx.shape(svg, "rect", { x: 410, y: 78, width: 82, height: 40, rx: 10, fill: "#f97316", stroke: "#fff", "stroke-width": 2 });
 
         // Bottom Controls on SVG: u_des and gamma handles

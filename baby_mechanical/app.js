@@ -132,10 +132,11 @@
         const weightEls = weights.map((w) => {
           const g = shape(weightLayer, "g", { class: "stem-draggable", cursor: "grab" });
           const sz = 20 + w.mass * 4.5;
-          shape(g, "circle", { cx: 0, cy: 0, r: sz + 8, fill: "transparent" });
-          shape(g, "rect", { x: -sz, y: -sz * 1.15, width: sz * 2, height: sz * 1.15, rx: 10, fill: w.color, stroke: "#0f172a", "stroke-width": 2 });
-          shape(g, "text", { x: 0, y: -sz * 0.52, "text-anchor": "middle", "font-size": 16 + w.mass * 1.4 }, w.icon);
-          shape(g, "text", { x: 0, y: -4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#ffffff" }, w.label);
+          const boxH = sz * 1.38 + 10;
+          shape(g, "circle", { cx: 0, cy: -boxH * 0.5, r: sz + 10, fill: "transparent" });
+          shape(g, "rect", { x: -sz, y: -boxH, width: sz * 2, height: boxH, rx: 10, fill: w.color, stroke: "#0f172a", "stroke-width": 2 });
+          shape(g, "text", { x: 0, y: -boxH * 0.52, "text-anchor": "middle", "font-size": 15 + w.mass * 1.2 }, w.icon);
+          shape(g, "text", { x: 0, y: -5, "text-anchor": "middle", "font-size": 10.5, "font-weight": 800, fill: "#ffffff" }, w.label);
           drag(g, {
             onMove(x, y) {
               w.dragX = clamp(x, 60, 580);
@@ -356,8 +357,7 @@
           const r0 = slots[0] * MODULE;
           const r1 = slots[1] * MODULE;
           const r2 = slots[2] * MODULE;
-          const totalW = r0 + 2 * r1 + r2;
-          const x0 = 320 - totalW / 2 + r0 / 2;
+          const x0 = 320 - r1 - r2;
           const x1 = x0 + r0 + r1;
           const x2 = x1 + r1 + r2;
           centers = [
@@ -593,8 +593,8 @@
           pulleyLayer.replaceChildren();
           crateGroup.replaceChildren();
 
-          const hPx = pullDist / rig;
-          const blockY = 250 - hPx;
+          const minBlockY = rig === 1 ? 115 : 118;
+          const blockY = Math.max(minBlockY, 250 - pullDist / rig);
           const hy = 95 + pullDist;
           const ropeAttrs = { stroke: "#d97706", "stroke-width": 4, fill: "none", "stroke-linecap": "round" };
 
@@ -626,7 +626,7 @@
           }
 
           // Crate attached below movable pulley / rope end
-          const crateTop = blockY + (rig === 1 ? 0 : 22);
+          const crateTop = blockY + (rig === 1 ? 6 : 22);
           shape(crateGroup, "line", { x1: 225, y1: blockY, x2: 225, y2: crateTop + 6, stroke: "#334155", "stroke-width": 3.5 });
           shape(crateGroup, "rect", { x: 185, y: crateTop + 6, width: 80, height: 64, rx: 10, fill: "#0284c7", stroke: "#0f172a", "stroke-width": 2.5 });
           shape(crateGroup, "text", { x: 225, y: crateTop + 44, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "#fff" }, `${LOAD_N} N`);
@@ -643,7 +643,7 @@
 
           const pullForce = LOAD_N / rig;
           const ropeM = pullDist / 100; // meters
-          const liftM = ropeM / rig;
+          const liftM = (250 - blockY) / 100;
           const workJ = pullForce * ropeM;
 
           const fH = (pullForce / LOAD_N) * 145;
@@ -1157,10 +1157,10 @@
         ctx.stage.append(root);
 
         const MATERIALS = {
-          steel: { name: "Steel", E: 200, yieldS: 400, uts: 560, epsY: 0.002, epsU: 0.14, epsF: 0.22, color: "#475569", ductile: true },
-          alum: { name: "Aluminum", E: 70, yieldS: 270, uts: 340, epsY: 0.0038, epsU: 0.11, epsF: 0.17, color: "#38bdf8", ductile: true },
-          glass: { name: "Glass", E: 72, yieldS: 180, uts: 180, epsY: 0.0025, epsU: 0.0025, epsF: 0.04, color: "#a5f3fc", ductile: false },
-          rubber: { name: "Rubber", E: 0.8, yieldS: 35, uts: 45, epsY: 0.08, epsU: 0.30, epsF: 0.36, color: "#f97316", ductile: true },
+          steel: { name: "Steel", E: 200, yieldS: 400, uts: 560, epsY: 0.025, epsU: 0.14, epsF: 0.22, color: "#475569", ductile: true },
+          alum: { name: "Aluminum", E: 70, yieldS: 270, uts: 340, epsY: 270 / (70 * 80), epsU: 0.13, epsF: 0.19, color: "#38bdf8", ductile: true },
+          glass: { name: "Glass", E: 72, yieldS: 180, uts: 180, epsY: 180 / (72 * 80), epsU: 180 / (72 * 80), epsF: 180 / (72 * 80), color: "#a5f3fc", ductile: false },
+          rubber: { name: "Rubber", E: 0.8, yieldS: 35, uts: 45, epsY: 0.10, epsU: 0.30, epsF: 0.36, color: "#f97316", ductile: true },
         };
 
         let matKey = "steel";
@@ -1193,8 +1193,8 @@
           if (!m.ductile) {
             return m.yieldS * clamp(eps / m.epsF, 0, 1);
           }
-          // Smooth elastic -> yield -> hardening -> necking curve
-          const eVisual = m.key === "rubber" ? 0.08 : 0.035; // visual elastic shoulder for readability
+          // Consistent elastic slope proportional to E (with visual strain scale)
+          const eVisual = m.epsY;
           if (eps <= eVisual) {
             return m.yieldS * (eps / eVisual);
           }
@@ -1274,7 +1274,7 @@
           activeCurve.setAttribute("d", dAct || `M ${ox} ${oy}`);
           activeCurve.setAttribute("stroke", snapped ? "#94a3b8" : "#ef4444");
 
-          const eYVis = matKey === "rubber" ? 0.08 : matKey === "glass" ? m.epsF : 0.035;
+          const eYVis = m.epsY;
           yieldMarker.setAttribute("cx", toX(eYVis));
           yieldMarker.setAttribute("cy", toY(m.yieldS));
           curDot.setAttribute("cx", toX(Math.min(curEps, m.epsF)));
@@ -2004,15 +2004,15 @@
 
         const sp1 = shape(root, "path", { fill: "none", stroke: "#d97706", "stroke-width": 3.5 });
         const sp2 = shape(root, "path", { fill: "none", stroke: "#d97706", "stroke-width": 3.5 });
-        const cart1 = shape(root, "g", {});
+        const cart1 = shape(root, "g", { transform: "translate(225, 112)" });
         shape(cart1, "rect", { x: -34, y: -26, width: 68, height: 52, rx: 10, fill: "#0ea5e9", stroke: "#0f172a", "stroke-width": 2 });
         shape(cart1, "text", { x: 0, y: 5, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#fff" }, "m₁");
 
-        const cart2 = shape(root, "g", {});
+        const cart2 = shape(root, "g", { transform: "translate(450, 112)" });
         shape(cart2, "rect", { x: -34, y: -26, width: 68, height: 52, rx: 10, fill: "#10b981", stroke: "#0f172a", "stroke-width": 2 });
         shape(cart2, "text", { x: 0, y: 5, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#fff" }, "m₂");
 
-        const tmdNode = shape(root, "g", {});
+        const tmdNode = shape(root, "g", { display: "none", transform: "translate(450, 112)" });
         shape(tmdNode, "line", { x1: 0, y1: -26, x2: 0, y2: -46, stroke: "#7c3aed", "stroke-width": 3 });
         shape(tmdNode, "circle", { cx: 0, cy: -54, r: 11, fill: "#7c3aed", stroke: "#fff", "stroke-width": 2 });
 
@@ -2248,7 +2248,7 @@
           });
         }
 
-        const hSx = handle(root, 230, 198, {
+        const hSx = handle(root, 240, 198, {
           color: "#0284c7",
           r: 11,
           hitR: 25,
@@ -2257,7 +2257,7 @@
           attrs: { "aria-label": "Drag normal stress sigma x" },
           onDrag: {
             onMove(x) {
-              sx = Math.round(clamp((x - 190) * 4.0, -220, 220));
+              sx = Math.round(clamp((x - 226) * 8.0, -220, 220));
               render();
             },
           },
@@ -2270,7 +2270,7 @@
           attrs: { "aria-label": "Drag normal stress sigma y" },
           onDrag: {
             onMove(_x, y) {
-              sy = Math.round(clamp((150 - y) * 3.5, -220, 220));
+              sy = Math.round(clamp((108 - y) * 6.0, -220, 220));
               render();
             },
           },
@@ -2297,9 +2297,9 @@
           const svm = Math.sqrt(s1 * s1 - s1 * s2 + s2 * s2);
           const safe = svm <= SIG_YIELD;
 
-          const hx = 190 + sx / 4.0;
-          const hy = 150 - sy / 3.5;
-          const ty = 198 - txy / 3.2;
+          const hx = clamp(226 + sx / 8.0, 198, 254);
+          const hy = clamp(108 - sy / 6.0, 70, 144);
+          const ty = clamp(198 - txy / 3.2, 146, 248);
           setHandlePos(hSx, hx, 198);
           setHandlePos(hSy, 144, hy);
           setHandlePos(hTau, 194, ty);
@@ -2393,10 +2393,9 @@
 
         // ---------- MODE A: 6x4 2D Finite Element Topology Optimization ----------
         const NX = 6, NY = 4; // 7x5 = 35 nodes, 70 DOFs
-        const grid = new Array(NX * NY).fill(1); // 1 = solid, 0 = void (1e-3 stiffness)
-        // Initial nice MBB-like pattern with 14/24 active elements (~58%)
-        const initEmpty = [0, 5, 18, 22, 23, 17];
-        initEmpty.forEach((i) => { grid[i] = 0; });
+        // Initial connected cantilever load path from clamped left wall to tip element 23 (12/24 = 50% volume)
+        const INIT_SOLID = new Set([0, 1, 2, 3, 6, 9, 10, 15, 16, 17, 22, 23]);
+        const grid = Array.from({ length: NX * NY }, (_, i) => (INIT_SOLID.has(i) ? 1 : 0));
 
         // Precompute unit Q4 plane-stress stiffness matrix Ke (8x8, nu=0.3, E=1)
         const Ke = (() => {
@@ -2429,8 +2428,8 @@
           for (let ey = 0; ey < NY; ey++) {
             for (let ex = 0; ex < NX; ex++) {
               const rho = grid[ey * NX + ex] ? 1.0 : 0.002;
-              // Node order for standard Q4: bottom-left, bottom-right, top-right, top-left (in screen y-down: BL=(ex,ey+1), BR=(ex+1,ey+1), TR=(ex+1,ey), TL=(ex,ey))
-              const nodes = [nid(ex, ey + 1), nid(ex + 1, ey + 1), nid(ex + 1, ey), nid(ex, ey)];
+              // Standard Q4 node order in screen y-down coords: [TL, TR, BR, BL]
+              const nodes = [nid(ex, ey), nid(ex + 1, ey), nid(ex + 1, ey + 1), nid(ex, ey + 1)];
               const edofs = nodes.flatMap((n) => [2 * n, 2 * n + 1]);
               for (let r = 0; r < 8; r++) {
                 for (let c = 0; c < 8; c++) {
@@ -2456,7 +2455,7 @@
           for (let ey = 0; ey < NY; ey++) {
             for (let ex = 0; ex < NX; ex++) {
               const rho = grid[ey * NX + ex] ? 1.0 : 0.002;
-              const nodes = [nid(ex, ey + 1), nid(ex + 1, ey + 1), nid(ex + 1, ey), nid(ex, ey)];
+              const nodes = [nid(ex, ey), nid(ex + 1, ey), nid(ex + 1, ey + 1), nid(ex, ey + 1)];
               const edofs = nodes.flatMap((n) => [2 * n, 2 * n + 1]);
               let ce = 0;
               for (let r = 0; r < 8; r++) {
@@ -2514,7 +2513,11 @@
           const maxSE = Math.max(0.01, ...strainE);
           const ox = 112, oy = 56, cw = 72, ch = 72;
           const nNodesX = NX + 1;
-          const dispScale = clamp(18 / Math.max(1, totalC), 0.3, 3.0);
+          let maxNodeDisp = 1e-6;
+          for (let i = 0; i < nNodesX * (NY + 1); i++) {
+            maxNodeDisp = Math.max(maxNodeDisp, Math.hypot(u[2 * i], u[2 * i + 1]));
+          }
+          const dispScale = Math.min(22 / maxNodeDisp, 3.0);
 
           // Fixed wall hatch
           shape(femLayer, "rect", { x: ox - 20, y: oy - 6, width: 20, height: NY * ch + 12, rx: 4, fill: "#475569" });

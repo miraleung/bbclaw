@@ -337,7 +337,8 @@
             } else {
               shape(g, "polygon", {
                 points: info.pts,
-                fill: "rgba(255,255,255,0.4)",
+                fill: "var(--surface)",
+                "fill-opacity": 0.55,
                 stroke: isKeystone ? "#d97706" : "#94a3b8",
                 "stroke-width": 2,
                 "stroke-dasharray": "5 4",
@@ -348,7 +349,7 @@
                 "text-anchor": "middle",
                 "font-size": 15,
                 "font-weight": 800,
-                fill: isKeystone ? "#d97706" : "#475569",
+                fill: isKeystone ? "#d97706" : "var(--ink)",
               }, "+");
             }
             g.addEventListener("click", () => {
@@ -486,7 +487,7 @@
           const a = loadX - 90;
           const b = 550 - loadX;
           // Deflection profile normalized for visual clarity
-          const maxDefl = (loadP * a * a * b * b) / (sh.I * 1.1e9) * 32;
+          const maxDefl = clamp(((loadP * a * a * b * b) / (sh.I * 1.1e11)) * 32, 0, 70);
           const deflAt = (x) => {
             const u = x - 90;
             if (u <= 0 || u >= L) return 0;
@@ -996,7 +997,7 @@
             // Valve badge
             shape(g, "circle", { cx: hx, cy: groundY + 18, r: 12, fill: open ? "#16a34a" : "#ef4444", stroke: "#fff", "stroke-width": 2 });
             shape(g, "text", { x: hx, y: groundY + 22, "text-anchor": "middle", "font-size": 10, "font-weight": 800, fill: "#fff" }, open ? "ON" : "OFF");
-            shape(g, "text", { x: hx, y: groundY - 22, "text-anchor": "middle", "font-size": 11, "font-weight": 800 }, `${hAvail.toFixed(1)}m`);
+            shape(g, "text", { x: hx, y: groundY - 22, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#0f172a" }, `${hAvail.toFixed(1)}m`);
             g.addEventListener("click", () => {
               valves[idx] = !valves[idx];
               sfx.pop();
@@ -1079,6 +1080,7 @@
           onDrag: {
             onMove(_x, y) {
               loaded = false;
+              loadBtn.textContent = "Apply 120 kN Load";
               rebarZone = y < 184 ? "top" : y > 210 ? "bottom" : "mid";
               render();
             },
@@ -1152,6 +1154,7 @@
           (v) => {
             beamType = v;
             loaded = false;
+            loadBtn.textContent = "Apply 120 kN Load";
             render();
           },
         );
@@ -1357,6 +1360,32 @@
         shape(root, "rect", { x: 20, y: 20, width: 600, height: 360, rx: 18, fill: "var(--surface-low)", stroke: "var(--line)" });
         const groundBlock = shape(root, "rect", { x: 48, y: 328, width: 280, height: 34, rx: 6, fill: "#475569" });
         const bldgLayer = shape(root, "g", {});
+        const baseHit = shape(root, "g", { cursor: "pointer", "aria-label": "Toggle base isolation" });
+        shape(baseHit, "rect", { x: -54, y: 306, width: 108, height: 24, fill: "transparent" });
+        const basePadA = shape(baseHit, "rect", { x: -48, y: 314, width: 24, height: 14, rx: 3, fill: "#334155" });
+        const basePadB = shape(baseHit, "rect", { x: 24, y: 314, width: 24, height: 14, rx: 3, fill: "#334155" });
+        const baseFixedBar = shape(baseHit, "rect", { x: -48, y: 320, width: 96, height: 8, fill: "#334155" });
+        baseHit.addEventListener("click", () => {
+          isolated = !isolated;
+          isoBtn.textContent = isolated ? "Base Isolation: ON" : "Base Isolation: OFF";
+          isoBtn.classList.toggle("is-active", isolated);
+          sfx.chime();
+        });
+
+        const roofHit = shape(root, "g", { cursor: "pointer", "aria-label": "Toggle rooftop TMD" });
+        shape(roofHit, "rect", { x: -44, y: -40, width: 88, height: 42, fill: "transparent" });
+        const tmdGhost = shape(roofHit, "rect", { x: -18, y: -14, width: 36, height: 12, rx: 4, fill: "none", stroke: "#7c3aed", "stroke-width": 1.5, "stroke-dasharray": "3 2" });
+        const tmdPendG = shape(roofHit, "g", { display: "none" });
+        shape(tmdPendG, "line", { x1: -20, y1: 0, x2: 0, y2: -30, stroke: "#475569", "stroke-width": 3 });
+        shape(tmdPendG, "line", { x1: 20, y1: 0, x2: 0, y2: -30, stroke: "#475569", "stroke-width": 3 });
+        const tmdRod = shape(tmdPendG, "line", { x1: 0, y1: -30, x2: 0, y2: -8, stroke: "#7c3aed", "stroke-width": 3 });
+        const tmdBall = shape(tmdPendG, "circle", { cx: 0, cy: -8, r: 9, fill: "#7c3aed", stroke: "#fff", "stroke-width": 2 });
+        roofHit.addEventListener("click", () => {
+          tmdOn = !tmdOn;
+          tmdBtn.textContent = tmdOn ? "Rooftop TMD: ON" : "Rooftop TMD: OFF";
+          tmdBtn.classList.toggle("is-active", tmdOn);
+          sfx.pop();
+        });
 
         // Right: Roof Displacement Trace
         shape(root, "rect", { x: 356, y: 40, width: 244, height: 318, rx: 14, fill: "var(--surface)", stroke: "var(--line)" });
@@ -1419,14 +1448,14 @@
           const floorH = 44;
           const baseY = 328;
 
-          // Base isolator pads or fixed anchor
+          // Update persistent base isolator pads / anchor
           const bx = cx0 + clamp(u[0] * 1.4, -38, 38);
-          if (isolated) {
-            shape(bldgLayer, "rect", { x: bx - 48, y: baseY - 14, width: 24, height: 14, rx: 3, fill: "#16a34a" });
-            shape(bldgLayer, "rect", { x: bx + 24, y: baseY - 14, width: 24, height: 14, rx: 3, fill: "#16a34a" });
-          } else {
-            shape(bldgLayer, "rect", { x: bx - 48, y: baseY - 8, width: 96, height: 8, fill: "#334155" });
-          }
+          baseHit.setAttribute("transform", `translate(${bx.toFixed(1)}, 0)`);
+          basePadA.setAttribute("display", isolated ? "inline" : "none");
+          basePadB.setAttribute("display", isolated ? "inline" : "none");
+          basePadA.setAttribute("fill", "#16a34a");
+          basePadB.setAttribute("fill", "#16a34a");
+          baseFixedBar.setAttribute("display", isolated ? "none" : "inline");
 
           let maxStoryDrift = 0;
           for (let i = 1; i <= 5; i++) {
@@ -1445,14 +1474,15 @@
 
           if (maxStoryDrift > peakDriftPct) peakDriftPct = maxStoryDrift;
 
+          const rx = cx0 + clamp(u[5] * 1.4, -44, 44);
+          const ry = baseY - 14 - 5 * floorH - 6;
+          roofHit.setAttribute("transform", `translate(${rx.toFixed(1)}, ${ry.toFixed(1)})`);
+          tmdGhost.setAttribute("display", tmdOn ? "none" : "inline");
+          tmdPendG.setAttribute("display", tmdOn ? "inline" : "none");
           if (tmdOn) {
-            const rx = cx0 + clamp(u[5] * 1.4, -44, 44);
-            const ry = baseY - 14 - 5 * floorH - 6;
-            const tx = cx0 + clamp(u[6] * 1.4, -48, 48);
-            shape(bldgLayer, "line", { x1: rx, y1: ry - 30, x2: tx, y2: ry - 8, stroke: "#7c3aed", "stroke-width": 3 });
-            shape(bldgLayer, "line", { x1: rx - 20, y1: ry, x2: rx, y2: ry - 30, stroke: "#475569", "stroke-width": 3 });
-            shape(bldgLayer, "line", { x1: rx + 20, y1: ry, x2: rx, y2: ry - 30, stroke: "#475569", "stroke-width": 3 });
-            shape(bldgLayer, "circle", { cx: tx, cy: ry - 8, r: 9, fill: "#7c3aed", stroke: "#fff", "stroke-width": 2 });
+            const dx = clamp((u[6] - u[5]) * 1.4, -22, 22);
+            tmdRod.setAttribute("x2", dx.toFixed(1));
+            tmdBall.setAttribute("cx", dx.toFixed(1));
           }
 
           trace.push(u[5]);
@@ -1807,8 +1837,8 @@
         let shakePhase = 0;
 
         shape(root, "rect", { x: 20, y: 20, width: 600, height: 360, rx: 18, fill: "var(--sky-soft)", stroke: "var(--line)" });
-        // Slope geometry
-        const slopeGroup = shape(root, "g", {});
+        // Slope geometry (tap slope to toggle gravel drains directly)
+        const slopeGroup = shape(root, "g", { cursor: "pointer", "aria-label": "Tap slope to toggle gravel drains" });
         const soilBody = shape(slopeGroup, "path", {
           d: "M 40 130 L 240 130 L 420 290 L 600 290 L 600 365 L 40 365 Z",
           stroke: "#78350f",
@@ -1826,6 +1856,13 @@
           d: "M 135 130 L 240 130 L 390 263 A 165 165 0 0 1 135 130 Z",
           fill: "#f59e0b",
           "fill-opacity": 0.3,
+        });
+        slopeGroup.addEventListener("click", () => {
+          drainsOn = !drainsOn;
+          drainBtn.textContent = drainsOn ? "Gravel Drains: ON" : "Gravel Drains: OFF";
+          drainBtn.classList.toggle("is-active", drainsOn);
+          sfx.chime();
+          render();
         });
 
         // Piezometer / Pore-pressure gauge on right

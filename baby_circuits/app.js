@@ -36,54 +36,63 @@
 
   function drawBattery(ctx, parent, x, y, label = "6 V") {
     const g = ctx.shape(parent, "g", {});
+    // Vertical battery aligned with top (+) and bottom (−) circuit wires
     ctx.shape(g, "rect", {
-      x: x - 28,
-      y: y - 20,
-      width: 56,
-      height: 40,
-      rx: 8,
+      x: x - 9,
+      y: y - 30,
+      width: 18,
+      height: 7,
+      rx: 2,
+      fill: "var(--ink)",
+    });
+    ctx.shape(g, "rect", {
+      x: x - 20,
+      y: y - 24,
+      width: 40,
+      height: 48,
+      rx: 7,
       fill: "var(--surface)",
       stroke: "var(--ink)",
       "stroke-width": 2.5,
     });
     ctx.shape(g, "rect", {
-      x: x - 28,
-      y: y - 20,
-      width: 18,
-      height: 40,
-      rx: 6,
-      fill: "#f59e0b",
+      x: x - 18,
+      y: y - 22,
+      width: 36,
+      height: 20,
+      rx: 4,
+      fill: "#ef4444",
     });
     ctx.shape(g, "rect", {
-      x: x + 28,
-      y: y - 9,
-      width: 7,
+      x: x - 18,
+      y: y + 4,
+      width: 36,
       height: 18,
-      rx: 2,
-      fill: "var(--ink)",
-    });
-    ctx.shape(g, "text", {
-      x: x + 17,
-      y: y + 5,
-      "text-anchor": "middle",
-      "font-size": 14,
-      "font-weight": 900,
-      fill: "var(--coral)",
-      text: "+",
-    });
-    ctx.shape(g, "text", {
-      x: x - 19,
-      y: y + 5,
-      "text-anchor": "middle",
-      "font-size": 16,
-      "font-weight": 900,
-      fill: "#111827",
-      text: "−",
+      rx: 4,
+      fill: "#f59e0b",
     });
     ctx.shape(g, "text", {
       x,
-      y: y + 36,
+      y: y - 7,
       "text-anchor": "middle",
+      "font-size": 15,
+      "font-weight": 900,
+      fill: "#ffffff",
+      text: "+",
+    });
+    ctx.shape(g, "text", {
+      x,
+      y: y + 18,
+      "text-anchor": "middle",
+      "font-size": 16,
+      "font-weight": 900,
+      fill: "#0f172a",
+      text: "−",
+    });
+    ctx.shape(g, "text", {
+      x: x + 28,
+      y: y + 4,
+      "text-anchor": "start",
       "font-size": 12,
       "font-weight": 800,
       fill: "var(--muted)",
@@ -1421,16 +1430,20 @@
         });
         drawBattery(ctx, svg, 70, 185, "5 V");
 
-        // Resistor box
-        ctx.shape(svg, "rect", { x: 132, y: 70, width: 64, height: 30, rx: 8, fill: "#fef3c7", stroke: "#b45309", "stroke-width": 2 });
-        const rTxt = ctx.shape(svg, "text", { x: 164, y: 90, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#78350f", text: "4.7k" });
+        // Resistor box (clickable)
+        const rGroup = ctx.shape(svg, "g", { style: "cursor: pointer" });
+        ctx.shape(rGroup, "rect", { x: 132, y: 70, width: 64, height: 30, rx: 8, fill: "#fef3c7", stroke: "#b45309", "stroke-width": 2 });
+        const rTxt = ctx.shape(rGroup, "text", { x: 164, y: 90, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f172a", text: "4.7k" });
+        ctx.shape(rGroup, "rect", { x: 124, y: 58, width: 80, height: 52, fill: "transparent" });
 
-        // Capacitor plates at x=250, y=200
-        ctx.shape(svg, "rect", { x: 215, y: 170, width: 70, height: 60, fill: "var(--surface-low)" });
-        const plateTop = ctx.shape(svg, "rect", { x: 216, y: 184, width: 68, height: 7, rx: 3, fill: "#0284c7" });
-        const plateBot = ctx.shape(svg, "rect", { x: 216, y: 209, width: 68, height: 7, rx: 3, fill: "#0284c7" });
-        const capGlow = ctx.shape(svg, "rect", { x: 220, y: 192, width: 60, height: 16, fill: "#38bdf8", opacity: 0 });
-        const cTxt = ctx.shape(svg, "text", { x: 250, y: 244, "text-anchor": "middle", "font-size": 12, "font-weight": 800, text: "470 µF" });
+        // Capacitor plates at x=250, y=200 (clickable)
+        const cGroup = ctx.shape(svg, "g", { style: "cursor: pointer" });
+        ctx.shape(cGroup, "rect", { x: 215, y: 170, width: 70, height: 60, fill: "var(--surface-low)" });
+        const plateTop = ctx.shape(cGroup, "rect", { x: 216, y: 184, width: 68, height: 7, rx: 3, fill: "#0284c7" });
+        const plateBot = ctx.shape(cGroup, "rect", { x: 216, y: 209, width: 68, height: 7, rx: 3, fill: "#0284c7" });
+        const capGlow = ctx.shape(cGroup, "rect", { x: 220, y: 192, width: 60, height: 16, fill: "#38bdf8", opacity: 0 });
+        const cTxt = ctx.shape(cGroup, "text", { x: 250, y: 244, "text-anchor": "middle", "font-size": 12, "font-weight": 800, text: "470 µF" });
+        ctx.shape(cGroup, "rect", { x: 200, y: 164, width: 100, height: 92, fill: "transparent" });
 
         // Graph on right (x=315..595, y=70..320)
         const gx0 = 330, gx1 = 595, gy0 = 75, gy1 = 310;
@@ -1482,6 +1495,25 @@
           },
         );
         ctx.controls.append(btnMode, rChips, cChips);
+
+        const rValues = [1, 4.7, 10];
+        const cValues = [100, 470, 1000];
+        rGroup.addEventListener("click", () => {
+          state.rK = rValues[(rValues.indexOf(state.rK) + 1) % rValues.length];
+          rChips.setValue(state.rK);
+          state.t = 0;
+          state.vc = state.charging ? 0 : V0;
+          ctx.sfx.pop();
+          drawCurve();
+        });
+        cGroup.addEventListener("click", () => {
+          state.cUf = cValues[(cValues.indexOf(state.cUf) + 1) % cValues.length];
+          cChips.setValue(state.cUf);
+          state.t = 0;
+          state.vc = state.charging ? 0 : V0;
+          ctx.sfx.pop();
+          drawCurve();
+        });
 
         function drawCurve() {
           const tau = (state.rK * 1000) * (state.cUf * 1e-6);
@@ -2221,7 +2253,7 @@
         function branchBox(x, y, w, h, fill, stroke, onClick) {
           const g = ctx.shape(svg, "g", { style: "cursor: pointer" });
           ctx.shape(g, "rect", { x: x - w / 2, y: y - h / 2, width: w, height: h, rx: 10, fill, stroke, "stroke-width": 2.2 });
-          const t = ctx.shape(g, "text", { x, y: y + 4, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "#111827", text: "" });
+          const t = ctx.shape(g, "text", { x, y: y + 4, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "#0f172a", text: "" });
           g.addEventListener("click", onClick);
           return t;
         }
@@ -2293,37 +2325,38 @@
         );
 
         function solveAndRender() {
-          const Is = 1e-12;
-          const Vt = 0.052; // n*Vt = 2 * 26mV
+          const Is = 1e-14;
+          const Vt = 0.026; // Silicon thermal voltage kT/q ≈ 26 mV
           const g1 = 1 / state.r1;
           const g2 = state.r2 >= 1e8 ? 0 : 1 / state.r2;
           const g3 = 1 / state.r3;
 
           // Unknowns: [v1, v2, v3, i_vs]
+          const sign = state.diodeMode === "fwd" ? 1 : state.diodeMode === "rev" ? -1 : 0;
+          let vdEval = sign === 1 ? 0.6 : sign === -1 ? -0.6 : 0;
+          let v1 = state.vs;
           let v2 = state.vs * 0.5;
           let v3 = state.vs * 0.2;
-          let v1 = state.vs;
           let ivs = 0;
           let iters = 0;
-          let maxDelta = 1;
           let id = 0;
           let gd = 0;
 
           for (let k = 1; k <= 30; k++) {
             iters = k;
-            const vdRaw = state.diodeMode === "fwd" ? v2 - v3 : state.diodeMode === "rev" ? v3 - v2 : 0;
-            const vdClamp = Math.min(vdRaw, 0.88);
-            const sign = state.diodeMode === "fwd" ? 1 : state.diodeMode === "rev" ? -1 : 0;
-
             if (sign === 0) {
               id = 0;
               gd = 1e-12;
             } else {
-              const expTerm = Math.exp(vdClamp / Vt);
-              id = sign * Is * (expTerm - 1);
+              const expTerm = Math.exp(clamp(vdEval / Vt, -40, 48));
+              id = Is * (expTerm - 1);
               gd = (Is / Vt) * expTerm + 1e-12;
             }
-            const ieq = id - gd * (v2 - v3);
+            const ieq = id - gd * vdEval;
+
+            // If sign === 1 (2 -> 3), I_23 = gd*(v2-v3) + ieq
+            // If sign === -1 (3 -> 2), I_23 = gd*(v2-v3) - ieq
+            const stampI = sign * ieq;
 
             const G = [
               [g1, -g1, 0, 1],
@@ -2331,20 +2364,24 @@
               [0, -gd, g3 + gd, 0],
               [1, 0, 0, 0],
             ];
-            const rhs = [0, -ieq, ieq, state.vs];
+            const rhs = [0, -stampI, stampI, state.vs];
             const sol = solveLinear(G, rhs);
             if (!sol) break;
 
-            // Damped step for large exponential jumps
-            const d2 = clamp(sol[1] - v2, -0.25, 0.25);
-            const d3 = clamp(sol[2] - v3, -0.25, 0.25);
-            maxDelta = Math.max(Math.abs(sol[1] - v2), Math.abs(sol[2] - v3));
             v1 = sol[0];
-            v2 += d2;
-            v3 += d3;
+            v2 = sol[1];
+            v3 = sol[2];
             ivs = sol[3];
-            if (maxDelta < 1e-8) break;
+
+            if (sign === 0) break;
+            const vdTarget = sign * (v2 - v3);
+            const deltaVd = clamp(vdTarget - vdEval, -0.15, 0.15);
+            const vdNext = clamp(vdEval + deltaVd, -10, 1.2);
+            const err = Math.abs(vdTarget - vdEval);
+            vdEval = vdNext;
+            if (err < 1e-8) break;
           }
+          const idSigned = sign * id;
 
           vsTxt.textContent = `Vs ${state.vs}V`;
           r1Txt.textContent = `R1 ${state.r1 >= 1000 ? state.r1 / 1000 + "k" : state.r1}`;
@@ -2363,13 +2400,13 @@
           matLines[3].textContent = `[  1     0     0    0 ] [Is]`;
           matLines[4].textContent = `──────────────────────────`;
           matLines[5].textContent = `NR Converged: ${iters} iters`;
-          matLines[6].textContent = `Id = ${(id * 1000).toFixed(3)} mA`;
+          matLines[6].textContent = `Id = ${(idSigned * 1000).toFixed(3)} mA`;
 
           ctx.status(`MNA Solved in ${iters} NR iterations · V2=${v2.toFixed(2)}V · V3=${v3.toFixed(2)}V`, "good");
           addReadout(ctx, [
             ["Node Voltages", `V1=${v1.toFixed(2)} V, V2=${v2.toFixed(2)} V, V3=${v3.toFixed(2)} V`],
-            ["Diode Current Id", (id * 1000).toFixed(3) + " mA", Math.abs(id) > 1e-4 ? "var(--sky)" : undefined],
-            ["Source Current", Math.abs(ivs * 1000).toFixed(3) + " mA"],
+            ["Diode Drop Vd", `${(v2 - v3).toFixed(3)} V`],
+            ["Diode Current Id", (idSigned * 1000).toFixed(3) + " mA", Math.abs(idSigned) > 1e-4 ? "var(--sky)" : undefined],
             ["NR Convergence", `${iters} steps (Δv < 1e-8)`],
           ]);
         }

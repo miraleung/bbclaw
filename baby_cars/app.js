@@ -59,7 +59,7 @@
 
         // Compressor tank & hose
         ctx.shape(svg, "rect", { x: 30, y: 270, width: 58, height: 84, rx: 14, fill: "var(--sky)", stroke: "var(--ink)", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 59, y: 316, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "AIR");
+        ctx.shape(svg, "text", { x: 59, y: 316, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f172a" }, "AIR");
         const hose = ctx.shape(svg, "path", { fill: "none", stroke: "#0284c7", "stroke-width": 6, "stroke-linecap": "round" });
 
         // Tire & gauge
@@ -111,7 +111,7 @@
             stroke: "#334155",
             "stroke-width": 2,
           });
-          const num = ctx.shape(g, "text", { x: pt.x, y: pt.y + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 800, "pointer-events": "none" }, String(pt.idx + 1));
+          const num = ctx.shape(g, "text", { x: pt.x, y: pt.y + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0f172a", "pointer-events": "none" }, String(pt.idx + 1));
           g.addEventListener("click", () => {
             if (tightened.includes(pt.idx)) return;
             const valid = validNextLugs();
@@ -502,7 +502,7 @@
         // Drain plug
         const drainBtn = ctx.shape(svg, "g", { style: "cursor:pointer" });
         ctx.shape(drainBtn, "rect", { x: 170, y: 330, width: 64, height: 34, rx: 8, fill: "#94a3b8", stroke: "var(--ink)", "stroke-width": 2 });
-        const drainTxt = ctx.shape(drainBtn, "text", { x: 202, y: 352, "text-anchor": "middle", "font-size": 12, "font-weight": 800 }, "Drain");
+        const drainTxt = ctx.shape(drainBtn, "text", { x: 202, y: 352, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f172a" }, "Drain");
         drainBtn.addEventListener("click", () => {
           if (oilDrained) return;
           oilDrained = true;
@@ -531,8 +531,8 @@
         // Oil fill cap / amber jug
         const pourG = ctx.shape(svg, "g", { style: "cursor:pointer" });
         ctx.shape(pourG, "rect", { x: 144, y: 74, width: 92, height: 68, rx: 12, fill: "#f59e0b", stroke: "#78350f", "stroke-width": 2 });
-        ctx.shape(pourG, "text", { x: 190, y: 106, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#fff" }, "5W-30");
-        ctx.shape(pourG, "text", { x: 190, y: 124, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fff" }, "Tap Pour");
+        ctx.shape(pourG, "text", { x: 190, y: 106, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0f172a" }, "5W-30");
+        ctx.shape(pourG, "text", { x: 190, y: 124, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#0f172a" }, "Tap Pour");
         pourG.addEventListener("click", () => {
           if (!oilDrained || !filterNew) {
             ctx.sfx.boing();
@@ -604,6 +604,7 @@
           tempTxt.textContent = `${engineTemp} °C`;
           tempTxt.setAttribute("fill", engineTemp > 45 ? "var(--coral)" : "var(--success)");
           capRect.setAttribute("fill", coolantChecked ? "var(--success)" : engineTemp > 45 ? "#ef4444" : "var(--sky)");
+          capTxt.setAttribute("fill", coolantChecked || engineTemp <= 45 ? "#0f172a" : "#ffffff");
           capTxt.textContent = coolantChecked ? "Inspected" : engineTemp > 45 ? "Cap (Hot!)" : "Open Cap";
           coolantFill.setAttribute("opacity", coolantChecked ? "1" : "0.55");
           steamTxt.textContent = steamWarn ? "⚠️ STEAM HAZARD!" : coolantChecked ? "✅ 50/50 Green OK" : "";
@@ -752,7 +753,7 @@
             render();
             return;
           }
-          if (bubbles <= 0) return;
+          if (bubbles <= 0 && bleedStep === 0) return;
           if (actionIdx === bleedStep) {
             bleedMsg = "";
             if (bleedStep === 1) {
@@ -1274,7 +1275,7 @@
         });
 
         // Engine -> Clutch -> Gearbox -> Diff
-        ctx.shape(svg, "rect", { x: 46, y: 158, width: 84, height: 84, rx: 12, fill: "#f97316", stroke: "var(--ink)", "stroke-width": 2 });
+        ctx.shape(svg, "rect", { x: 46, y: 158, width: 84, height: 84, rx: 12, fill: "#c2410c", stroke: "var(--ink)", "stroke-width": 2 });
         ctx.shape(svg, "text", { x: 88, y: 196, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#fff" }, "Engine");
         ctx.shape(svg, "text", { x: 88, y: 214, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "#fff" }, "200 N·m");
 
@@ -1356,7 +1357,9 @@
         function render() {
           const ph = computePhysics();
           leftPatch.setAttribute("fill", leftIce ? "#38bdf8" : "#334155");
+          leftPatchTxt.setAttribute("fill", leftIce ? "#0f172a" : "#ffffff");
           leftPatchTxt.textContent = leftIce ? "Blue Ice (μ=0.1)" : "Dry Asphalt (μ=0.9)";
+          tqL.setAttribute("fill", leftIce ? "#0f172a" : "#ffffff");
           clutchLine.setAttribute("fill", clutchEngaged ? "#10b981" : "#94a3b8");
           clutchLine.setAttribute("x", clutchEngaged ? "148" : "138");
           gearTxt.textContent = `${gears[gearIdx].name} · ${ph.r}:1`;
@@ -1493,23 +1496,30 @@
         ctx.shape(svg, "rect", { x: 310, y: 16, width: 314, height: 368, rx: 16, fill: "var(--surface-low)", stroke: "var(--line)" });
         ctx.shape(svg, "text", { x: 467, y: 38, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, "Speed Nomogram & Energy Flow");
 
-        // Nomogram vertical axes: Sun(MG1), Carrier(ICE), Ring(MG2)
-        [360, 467, 574].forEach((ax, idx) => {
-          ctx.shape(svg, "line", { x1: ax, y1: 60, x2: ax, y2: 230, stroke: "var(--line-strong)", "stroke-width": 2.5 });
-          ctx.shape(svg, "text", { x: ax, y: 248, "text-anchor": "middle", "font-size": 11, "font-weight": 800 }, ["MG1 (Sun)", "ICE (Carrier)", "MG2 (Ring)"][idx]);
+        // Nomogram vertical axes: Sun(MG1), Carrier(ICE), Ring(MG2) with exact lever ratio rho = 2.6
+        // (xCar - xSun) / (xRing - xCar) = (516 - 360) / (576 - 516) = 156 / 60 = 2.6 = rho
+        const xSun = 360, xCar = 516, xRing = 576;
+        [
+          { x: xSun, lbl: "MG1", sub: "Sun" },
+          { x: xCar, lbl: "ICE", sub: "Carrier" },
+          { x: xRing, lbl: "MG2", sub: "Ring" },
+        ].forEach((ax) => {
+          ctx.shape(svg, "line", { x1: ax.x, y1: 58, x2: ax.x, y2: 228, stroke: "var(--line-strong)", "stroke-width": 2.5 });
+          ctx.shape(svg, "text", { x: ax.x, y: 244, "text-anchor": "middle", "font-size": 11, "font-weight": 800 }, ax.lbl);
+          ctx.shape(svg, "text", { x: ax.x, y: 257, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "var(--muted)" }, ax.sub);
         });
-        ctx.shape(svg, "line", { x1: 340, y1: 185, x2: 594, y2: 185, stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "4 4" });
+        ctx.shape(svg, "line", { x1: 340, y1: 186, x2: 594, y2: 186, stroke: "var(--muted)", "stroke-width": 1.5, "stroke-dasharray": "4 4" });
         const nomoLine = ctx.shape(svg, "line", { stroke: "var(--accent)", "stroke-width": 4 });
-        const dotS = ctx.shape(svg, "circle", { cx: 360, cy: 185, r: 7, fill: "#7c3aed" });
-        const dotC = ctx.shape(svg, "circle", { cx: 467, cy: 185, r: 7, fill: "#f97316" });
-        const dotR = ctx.shape(svg, "circle", { cx: 574, cy: 185, r: 7, fill: "#0284c7" });
+        const dotS = ctx.shape(svg, "circle", { cx: xSun, cy: 186, r: 7, fill: "#7c3aed" });
+        const dotC = ctx.shape(svg, "circle", { cx: xCar, cy: 186, r: 7, fill: "#f97316" });
+        const dotR = ctx.shape(svg, "circle", { cx: xRing, cy: 186, r: 7, fill: "#0284c7" });
 
         // Energy Flow Diagram bottom-right
-        ctx.shape(svg, "rect", { x: 332, y: 274, width: 80, height: 54, rx: 10, fill: "#f97316" });
+        ctx.shape(svg, "rect", { x: 332, y: 274, width: 80, height: 54, rx: 10, fill: "#c2410c" });
         ctx.shape(svg, "text", { x: 372, y: 306, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "ICE");
-        ctx.shape(svg, "rect", { x: 432, y: 274, width: 74, height: 54, rx: 10, fill: "#10b981" });
+        ctx.shape(svg, "rect", { x: 432, y: 274, width: 74, height: 54, rx: 10, fill: "#047857" });
         ctx.shape(svg, "text", { x: 469, y: 306, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "HV Batt");
-        ctx.shape(svg, "rect", { x: 526, y: 274, width: 78, height: 54, rx: 10, fill: "#0284c7" });
+        ctx.shape(svg, "rect", { x: 526, y: 274, width: 78, height: 54, rx: 10, fill: "#0369a1" });
         ctx.shape(svg, "text", { x: 565, y: 306, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "Wheels");
         const flowTxt = ctx.shape(svg, "text", { x: 467, y: 356, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, "Power Split");
 
@@ -1549,17 +1559,17 @@
           moveHandle(thrHandle, 46 + (throttle / 100) * 92, 306);
           moveHandle(brkHandle, 174 + (brake / 100) * 92, 306);
           const k = kinematics();
-          const mapY = (rpm) => clamp(185 - (rpm / 5000) * 115, 65, 224);
+          const mapY = (rpm) => 186 - (rpm / 5000) * 92;
           const yS = mapY(k.rpmS);
           const yC = mapY(k.rpmC);
           const yR = mapY(k.rpmR);
-          dotS.setAttribute("cy", yS);
-          dotC.setAttribute("cy", yC);
-          dotR.setAttribute("cy", yR);
-          nomoLine.setAttribute("x1", 360);
-          nomoLine.setAttribute("y1", yS);
-          nomoLine.setAttribute("x2", 574);
-          nomoLine.setAttribute("y2", yR);
+          dotS.setAttribute("cy", yS.toFixed(1));
+          dotC.setAttribute("cy", yC.toFixed(1));
+          dotR.setAttribute("cy", yR.toFixed(1));
+          nomoLine.setAttribute("x1", xSun);
+          nomoLine.setAttribute("y1", yS.toFixed(1));
+          nomoLine.setAttribute("x2", xRing);
+          nomoLine.setAttribute("y2", yR.toFixed(1));
 
           flowTxt.textContent = brake > 0
             ? `Wheels ──▶ HV Batt (+${Math.round(brake * 0.45)} kW Regen)`
@@ -1657,7 +1667,7 @@
         // Inverter Lid & Multimeter Verify
         ctx.shape(svg, "rect", { x: 20, y: 196, width: 600, height: 184, rx: 18, fill: "var(--surface-low)", stroke: "var(--line)" });
         const invBtn = ctx.shape(svg, "g", { style: "cursor:pointer" });
-        const invBox = ctx.shape(invBtn, "rect", { x: 260, y: 222, width: 320, height: 136, rx: 14, fill: "#ea580c", stroke: "#7c2d12", "stroke-width": 3 });
+        const invBox = ctx.shape(invBtn, "rect", { x: 260, y: 222, width: 320, height: 136, rx: 14, fill: "#c2410c", stroke: "#7c2d12", "stroke-width": 3 });
         const invTxt = ctx.shape(invBtn, "text", { x: 420, y: 296, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "#fff" }, "5. Open HV Inverter Cover");
         invBtn.addEventListener("click", () => {
           if (!msdPulled || busVolts > 5) {
@@ -1715,7 +1725,7 @@
           capSubTxt.textContent = busVolts <= 5 ? "Zero-Energy Reached" : msdPulled ? "Bleeding via resistor…" : "Live 400V DC Bus";
 
           meterScreen.textContent = meterChecked ? "0.0 V ✅" : msdPulled ? `${Math.round(busVolts)} V` : "--- V";
-          invBox.setAttribute("fill", lidOpen ? "#10b981" : "#ea580c");
+          invBox.setAttribute("fill", lidOpen ? "#047857" : "#c2410c");
           invTxt.textContent = lidOpen ? "✅ Safe! SiC Inverter Exposed" : "5. Open HV Inverter Cover";
 
           if (lidOpen) {
@@ -1786,7 +1796,7 @@
         const cellBars = cells.map((_, i) => {
           const y = 66 + i * 74;
           ctx.shape(svg, "rect", { x: 34, y, width: 176, height: 56, rx: 10, fill: "var(--surface)", stroke: "var(--line)" });
-          const fill = ctx.shape(svg, "rect", { x: 38, y: y + 4, width: 100, height: 48, rx: 8, fill: "var(--accent)" });
+          const fill = ctx.shape(svg, "rect", { x: 38, y: y + 4, width: 100, height: 48, rx: 8, fill: "var(--accent)", opacity: 0.34 });
           const txt = ctx.shape(svg, "text", { x: 122, y: y + 34, "text-anchor": "middle", "font-size": 15, "font-weight": 800 }, "4.00 V");
           const btnG = ctx.shape(svg, "g", { style: "cursor:pointer" });
           const btnRect = ctx.shape(btnG, "rect", { x: 222, y: y + 4, width: 72, height: 48, rx: 10, fill: "#64748b" });
@@ -1954,15 +1964,15 @@
         ctx.shape(svg, "text", { x: 320, y: 38, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, "Ambient: -15°C · Click Octovalve or Route Chips");
 
         // 4 Nodes: Battery, Inverter, Heat Pump, Radiator
-        const battBox = ctx.shape(svg, "rect", { x: 44, y: 74, width: 170, height: 96, rx: 14, fill: "#0284c7", stroke: "var(--ink)", "stroke-width": 2 });
+        const battBox = ctx.shape(svg, "rect", { x: 44, y: 74, width: 170, height: 96, rx: 14, fill: "#0369a1", stroke: "var(--ink)", "stroke-width": 2 });
         const battTxt = ctx.shape(svg, "text", { x: 129, y: 116, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "#fff" }, "Battery: -15°C");
         const chargeTxt = ctx.shape(svg, "text", { x: 129, y: 142, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#e0f2fe" }, "Limit: 25 kW");
 
-        ctx.shape(svg, "rect", { x: 426, y: 74, width: 170, height: 96, rx: 14, fill: "#f97316", stroke: "var(--ink)", "stroke-width": 2 });
+        ctx.shape(svg, "rect", { x: 426, y: 74, width: 170, height: 96, rx: 14, fill: "#c2410c", stroke: "var(--ink)", "stroke-width": 2 });
         ctx.shape(svg, "text", { x: 511, y: 116, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#fff" }, "Inverter (+4 kW)");
         ctx.shape(svg, "text", { x: 511, y: 140, "text-anchor": "middle", "font-size": 12, fill: "#ffedd5" }, "Waste Heat");
 
-        ctx.shape(svg, "rect", { x: 44, y: 248, width: 170, height: 96, rx: 14, fill: "#7c3aed", stroke: "var(--ink)", "stroke-width": 2 });
+        ctx.shape(svg, "rect", { x: 44, y: 248, width: 170, height: 96, rx: 14, fill: "#6d28d9", stroke: "var(--ink)", "stroke-width": 2 });
         ctx.shape(svg, "text", { x: 129, y: 290, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#fff" }, "Heat Pump (COP 2.8)");
         ctx.shape(svg, "text", { x: 129, y: 314, "text-anchor": "middle", "font-size": 12, fill: "#ede9fe" }, "+10 kW Thermal");
 
@@ -1999,7 +2009,7 @@
         function render() {
           const maxKw = tBatt < 0 ? 25 : tBatt < 20 ? Math.round(25 + (tBatt / 20) * 165) : tBatt <= 38 ? 250 : 140;
           const warm = tBatt >= 20 && tBatt <= 38;
-          battBox.setAttribute("fill", tBatt < 0 ? "#0284c7" : warm ? "#10b981" : tBatt > 38 ? "#ef4444" : "#f59e0b");
+          battBox.setAttribute("fill", tBatt < 0 ? "#0369a1" : warm ? "#047857" : tBatt > 38 ? "#b91c1c" : "#b45309");
           battTxt.textContent = `Battery: ${tBatt.toFixed(1)}°C`;
           chargeTxt.textContent = `DCFC Max: ${maxKw} kW`;
 

@@ -1,6 +1,23 @@
 (() => {
   const S = window.StemStudio;
 
+  function playWin(ctx) {
+    if (ctx.sfx?.win) ctx.sfx.win();
+    else ctx.sfx?.pop?.();
+  }
+
+  function wrapCtx(ctx) {
+    const origShape = ctx.shape;
+    ctx.shape = (parent, tag, attrs, text) =>
+      origShape(
+        parent,
+        tag,
+        tag === "text" ? { fill: "#0f172a", ...(attrs || {}) } : attrs,
+        text,
+      );
+    return ctx;
+  }
+
   function setReadout(ctx, rows) {
     ctx.readout.replaceChildren(
       ...rows.map(([label, val]) =>
@@ -79,11 +96,11 @@
     };
 
     const cards = [
-      { id: "air", icon: "🌬️", label: "Air", timer: "3 min", color: "#0ea5e9", x: 64, y: 315 },
-      { id: "shelter", icon: "⛺", label: "Shelter", timer: "3 hr", color: "#16a34a", x: 184, y: 315 },
-      { id: "water", icon: "💧", label: "Water", timer: "3 day", color: "#2563eb", x: 304, y: 315 },
-      { id: "fire", icon: "🔥", label: "Fire", timer: "Heat", color: "#ea580c", x: 424, y: 315 },
-      { id: "food", icon: "🍲", label: "Food", timer: "3 wk", color: "#9333ea", x: 544, y: 315 },
+      { id: "air", icon: "🌬️", label: "Air", timer: "3 min", color: "#0ea5e9", x: 64, y: 322 },
+      { id: "shelter", icon: "⛺", label: "Shelter", timer: "3 hr", color: "#16a34a", x: 184, y: 322 },
+      { id: "water", icon: "💧", label: "Water", timer: "3 day", color: "#2563eb", x: 304, y: 322 },
+      { id: "fire", icon: "🔥", label: "Fire", timer: "Heat", color: "#ea580c", x: 424, y: 322 },
+      { id: "food", icon: "🍲", label: "Food", timer: "3 wk", color: "#9333ea", x: 544, y: 322 },
     ];
 
     const slotCoords = [
@@ -139,7 +156,7 @@
       selectedCard = null;
       const { filled, correct } = scorePlacement();
       if (filled === 4 && correct === 4) {
-        ctx.sfx.win?.() || ctx.sfx.pop();
+        playWin(ctx);
         ctx.status("All 4 survival priorities matched! Rule of 3s ready!", "good");
       } else {
         ctx.sfx.pop();
@@ -236,9 +253,9 @@
         });
         ctx.shape(g, "rect", {
           x: cx - 50,
-          y: cy - 42,
+          y: cy - 48,
           width: 100,
-          height: 84,
+          height: 96,
           rx: 16,
           fill: "#ffffff",
           stroke: isSelected ? "#0f172a" : card.color,
@@ -246,27 +263,27 @@
         });
         ctx.shape(g, "text", {
           x: cx,
-          y: cy + 2,
-          "text-anchor": "middle",
-          "font-size": 32,
-          text: card.icon,
-        });
-        ctx.shape(g, "text", {
-          x: cx,
-          y: cy + 26,
-          "text-anchor": "middle",
-          "font-size": 13.5,
-          "font-weight": 800,
-          text: card.label,
-        });
-        ctx.shape(g, "text", {
-          x: cx,
-          y: cy - 23,
+          y: cy - 30,
           "text-anchor": "middle",
           "font-size": 11,
           "font-weight": 800,
           fill: card.color,
           text: card.timer,
+        });
+        ctx.shape(g, "text", {
+          x: cx,
+          y: cy + 6,
+          "text-anchor": "middle",
+          "font-size": 28,
+          text: card.icon,
+        });
+        ctx.shape(g, "text", {
+          x: cx,
+          y: cy + 34,
+          "text-anchor": "middle",
+          "font-size": 13.5,
+          "font-weight": 800,
+          text: card.label,
         });
 
         let moved = false;
@@ -334,7 +351,7 @@
     const layersMeta = [
       { id: "cloth", label: "Cloth", color: "#f8fafc", stroke: "#94a3b8", icon: "⬜" },
       { id: "charcoal", label: "Charcoal", color: "#334155", stroke: "#0f172a", icon: "⬛" },
-      { id: "fine", label: "Fine Sand", color: "#fde68a", stroke: "#d97706", icon: "🟨" },
+      { id: "fine", label: "Fine Sand", color: "#fde68a", stroke: "#d97706", icon: "🔸" },
       { id: "gravel", label: "Gravel", color: "#cbd5e1", stroke: "#64748b", icon: "🔘" },
     ];
 
@@ -392,11 +409,11 @@
     }
 
     function render() {
-      // Bottle filter (left x=60..240)
+      // Bottle filter (left x=40..172) + stage clickable material trays (x=188..304)
       bottleGroup.replaceChildren();
-      ctx.shape(bottleGroup, "text", { x: 150, y: 38, "text-anchor": "middle", "font-size": 15, "font-weight": 800, text: "1. Layer Bottle Filter" });
+      ctx.shape(bottleGroup, "text", { x: 106, y: 38, "text-anchor": "middle", "font-size": 15, "font-weight": 800, text: "1. Bottle Filter" });
       ctx.shape(bottleGroup, "path", {
-        d: "M 85 56 L 215 56 L 215 210 L 170 250 L 170 272 L 130 272 L 130 250 L 85 210 Z",
+        d: "M 42 56 L 170 56 L 170 210 L 126 250 L 126 272 L 86 272 L 86 250 L 42 210 Z",
         fill: "#ffffff",
         stroke: "#0284c7",
         "stroke-width": 3,
@@ -406,9 +423,9 @@
         const y = 196 - i * 34;
         const item = layersMeta.find((m) => m.id === bottleSlots[i]);
         ctx.shape(bottleGroup, "rect", {
-          x: 92,
+          x: 49,
           y,
-          width: 116,
+          width: 114,
           height: 30,
           rx: 8,
           fill: item ? item.color : "#f1f5f9",
@@ -417,22 +434,65 @@
           "stroke-width": 2,
         });
         ctx.shape(bottleGroup, "text", {
-          x: 150,
+          x: 106,
           y: y + 20,
           "text-anchor": "middle",
-          "font-size": 12.5,
+          "font-size": 12,
           "font-weight": 800,
           fill: item?.id === "charcoal" ? "#ffffff" : "#0f172a",
           text: item ? `${item.icon} ${item.label}` : `Layer ${i + 1}`,
         });
       }
-      // Catch cup under bottle
-      ctx.shape(bottleGroup, "rect", { x: 105, y: 295, width: 90, height: 68, rx: 10, fill: "#ffffff", stroke: "#0284c7", "stroke-width": 2.5 });
-      const waterHex = turbidity > 60 ? "#92400e" : turbidity > 25 ? "#60a5fa" : "#38bdf8";
-      ctx.shape(bottleGroup, "rect", { x: 109, y: 315, width: 82, height: 44, rx: 6, fill: waterHex, opacity: 0.78 });
-      ctx.shape(bottleGroup, "text", { x: 150, y: 382, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: `Turbidity: ${turbidity}%` });
 
-      // Pot & Fire (right x=300..560)
+      // Stage clickable material trays
+      ctx.shape(bottleGroup, "text", { x: 246, y: 52, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#0369a1", text: "Tap Material:" });
+      layersMeta.forEach((m, idx) => {
+        const ty = 64 + idx * 54;
+        const used = bottleSlots.includes(m.id);
+        const tg = ctx.shape(bottleGroup, "g", {
+          style: "cursor:pointer",
+          opacity: used ? 0.48 : 1,
+          onclick: () => addLayer(m.id),
+        });
+        ctx.shape(tg, "rect", {
+          x: 190,
+          y: ty,
+          width: 112,
+          height: 44,
+          rx: 12,
+          fill: m.color,
+          stroke: m.stroke,
+          "stroke-width": 2.5,
+        });
+        ctx.shape(tg, "text", {
+          x: 246,
+          y: ty + 27,
+          "text-anchor": "middle",
+          "font-size": 12.5,
+          "font-weight": 800,
+          fill: m.id === "charcoal" ? "#ffffff" : "#0f172a",
+          text: `${m.icon} ${m.label}`,
+        });
+      });
+
+      // Catch cup under bottle (clickable to pour!)
+      ctx.shape(bottleGroup, "rect", {
+        x: 61,
+        y: 295,
+        width: 90,
+        height: 68,
+        rx: 10,
+        fill: "#ffffff",
+        stroke: "#0284c7",
+        "stroke-width": 2.5,
+        style: "cursor:pointer",
+        onclick: pourWater,
+      });
+      const waterHex = turbidity > 60 ? "#92400e" : turbidity > 25 ? "#60a5fa" : "#38bdf8";
+      ctx.shape(bottleGroup, "rect", { x: 65, y: 315, width: 82, height: 44, rx: 6, fill: waterHex, opacity: 0.78, "pointer-events": "none" });
+      ctx.shape(bottleGroup, "text", { x: 106, y: 382, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: `Turbidity: ${turbidity}%` });
+
+      // Pot & Fire (right x=335..520)
       potGroup.replaceChildren();
       ctx.shape(potGroup, "text", { x: 430, y: 38, "text-anchor": "middle", "font-size": 15, "font-weight": 800, text: "2. Boil or Solar Pasteurize" });
 
@@ -535,7 +595,7 @@
       if (tempC >= 65 && microbes > 0) {
         if (Math.floor(animPhase * 3) % 3 === 0) microbes = Math.max(0, microbes - 1);
         if (microbes === 0) {
-          ctx.sfx.win?.() || ctx.sfx.pop();
+          playWin(ctx);
           ctx.status(
             turbidity <= 25
               ? "Safe, clear, germ-free drinking water!"
@@ -739,9 +799,8 @@
         ctx.sfx.pop();
         render();
       }),
-      ctx.btn("💨 Wind: Calm / Gale", () => {
-        windSpeed = windSpeed === 28 ? 48 : 14;
-        if (windSpeed === 14) windSpeed = 28;
+      ctx.btn("💨 Wind: 14 / 28 / 48 km/h", () => {
+        windSpeed = windSpeed === 14 ? 28 : windSpeed === 28 ? 48 : 14;
         ctx.sfx.pop();
         render();
       }),
@@ -768,6 +827,72 @@
     const triLayer = ctx.shape(svg, "g", {});
     const pitLayer = ctx.shape(svg, "g", {});
 
+    function clearRingAction() {
+      cleared = true;
+      ctx.sfx.pop();
+      ctx.status("Mineral soil ring cleared! Now stack Tinder & Kindling.");
+      render();
+    }
+    function stackFuelAction() {
+      if (!cleared) return ctx.status("Clear a rock ring away from dry grass first!", "warn");
+      tinder = true;
+      kindling = true;
+      logs = true;
+      ctx.sfx.pop();
+      ctx.status("Teepee fuel stack ready! Strike a spark to ignite.");
+      render();
+    }
+    function toggleAirGapAction() {
+      airGap = !airGap;
+      if (!airGap && lit) {
+        lit = false;
+        ctx.status("No oxygen! Fire smothered.", "warn");
+      }
+      ctx.sfx.pop();
+      render();
+    }
+    function strikeSparkAction() {
+      if (!cleared || !tinder || !kindling) return ctx.status("Clear ring and stack tinder + kindling first!", "warn");
+      if (!airGap) return ctx.status("Wood packed too tight — open the air gap for oxygen!", "warn");
+      lit = true;
+      doused = false;
+      stirred = false;
+      feltCold = false;
+      playWin(ctx);
+      ctx.status("Fire lit! Now practice safe Douse -> Stir -> Feel Cold.", "good");
+      render();
+    }
+    function douseAction() {
+      if (!lit) return ctx.status("Light the fire first before dousing.", "warn");
+      lit = false;
+      doused = true;
+      ctx.sfx.pop();
+      ctx.status("Water poured! Now stir ashes to expose hidden embers.");
+      render();
+    }
+    function stirColdAction() {
+      if (!doused) return ctx.status("Douse flames with water first!", "warn");
+      stirred = true;
+      feltCold = true;
+      playWin(ctx);
+      ctx.status("Dead out and cold to the touch! Campfire safe.", "good");
+      render();
+    }
+    function resetFireAction() {
+      cleared = false;
+      tinder = false;
+      kindling = false;
+      logs = false;
+      airGap = true;
+      lit = false;
+      doused = false;
+      stirred = false;
+      feltCold = false;
+      ctx.sfx.pop();
+      ctx.status("Reset! Tap the grass ring on stage to clear a safe pit.");
+      render();
+    }
+
     function render() {
       triLayer.replaceChildren();
       // Fire triangle on left
@@ -784,40 +909,66 @@
       ctx.shape(triLayer, "text", { x: 75, y: 256, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: hasFuel ? "#15803d" : "#475569", text: `🌲 Fuel ${hasFuel ? "✅" : "○"}` });
       ctx.shape(triLayer, "text", { x: 215, y: 256, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: hasOxygen ? "#0284c7" : "#dc2626", text: `🌬️ O₂ ${hasOxygen ? "✅" : "Smothered"}` });
 
-      // Campfire ring on right
+      // Stage clickable quick-action tiles below triangle
+      const stageActions = [
+        { label: "⚡ Spark", x: 35, y: 288, w: 94, fill: "#fef3c7", stroke: "#d97706", fn: strikeSparkAction },
+        { label: "🌬️ Air Gap", x: 139, y: 288, w: 102, fill: airGap ? "#e0f2fe" : "#fee2e2", stroke: "#0284c7", fn: toggleAirGapAction },
+        { label: "💧 Douse", x: 35, y: 336, w: 94, fill: "#dbeafe", stroke: "#2563eb", fn: douseAction },
+        { label: "🔄 Stir Cold", x: 139, y: 336, w: 102, fill: "#dcfce7", stroke: "#16a34a", fn: stirColdAction },
+      ];
+      stageActions.forEach((act) => {
+        const g = ctx.shape(triLayer, "g", { style: "cursor:pointer", onclick: act.fn });
+        ctx.shape(g, "rect", { x: act.x, y: act.y, width: act.w, height: 38, rx: 10, fill: act.fill, stroke: act.stroke, "stroke-width": 2 });
+        ctx.shape(g, "text", { x: act.x + act.w / 2, y: act.y + 24, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: act.label });
+      });
+
+      // Campfire ring on right (clickable directly on stage!)
       pitLayer.replaceChildren();
-      const cx = 435, cy = 245;
-      ctx.shape(pitLayer, "circle", { cx, cy, r: 105, fill: cleared ? "#e7e5e4" : "#bbf7d0", stroke: cleared ? "#78716c" : "#16a34a", "stroke-width": 3 });
+      const cx = 435, cy = 225;
+      const pitG = ctx.shape(pitLayer, "g", {
+        style: "cursor:pointer",
+        onclick: () => {
+          if (!cleared) clearRingAction();
+          else if (!tinder) stackFuelAction();
+          else if (!lit && !doused) strikeSparkAction();
+          else if (lit) douseAction();
+          else if (doused && !stirred) stirColdAction();
+        },
+      });
+      ctx.shape(pitG, "circle", { cx, cy, r: 108, fill: cleared ? "#e7e5e4" : "#bbf7d0", stroke: cleared ? "#78716c" : "#16a34a", "stroke-width": 3 });
       if (!cleared) {
-        ctx.shape(pitLayer, "text", { x: cx, y: cy + 6, "text-anchor": "middle", "font-size": 14, "font-weight": 800, text: "Dry Grass — Clear Ring First!" });
+        ctx.shape(pitG, "text", { x: cx, y: cy + 6, "text-anchor": "middle", "font-size": 14, "font-weight": 800, text: "Tap to Clear Safe Ring!" });
       } else {
         for (let a = 0; a < 12; a++) {
           const ang = (a * Math.PI * 2) / 12;
-          ctx.shape(pitLayer, "circle", {
-            cx: cx + Math.cos(ang) * 95,
-            cy: cy + Math.sin(ang) * 95,
+          ctx.shape(pitG, "circle", {
+            cx: cx + Math.cos(ang) * 98,
+            cy: cy + Math.sin(ang) * 98,
             r: 14,
             fill: "#78716c",
             stroke: "#44403c",
             "stroke-width": 2,
           });
         }
-        if (tinder) ctx.shape(pitLayer, "ellipse", { cx, cy: cy + 16, rx: 38, ry: 16, fill: "#d97706" });
+        if (!tinder) {
+          ctx.shape(pitG, "text", { x: cx, y: cy + 6, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, text: "Tap Pit to Stack Fuel 🌲" });
+        }
+        if (tinder) ctx.shape(pitG, "ellipse", { cx, cy: cy + 16, rx: 38, ry: 16, fill: "#d97706" });
         if (kindling) {
-          ctx.shape(pitLayer, "line", { x1: cx - 44, y1: cy + 18, x2: cx + 10, y2: cy - 30, stroke: "#92400e", "stroke-width": 6, "stroke-linecap": "round" });
-          ctx.shape(pitLayer, "line", { x1: cx + 44, y1: cy + 18, x2: cx - 10, y2: cy - 30, stroke: "#92400e", "stroke-width": 6, "stroke-linecap": "round" });
+          ctx.shape(pitG, "line", { x1: cx - 44, y1: cy + 18, x2: cx + 10, y2: cy - 30, stroke: "#92400e", "stroke-width": 6, "stroke-linecap": "round" });
+          ctx.shape(pitG, "line", { x1: cx + 44, y1: cy + 18, x2: cx - 10, y2: cy - 30, stroke: "#92400e", "stroke-width": 6, "stroke-linecap": "round" });
         }
         if (logs) {
-          ctx.shape(pitLayer, "line", { x1: cx - 55, y1: cy + 28, x2: cx + 55, y2: cy + 28, stroke: "#451a03", "stroke-width": 12, "stroke-linecap": "round" });
-          if (!airGap) ctx.shape(pitLayer, "rect", { x: cx - 45, y: cy - 10, width: 90, height: 34, rx: 8, fill: "#451a03", opacity: 0.9 });
+          ctx.shape(pitG, "line", { x1: cx - 55, y1: cy + 28, x2: cx + 55, y2: cy + 28, stroke: "#451a03", "stroke-width": 12, "stroke-linecap": "round" });
+          if (!airGap) ctx.shape(pitG, "rect", { x: cx - 45, y: cy - 10, width: 90, height: 34, rx: 8, fill: "#451a03", opacity: 0.9 });
         }
         if (lit) {
-          ctx.shape(pitLayer, "text", { x: cx, y: cy - 12, "text-anchor": "middle", "font-size": 58, text: "🔥" });
+          ctx.shape(pitG, "text", { x: cx, y: cy - 12, "text-anchor": "middle", "font-size": 58, text: "🔥" });
         } else if (doused && !stirred) {
-          ctx.shape(pitLayer, "circle", { cx: cx + 12, cy: cy + 10, r: 8, fill: "#ef4444" });
-          ctx.shape(pitLayer, "text", { x: cx, y: cy - 32, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#dc2626", text: "Hidden ember glowing! Stir ashes!" });
+          ctx.shape(pitG, "circle", { cx: cx + 12, cy: cy + 10, r: 8, fill: "#ef4444" });
+          ctx.shape(pitG, "text", { x: cx, y: cy - 32, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#dc2626", text: "Hidden ember glowing! Stir ashes!" });
         } else if (feltCold) {
-          ctx.shape(pitLayer, "text", { x: cx, y: cy - 20, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#16a34a", text: "✅ Dead Out & Cold!" });
+          ctx.shape(pitG, "text", { x: cx, y: cy - 20, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#16a34a", text: "✅ Dead Out & Cold!" });
         }
       }
 
@@ -830,57 +981,13 @@
     }
 
     ctx.controls.append(
-      ctx.btn("1. Clear Ring", () => {
-        cleared = true;
-        ctx.sfx.pop();
-        ctx.status("Mineral soil ring cleared!");
-        render();
-      }),
-      ctx.btn("2. Stack Tinder+Kindling", () => {
-        if (!cleared) return ctx.status("Clear a rock ring away from dry grass first!", "warn");
-        tinder = true;
-        kindling = true;
-        logs = true;
-        ctx.sfx.pop();
-        ctx.status("Teepee fuel stack ready with air gap!");
-        render();
-      }),
-      ctx.btn("🌬️ Air Gap", () => {
-        airGap = !airGap;
-        if (!airGap && lit) {
-          lit = false;
-          ctx.status("No oxygen! Fire smothered.", "warn");
-        }
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("⚡ Strike Spark", () => {
-        if (!cleared || !tinder || !kindling) return ctx.status("Clear ring and stack tinder + kindling first!", "warn");
-        if (!airGap) return ctx.status("Wood packed too tight — open the air gap for oxygen!", "warn");
-        lit = true;
-        doused = false;
-        stirred = false;
-        feltCold = false;
-        ctx.sfx.win?.() || ctx.sfx.pop();
-        ctx.status("Fire lit! Now practice safe Douse -> Stir -> Feel Cold.", "good");
-        render();
-      }, { primary: true }),
-      ctx.btn("💧 Douse", () => {
-        if (!lit) return;
-        lit = false;
-        doused = true;
-        ctx.sfx.pop();
-        ctx.status("Water poured! Now stir ashes to expose hidden embers.");
-        render();
-      }),
-      ctx.btn("🔄 Stir & Feel Cold", () => {
-        if (!doused) return ctx.status("Douse flames with water first!", "warn");
-        stirred = true;
-        feltCold = true;
-        ctx.sfx.win?.() || ctx.sfx.pop();
-        ctx.status("Dead out and cold to the touch! Campfire safe.", "good");
-        render();
-      }),
+      ctx.btn("1. Clear Ring", clearRingAction),
+      ctx.btn("2. Stack Tinder+Kindling", stackFuelAction),
+      ctx.btn("🌬️ Air Gap", toggleAirGapAction),
+      ctx.btn("⚡ Strike Spark", strikeSparkAction, { primary: true }),
+      ctx.btn("💧 Douse", douseAction),
+      ctx.btn("🔄 Stir & Feel Cold", stirColdAction),
+      ctx.btn("↺ Reset", resetFireAction),
     );
     render();
   }
@@ -951,7 +1058,7 @@
             step++;
             ctx.sfx.pop();
             if (step === spec.pts.length) {
-              ctx.sfx.win?.() || ctx.sfx.pop();
+              playWin(ctx);
               ctx.status(`${spec.name} tied! Now run the Pull-Load Test!`, "good");
             } else {
               ctx.status(`Step ${step}/${spec.pts.length}: Next guide -> ${spec.pts[step].label}`);
@@ -1131,10 +1238,10 @@
           bezelDeg = (Math.round(ang) + 360) % 360;
         } else {
           skyCursor = { x: clamp(x, 40, 600), y: clamp(y, 35, 365) };
-          if (dist(skyCursor.x, skyCursor.y, 445, 92) < 34) {
+          if (dist(skyCursor.x, skyCursor.y, 455, 75) < 34) {
             if (!polarisFound) {
               polarisFound = true;
-              ctx.sfx.win?.() || ctx.sfx.pop();
+              playWin(ctx);
               ctx.status("Polaris North Star locked! 5× pointer distance from Merak→Dubhe.", "good");
             }
           }
@@ -1243,28 +1350,31 @@
         bezelHandle.querySelector("text")?.setAttribute("y", skyCursor.y + 5);
 
         ctx.shape(sceneLayer, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#0f172a", stroke: "#38bdf8", "stroke-width": 2 });
+        // Big Dipper: handle (0..3) + bowl (3..6), Merak=dipper[5] (215,315), Dubhe=dipper[6] (255,275)
+        // Pointer vector Merak->Dubhe = (40, -40); 5x from Dubhe lands exactly at Polaris (455, 75)
         const dipper = [
-          [110, 260],
-          [155, 245],
-          [195, 255],
-          [235, 275],
-          [242, 325],
-          [305, 320],
-          [295, 265],
+          [75, 255],
+          [115, 245],
+          [155, 255],
+          [190, 272],
+          [178, 312],
+          [215, 315],
+          [255, 275],
         ];
         for (let i = 0; i < dipper.length - 1; i++) {
           ctx.shape(sceneLayer, "line", { x1: dipper[i][0], y1: dipper[i][1], x2: dipper[i + 1][0], y2: dipper[i + 1][1], stroke: "#38bdf8", "stroke-width": 2, opacity: 0.7 });
         }
-        ctx.shape(sceneLayer, "line", { x1: dipper[5][0], y1: dipper[5][1], x2: dipper[6][0], y2: dipper[6][1], stroke: "#38bdf8", "stroke-width": 2, opacity: 0.7 });
+        ctx.shape(sceneLayer, "line", { x1: dipper[3][0], y1: dipper[3][1], x2: dipper[6][0], y2: dipper[6][1], stroke: "#38bdf8", "stroke-width": 2, opacity: 0.7 });
         dipper.forEach(([sx, sy]) => ctx.shape(sceneLayer, "circle", { cx: sx, cy: sy, r: 4.5, fill: "#fef08a" }));
-        ctx.shape(sceneLayer, "text", { x: 195, y: 358, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "#93c5fd", text: "Big Dipper · Pointer Stars (Merak → Dubhe)" });
+        ctx.shape(sceneLayer, "text", { x: 175, y: 356, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "#93c5fd", text: "Big Dipper · Pointer Stars (Merak → Dubhe)" });
 
-        // Polaris target
-        ctx.shape(sceneLayer, "circle", { cx: 445, cy: 92, r: polarisFound ? 14 : 9, fill: polarisFound ? "#fbbf24" : "#e2e8f0" });
-        ctx.shape(sceneLayer, "text", { x: 445, y: 66, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "#fde047", text: polarisFound ? "⭐ Polaris · True North (000°)" : "⭐ Find North Star" });
+        // Polaris target at exact 5x collinear point (455, 75)
+        ctx.shape(sceneLayer, "circle", { cx: 455, cy: 75, r: polarisFound ? 14 : 9, fill: polarisFound ? "#fbbf24" : "#e2e8f0" });
+        ctx.shape(sceneLayer, "text", { x: 455, y: 50, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "#fde047", text: polarisFound ? "⭐ Polaris · True North (000°)" : "⭐ Find North Star" });
 
-        // Sighting ray from Dubhe to handle
-        ctx.shape(sceneLayer, "line", { x1: 295, y1: 265, x2: skyCursor.x, y2: skyCursor.y, stroke: "#facc15", "stroke-width": 2.5, "stroke-dasharray": "7 5" });
+        // Sighting ray from Merak through Dubhe to cursor handle
+        ctx.shape(sceneLayer, "line", { x1: 215, y1: 315, x2: 255, y2: 275, stroke: "#38bdf8", "stroke-width": 2.5, opacity: 0.9 });
+        ctx.shape(sceneLayer, "line", { x1: 255, y1: 275, x2: skyCursor.x, y2: skyCursor.y, stroke: "#facc15", "stroke-width": 2.5, "stroke-dasharray": "7 5" });
         setReadout(ctx, [
           ["Mode", "Night Sky · Polaris"],
           ["Pointer Rule", "5× bowl edge distance"],
@@ -1297,7 +1407,7 @@
         mode = "compass";
         bearing2 = peak2.trueDeg;
         bezelDeg = peak2.trueDeg;
-        ctx.sfx.win?.() || ctx.sfx.pop();
+        playWin(ctx);
         ctx.status("Both bearings intersect at your exact camp coordinates!", "good");
         render();
       }),
@@ -1418,7 +1528,7 @@
         stepDone++;
         ctx.sfx.pop();
         if (stepDone === 4) {
-          ctx.sfx.win?.() || ctx.sfx.pop();
+          playWin(ctx);
           ctx.status("All 4 care steps completed in safe clinical order!", "good");
         } else {
           ctx.status(`Good! Next: ${cases[caseKey].steps[stepDone].label}`);
@@ -1499,7 +1609,7 @@
       whistleTaps.push(now);
       if (whistleTaps.length >= 3) {
         whistleDone = true;
-        ctx.sfx.win?.() || ctx.sfx.pop();
+        playWin(ctx);
         ctx.status("3-Blast International Distress Whistle Signal sent!", "good");
       } else {
         ctx.status(`Whistle blast ${whistleTaps.length}/3 — tap 3 times cleanly!`);
@@ -1731,7 +1841,7 @@
         const z = activeZone();
         const ok = z.id === "mid" && posture === "crouch";
         if (ok) {
-          ctx.sfx.win?.() || ctx.sfx.pop();
+          playWin(ctx);
           ctx.status("Safe mid-slope + lightning crouch avoided flood & strike!", "good");
         } else {
           ctx.status(`Hazard at ${z.name}: ${z.hazard}! Move to Mid-Slope & Crouch.`, "danger");
@@ -1942,7 +2052,7 @@
       if (j === trueSector && (cumPod > 0.72 || Math.random() < pod)) {
         found = true;
         posTotal = 1;
-        ctx.sfx.win?.() || ctx.sfx.pop();
+        playWin(ctx);
         ctx.status(`Hiker located in ${sectorDefs[j].name} after ${totalHours} team-hours!`, "good");
         render();
         return;
@@ -2440,6 +2550,9 @@
     icon: "🏕️",
     subtitle: "Filter water, tie knots, navigate, and stay warm.",
     help: "Explore 12 survival skills from ages 3–6 up to PhD modeling. Drag handles, tap slots, and test your choices directly on stage. Open 'The bigger idea' any time for formulas and deeper principles.",
-    chapters,
+    chapters: chapters.map((ch) => ({
+      ...ch,
+      mount: (ctx) => ch.mount(wrapCtx(ctx)),
+    })),
   });
 })();

@@ -901,10 +901,10 @@
       }
     }
     if (template.value === "wall-follower") {
-      project.start = 56;
-      project.goal = 14;
-      project.walls = [48, 49, 50, 42, 34, 26, 27, 28, 29, 37, 45];
-      project.stars = [58, 51, 21, 14];
+      project.start = 17;
+      project.goal = 26;
+      project.walls = [9, 10, 11, 12, 13, 14, 22, 30, 38, 46, 53, 52, 51, 50, 49, 41, 33, 25, 16];
+      project.stars = [19, 21, 37, 45, 43, 26];
       project.code.fn_step = [
         block("if", {
           condition: "clear",
