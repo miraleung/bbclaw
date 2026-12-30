@@ -110,6 +110,47 @@
       }),
     );
   search.oninput = filter;
-  nav.before(E("div", { class: "home-discovery" }, [search, tabs, count]));
+  const discovery = E("div", { class: "home-discovery" }, [search, tabs, count]);
+  nav.before(discovery);
   filter();
+  if (BabyApps.offline) {
+    const offlineStatus = E("span", {
+      class: "offline-home-status",
+      role: "status",
+      text: "",
+    });
+    const offlineBtn = E("button", {
+      type: "button",
+      class: "offline-home-btn",
+      text: "⬇ Save all offline",
+      hidden: "",
+      onclick: async () => {
+        offlineBtn.disabled = true;
+        await BabyApps.offline.downloadAll({ persist: true });
+        syncOffline();
+      },
+    });
+    const wrap = E("div", { class: "offline-home-wrap" }, [
+      offlineStatus,
+      offlineBtn,
+    ]);
+    discovery.append(wrap);
+    async function syncOffline(known = null) {
+      const st = known || (await BabyApps.offline.getStatus());
+      offlineStatus.textContent = BabyApps.offline.formatSummary(st);
+      const complete =
+        st.appReady && st.totalData > 0 && st.cachedData >= st.totalData;
+      offlineBtn.hidden = !st.supported || !st.online || complete;
+      offlineBtn.disabled = Boolean(st.warming);
+      offlineBtn.textContent = st.warming
+        ? "Saving offline…"
+        : "⬇ Save all offline";
+    }
+    document.addEventListener("babyofflinestatus", (event) =>
+      syncOffline(event.detail),
+    );
+    window.addEventListener("online", () => syncOffline());
+    window.addEventListener("offline", () => syncOffline());
+    syncOffline();
+  }
 })();

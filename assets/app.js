@@ -1,6 +1,8 @@
 /* Shared browser-only helpers; speech is queued and never cancels a previous word. */
 window.BabyApps = (() => {
   const synth = window.speechSynthesis;
+  const appScriptSrc = document.currentScript?.src || location.href;
+  const rootUrl = new URL("../", appScriptSrc);
   const tasks = [];
   let running = false,
     active = null,
@@ -17,6 +19,43 @@ window.BabyApps = (() => {
       return fallback;
     }
   };
+  const readSession = (key) => {
+    try {
+      return sessionStorage.getItem("babyApps_" + key);
+    } catch {
+      return null;
+    }
+  };
+  const writeSession = (key, value) => {
+    try {
+      sessionStorage.setItem("babyApps_" + key, value);
+    } catch {}
+  };
+  // Ensure PWA manifest and icons are linked from every sub-app too.
+  try {
+    const head = document.head;
+    if (head) {
+      if (!head.querySelector('link[rel="manifest"]')) {
+        const m = document.createElement("link");
+        m.rel = "manifest";
+        m.href = new URL("manifest.webmanifest", rootUrl).href;
+        head.append(m);
+      }
+      if (!head.querySelector('link[rel="icon"]')) {
+        const icon = document.createElement("link");
+        icon.rel = "icon";
+        icon.type = "image/svg+xml";
+        icon.href = new URL("assets/icon.svg", rootUrl).href;
+        head.append(icon);
+      }
+      if (!head.querySelector('link[rel="apple-touch-icon"]')) {
+        const touch = document.createElement("link");
+        touch.rel = "apple-touch-icon";
+        touch.href = new URL("assets/icon-192.png", rootUrl).href;
+        head.append(touch);
+      }
+    }
+  } catch {}
   const getVoices = () => synth?.getVoices() || [];
   const localeTag = (lang) =>
     String(lang || "")
@@ -347,12 +386,18 @@ window.BabyApps = (() => {
         .filter(([, v]) => v)
         .map(([tag, v]) => tag + ": " + v.name)
         .join(" · ");
+      const offlineNote =
+        typeof navigator !== "undefined" && navigator.onLine === false
+          ? "Offline · using device voices. "
+          : "";
       info.textContent =
+        offlineNote +
         (missing.length
           ? "Install a " +
             missing.join(" & ") +
             " voice in device settings for clearest speech. "
-          : "") + (picked ? "Active voices: " + picked : "");
+          : "") +
+        (picked ? "Active voices: " + picked : "");
       info.hidden = !info.textContent;
     }
     select.onchange = () => {
@@ -434,6 +479,7 @@ window.BabyApps = (() => {
     );
     if (settings) dialog.append(settings);
     dialog.append(
+      offlineSetting(),
       el("h3", { text: "How to play" }),
       el("p", { text: help }),
       el("p", {
@@ -727,15 +773,221 @@ window.BabyApps = (() => {
       .map((n) => n.toString(16).padStart(8, "0"))
       .join("");
   }
+  // Offline readiness & Service Worker coordination (fast shell install + background data packs).
+  let swRegistrationPromise = null;
+  let lastOfflineStatus = null;
+  let autoWarmSent = false;
+  const isOnline = () =>
+    typeof navigator === "undefined" || navigator.onLine !== false;
+  function swSupported() {
+    return (
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator &&
+      location.protocol !== "file:"
+    );
+  }
+  async function activeWorker() {
+    if (!swSupported()) return null;
+    if (navigator.serviceWorker.controller)
+      return navigator.serviceWorker.controller;
+    try {
+      const reg =
+        (await swRegistrationPromise) ||
+        (await navigator.serviceWorker.getRegistration());
+      return reg?.active || null;
+    } catch {
+      return null;
+    }
+  }
+  async function getOfflineStatus() {
+    const baseStatus = {
+      supported: swSupported(),
+      controlled: Boolean(swSupported() && navigator.serviceWorker.controller),
+      online: isOnline(),
+      appReady: false,
+      cachedCore: 0,
+      totalCore: 0,
+      cachedData: 0,
+      totalData: 0,
+      warming: false,
+      packs: {},
+    };
+    const worker = await activeWorker();
+    if (!worker) return baseStatus;
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        lastOfflineStatus = val;
+        resolve(val);
+      };
+      const timer = setTimeout(() => done(baseStatus), 2500);
+      try {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = (event) => {
+          const data = event.data || {};
+          done({
+            ...baseStatus,
+            ...data,
+            online: isOnline(),
+            controlled: Boolean(navigator.serviceWorker.controller),
+          });
+        };
+        worker.postMessage({ type: "GET_OFFLINE_STATUS" }, [channel.port2]);
+      } catch {
+        done(baseStatus);
+      }
+    });
+  }
+  async function downloadAllOffline({ persist = false } = {}) {
+    if (persist) {
+      try {
+        await navigator.storage?.persist?.();
+      } catch {}
+    }
+    const worker = await activeWorker();
+    if (!worker || !isOnline()) return getOfflineStatus();
+    try {
+      worker.postMessage({ type: "WARM_OFFLINE_DATA" });
+    } catch {}
+    return getOfflineStatus();
+  }
+  function triggerBackgroundWarm() {
+    if (!isOnline() || !swSupported()) return;
+    activeWorker().then((worker) => {
+      if (!worker || !isOnline()) return;
+      try {
+        worker.postMessage({ type: "WARM_OFFLINE_DATA" });
+      } catch {}
+    });
+  }
+  function formatOfflineSummary(st) {
+    if (!st) return isOnline() ? "Checking offline storage…" : "Offline mode";
+    if (!st.supported)
+      return isOnline()
+        ? "Offline caching needs HTTPS or localhost."
+        : "Offline mode (local files)";
+    const conn = st.online ? "Online" : "Offline";
+    if (!st.appReady)
+      return conn + " · Preparing apps for offline use…";
+    if (st.totalData && st.cachedData >= st.totalData)
+      return conn + " · Ready offline (apps + all packs saved)";
+    if (st.warming)
+      return (
+        conn +
+        " · Apps ready · Saving offline packs (" +
+        st.cachedData +
+        "/" +
+        st.totalData +
+        ")…"
+      );
+    if (st.totalData)
+      return (
+        conn +
+        " · Apps ready · " +
+        st.cachedData +
+        "/" +
+        st.totalData +
+        " offline packs saved"
+      );
+    return conn + " · Apps ready offline";
+  }
+  function offlineSetting() {
+    const box = el("div", { class: "offline-setting" });
+    const heading = el("h3", { text: "Offline access" });
+    const summary = el("p", {
+      class: "muted",
+      role: "status",
+      text: formatOfflineSummary(lastOfflineStatus),
+    });
+    const btn = el("button", {
+      text: "⬇ Save all offline packs",
+      onclick: async () => {
+        btn.disabled = true;
+        summary.textContent = "Saving stories, dictionaries, hanzi & OCR for offline use…";
+        await downloadAllOffline({ persist: true });
+        refresh();
+      },
+    });
+    async function refresh(known = null) {
+      const st = known || (await getOfflineStatus());
+      summary.textContent = formatOfflineSummary(st);
+      const complete =
+        st.appReady && st.totalData > 0 && st.cachedData >= st.totalData;
+      btn.hidden = !st.supported || !st.online || complete;
+      btn.disabled = Boolean(st.warming);
+      btn.textContent = st.warming
+        ? "Saving offline packs…"
+        : "⬇ Save all offline packs";
+    }
+    document.addEventListener("babyofflinestatus", (event) =>
+      refresh(event.detail),
+    );
+    window.addEventListener("online", () => refresh());
+    window.addEventListener("offline", () => refresh());
+    box.append(heading, summary, btn);
+    refresh();
+    return box;
+  }
+  if (swSupported()) {
+    navigator.serviceWorker.addEventListener("message", (event) => {
+      if (event.data?.type === "OFFLINE_STATUS") {
+        lastOfflineStatus = {
+          supported: true,
+          controlled: Boolean(navigator.serviceWorker.controller),
+          online: isOnline(),
+          ...event.data,
+        };
+        document.dispatchEvent(
+          new CustomEvent("babyofflinestatus", { detail: lastOfflineStatus }),
+        );
+      }
+    });
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!autoWarmSent) {
+        autoWarmSent = true;
+        triggerBackgroundWarm();
+      }
+    });
+    window.addEventListener("online", () => triggerBackgroundWarm());
+    swRegistrationPromise = navigator.serviceWorker
+      .register(new URL("sw.js", rootUrl), { updateViaCache: "none" })
+      .then((reg) => {
+        const kick = () => {
+          if (!autoWarmSent && (navigator.serviceWorker.controller || reg.active)) {
+            autoWarmSent = true;
+            triggerBackgroundWarm();
+          }
+        };
+        kick();
+        navigator.serviceWorker.ready.then(kick).catch(() => {});
+        return reg;
+      })
+      .catch(() => null);
+  }
+  const offline = {
+    isOnline,
+    getStatus: getOfflineStatus,
+    downloadAll: (opts) => downloadAllOffline(opts),
+    formatSummary: formatOfflineSummary,
+  };
   // Keep the existing password and URL access behavior on desktop and mobile.
   const UNLOCK_HASH =
     "56965e2a1a995c74da500088947af11dfa27951cc350d0b97d0633075969c31b";
   const unlockInput = document.getElementById("unlockInput");
   const lockedEl = document.getElementById("locked");
   const contentEl = document.getElementById("content");
-  if (unlockInput && history.state?.libraryOpen) {
+  if (unlockInput && (history.state?.libraryOpen || readSession("unlocked") === "1")) {
     lockedEl?.remove();
     if (contentEl) contentEl.hidden = false;
+    writeSession("unlocked", "1");
+    try {
+      if (!history.state?.libraryOpen) {
+        history.replaceState({ ...history.state, libraryOpen: true }, "");
+      }
+    } catch {}
   } else if (unlockInput) {
     let unlocked = false;
     let composing = false;
@@ -794,9 +1046,11 @@ window.BabyApps = (() => {
       cleanup();
       lockedEl?.remove();
       if (contentEl) contentEl.hidden = false;
+      writeSession("unlocked", "1");
       try {
         history.replaceState({ ...history.state, libraryOpen: true }, "");
       } catch {}
+      triggerBackgroundWarm();
     };
     const checkUnlock = () => {
       if (unlocked) return false;
@@ -960,11 +1214,6 @@ window.BabyApps = (() => {
     chineseSetting,
     voiceLang,
     status,
+    offline,
   };
 })();
-
-// Cache the app shell; OCR files are cached locally as they are first used.
-if ("serviceWorker" in navigator && location.protocol !== "file:") {
-  const script = document.currentScript.src;
-  navigator.serviceWorker.register(new URL("../sw.js", script)).catch(() => {});
-}

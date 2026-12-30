@@ -279,7 +279,9 @@
     } catch {
       if (id === version)
         B.status(
-          "The reader could not open this image. Try a smaller, clearer photo.",
+          typeof navigator !== "undefined" && navigator.onLine === false
+            ? "Offline OCR files are not cached yet. Connect once to finish downloading offline packs."
+            : "The reader could not open this image. Try a smaller, clearer photo.",
         );
     } finally {
       scan.disabled = false;
@@ -320,13 +322,56 @@
       );
     BabyTranslate.save(r);
   }
+  let cedictPromise = null;
+  function loadCedict() {
+    if (!cedictPromise) {
+      cedictPromise = fetch(
+        new URL("../assets/mandarin/words.json", location.href),
+      )
+        .then((res) => {
+          if (!res.ok) throw Error();
+          return res.json();
+        })
+        .catch(() => {
+          cedictPromise = null;
+          return null;
+        });
+    }
+    return cedictPromise;
+  }
+  function displayCedict(rows, value) {
+    result.replaceChildren(
+      ...rows.slice(0, 4).map(([simple, trad, sound, meaning]) =>
+        E("div", { class: "translation-card" }, [
+          E("span", { class: "tag", text: "Offline Mandarin Dictionary" }),
+          E("p", {
+            class: "translated",
+            text: simple + (simple === trad ? "" : " · " + trad),
+          }),
+          E("p", { class: "pinyin", text: sound }),
+          E("p", { text: meaning }),
+          E("button", {
+            text: "🔊 Read Chinese",
+            onclick: () => {
+              B.stop();
+              B.speakChinese(simple);
+            },
+          }),
+        ]),
+      ),
+    );
+    B.status(
+      "Found “" +
+        value +
+        "” in our offline Mandarin dictionary. Photos stay on this device.",
+    );
+  }
   function translate() {
     clearResults();
     const value = text.value.trim();
     if (!value) return;
-    pinyin.textContent = /\p{Script=Han}/u.test(value)
-      ? V.pinyin(value)
-      : value;
+    const isHan = /\p{Script=Han}/u.test(value);
+    pinyin.textContent = isHan ? V.pinyin(value) : value;
     const direct = V.lookup(value),
       matches = direct.length ? direct : V.lookupPinyin(value);
     if (matches.length) {
@@ -359,8 +404,33 @@
     } else {
       online.hidden = false;
       B.status(
-        "Pinyin is shown above. This phrase is outside our offline translation collection. Photos stay on this device.",
+        "Pinyin is shown above. Checking offline Mandarin dictionary…",
       );
+      if (isHan) {
+        const id = version;
+        loadCedict().then((rows) => {
+          if (id !== version || !rows) {
+            if (id === version) {
+              B.status(
+                "Pinyin is shown above. This phrase is outside our offline translation collection. Photos stay on this device.",
+              );
+            }
+            return;
+          }
+          const exact = rows.filter(([s, t]) => s === value || t === value);
+          if (exact.length) {
+            displayCedict(exact, value);
+          } else {
+            B.status(
+              "Pinyin is shown above. This phrase is outside our offline translation collection. Photos stay on this device.",
+            );
+          }
+        });
+      } else {
+        B.status(
+          "Pinyin is shown above. This phrase is outside our offline translation collection. Photos stay on this device.",
+        );
+      }
     }
   }
   async function onlineTranslate() {

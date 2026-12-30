@@ -1171,3 +1171,32 @@ body {font-family:var(--font-sans)}
     font-size:12px;
   }
 }
+
+.offline-home-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 6px;
+}
+.offline-home-status {
+  font-size: 13px;
+  color: var(--muted);
+}
+.offline-home-btn {
+  min-height: 36px;
+  padding: 4px 12px;
+  font-size: 13px;
+  border-radius: var(--radius-pill);
+}
+.offline-setting {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.offline-setting h3 {
+  margin: 0 0 6px;
+}
+.offline-setting p {
+  margin: 0 0 8px;
+}

@@ -10,12 +10,17 @@ window.BabyDictionary = (() => {
           .then((r) => {
             if (!r.ok)
               throw Error(
-                "Dictionary is not available offline yet. Open it once while connected.",
+                "Dictionary is not available offline yet. Connect once to finish downloading offline packs.",
               );
             return r.json();
           })
           .catch((error) => {
             loaded.delete(name);
+            if (error instanceof TypeError) {
+              throw Error(
+                "Dictionary is not available offline yet. Connect once to finish downloading offline packs.",
+              );
+            }
             throw error;
           }),
       );

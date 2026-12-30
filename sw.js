@@ -1,8 +1,26 @@
-/* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v27-unlock";
-const CORE = [
+/* Same-origin assets only. External translation requests and user photos are never cached here. */
+const CACHE = "baby-apps-v27-offline";
+const DATA_CACHE = "baby-apps-data-v1";
+
+/* Fast unlock & home shell cached first during install so password unlock works offline immediately. */
+const UNLOCK_SHELL = [
   "./",
+  "./index.html",
+  "./manifest.webmanifest",
+  "./assets/icon.svg",
+  "./assets/icon-192.png",
+  "./assets/icon-512.png",
+  "./assets/style.css",
+  "./assets/app.js",
   "./assets/catalog.js",
+  "./assets/home.js",
+  "./assets/pinyin-guide.js",
+  "./assets/vendor/pinyin-pro.js",
+];
+
+/* Complete lightweight app shell (~2.9 MB total) for all 33 apps, /play/ courses, reader, and OCR loader. */
+const CORE = [
+  ...UNLOCK_SHELL,
   "./play/experiments.js",
   "./play/matrix.js",
   "./play/cs-engines.js",
@@ -45,8 +63,6 @@ const CORE = [
   "./play/budget.js",
   "./play/body-court.js",
   "./play/physiology.js",
-  "./assets/pinyin-guide.js",
-  "./assets/mandarin/words.json",
   "./play/labs.js",
   "./play/strokes.json",
   "./play/index.html",
@@ -59,8 +75,7 @@ const CORE = [
   "./assets/books/fables.js",
   "./assets/books/adventures.js",
   "./assets/books/library.js",
-  "./assets/vendor/emoji/noto-color-emoji.woff2",
-  "./index.html",
+  "./assets/books/images.json",
   "./baby_differential_equations/app.js",
   "./baby_differential_equations/index.html",
   "./baby_long_division/app.js",
@@ -137,78 +152,379 @@ const CORE = [
   "./assets/stem-studio.css",
   "./assets/lesson-kit.js",
   "./assets/picture-app.js",
-  "./assets/home.js",
   "./assets/dictionary.js",
-  "./assets/app.js",
+  "./assets/dictionary/manifest.json",
+  "./assets/dictionary/README.md",
   "./assets/translation.js",
   "./assets/lessons.css",
-  "./assets/style.css",
   "./assets/vocabulary.js",
-  "./assets/vendor/pinyin-pro.js",
+  "./assets/vendor/ocr/tesseract.min.js",
+  "./assets/vendor/ocr/worker.min.js",
 ];
-async function cacheBatch(cache, urls, batchSize = 20) {
-  for (let i = 0; i < urls.length; i += batchSize) {
-    await Promise.allSettled(urls.slice(i, i + batchSize).map((url) => cache.add(url)));
+
+const DICTIONARY_PAIRS = [
+  "./assets/dictionary/en-zh.json",
+  "./assets/dictionary/zh-en.json",
+  "./assets/dictionary/fr-zh.json",
+  "./assets/dictionary/zh-fr.json",
+  "./assets/dictionary/en-fr.json",
+  "./assets/dictionary/fr-en.json",
+];
+
+const OCR_LANGS = [
+  "./assets/vendor/ocr/lang/eng.traineddata.gz",
+  "./assets/vendor/ocr/lang/chi_sim.traineddata.gz",
+  "./assets/vendor/ocr/lang/chi_tra.traineddata.gz",
+];
+
+const HANZI_PACKS = Array.from(
+  { length: 100 },
+  (_, n) => "./play/hanzi/" + n + ".json",
+);
+
+const EMOJI_FONT = "./assets/vendor/emoji/noto-color-emoji.woff2";
+const MANDARIN_WORDS = "./assets/mandarin/words.json";
+
+const ROOT_PATH = new URL("./", self.location.href).pathname;
+const SW_PATH = new URL("./sw.js", self.location.href).pathname;
+const toAbs = (rel) => new URL(rel, self.location.href).href;
+
+function isDataPathname(pathname) {
+  if (!pathname.startsWith(ROOT_PATH)) return false;
+  const rel = pathname.slice(ROOT_PATH.length);
+  return (
+    /^assets\/dictionary\/(?:en|fr|zh)-(?:en|fr|zh)\.json$/i.test(rel) ||
+    rel === "assets/mandarin/words.json" ||
+    rel === "assets/vendor/emoji/noto-color-emoji.woff2" ||
+    /^assets\/books\/(?:art|pooh)\//i.test(rel) ||
+    /^assets\/vendor\/ocr\/(?:core|lang)\//i.test(rel) ||
+    /^play\/hanzi\/\d+\.json$/i.test(rel)
+  );
+}
+
+function detectOcrCoreFile() {
+  try {
+    if (
+      typeof WebAssembly !== "undefined" &&
+      typeof WebAssembly.validate === "function"
+    ) {
+      const relaxedSimd = WebAssembly.validate(
+        new Uint8Array([
+          0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10,
+          15, 1, 13, 0, 65, 1, 253, 15, 65, 2, 253, 15, 253, 128, 2, 11,
+        ]),
+      );
+      if (relaxedSimd)
+        return "./assets/vendor/ocr/core/tesseract-core-relaxedsimd-lstm.wasm.js";
+      const simd = WebAssembly.validate(
+        new Uint8Array([
+          0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10,
+          10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11,
+        ]),
+      );
+      if (simd)
+        return "./assets/vendor/ocr/core/tesseract-core-simd-lstm.wasm.js";
+    }
+  } catch {}
+  return "./assets/vendor/ocr/core/tesseract-core-lstm.wasm.js";
+}
+
+async function getBookImageUrls() {
+  try {
+    const appCache = await caches.open(CACHE);
+    const cached = await appCache.match(toAbs("./assets/books/images.json"));
+    const response = cached || (await fetch("./assets/books/images.json"));
+    if (response && response.ok) {
+      const paths = await response.json();
+      if (Array.isArray(paths))
+        return paths.map((p) => "./assets/books/" + p);
+    }
+  } catch {}
+  return [];
+}
+
+async function getDataPacks() {
+  const books = await getBookImageUrls();
+  const ocrCore = detectOcrCoreFile();
+  return [
+    { key: "books", urls: books, batchSize: 16 },
+    { key: "hanzi", urls: HANZI_PACKS, batchSize: 12 },
+    { key: "font", urls: [EMOJI_FONT], batchSize: 1 },
+    { key: "mandarin", urls: [MANDARIN_WORDS], batchSize: 1 },
+    { key: "ocr", urls: [ocrCore, ...OCR_LANGS], batchSize: 2 },
+    { key: "dictionary", urls: DICTIONARY_PAIRS, batchSize: 2 },
+  ];
+}
+
+async function cacheOne(cache, url, { bypassHttpCache = false } = {}) {
+  const abs = toAbs(url);
+  const req = bypassHttpCache
+    ? new Request(abs, { cache: "no-cache" })
+    : new Request(abs);
+  const response = await fetch(req);
+  if (!response || response.status !== 200 || response.type !== "basic")
+    return false;
+  const clean = response.redirected
+    ? new Response(await response.arrayBuffer(), {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      })
+    : response;
+  await cache.put(abs, clean);
+  return true;
+}
+
+async function cacheBatch(
+  cache,
+  urls,
+  batchSize = 20,
+  { bypassHttpCache = false, existingSet = null } = {},
+) {
+  const todo = existingSet
+    ? urls.filter((url) => !existingSet.has(toAbs(url)))
+    : urls;
+  for (let i = 0; i < todo.length; i += batchSize) {
+    const slice = todo.slice(i, i + batchSize);
+    await Promise.allSettled(
+      slice.map(async (url) => {
+        const ok = await cacheOne(cache, url, { bypassHttpCache });
+        if (ok && existingSet) existingSet.add(toAbs(url));
+      }),
+    );
   }
 }
-self.addEventListener("install", (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await cacheBatch(cache, CORE, 20);
-    const hanziPacks = Array.from({ length: 100 }, (_, n) => "./play/hanzi/" + n + ".json");
-    await cacheBatch(cache, hanziPacks, 10);
+
+let warmPromise = null;
+let warming = false;
+
+async function getOfflineStatus() {
+  const [appCache, dataCache, packs] = await Promise.all([
+    caches.open(CACHE),
+    caches.open(DATA_CACHE),
+    getDataPacks(),
+  ]);
+  const [appKeys, dataKeys] = await Promise.all([
+    appCache.keys(),
+    dataCache.keys(),
+  ]);
+  const appSet = new Set(appKeys.map((r) => r.url));
+  const dataSet = new Set(dataKeys.map((r) => r.url));
+  const cachedCore = CORE.filter((u) => appSet.has(toAbs(u))).length;
+  const appReady =
+    appSet.has(toAbs("./index.html")) &&
+    appSet.has(toAbs("./assets/app.js")) &&
+    appSet.has(toAbs("./assets/style.css"));
+  const packSummary = {};
+  let cachedData = 0;
+  let totalData = 0;
+  for (const pack of packs) {
+    const total = pack.urls.length;
+    const cached = pack.urls.filter((u) => dataSet.has(toAbs(u))).length;
+    packSummary[pack.key] = { cached, total };
+    cachedData += cached;
+    totalData += total;
+  }
+  return {
+    type: "OFFLINE_STATUS",
+    cacheVersion: CACHE,
+    appReady,
+    cachedCore,
+    totalCore: CORE.length,
+    cachedData,
+    totalData,
+    warming,
+    packs: packSummary,
+  };
+}
+
+async function broadcastStatus() {
+  try {
+    const clients = await self.clients.matchAll({ type: "window" });
+    if (!clients.length) return;
+    const status = await getOfflineStatus();
+    for (const client of clients) client.postMessage(status);
+  } catch {}
+}
+
+function warmOfflineData({ notify = false } = {}) {
+  if (warmPromise) return warmPromise;
+  warming = true;
+  warmPromise = (async () => {
     try {
-      const response = await fetch("./assets/books/images.json");
-      if (response.ok) {
-        const paths = await response.json();
-        await cacheBatch(cache, paths.map((p) => "./assets/books/" + p), 20);
+      const [dataCache, packs] = await Promise.all([
+        caches.open(DATA_CACHE),
+        getDataPacks(),
+      ]);
+      const existingSet = new Set(
+        (await dataCache.keys()).map((request) => request.url),
+      );
+      if (notify) await broadcastStatus();
+      for (const pack of packs) {
+        if (!pack.urls.length) continue;
+        const missing = pack.urls.filter((u) => !existingSet.has(toAbs(u)));
+        if (!missing.length) continue;
+        await cacheBatch(dataCache, missing, pack.batchSize, { existingSet });
+        if (notify) await broadcastStatus();
       }
-    } catch {}
-  })());
+    } catch {
+      /* Offline or interrupted; safe to resume later. */
+    } finally {
+      warming = false;
+      warmPromise = null;
+      await broadcastStatus();
+    }
+  })();
+  return warmPromise;
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE);
+      await cacheBatch(cache, UNLOCK_SHELL, 12, { bypassHttpCache: true });
+      for (const critical of [
+        "./index.html",
+        "./assets/app.js",
+        "./assets/style.css",
+      ]) {
+        if (!(await cache.match(toAbs(critical)))) {
+          throw new Error("Critical offline shell failed to cache: " + critical);
+        }
+      }
+      await cacheBatch(cache, CORE.slice(UNLOCK_SHELL.length), 20, {
+        bypassHttpCache: true,
+      });
+    })(),
+  );
   self.skipWaiting();
 });
-self.addEventListener("activate", (event) =>
+
+self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith("baby-apps-") && key !== CACHE)
+            .filter(
+              (key) =>
+                key.startsWith("baby-apps-") &&
+                key !== CACHE &&
+                key !== DATA_CACHE,
+            )
             .map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),
-  ),
-);
+  );
+});
+
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "WARM_OFFLINE_DATA") {
+    event.waitUntil(warmOfflineData({ notify: true }));
+    return;
+  }
+  if (data.type === "GET_OFFLINE_STATUS") {
+    event.waitUntil(
+      getOfflineStatus().then((status) => {
+        if (event.ports && event.ports[0]) {
+          event.ports[0].postMessage(status);
+        } else if (event.source) {
+          event.source.postMessage(status);
+        }
+      }),
+    );
+  }
+});
+
+async function matchFromCaches(request, url, isNavigate) {
+  const [appCache, dataCache] = await Promise.all([
+    caches.open(CACHE),
+    caches.open(DATA_CACHE),
+  ]);
+  if (url.pathname === ROOT_PATH) {
+    const rootHtml =
+      (await appCache.match(toAbs("./index.html"))) ||
+      (await appCache.match(toAbs("./")));
+    if (rootHtml) return rootHtml;
+  }
+  const direct =
+    (await appCache.match(request, { ignoreSearch: true })) ||
+    (await dataCache.match(request, { ignoreSearch: true }));
+  if (direct) return direct;
+
+  if (url.pathname.endsWith("/")) {
+    const indexMatch = await appCache.match(
+      new URL(url.pathname + "index.html", url.origin).href,
+      { ignoreSearch: true },
+    );
+    if (indexMatch) return indexMatch;
+  } else if (isNavigate) {
+    const lastSegment = url.pathname.split("/").pop() || "";
+    if (!lastSegment.includes(".")) {
+      const dirIndexMatch = await appCache.match(
+        new URL(url.pathname + "/index.html", url.origin).href,
+        { ignoreSearch: true },
+      );
+      if (dirIndexMatch) return dirIndexMatch;
+    }
+  }
+  return null;
+}
+
 self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== "GET" || url.origin !== self.location.origin)
+  const request = event.request;
+  if (request.method !== "GET") return;
+  if (request.cache === "only-if-cached" && request.mode !== "same-origin")
     return;
-  const root = new URL("./", self.location.href).pathname;
-  if (
-    !url.pathname.startsWith(root) ||
-    !(
-      /\.(?:js|css|html|gz|json|webp|svg|woff2)$/.test(url.pathname) ||
-      url.pathname.endsWith("/")
-    )
-  )
-    return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (!url.pathname.startsWith(ROOT_PATH)) return;
+  if (url.pathname === SW_PATH) return;
+
+  const isNavigate = request.mode === "navigate";
+  const isStaticAsset =
+    url.pathname.endsWith("/") ||
+    /\.(?:js|css|html|gz|json|webp|svg|woff2|wasm|webmanifest|png|md|txt)$/i.test(
+      url.pathname,
+    );
+  if (!isNavigate && !isStaticAsset) return;
+
   event.respondWith(
-    caches.match(event.request, {ignoreSearch:url.pathname.endsWith("/play/index.html")}).then(
-      (cached) =>
-        cached ||
-        fetch(event.request).then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            event.waitUntil(
-              caches
-                .open(CACHE)
-                .then((cache) => cache.put(event.request, copy)),
-            );
-          }
-          return response;
-        }),
-    ),
+    (async () => {
+      const cached = await matchFromCaches(request, url, isNavigate);
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response && response.status === 200 && response.type === "basic") {
+          const targetCacheName = isDataPathname(url.pathname)
+            ? DATA_CACHE
+            : CACHE;
+          const storeKey =
+            url.pathname.endsWith(".html") || url.pathname.endsWith("/")
+              ? url.origin + url.pathname
+              : request;
+          const copy = response.clone();
+          event.waitUntil(
+            caches
+              .open(targetCacheName)
+              .then((cache) => cache.put(storeKey, copy))
+              .catch(() => {}),
+          );
+        }
+        return response;
+      } catch (err) {
+        if (isNavigate) {
+          const appCache = await caches.open(CACHE);
+          const fallback =
+            (await appCache.match(toAbs("./index.html"))) ||
+            (await appCache.match(toAbs("./")));
+          if (fallback) return fallback;
+        }
+        throw err;
+      }
+    })(),
   );
 });

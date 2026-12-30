@@ -401,7 +401,11 @@
         return content;
       });
     return {
-      id: crypto.randomUUID(),
+      id:
+        (typeof crypto !== "undefined" &&
+          typeof crypto.randomUUID === "function" &&
+          crypto.randomUUID()) ||
+        "story-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10),
       level: Number(level.value) || 1,
       images,
       alt,
@@ -573,6 +577,8 @@
   document.addEventListener("babychinesevoicechanged", syncVoiceMode);
   document.addEventListener("babyspeechmodechanged", syncVoiceMode);
   window.addEventListener("pageshow", voices);
+  window.addEventListener("online", voices);
+  window.addEventListener("offline", voices);
   voices();
   showShelf();
   refresh().catch(() => {

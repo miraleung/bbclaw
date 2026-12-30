@@ -4,12 +4,19 @@
     query = new URLSearchParams(location.search);
   const id = query.get("app") || query.get("practice") || "algorithms",
     course = PlayCatalog[id];
+  const safeExerciseTitle = () => {
+    try {
+      return document.referrer && sessionStorage.getItem("exerciseTitle");
+    } catch {
+      return "";
+    }
+  };
   const { main } = B.shell({
     title:
       course?.title ||
       (id === "linear_algebra"
         ? "Shape Machine"
-        : (document.referrer && sessionStorage.getItem("exerciseTitle")) ||
+        : safeExerciseTitle() ||
           id.replaceAll("_", " ")) + " games",
     icon: course?.icon || "✦",
     help: "Choose any chapter. Play by tapping the pieces. The answer starts face up. Hide solutions for a guessing game, then flip the card whenever you like.",
@@ -163,9 +170,11 @@
     chapter = n;
     round = 0;
     chapterMenu.value = n;
-    const url = new URL(location.href);
-    url.searchParams.set("chapter", chapters[n].name);
-    history.replaceState(history.state, "", url);
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set("chapter", chapters[n].name);
+      history.replaceState(history.state, "", url);
+    } catch {}
     render();
   }
   const chapterMenu = select(

@@ -27,6 +27,10 @@ window.BabyTranslate = (() => {
     };
   }
   async function online(text, source, signal) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false)
+      throw Error(
+        "You are offline. Online translation is unavailable until you reconnect.",
+      );
     if (new TextEncoder().encode(text).length > 500)
       throw Error("Try a shorter phrase (under 500 bytes).");
     const result = { source, kind: "online", original: text, [source]: text };
@@ -43,10 +47,18 @@ window.BabyTranslate = (() => {
             q: text,
             langpair: source + "|" + target,
           });
-          const response = await fetch(
-            "https://api.mymemory.translated.net/get?" + params,
-            { signal },
-          );
+          let response;
+          try {
+            response = await fetch(
+              "https://api.mymemory.translated.net/get?" + params,
+              { signal },
+            );
+          } catch (error) {
+            if (error?.name === "AbortError") throw error;
+            throw Error(
+              "Could not reach the online translator. Check your connection and try again.",
+            );
+          }
           if (!response.ok)
             throw Error(
               "The online translator is unavailable. Try again later.",
