@@ -67,7 +67,8 @@
   }
   function collectionOf(item) {
     if (item.collection) return item.collection;
-    if (item.id.startsWith("fontaine-")) return "aesop";
+    if (item.id.startsWith("fontaine-") || item.id === "crow") return "aesop";
+    if (item.id === "echo") return "stem";
     if (item.id.startsWith("hanfei-") || ["donkey", "snake", "shell", "tiger", "boat"].includes(item.id)) return "chinese";
     return "classics";
   }
@@ -94,7 +95,12 @@
     const src = imgSrc(item, index);
     if (src) return E("img", { src, alt: item.alt?.[index] || "" });
     if (item.scene) {
-      const icons = [...item.scene.replace(/[\uFE0F\u200D]/gu, "")];
+      const icons =
+        typeof Intl.Segmenter === "function"
+          ? [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(item.scene)]
+              .map((s) => s.segment)
+              .filter((s) => s.trim())
+          : [...item.scene];
       return E(
         "div",
         { class: "fable-scene", "aria-hidden": "true" },
@@ -185,7 +191,12 @@
   }
   function renderPage() {
     const entry = current(),
-      paragraph = E("div", { class: "book-text", lang: lang.value });
+      isCantonese = lang.value === "zh" && B.voiceLang("zh") === "zh-HK",
+      paragraph = E("div", {
+        class: "book-text",
+        lang: isCantonese ? "zh-HK" : lang.value,
+      });
+    if (isCantonese) paragraph.setAttribute("data-own-reading", "");
     tiles = [];
     offsets = [];
     let offset = 0;
@@ -240,6 +251,9 @@
         play,
         E("span", { text: page + 1 + " / " + entry.pages.length }),
         next,
+        ...(book.labLink
+          ? [E("a", { class: "button", href: book.labLink, text: "🔬 Try the Lab!" })]
+          : []),
       ]),
       E("small", { class: "credit" }, [
         entry.credit || "Imported story",
@@ -418,6 +432,9 @@
       images: item.images,
       level: item.level,
       alt: Array.isArray(item.alt) ? item.alt.map(String) : [],
+      ...(typeof item.collection === "string" ? { collection: item.collection } : {}),
+      ...(typeof item.scene === "string" ? { scene: item.scene } : {}),
+      ...(typeof item.labLink === "string" && /^\.\.\//.test(item.labLink) ? { labLink: item.labLink } : {}),
     };
     const languages = ["en", "fr", "zh"].filter((l) => item[l]);
     if (!languages.length)
@@ -536,6 +553,20 @@
     if (playing) {
       stop();
       play.textContent = "▶ Continue";
+    }
+    const textEl = bookView.querySelector(".book-text");
+    if (textEl) {
+      const isCantonese = B.voiceLang("zh") === "zh-HK";
+      textEl.lang = isCantonese ? "zh-HK" : "zh";
+      textEl.toggleAttribute("data-own-reading", isCantonese);
+      if (isCantonese) {
+        textEl.querySelectorAll("[data-reading]").forEach((n) => delete n.dataset.reading);
+      } else {
+        textEl.querySelectorAll("span").forEach((n) => {
+          if (/\p{Script=Han}/u.test(n.textContent))
+            n.dataset.reading = window.PinyinGuide?.reading(n.textContent) || "";
+        });
+      }
     }
     voices();
   });

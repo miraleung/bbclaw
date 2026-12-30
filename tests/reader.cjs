@@ -85,9 +85,18 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await dialect.selectOption("cantonese");
     assert.equal(await narrator.inputValue(), "yue-1");
     await page.getByRole("button", { name: "Close settings" }).click();
+    assert.equal(await page.locator(".book-text [data-reading]").count(), 0);
     await page.getByRole("button", { name: "▶ Continue", exact: true }).click();
     assert.equal(await page.evaluate(() => pending.voice.voiceURI), "yue-1");
     assert.match(await page.evaluate(() => pending.text), /^一天/);
+    await page.getByText("← Library").click();
+    await page.getByLabel("Language", { exact: true }).selectOption("en");
+    await page.getByLabel("Find a book").fill("Lantern Map");
+    await page.locator(".book-cover").click();
+    assert.equal(
+      await page.getByRole("link", { name: "🔬 Try the Lab!" }).getAttribute("href"),
+      "../play/index.html?app=algorithms&chapter=Binary+search",
+    );
     const counts = await page.evaluate(() =>
       Object.fromEntries(
         ["en", "fr", "zh"].map((l) => [
@@ -96,7 +105,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         ]),
       ),
     );
-    assert.deepEqual(counts, { en: 43, fr: 19, zh: 17 });
+    assert.deepEqual(counts, { en: 62, fr: 23, zh: 24 });
     assert.equal(
       await page.evaluate(() =>
         StoryLibrary.some((b) => b.id === "0001" && b.fr),
@@ -104,7 +113,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       false,
     );
     console.log(
-      "PASS curated shelves, word and phrase highlights, pause/resume, and independent Cantonese and Mandarin narrators",
+      "PASS curated shelves, word and phrase highlights, pause/resume, lab links, and independent Cantonese and Mandarin narrators",
     );
   } finally {
     await browser.close();

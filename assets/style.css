@@ -157,8 +157,14 @@ h3 {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
   font-size: 18px;
   font-weight: 800;
+}
+.header-brand > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .header-brand .eyebrow {
   font-size: 9px;
@@ -811,6 +817,28 @@ body {font-family:"Trebuchet MS",Arial,system-ui,"Baby Emoji","Apple Color Emoji
   .picture-search select {min-width:0}
   .app-main .picture-search input {min-width:110px;flex-basis:110px}
   .app-main .history-list {max-height:14dvh;overflow:auto}
+}
+.header-voice-pill {min-height:44px;padding:4px 10px;font-size:14px;border-radius:99px;background:var(--soft);max-width:120px;flex-shrink:1;min-width:0}
+@media(max-width:640px){
+  .app-header {gap:6px;padding:8px 10px}
+  .header-voice-pill {display:none}
+  .home-link, .practice-link {padding:6px 10px;font-size:13px;width:auto}
+  .icon-button {width:44px;height:44px;font-size:20px}
+}
+#locked #status {position:relative;z-index:1;pointer-events:none}
+.alphabet-wrap {display:flex;align-items:center;gap:4px;margin:6px 0}
+.alphabet-wrap .alphabet-grid {margin:0;flex:1;min-width:0}
+.alphabet-wrap .rail-arrow {flex:0 0 42px;min-height:44px;padding:0;border-radius:12px}
+@media(min-width:760px){
+  .app-main:has(#translationInput) {display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+  .app-main:has(#translationInput)>div:not(.section-heading):not(.history-list) {max-height:44dvh;overflow:auto}
+  .app-main:has(#translationInput)>.section-heading,
+  .app-main:has(#translationInput)>.history-list,
+  .app-main:has(#translationInput)>.extended-dictionary {grid-column:1/-1;margin:2px 0}
+  .app-main:has(#recognizedText) .camera-preview {height:min(24dvh,180px)}
+  .app-main:has(#recognizedText) .panel {padding:10px 14px;margin-top:8px!important}
+  .app-main:has(#recognizedText) #recognizedText {rows:2;max-height:64px}
+  .app-main:has(#recognizedText) .panel>div:last-child {max-height:22dvh;overflow:auto}
 }
 :root:not([data-pinyin="off"]) [data-reading]::after {
   content:attr(data-reading) / "";

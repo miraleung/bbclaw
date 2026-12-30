@@ -104,7 +104,6 @@ window.BabyVocabulary = (() => {
 🍚|rice|riz|米饭
 🍜|noodles|nouilles|面条
 🥣|soup|soupe|汤
-🥟|dumpling|ravioli|饺子
 🍕|pizza|pizza|比萨
 🥪|sandwich|sandwich|三明治
 🍰|cake|gâteau|蛋糕
@@ -260,7 +259,7 @@ window.BabyVocabulary = (() => {
 🔵|circle|cercle|圆形
 🟨|square|carré|正方形
 🔺|triangle|triangle|三角形
-▭|rectangle|rectangle|长方形
+🟦|rectangle|rectangle|长方形
 ❤️|heart|cœur|心
 ⬆️|up|haut|上
 ⬇️|down|bas|下
@@ -351,7 +350,7 @@ window.BabyVocabulary = (() => {
   };
   const extraGroups = {
     Animals:
-      "🐕|puppy|chiot|小狗\n🐈|kitten|chaton|小猫\n🐣|chick|poussin|小鸡\n🐎|pony|poney|小马\n🫏|donkey|âne|驴\n🫎|moose|élan|驼鹿\n🦙|llama|lama|美洲驼\n🦝|raccoon|raton laveur|浣熊\n🦨|skunk|moufette|臭鼬\n🦫|beaver|castor|海狸\n🦡|badger|blaireau|獾\n🦍|gorilla|gorille|大猩猩\n🦧|orangutan|orang-outan|红毛猩猩\n🪿|goose|oie|鹅\n🦤|dodo|dodo|渡渡鸟\n🦪|oyster|huître|牡蛎\n🦐|shrimp|crevette|虾\n🦑|squid|calmar|鱿鱼\n🪸|coral|corail|珊瑚\n🕷️|spider|araignée|蜘蛛\n🕸️|spider web|toile d’araignée|蜘蛛网\n🪲|beetle|scarabée|甲虫\n🦟|mosquito|moustique|蚊子\n🪰|fly|mouche|苍蝇\n🦂|scorpion|scorpion|蝎子\n🪶|feather|plume|羽毛\n🐾|paw|patte|爪子\n🪺|nest|nid|鸟巢\n🦴|bone|os|骨头\n🦕|dinosaur|dinosaure|恐龙",
+      "🐕|puppy|chiot|小狗\n🐈|kitten|chaton|小猫\n🐣|chick|poussin|小鸡\n🐎|pony|poney|小马\n🫏|donkey|âne|驴\n🫎|moose|élan|驼鹿\n🦙|llama|lama|美洲驼\n🦝|raccoon|raton laveur|浣熊\n🦨|skunk|moufette|臭鼬\n🦡|badger|blaireau|獾\n🦍|gorilla|gorille|大猩猩\n🦧|orangutan|orang-outan|红毛猩猩\n🪿|goose|oie|鹅\n🦪|oyster|huître|牡蛎\n🦐|shrimp|crevette|虾\n🦑|squid|calmar|鱿鱼\n🪸|coral|corail|珊瑚\n🕷️|spider|araignée|蜘蛛\n🕸️|spider web|toile d’araignée|蜘蛛网\n🪲|beetle|scarabée|甲虫\n🦟|mosquito|moustique|蚊子\n🪰|fly|mouche|苍蝇\n🦂|scorpion|scorpion|蝎子\n🪶|feather|plume|羽毛\n🐾|paw|patte|爪子\n🪺|nest|nid|鸟巢\n🦴|bone|os|骨头\n🦕|dinosaur|dinosaure|恐龙",
     Food: "🍈|melon|melon|甜瓜\n🫒|olive|olive|橄榄\n🍆|eggplant,aubergine|aubergine|茄子\n🫑|bell pepper|poivron|甜椒\n🧅|onion|oignon|洋葱\n🧄|garlic|ail|大蒜\n🫚|ginger|gingembre|生姜\n🍠|sweet potato|patate douce|红薯\n🥜|peanut|cacahuète|花生\n🌰|chestnut|châtaigne|栗子\n🫘|beans|haricots|豆子\n🥐|croissant|croissant|牛角面包\n🥖|baguette|baguette|法棍面包\n🥨|pretzel|bretzel|椒盐卷饼\n🥯|bagel|bagel|贝果\n🥞|pancake|crêpe épaisse|松饼\n🧇|waffle|gaufre|华夫饼\n🧈|butter|beurre|黄油\n🥗|salad|salade|沙拉\n🥘|stew|ragoût|炖菜\n🍝|pasta|pâtes|意大利面\n🍣|sushi|sushi|寿司\n🍙|rice ball|boulette de riz|饭团\n🍤|fried shrimp|crevette frite|炸虾\n🍿|popcorn|pop-corn|爆米花\n🧁|cupcake|petit gâteau|纸杯蛋糕\n🥧|pie|tarte|馅饼\n🍫|chocolate|chocolat|巧克力\n🍬|candy|bonbon|糖果\n🍭|lollipop|sucette|棒棒糖\n🫖|tea|thé|茶\n🧊|ice|glaçon|冰块\n🧂|salt|sel|盐\n🥣|breakfast|petit déjeuner|早餐\n🍱|lunch|déjeuner|午餐\n🍽️|dinner|dîner|晚餐\n🍎|snack|goûter|点心\n🍋|sour|acide|酸\n🍯|sweet|sucré|甜\n🧂|salty|salé|咸",
     Home: "🛋️|sofa,couch|canapé|沙发\n🪞|mirror|miroir|镜子\n🧺|basket|panier|篮子\n🪣|bucket|seau|水桶\n🧹|broom|balai|扫帚\n🧽|sponge|éponge|海绵\n🧴|shampoo|shampoing|洗发水\n🧻|toilet paper|papier toilette|卫生纸\n🚽|toilet|toilettes|马桶\n🚿|shower|douche|淋浴\n🛁|bathtub|baignoire|浴缸\n🛏️|pillow|oreiller|枕头\n🛏️|blanket|couverture|毯子\n🪥|toothpaste|dentifrice|牙膏\n🪮|comb|peigne|梳子\n🧷|safety pin|épingle de sûreté|安全别针\n🧵|thread|fil|线\n🪡|needle|aiguille|针\n✂️|scissors|ciseaux|剪刀\n📦|box|boîte|盒子\n🗑️|trash can,bin|poubelle|垃圾桶\n📺|television,tv|télévision|电视\n📻|radio|radio|收音机\n☎️|telephone,phone|téléphone|电话\n💻|computer|ordinateur|电脑\n⌨️|keyboard|clavier|键盘\n🔋|battery|pile|电池\n🔦|flashlight,torch|lampe de poche|手电筒\n🕯️|candle|bougie|蜡烛\n🧯|fire extinguisher|extincteur|灭火器\n🪴|houseplant|plante d’intérieur|盆栽\n🖼️|painting|tableau|画\n🧊|refrigerator,fridge|réfrigérateur|冰箱\n🧺|laundry|linge|待洗的衣服\n🪑|table|table|桌子\n🛌|bedroom|chambre|卧室\n🍳|kitchen|cuisine|厨房\n🛁|bathroom|salle de bains|浴室\n🛋️|living room|salon|客厅\n🪜|ladder|échelle|梯子",
     Places:

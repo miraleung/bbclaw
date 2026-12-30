@@ -131,4 +131,5 @@
 .piano-key.scale-note:after {content:"";width:8px;height:8px;border-radius:50%;background:#e98c44}
 .piano-key.white {border-right:1px solid #ccd2c9}
 .note-orb {width:62px;height:62px;margin:0 auto 10px;font-size:28px}
-.music-stage {padding:12px}
+.music-stage {padding:12px;overflow-x:auto}
+.piano.four-oct {min-width:960px}

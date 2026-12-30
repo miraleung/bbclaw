@@ -78,10 +78,18 @@
     graphControls,
     chanceControls,
   );
+  const graphSvg = svg("Graph of a line");
+  LessonKit.drag(graphSvg, (pxVal) => {
+    LessonKit.setRange(
+      ui,
+      "Across",
+      Math.max(0, Math.min(5, Math.round((pxVal - 60) / 90))),
+    );
+  });
   function render() {
-    stage.replaceChildren();
     graphControls.hidden = mode !== "graph";
     chanceControls.hidden = mode !== "chance";
+    if (mode !== "graph") stage.replaceChildren();
     if (mode === "coordinates") {
       ui.say(
         "Go " +
@@ -121,7 +129,9 @@
         "). The horizontal coordinate comes first.";
     } else if (mode === "graph") {
       ui.say("Start at " + b + ". Grow " + m + " for every step across.");
-      const g = svg("Graph of y equals " + m + " x plus " + b);
+      const g = graphSvg;
+      g.setAttribute("aria-label", "Graph of y equals " + m + " x plus " + b);
+      g.replaceChildren();
       const px = (v) => 60 + v * 90,
         py = (v) => 310 - v * 18;
       for (let i = 0; i <= 5; i++) {
@@ -160,20 +170,12 @@
         stroke: "#236b57",
         "stroke-width": 3,
       });
-      LessonKit.drag(g, (pxVal) => {
-        LessonKit.setRange(
-          ui,
-          "Across",
-          Math.max(0, Math.min(5, Math.round((pxVal - 60) / 90))),
-        );
-      });
-      stage.append(
-        g,
-        E("p", {
-          class: "lesson-equation",
-          text: x + " across → " + (m * x + b) + " high",
-        }),
-      );
+      let eq = stage.querySelector(".lesson-equation");
+      if (g.parentNode !== stage) {
+        eq = E("p", { class: "lesson-equation" });
+        stage.replaceChildren(g, eq);
+      }
+      eq.textContent = x + " across → " + (m * x + b) + " high";
       ui.math.textContent =
         "y = " +
         m +

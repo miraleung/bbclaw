@@ -143,10 +143,20 @@ window.BabyApps = (() => {
           if (chosen) utterance.voice = chosen;
           utterance.lang = lang;
           utterance.rate = Math.max(0.5, Math.min(1.2, Number(load("rate", 0.85)) || 0.85));
-          utterance.onstart = () => job.start?.();
+          utterance.onstart = () => {
+            document.dispatchEvent(
+              new CustomEvent("babyspeechactive", { detail: { lang, text } }),
+            );
+            job.start?.();
+          };
           utterance.onboundary = (event) => job.boundary?.(event);
           const finish = (value) => {
-            if (active?.utterance === utterance) active = null;
+            if (active?.utterance === utterance) {
+              active = null;
+              document.dispatchEvent(
+                new CustomEvent("babyspeechactive", { detail: null }),
+              );
+            }
             resolve(value);
           };
           utterance.onend = () => finish(true);
@@ -208,6 +218,58 @@ window.BabyApps = (() => {
     );
     return select;
   }
+  // Gentle shared WebAudio tactile SFX (pop, chime, boing, whoosh, win, tone).
+  let sfxCtx = null;
+  function sfxTone(freq, duration = 0.14, type = "triangle", gainPeak = 0.12, delay = 0) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      sfxCtx ||= new AC();
+      if (sfxCtx.state === "suspended") sfxCtx.resume().catch(() => {});
+      const t0 = sfxCtx.currentTime + delay;
+      const osc = sfxCtx.createOscillator(),
+        g = sfxCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(gainPeak, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+      osc.connect(g);
+      g.connect(sfxCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.02);
+    } catch {}
+  }
+  const sfx = {
+    tone: (freq, duration = 0.18) => sfxTone(freq, duration, "sine", 0.11, 0),
+    pop: () => sfxTone(520, 0.09, "sine", 0.11, 0),
+    chime: () => {
+      sfxTone(523.25, 0.16, "triangle", 0.1, 0);
+      sfxTone(659.25, 0.2, "triangle", 0.1, 0.08);
+    },
+    boing: () => {
+      sfxTone(240, 0.12, "sine", 0.1, 0);
+      sfxTone(190, 0.14, "sine", 0.08, 0.07);
+    },
+    whoosh: () => sfxTone(380, 0.14, "triangle", 0.07, 0),
+    win: () => {
+      sfxTone(523.25, 0.14, "triangle", 0.11, 0);
+      sfxTone(659.25, 0.14, "triangle", 0.11, 0.09);
+      sfxTone(783.99, 0.16, "triangle", 0.11, 0.18);
+      sfxTone(1046.5, 0.28, "triangle", 0.13, 0.27);
+    },
+  };
+  function tier() {
+    const t = load("tier", "3-6");
+    return ["3-6", "7-12", "deep"].includes(t) ? t : "3-6";
+  }
+  function setTier(next) {
+    if (!["3-6", "7-12", "deep"].includes(next)) return;
+    document.documentElement.dataset.tier = next;
+    save("tier", next);
+    document.dispatchEvent(new CustomEvent("babytierchanged", { detail: next }));
+  }
+  document.documentElement.dataset.tier = tier();
   function speechMode() {
     const mode = load("speechMode", "all");
     return ["all", "en", "fr", "zh", "yue"].includes(mode) ? mode : "all";
@@ -340,9 +402,46 @@ window.BabyApps = (() => {
         el("p", { class: "subtitle", text: subtitle }),
       ]),
     ]);
+    const quickVoice = el("select", {
+      class: "header-voice-pill",
+      "aria-label": "Quick voice mode",
+    });
+    for (const [value, text] of [
+      ["all", "🔊 All 4"],
+      ["en", "🔊 EN"],
+      ["fr", "🔊 FR"],
+      ["zh", "🔊 普通话"],
+      ["yue", "🔊 粵語"],
+    ])
+      quickVoice.append(el("option", { value, text }));
+    quickVoice.value = speechMode();
+    quickVoice.onchange = () => {
+      save("speechMode", quickVoice.value);
+      document.dispatchEvent(new Event("babyspeechmodechanged"));
+    };
+    document.addEventListener("babyspeechmodechanged", () => {
+      quickVoice.value = speechMode();
+    });
+    window.addEventListener("pageshow", () => {
+      quickVoice.value = speechMode();
+    });
     const appId=location.pathname.match(/baby_([a-z_]+)\//)?.[1];
+    header.insertBefore(quickVoice, header.lastChild);
     if(appId){
-      header.insertBefore(el("a",{class:"button practice-link",href:"../play/index.html?practice="+appId,text:"✦ Games"}),header.lastChild);
+      const practiceAlias = {
+        music: "music_theory",
+        editor: "writing",
+        emoji: "alphabet",
+        pictogram: "mandarin",
+        translate: "mandarin",
+        camera: "hanzi",
+        reader: "writing",
+      };
+      const target = practiceAlias[appId];
+      const href = target
+        ? "../play/index.html?app=" + target
+        : "../play/index.html?practice=" + appId;
+      header.insertBefore(el("a",{class:"button practice-link",href,text:"✦ Games"}),header.lastChild);
     }
     document.body.append(header, main, dialog);
     return { main, dialog };
@@ -357,10 +456,12 @@ window.BabyApps = (() => {
   }
   function voiceLang(lang) {
     if (lang === "yue") return "zh-HK";
-    if (lang === "zh")
-      return chineseDialect() === "cantonese" || speechMode() === "yue"
-        ? "zh-HK"
-        : "zh-CN";
+    if (lang === "zh") {
+      const m = speechMode();
+      if (m === "zh") return "zh-CN";
+      if (m === "yue") return "zh-HK";
+      return chineseDialect() === "cantonese" ? "zh-HK" : "zh-CN";
+    }
     if (lang === "fr") return "fr-CA";
     return "en-CA";
   }
@@ -368,10 +469,14 @@ window.BabyApps = (() => {
     const content = String(text || "").trim();
     if (!content) return Promise.resolve(false);
     const mode = speechMode();
-    if (mode === "yue" || chineseDialect() === "cantonese")
+    if (mode === "yue")
       return speakSequence([{ text: content, lang: "zh-HK", voiceURI }], callbacks);
     if (mode === "zh")
       return speakSequence([{ text: content, lang: "zh-CN", voiceURI }], callbacks);
+    if (mode === "en" || mode === "fr")
+      return speakSequence([{ text: content, lang: voiceLang("zh"), voiceURI }], callbacks);
+    if (chineseDialect() === "cantonese")
+      return speakSequence([{ text: content, lang: "zh-HK", voiceURI }], callbacks);
     return speakSequence(
       [
         { text: content, lang: "zh-CN", voiceURI },
@@ -408,16 +513,23 @@ window.BabyApps = (() => {
               : "en-CA";
       return speakSequence([{ text: String(text), lang }], callbacks);
     }
-    const order =
-      chineseDialect() === "cantonese"
-        ? ["en", "fr", "zh"]
-        : ["en", "fr", "zh", "yue"];
+    const order = ["en", "fr", "zh", "yue"];
     const start = Math.max(0, order.indexOf(preferredLang));
     const items = [];
     for (let i = 0; i < order.length; i++) {
       const code = order[(start + i) % order.length];
       const text = textFor(code);
-      if (text) items.push({ text: String(text), lang: localeFor(code) });
+      if (text) {
+        const lang =
+          code === "yue"
+            ? "zh-HK"
+            : code === "zh"
+              ? "zh-CN"
+              : code === "fr"
+                ? "fr-CA"
+                : "en-CA";
+        items.push({ text: String(text), lang });
+      }
     }
     return items.length ? speakSequence(items, callbacks) : Promise.resolve(false);
   }
@@ -507,6 +619,9 @@ window.BabyApps = (() => {
     chooseVoice,
     cleanSpeechText,
     speechMode,
+    tier,
+    setTier,
+    sfx,
     speak,
     speakSequence,
     speakChinese,

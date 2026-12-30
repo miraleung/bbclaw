@@ -2,6 +2,36 @@
 // Law, Writing, Linux, and Vision/Graphics labs.
 (() => {
   const { svg, shape } = LessonKit;
+  let sharedCtx = null;
+  function getAudio() {
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    if (!sharedCtx || sharedCtx.state === "closed") sharedCtx = new Ctor();
+    if (sharedCtx.state === "suspended") sharedCtx.resume().catch(() => {});
+    return sharedCtx;
+  }
+  window.BabySynth = {
+    getAudio,
+    playChord(freqs, dur = 0.55) {
+      try {
+        const ctx = getAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        for (const f of freqs) {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.value = f;
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(0.09, now + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.03);
+        }
+      } catch {}
+    },
+  };
 
   function add(subject, name, tier, play) {
     (Experiments[subject] ||= []).push({ name, tier, play });
@@ -80,7 +110,7 @@
   });
 
   // 3. Medicine: Bayesian Diagnosis & Base-Rate Paradox
-  add("medicine", "Bayesian test: watch the base rate", "deep", ({ E, stage, solution, feedback }, round) => {
+  add("medicine", "Bayesian test: watch the base rate", "deep", ({ E, stage, solution, feedback, shuffle }, round) => {
     // Out of 100 people: sickCount are truly sick; test has 90% sensitivity & 90% specificity
     const cases = [
       { sick: 10, tp: 9, fp: 9 },   // P(sick|+) = 9/18 = 50%
@@ -88,11 +118,11 @@
     ];
     const c = cases[round % cases.length];
     const truePct = Math.round((100 * c.tp) / (c.tp + c.fp));
-    const options = [
+    const options = shuffle([
       { label: `${truePct}% (${c.tp} of ${c.tp + c.fp} positives)`, ok: true },
       { label: "90% (same as test accuracy)", ok: false },
       { label: `${c.sick}% (same as base rate)`, ok: false },
-    ];
+    ]);
     let pick = -1;
     const summary = E("div", { class: "model-state" }, [
       E("div", {}, [E("small", { text: `Truly sick (${c.sick}/100)` }), E("strong", { text: `🔴 ${c.tp} test +` })]),
@@ -101,6 +131,7 @@
     ]);
     const tray = E("div", { class: "cs-nodes" });
     function paint() {
+      const chosen = pick >= 0 ? options[pick] : null;
       tray.replaceChildren(
         ...options.map((o, i) =>
           E("button", {
@@ -109,9 +140,9 @@
           }, [E("strong", { text: o.label })]),
         ),
       );
-      feedback.textContent = pick === 0
+      feedback.textContent = chosen?.ok
         ? `★ Bayes’ rule! Out of ${c.tp + c.fp} positive tests, ${c.tp} are truly sick (${truePct}%) — ignoring the base rate causes big diagnostic errors.`
-        : pick > 0
+        : chosen
           ? `Count ALL positive tests (${c.tp} true + ${c.fp} false = ${c.tp + c.fp}), then find the fraction that are truly sick!`
           : "A test is 90% accurate. If a patient tests positive, how likely are they truly sick?";
     }
@@ -156,12 +187,13 @@
   });
 
   // 5. Medicine: Neuron Action Potential Sequence
-  add("medicine", "Action potential: fire a nerve spike", "deep", ({ E, stage, solution, feedback }) => {
+  add("medicine", "Action potential: fire a nerve spike", "deep", ({ E, stage, solution, feedback, shuffle }) => {
     const seq = [
-      { label: "1. Open Na⁺ channels (inflow → +40 mV)", mv: "+40 mV (Depolarized)" },
-      { label: "2. Open K⁺ channels (outflow → −80 mV)", mv: "−80 mV (Repolarized)" },
-      { label: "3. Na⁺/K⁺ pump restores −70 mV", mv: "−70 mV (Resting)" },
+      { label: "Open Na⁺ channels (inflow → +40 mV)", mv: "+40 mV (Depolarized)" },
+      { label: "Open K⁺ channels (outflow → −80 mV)", mv: "−80 mV (Repolarized)" },
+      { label: "Na⁺/K⁺ pump restores −70 mV", mv: "−70 mV (Resting)" },
     ];
+    const order = shuffle(seq);
     let idx = 0;
     const out = E("output", { class: "lab-output" });
     const tray = E("div", { class: "choices" });
@@ -170,7 +202,7 @@
       out.textContent = idx === 0 ? "Resting membrane: −70 mV" : seq[idx - 1].mv;
       out.classList.toggle("matched", done);
       tray.replaceChildren(
-        ...[seq[1], seq[2], seq[0]].map((item) =>
+        ...order.map((item) =>
           E("button", {
             text: item.label,
             disabled: done || seq.indexOf(item) < idx,
@@ -349,26 +381,7 @@
     };
     const goal = ["I", "IV", "V", "I"];
     let seq = [];
-    let ctx = null;
-    function playChord(freqs) {
-      try {
-        ctx ||= new (window.AudioContext || window.webkitAudioContext)();
-        ctx.resume();
-        const now = ctx.currentTime;
-        for (const f of freqs) {
-          const osc = ctx.createOscillator(), g = ctx.createGain();
-          osc.type = "triangle";
-          osc.frequency.value = f;
-          g.gain.setValueAtTime(0.001, now);
-          g.gain.linearRampToValueAtTime(0.09, now + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-          osc.connect(g);
-          g.connect(ctx.destination);
-          osc.start(now);
-          osc.stop(now + 0.58);
-        }
-      } catch {}
-    }
+    const playChord = (freqs) => window.BabySynth.playChord(freqs, 0.55);
     const line = E("div", { class: "path" });
     const tray = E("div", { class: "choices" });
     function paint() {
@@ -444,7 +457,7 @@
   });
 
   // 12. Writing: Syllogism Validity & Counterexample
-  add("writing", "Spot the hidden logic flaw (syllogism)", "7-12", ({ E, stage, solution, feedback }, round) => {
+  add("writing", "Spot the hidden logic flaw (syllogism)", "7-12", ({ E, stage, solution, feedback, shuffle }, round) => {
     const cases = [
       {
         claim: "Premise 1: All dogs are mammals.\nPremise 2: All cats are mammals.\nConclusion: Therefore, all cats are dogs.",
@@ -466,13 +479,14 @@
       },
     ];
     const c = cases[round % cases.length];
+    const shuffledChoices = shuffle(c.choices);
     let pick = "";
     const box = E("p", { class: "case-note", style: "white-space:pre-line", text: c.claim });
     const tray = E("div", { class: "cs-nodes" });
     function paint() {
       const ok = pick === c.best;
       tray.replaceChildren(
-        ...c.choices.map((ch) =>
+        ...shuffledChoices.map((ch) =>
           E("button", {
             class: "cs-tile" + (pick === ch ? (ok ? " cs-hit" : " try-again") : ""),
             onclick: () => { pick = ch; paint(); },
@@ -533,15 +547,15 @@
   });
 
   // 14. Computer Vision: 1D Edge Detector vs Blur Convolution Kernel
-  add("vision", "Convolution kernel: detect the edge", "deep", ({ E, stage, solution, feedback }) => {
+  add("vision", "Convolution kernel: detect the edge", "deep", ({ E, stage, solution, feedback, shuffle }) => {
     // Step edge signal: [0, 0, 0, 10, 10, 10]
     const signal = [0, 0, 0, 10, 10, 10];
-    const kernels = [
+    const kernels = shuffle([
       { name: "Derivative [−1, 0, +1] (Edge)", k: [-1, 0, 1], isEdge: true },
       { name: "Box Blur [⅓, ⅓, ⅓] (Smooth)", k: [1 / 3, 1 / 3, 1 / 3], isEdge: false },
       { name: "Identity [0, 1, 0] (Copy)", k: [0, 1, 0], isEdge: false },
-    ];
-    let pick = 1;
+    ]);
+    let pick = kernels.findIndex((item) => !item.isEdge);
     const strip = E("div", { class: "cs-bit-row" });
     const btns = E("div", { class: "choices" });
     function paint() {

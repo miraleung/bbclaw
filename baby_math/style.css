@@ -29,7 +29,17 @@
   background:#ed866d;
   border-radius:clamp(2px,.6vw,6px);
   box-shadow:inset 0 -3px #0002;
+  display:grid;
+  place-items:center;
+  font-style:normal;
+  font-size:clamp(8px,1.5vw,14px);
+  font-weight:900;
+  color:#1f2e2a;
 }
+.tower i.ten-block {border:2px solid #e84d4d}
+.stack-col {display:grid;gap:6px;min-width:0}
+.stack-steppers {display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.stack-steppers button {font-size:clamp(16px,2.4vw,22px);min-height:40px;padding:2px 6px;border-radius:12px;background:var(--surface)}
 .tower .aqua {background:#58bcb9}
 .tower .ghost {opacity:.2}
 .tower.outlined i:not(.taken) {background:transparent;border:2px dashed #76908a;box-shadow:none}

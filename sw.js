@@ -1,5 +1,5 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v22";
+const CACHE = "baby-apps-v23";
 const CORE = [
   "./",
   "./assets/catalog.js",
@@ -56,6 +56,7 @@ const CORE = [
   "./assets/books/classics.js",
   "./assets/books/tales.js",
   "./assets/books/fables.js",
+  "./assets/books/adventures.js",
   "./assets/books/library.js",
   "./assets/vendor/emoji/noto-color-emoji.woff2",
   "./index.html",

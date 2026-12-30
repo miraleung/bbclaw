@@ -91,6 +91,22 @@
       render();
     }),
   );
-  LessonKit.drag(graph,(px,py)=>{LessonKit.setRange(ui,"Gold across",Math.round((px-300)/34)-a);LessonKit.setRange(ui,"Gold up",Math.round((180-py)/25)-b);});
+  let activeArrow = "gold";
+  LessonKit.drag(graph, (px, py, e) => {
+    const gx = (px - 300) / 34,
+      gy = (180 - py) / 25;
+    if (e.type === "pointerdown") {
+      const dBlue = Math.hypot(gx - a, gy - b);
+      const dGold = Math.hypot(gx - (a + c), gy - (b + d));
+      activeArrow = dBlue < dGold ? "blue" : "gold";
+    }
+    if (activeArrow === "blue") {
+      LessonKit.setRange(ui, "Blue across", Math.round(gx));
+      LessonKit.setRange(ui, "Blue up", Math.round(gy));
+    } else {
+      LessonKit.setRange(ui, "Gold across", Math.round(gx) - a);
+      LessonKit.setRange(ui, "Gold up", Math.round(gy) - b);
+    }
+  });
   render();
 })();

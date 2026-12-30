@@ -19,6 +19,7 @@
         if (Math.abs(rows[i][j]) > Math.abs(rows[pivot][j])) pivot = i;
       [rows[j], rows[pivot]] = [rows[pivot], rows[j]];
       const divisor = rows[j][j];
+      if (Math.abs(divisor) < 1e-12) continue;
       rows[j] = rows[j].map((v) => v / divisor);
       for (let i = 0; i < n; i++) {
         if (i === j) continue;

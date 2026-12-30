@@ -493,10 +493,10 @@ window.StoryLibrary = [
     }
   },
   {
-    id: "milo-library-kitten",
+    id: "milo-library-cart",
     level: 2,
     collection: "curious",
-    scene: "🐒📚🔍🐾✨",
+    scene: "🐒📚🔤🛒⭐",
     images: ["", "", "", "", ""],
     en: {
       title: "Milo and the Library Book Cart",
@@ -552,6 +552,7 @@ window.StoryLibrary = [
     id: "stem-ada-bridge",
     level: 2,
     collection: "stem",
+    labLink: "../play/index.html?app=civil",
     scene: "👧📄🔺🌉🚚",
     images: ["", "", "", "", ""],
     en: {
@@ -581,6 +582,7 @@ window.StoryLibrary = [
     id: "stem-pip-packet",
     level: 3,
     collection: "stem",
+    labLink: "../play/index.html?app=internet",
     scene: "🖼️✉️📡🗺️🧩",
     images: ["", "", "", "", ""],
     en: {
@@ -599,6 +601,7 @@ window.StoryLibrary = [
     id: "stem-luna-shadow-clock",
     level: 1,
     collection: "stem",
+    labLink: "../play/index.html?app=clock",
     scene: "☀️🌳🕰️🌍🌙",
     images: ["", "", "", "", ""],
     en: {
@@ -617,6 +620,7 @@ window.StoryLibrary = [
     id: "stem-seed-sun",
     level: 2,
     collection: "stem",
+    labLink: "../play/index.html?app=biology",
     scene: "🌰💧🌱☀️🍃",
     images: ["", "", "", "", ""],
     en: {
@@ -635,16 +639,17 @@ window.StoryLibrary = [
     id: "stem-turing-binary",
     level: 3,
     collection: "stem",
+    labLink: "../play/index.html?app=algorithms&chapter=Binary+search",
     scene: "💡🌑🗺️🔢💎",
     images: ["", "", "", "", ""],
     en: {
       title: "The Lantern Map of Zeroes and Ones",
       pages: [
-        "Sami hid a sparkly marble inside one of sixteen numbered boxes and challenged his sister Lin to find it in just four guesses.",
-        "\"Four guesses for sixteen boxes?\" asked Lin. Then she had an idea: \"Is the marble in the bigger half, above box 8?\"",
-        "\"Yes!\" said Sami, lighting a golden lantern for 1. That single question ruled out eight boxes all at once!",
-        "Lin asked three more half-and-half questions: Yes (1), No (0), Yes (1). Each answer cut the remaining boxes in half again!",
-        "Four questions—1, 0, 1, 1—pointed straight to Box 13, where the sparkly marble waited! Halving the search is the magic of binary."
+        "Sami hid a sparkly marble inside one of sixteen boxes numbered 0 through 15, and challenged his sister Lin to find it in just four questions.",
+        "\"Four questions for sixteen boxes?\" asked Lin. Then she smiled: \"Is the box number 8 or higher?\"",
+        "\"Yes!\" said Sami, lighting Lantern #1 for 1 (worth 8). That single question ruled out boxes 0 through 7 all at once!",
+        "Lin halved the remaining range three more times: \"12 or higher?\" Yes (1, worth 4). \"14 or higher?\" No (0, worth 2). \"13?\" Yes (1, worth 1)!",
+        "Four lanterns—1, 1, 0, 1—added up to 8 + 4 + 0 + 1 = 13, pointing straight to Box 13 where the sparkly marble waited!"
       ],
       credit: "Original STEM Story · Baby Apps"
     }
@@ -653,6 +658,7 @@ window.StoryLibrary = [
     id: "stem-newton-cart",
     level: 3,
     collection: "stem",
+    labLink: "../baby_physics/index.html",
     scene: "🍎🛒⛰️💨🛑",
     images: ["", "", "", "", ""],
     en: {

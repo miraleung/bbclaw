@@ -344,7 +344,10 @@
 .lesson-controls>* {flex:1 1 95px}.lesson-slider {max-width:none}
 .app-main:has(.discovery-stage)>.controls,.grownup-math {grid-column:2;margin:0}
 .grownup-math[open] {max-height:32dvh;overflow:auto}
-.outfit-grid {width:100%;gap:5px}.outfit-card {padding:5px}.outfit-card>span{font-size:29px}
+.outfit-grid {width:100%;gap:5px}.outfit-card {padding:4px;min-height:44px}.outfit-card>span{font-size:24px;width:44px}
+.basket-grid {max-height:36dvh;overflow:auto;gap:6px}
+.basket-grid .lesson-basket {padding:6px 8px}
+.grownup-math[open] {max-height:24dvh;overflow:auto}
 .discovery-stage .lesson-svg {height:min(48dvh,380px)}
 .truth-table th,.truth-table td{padding:4px}
 }

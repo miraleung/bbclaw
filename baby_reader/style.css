@@ -83,7 +83,7 @@
   );
   border-radius: 12px;
   height: min(19dvh, 175px);
-  font-family: "Baby Emoji", sans-serif;
+  font-family: "Baby Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
   font-size: clamp(20px, 4vw, 44px);
 }
 .fable-scene > span:nth-child(2) {

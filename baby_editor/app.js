@@ -173,8 +173,16 @@
       cfg = config[mode];
     const r = { start, end, text, valid: true };
     tracked.add(r);
-    const items = [{ text, lang: cfg.speech }];
-    if (cfg.both) items.push({ text, lang: "zh-HK" });
+    const globalMode = B.speechMode ? B.speechMode() : "all";
+    let items;
+    if (globalMode === "zh") items = [{ text, lang: "zh-CN" }];
+    else if (globalMode === "yue") items = [{ text, lang: "zh-HK" }];
+    else if (globalMode === "en") items = [{ text, lang: "en-CA" }];
+    else if (globalMode === "fr") items = [{ text, lang: "fr-CA" }];
+    else {
+      items = [{ text, lang: cfg.speech }];
+      if (cfg.both) items.push({ text, lang: "zh-HK" });
+    }
     B.speakSequence(items, {
       start: () => {
         current = r;

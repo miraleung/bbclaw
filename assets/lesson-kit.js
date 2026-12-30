@@ -94,16 +94,31 @@ window.LessonKit = (() => {
     );
   }
   function drag(graph, update) {
+    graph.style.touchAction = "none";
     function move(e) {
-      const point = new DOMPoint(e.clientX,e.clientY).matrixTransform(graph.getScreenCTM().inverse());
-      update(point.x,point.y,e);
+      const ctm = graph.getScreenCTM();
+      if (!ctm) return;
+      const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+        ctm.inverse(),
+      );
+      update(point.x, point.y, e);
     }
-    graph.onpointerdown=e=>{graph.setPointerCapture(e.pointerId);move(e)};
-    graph.onpointermove=e=>{if(graph.hasPointerCapture(e.pointerId))move(e)};
+    graph.onpointerdown = (e) => {
+      graph.setPointerCapture?.(e.pointerId);
+      move(e);
+    };
+    graph.onpointermove = (e) => {
+      if (graph.hasPointerCapture?.(e.pointerId)) move(e);
+    };
   }
-  function setRange(ui,label,value) {
-    const input=[...ui.controls.querySelectorAll("input")].find(node=>node.getAttribute("aria-label")===label);
-    input.value=value;
+  function setRange(ui, label, value) {
+    const input = [...ui.controls.querySelectorAll("input")].find(
+      (node) => node.getAttribute("aria-label") === label,
+    );
+    if (!input || !Number.isFinite(value)) return;
+    const min = input.min === "" ? -Infinity : Number(input.min);
+    const max = input.max === "" ? Infinity : Number(input.max);
+    input.value = Math.max(min, Math.min(max, value));
     input.dispatchEvent(new Event("input"));
   }
   return { drag,setRange,B, E, create, slider, select, svg, shape, dots };

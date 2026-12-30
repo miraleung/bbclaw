@@ -99,19 +99,31 @@
     try {
       context ||= new (window.AudioContext || window.webkitAudioContext)();
       context.resume();
-      const frequency =
-          440 * 2 ** ((Number(octave.value) * 12 + 12 + note - 69) / 12),
+      const baseOct =
+          Number(span.value) === 4
+            ? Math.min(Number(octave.value), 3)
+            : Number(octave.value),
+        midi = Math.min(96, baseOct * 12 + 12 + note),
+        frequency = 440 * 2 ** ((midi - 69) / 12),
         gain = context.createGain(),
-        osc = context.createOscillator();
+        osc = context.createOscillator(),
+        osc2 = context.createOscillator(),
+        g2 = context.createGain();
       osc.type = "triangle";
       osc.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.linearRampToValueAtTime(0.18, context.currentTime + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.1, context.currentTime + 0.25);
+      osc2.type = "sine";
+      osc2.frequency.value = frequency * 2;
+      g2.gain.value = 0.28;
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.linearRampToValueAtTime(0.22, context.currentTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.09, context.currentTime + 0.35);
       osc.connect(gain);
+      osc2.connect(g2);
+      g2.connect(gain);
       gain.connect(context.destination);
       osc.start();
-      sounds.set(id, { osc, gain, note });
+      osc2.start();
+      sounds.set(id, { osc, osc2, gain, note });
       buttons[note].classList.add("playing");
       orb.textContent = names[note];
       orb.style.background = colors[note % 12];
@@ -126,6 +138,7 @@
     sound.gain.gain.cancelScheduledValues(context.currentTime);
     sound.gain.gain.setTargetAtTime(0.0001, context.currentTime, 0.04);
     sound.osc.stop(context.currentTime + 0.2);
+    sound.osc2?.stop(context.currentTime + 0.2);
     if (![...sounds.values()].some((s) => s.note === sound.note))
       buttons[sound.note].classList.remove("playing");
   }
@@ -174,6 +187,7 @@
     const whites = (limit * 7) / 12 + 1;
     const degrees =
       scale.value === "major" ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10];
+    piano.classList.toggle("four-oct", Number(span.value) === 4);
     buttons.forEach((key, i) => {
       key.hidden = i > limit;
       key.classList.toggle(
@@ -186,7 +200,13 @@
       }
     });
   }
-  [span, tonic, scale].forEach((node) => (node.onchange = layout));
+  [span, tonic, scale].forEach(
+    (node) =>
+      (node.onchange = () => {
+        layout();
+        if (typeof refreshSong === "function") refreshSong();
+      }),
+  );
   layout();
   document.addEventListener("keydown", (e) => {
     if (
@@ -207,12 +227,17 @@
     twinkle: {
       name: "⭐ Twinkle",
       notes: [0, 0, 7, 7, 9, 9, 7, 5, 5, 4, 4, 2, 2, 0],
+      beats: [1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2],
     },
     mary: {
       name: "🐑 Mary’s little lamb",
       notes: [
         4, 2, 0, 2, 4, 4, 4, 2, 2, 2, 4, 7, 7, 4, 2, 0, 2, 4, 4, 4, 4, 2, 2, 4,
         2, 0,
+      ],
+      beats: [
+        1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 2,
       ],
     },
     row: {
@@ -221,9 +246,61 @@
         0, 0, 0, 2, 4, 4, 2, 4, 5, 7, 12, 12, 12, 7, 7, 7, 4, 4, 4, 0, 0, 0, 7,
         5, 4, 2, 0,
       ],
+      beats: [
+        1.5, 1.5, 1, 0.5, 1.5, 1, 0.5, 1, 0.5, 2, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+        0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1, 0.5, 1, 0.5, 2,
+      ],
+    },
+    frere: {
+      name: "🔔 Frère Jacques",
+      notes: [0, 2, 4, 0, 0, 2, 4, 0, 4, 5, 7, 4, 5, 7],
+      beats: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2],
+    },
+    ode: {
+      name: "🎵 Ode to Joy",
+      notes: [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 4, 2, 2],
+      beats: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 2],
+    },
+    birthday: {
+      name: "🎂 Happy Birthday",
+      notes: [0, 0, 2, 0, 5, 4, 0, 0, 2, 0, 7, 5],
+      beats: [0.75, 0.25, 1, 1, 1, 2, 0.75, 0.25, 1, 1, 1, 2],
+    },
+    london: {
+      name: "🌉 London Bridge",
+      notes: [7, 9, 7, 5, 4, 5, 7, 2, 4, 5, 4, 5, 7],
+      beats: [1.5, 0.5, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 2],
+    },
+    jasmine: {
+      name: "🌼 茉莉花 Jasmine Flower",
+      notes: [4, 4, 7, 9, 12, 12, 9, 7, 7, 9, 7, 4, 2, 4, 7, 4],
+      beats: [1, 0.5, 0.5, 1, 0.5, 0.5, 1, 2, 1, 0.5, 0.5, 1, 1, 1, 1, 2],
     },
   };
-  let song = songs.twinkle.notes;
+  const majorIntervals = [0, 2, 4, 5, 7, 9, 11];
+  const minorIntervals = [0, 2, 3, 5, 7, 8, 10];
+  function transposeNote(cMajorSemi) {
+    const oct = Math.floor(cMajorSemi / 12);
+    const pc = ((cMajorSemi % 12) + 12) % 12;
+    const deg = majorIntervals.indexOf(pc);
+    const mapped =
+      deg >= 0 && scale.value === "minor" ? minorIntervals[deg] : pc;
+    const limit = Number(span.value) * 12;
+    let out = oct * 12 + mapped + Number(tonic.value);
+    while (out > limit) out -= 12;
+    return Math.max(0, out);
+  }
+  let song = songs.twinkle.notes.map(transposeNote),
+    songBeats = songs.twinkle.beats;
+  function refreshSong() {
+    stopSong();
+    const raw = songs[songChoice.value];
+    song = raw.notes.map(transposeNote);
+    songBeats = raw.beats;
+    steps.replaceChildren(...song.map((n) => E("span", { text: names[n] })));
+    learnIndex = 0;
+    highlightLesson();
+  }
   const songChoice = E("select", { "aria-label": "Choose a song" });
   Object.entries(songs).forEach(([value, song]) =>
     songChoice.append(E("option", { value, text: song.name })),
@@ -248,13 +325,7 @@
       B.status("Tap the glowing " + names[song[learnIndex]] + " key.");
     }
   }
-  songChoice.onchange = () => {
-    stopSong();
-    song = songs[songChoice.value].notes;
-    steps.replaceChildren(...song.map((n) => E("span", { text: names[n] })));
-    learnIndex = 0;
-    highlightLesson();
-  };
+  songChoice.onchange = refreshSong;
   let songTimer = null,
     step = 0;
   const steps = E(
@@ -286,7 +357,7 @@
         .forEach((n) => n.classList.remove("active"));
       steps.children[step].classList.add("active");
       start(song[step], "song");
-      const duration = [6, 13].includes(step) ? 900 : 450;
+      const duration = Math.round((songBeats?.[step] || 1) * 420);
       step++;
       songTimer = setTimeout(() => {
         stop("song");

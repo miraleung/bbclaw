@@ -340,11 +340,21 @@
             stroke: "#744a26",
           });
         const tray = E("div", { class: "choices" });
+        const playSound = () => {
+          if (id !== "music_theory" || !window.BabySynth) return;
+          const base = 220;
+          if (name === "Harmonic fingerprint") {
+            window.BabySynth.playChord([base, base * (config[0] + 2)], 0.45);
+          } else {
+            window.BabySynth.playChord([base * (config[0] + 1)], 0.45);
+          }
+        };
         const cards = [optionsA, optionsB].map((list, i) =>
           E("button", {
             onclick: () => {
               config[i] = (config[i] + 1) % list.length;
               paint();
+              playSound();
             },
           }),
         );
@@ -387,7 +397,11 @@
         });
         tray.classList.add("wave-parameters");
         tray.append(...cards);
-        stage.append(E("h2", { text: goal }), g, tray);
+        const head = E("h2", { text: goal });
+        if (id === "music_theory") {
+          head.append(" ", E("button", { type: "button", class: "mini-sound", text: "🔊", "aria-label": "Hear string", onclick: playSound }));
+        }
+        stage.append(head, g, tray);
         solution(
           labelA +
             ": " +

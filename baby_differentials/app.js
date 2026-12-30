@@ -100,6 +100,17 @@
       0.05,
     ),
   );
-  LessonKit.drag(graph,(px,py)=>{LessonKit.setRange(ui,"Step size",(px-60)/150-x);});
+  let dragHandle = "dx";
+  LessonKit.drag(graph, (px, py, e) => {
+    const xv = (px - 60) / 150;
+    if (e.type === "pointerdown") {
+      dragHandle = Math.abs(xv - x) < Math.abs(xv - (x + dx)) ? "x" : "dx";
+    }
+    if (dragHandle === "x") {
+      LessonKit.setRange(ui, "Starting place", Math.round(xv * 10) / 10);
+    } else {
+      LessonKit.setRange(ui, "Step size", Math.round((xv - x) * 20) / 20);
+    }
+  });
   render();
 })();

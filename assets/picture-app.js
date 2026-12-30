@@ -77,10 +77,25 @@
     B.stop();
     return B.speakMultilingual(w, lang.value);
   }
+  // Crisp inline SVG art for newer emojis that older iPads/browsers miss (e.g., toothbrush, butter)
+  const customArt = {
+    toothbrush:
+      '<svg viewBox="0 0 64 64" width="1em" height="1em" aria-hidden="true"><rect x="10" y="34" width="44" height="9" rx="4.5" transform="rotate(-32 32 38)" fill="#3b97c4"/><rect x="37" y="13" width="16" height="11" rx="3" transform="rotate(-32 45 18)" fill="#ffffff" stroke="#85bfd6" stroke-width="2"/><path d="M40 16l4 7M44 13l4 7M48 11l4 7" stroke="#5cc4e8" stroke-width="2" stroke-linecap="round"/><circle cx="48" cy="11" r="4" fill="#a8e6ff" opacity=".85"/></svg>',
+    butter:
+      '<svg viewBox="0 0 64 64" width="1em" height="1em" aria-hidden="true"><ellipse cx="32" cy="46" rx="26" ry="9" fill="#e2ecf2" stroke="#9eb5c2" stroke-width="2"/><rect x="14" y="24" width="28" height="18" rx="3" fill="#ffe066" stroke="#d9a726" stroke-width="2"/><polygon points="14,24 22,17 50,17 42,24" fill="#fff099" stroke="#d9a726" stroke-width="2"/><polygon points="42,24 50,17 50,35 42,42" fill="#f3c63d" stroke="#d9a726" stroke-width="2"/></svg>',
+    soap:
+      '<svg viewBox="0 0 64 64" width="1em" height="1em" aria-hidden="true"><rect x="10" y="24" width="44" height="24" rx="12" fill="#f7a8c4" stroke="#d97398" stroke-width="2"/><circle cx="20" cy="18" r="5" fill="#d9f4ff" stroke="#7cc6e8" stroke-width="1.5"/><circle cx="32" cy="14" r="6" fill="#d9f4ff" stroke="#7cc6e8" stroke-width="1.5"/><circle cx="46" cy="20" r="4" fill="#d9f4ff" stroke="#7cc6e8" stroke-width="1.5"/></svg>',
+    mirror:
+      '<svg viewBox="0 0 64 64" width="1em" height="1em" aria-hidden="true"><rect x="16" y="8" width="32" height="48" rx="16" fill="#d79b4b" stroke="#9c6a24" stroke-width="2"/><rect x="21" y="13" width="22" height="38" rx="11" fill="#cfefff"/><path d="M25 22l12-6M25 32l14-7" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/></svg>',
+  };
+  function renderIcon(node, w) {
+    if (customArt[w.en]) node.innerHTML = customArt[w.en];
+    else node.textContent = w.emoji;
+  }
   function show(w, speak = true) {
     selected = w;
     updateFavorite();
-    art.textContent = w.emoji;
+    renderIcon(art, w);
     art.classList.remove("pop");
     void art.offsetWidth;
     art.classList.add("pop");
@@ -135,20 +150,19 @@
       (pageIndex + 1) * pageSize,
     );
     grid.replaceChildren(
-      ...list.map((w) =>
-        E(
+      ...list.map((w) => {
+        const glyph = E("span", { "aria-hidden": "true" });
+        renderIcon(glyph, w);
+        return E(
           "button",
           {
             class: "picture-tile",
             "aria-label": w[lang.value],
             onclick: () => show(w),
           },
-          [
-            E("span", { text: w.emoji, "aria-hidden": "true" }),
-            E("strong", { text: w[lang.value] }),
-          ],
-        ),
-      ),
+          [glyph, E("strong", { text: w[lang.value] })],
+        );
+      }),
     );
     pager.replaceChildren();
     if (visibleList.length > pageSize) {
@@ -293,7 +307,24 @@
           },
         }),
       );
-    main.append(alphabet);
+    const alphabetWrap = E("div", { class: "alphabet-wrap" }, [
+      E("button", {
+        type: "button",
+        class: "rail-arrow",
+        "aria-label": "Scroll letters left",
+        text: "◀",
+        onclick: () => alphabet.scrollBy({ left: -240, behavior: "smooth" }),
+      }),
+      alphabet,
+      E("button", {
+        type: "button",
+        class: "rail-arrow",
+        "aria-label": "Scroll letters right",
+        text: "▶",
+        onclick: () => alphabet.scrollBy({ left: 240, behavior: "smooth" }),
+      }),
+    ]);
+    main.append(alphabetWrap);
     input.oninput = find;
     document.addEventListener("keydown", (e) => {
       if (

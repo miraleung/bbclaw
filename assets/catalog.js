@@ -65,7 +65,7 @@ Antialiasing|Smooth a jagged edge.|🔬 Sample inside pixel > 🎨 Mix sample co
 Ray tracing|Find a mirror color.|👁️ Send viewing ray > 🪞 Reflect at mirror > 🎨 Use hit color|A reflected ray samples what the mirror shows.`);
 course("cad","Solid Workshop","🧊","Coding",`
 Extrusion|Pull a square into a box.|🟦 Draw square > ⬆️ Pull upward > 📦 Cap solid|Extrusion sweeps a profile along a direction.
-Revolution|Spin a rectangle into a cylinder.|▯ Draw rectangle > 📍 Choose edge axis > 🔄 Spin full turn|Every point follows a circle around the axis.
+Revolution|Spin a rectangle into a cylinder.|🧱 Draw rectangle > 📍 Choose edge axis > 🔄 Spin full turn|Every point follows a circle around the axis.
 Difference|Make a bead with a hole.|🧊 Place solid > 🥢 Insert cylinder > 🕳️ Subtract cylinder|Boolean difference keeps points inside the first solid and outside the tool.
 Constraints|Keep a wheel round while resizing.|📍 Fix center > 📏 Set radius > ⭕ Solve circle|A constraint limits which designs are possible.
 Assembly|Attach a swinging door.|🚪 Place door > 📍 Align hinge > 🔄 Rotate around hinge|A revolute joint leaves one rotational degree of freedom.

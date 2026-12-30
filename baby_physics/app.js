@@ -61,7 +61,8 @@
         "stroke-width": 3,
       });
       const x = 60 + 470 * ratio,
-        yy = y + drop * ratio;
+        yy = y + drop * ratio,
+        deg = (Math.atan2(drop, 470) * 180) / Math.PI;
       shape(drawing, "rect", {
         x: x - 20,
         y: yy - 28,
@@ -69,6 +70,7 @@
         height: 26,
         rx: 7,
         fill: lane ? "#e6b65c" : "#83c4c7",
+        transform: `rotate(${deg.toFixed(1)} ${x} ${yy})`,
       });
       shape(
         drawing,

@@ -85,18 +85,36 @@
       else B.speak(spoken, "en-CA");
     },
   });
+  let cleanups = [];
+  function onCleanup(fn) {
+    if (typeof fn === "function") cleanups.push(fn);
+  }
+  function runCleanups() {
+    while (cleanups.length) {
+      try {
+        cleanups.pop()();
+      } catch {}
+    }
+  }
   function choose(title, choices, correct, why) {
     const prompt = E("h2", { text: title }),
       tray = E("div", { class: "choices" });
+    let won = false;
     for (const choice of shuffle(choices))
       tray.append(
         E("button", {
           text: choice,
           onclick: (e) => {
+            if (won) return;
             if (choice === correct) {
+              won = true;
               feedback.textContent = "★ " + why;
               e.currentTarget.classList.add("won");
-            } else feedback.textContent = "Try another piece. " + title;
+              B.sfx?.win();
+            } else {
+              feedback.textContent = "Try another piece. " + title;
+              B.sfx?.boing();
+            }
           },
         }),
       );
@@ -115,6 +133,7 @@
     next,
     choose,
     shuffle,
+    onCleanup,
   };
   if (window.Hands[id]) {
     window.Hands[id](api);
@@ -304,9 +323,56 @@
   row.append(chapterMenu, browse, modes, next, listen);
   if (id === "mandarin")
     row.append(E("a", { class: "button", href: "?app=hanzi", text: "写汉字" }));
+  const chapterBar = E("div", {
+    class: "chapter-bar",
+    role: "tablist",
+    "aria-label": "Quick chapter strip",
+  });
+  const barButtons = chapters.map((c, i) =>
+    E("button", {
+      type: "button",
+      role: "tab",
+      text: c.name,
+      "aria-selected": String(i === chapter),
+      "aria-current": i === chapter ? "true" : "false",
+      onclick: () => openChapter(i),
+    }),
+  );
+  chapterBar.append(...barButtons);
+  const barWrap = E("div", { class: "chapter-bar-wrap" }, [
+    E("button", {
+      type: "button",
+      class: "rail-arrow",
+      "aria-label": "Scroll left",
+      text: "◀",
+      onclick: () => chapterBar.scrollBy({ left: -240, behavior: "smooth" }),
+    }),
+    chapterBar,
+    E("button", {
+      type: "button",
+      class: "rail-arrow",
+      "aria-label": "Scroll right",
+      text: "▶",
+      onclick: () => chapterBar.scrollBy({ left: 240, behavior: "smooth" }),
+    }),
+  ]);
+  row.after(barWrap);
+  function syncBar() {
+    barButtons.forEach((btn, i) => {
+      btn.setAttribute("aria-selected", String(i === chapter));
+      btn.setAttribute("aria-current", i === chapter ? "true" : "false");
+    });
+    barButtons[chapter]?.scrollIntoView({
+      behavior: "smooth",
+      inline: "nearest",
+      block: "nearest",
+    });
+  }
   function render() {
+    runCleanups();
     B.stop();
     flipped = false;
+    syncBar();
     stage.replaceChildren();
     feedback.textContent = "";
     const c = chapters[chapter];
@@ -318,7 +384,7 @@
     const steps = c.steps.slice();
     stage.append(E("p", { class: "concept", text: c.name }));
     if (kind === 1 || kind === 2) {
-      const i = kind === 2 ? 0 : round % 3;
+      const i = kind === 2 ? 0 : round % steps.length;
       stage.append(
         E(
           "div",
@@ -346,12 +412,18 @@
               feedback.textContent = index
                 ? "What happens after " + steps[index - 1] + "?"
                 : "Which piece starts the experiment?";
+              B.sfx?.boing();
               return;
             }
             slots.children[index++].textContent = step;
             e.currentTarget.disabled = true;
-            feedback.textContent =
-              index === 3 ? "★ " + c.why : "What comes next?";
+            if (index === steps.length) {
+              feedback.textContent = "★ " + c.why;
+              B.sfx?.win();
+            } else {
+              feedback.textContent = "What comes next?";
+              B.sfx?.pop();
+            }
           },
         }),
       ),
