@@ -170,6 +170,19 @@
     "aria-label": "Search chapters",
     oninput: () => paintChapters(0),
   });
+  let tierFilter = "all";
+  const tierMenu = E("select", { "aria-label": "Age level" }, [
+    E("option", { value: "all", text: "All levels" }),
+    E("option", { value: "3-6", text: "🌱 Ages 3–6" }),
+    E("option", { value: "7-12", text: "🧭 Ages 7–12" }),
+    E("option", { value: "deep", text: "🔬 Undergrad–PhD" }),
+  ]);
+  tierMenu.onchange = () => {
+    tierFilter = tierMenu.value;
+    paintChapters(0);
+  };
+  const chapterTier = (c) => c.tier || (c.play ? "7-12" : "3-6");
+  const tierBadge = { "3-6": "🌱 3–6", "7-12": "🧭 7–12", deep: "🔬 Deep" };
   const tiles = E("div", { class: "chapter-tiles" });
   const count = E("span", { role: "status" });
   let sheet = 0;
@@ -186,6 +199,8 @@
     "aria-haspopup": "dialog",
     onclick: () => {
       search.value = "";
+      tierFilter = "all";
+      tierMenu.value = "all";
       paintChapters(Math.floor(chapter / 6));
       if (!pathsPanel.hidden) paintPath(Number(pathMenu.value));
       picker.showModal();
@@ -194,7 +209,7 @@
   const paths = window.StudyPaths[id] || [];
   const pathsPanel = E("div", { class: "study-paths", hidden: "" });
   const allChapters = E("div", {}, [
-    search,
+    E("div", { class: "controls" }, [search, tierMenu]),
     tiles,
     E("div", { class: "controls center" }, [previous, count, more]),
   ]);
@@ -240,20 +255,35 @@
     const filter = search.value.trim().toLowerCase();
     const shown = chapters
       .map((c, i) => [c, i])
-      .filter(([c]) => c.name.toLowerCase().includes(filter));
+      .filter(
+        ([c]) =>
+          c.name.toLowerCase().includes(filter) &&
+          (tierFilter === "all" || chapterTier(c) === tierFilter),
+      );
     const pages = Math.ceil(shown.length / 6);
     sheet = Math.min(index, Math.max(0, pages - 1));
     tiles.replaceChildren(
       ...shown.slice(sheet * 6, sheet * 6 + 6).map(([c, i]) =>
-        E("button", {
-          text: c.name,
-          "aria-current": i === chapter ? "true" : "false",
-          onclick: () => {
-            openChapter(i);
-            picker.close();
-            chapterMenu.focus();
+        E(
+          "button",
+          {
+            "aria-label": c.name,
+            "aria-current": i === chapter ? "true" : "false",
+            onclick: () => {
+              openChapter(i);
+              picker.close();
+              chapterMenu.focus();
+            },
           },
-        }),
+          [
+            document.createTextNode(c.name),
+            E("span", {
+              class: "tier-badge",
+              "aria-hidden": "true",
+              text: tierBadge[chapterTier(c)],
+            }),
+          ],
+        ),
       ),
     );
     count.textContent = pages

@@ -184,6 +184,8 @@ window.BabyApps = (() => {
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(attrs)) {
       if (key === "text") node.textContent = value;
+      else if (key === "disabled")
+        node.disabled = value !== false && value != null;
       else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
       else node.setAttribute(key, value);
     }

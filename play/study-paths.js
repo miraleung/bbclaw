@@ -14,6 +14,8 @@ window.StudyPaths = {
       "How memory helps",
       "Memory",
       "Build a binary register",
+      "Two’s complement negative numbers",
+      "Floating-point mantissa & exponent",
       "Cache working set",
       "Cache shelf · oldest arrival",
     ],
@@ -32,6 +34,7 @@ window.StudyPaths = {
       "Hop count",
       "Route cost",
       "Find a link capacity limit",
+      "Diffie-Hellman secret paint mixing",
     ],
   ],
   algorithms: [
@@ -57,6 +60,13 @@ window.StudyPaths = {
       "Memoized paths",
       "Optimize a triangulation",
     ],
+    [
+      "Trees, DP & probabilistic data structures (Undergrad–PhD)",
+      "Minimum spanning tree (Kruskal)",
+      "Huffman tree: merge the lightest piles",
+      "Dynamic programming: beat greedy coins",
+      "Bloom filter: hash bit probes",
+    ],
   ],
   distributed: [
     [
@@ -81,6 +91,12 @@ window.StudyPaths = {
       "A consistent snapshot",
       "Fault-tolerant wiring",
     ],
+    [
+      "Consensus, causality & CRDTs (Masters–PhD)",
+      "Vector clocks: spot concurrent events",
+      "CRDT merge: converge without a boss",
+      "Byzantine quorum: survive traitors",
+    ],
   ],
   learning: [
     [
@@ -104,6 +120,15 @@ window.StudyPaths = {
       "Squared error",
       "Find a false negative",
       "Unequal mistake costs",
+    ],
+    [
+      "Deep learning, transformers & RL (Undergrad–PhD)",
+      "Forward pass: tune a neuron",
+      "Solve XOR with a hidden layer",
+      "Backpropagation: trace the blame",
+      "Transformer attention spotlight",
+      "Bandit machines: explore vs exploit",
+      "Bellman backup: value from treasure",
     ],
   ],
   computation: [
@@ -707,5 +732,14 @@ window.StudyPaths = {
       "给故事排顺序",
     ],
     ["从观察到表达", "方向和位置", "把字句", "转折和意外", "观察和推测"],
+    [
+      "小学语文与成语（7–10岁）",
+      "成语故事（一）",
+      "成语故事（二）",
+      "自然科学小发现",
+      "比喻句",
+      "关联词进阶",
+      "数学与推理",
+    ],
   ],
 };

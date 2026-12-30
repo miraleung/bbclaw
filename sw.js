@@ -1,10 +1,12 @@
 /* Same-origin assets only. Translation requests and photos are never cached here. */
-const CACHE = "baby-apps-v21";
+const CACHE = "baby-apps-v22";
 const CORE = [
   "./",
   "./assets/catalog.js",
   "./play/experiments.js",
   "./play/matrix.js",
+  "./play/cs-engines.js",
+  "./play/stem-humanities-engines.js",
   "./play/routes.js",
   "./play/pixels.js",
   "./play/rasterizer.js",

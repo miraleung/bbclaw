@@ -553,7 +553,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         return count;
       });
     }
-    assert.equal(solved, 260);
+    assert.equal(solved, 266);
     await page.goto(base + "/play/index.html?app=alphabet");
     await page
       .getByLabel("Letter game")
