@@ -94,9 +94,12 @@ const newChapters = [
     await board.getByRole("button", { name: /#3/ }).click();
     assert.match(await page.locator(".feedback").textContent(), /^★/);
 
-    // Diffie-Hellman 3 steps
+    // Diffie-Hellman interactive secret paint selection + Eve trap + shared secret S
     await page.goto(base + "/play/index.html?" + new URLSearchParams({ app: "internet", chapter: "Diffie-Hellman secret paint mixing" }));
-    for (let i = 0; i < 3; i++) await board.locator("button.primary").click();
+    await board.getByRole("button", { name: /Cobalt \(b=3\)/ }).click();
+    await board.getByRole("button", { name: /Test Eve wiretapper/ }).click();
+    assert.doesNotMatch(await page.locator(".feedback").textContent(), /^★/);
+    await board.locator('button[data-secret="6"]').click();
     assert.match(await page.locator(".feedback").textContent(), /^★/);
 
     // Dynamic Programming Coin Change (3 + 3 = 6)

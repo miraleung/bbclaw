@@ -1806,7 +1806,7 @@
     id: "self_driving",
     title: "Autopilot Lab",
     icon: "🛰️",
-    subtitle: "Explore sensors, LiDAR, Pure Pursuit, SLAM, and formal safety filters.",
+    subtitle: "Sweep LiDAR beams, follow waypoints, build SLAM maps & guard safe lanes.",
     help: "Drag cars, cones, and lookahead targets right on the stage, or jump between all 12 tiers!",
     chapters,
   });

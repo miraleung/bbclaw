@@ -190,11 +190,11 @@
             "stroke-width": 1.5,
           });
           // Flower petals at bar top
-          ctx.shape(chartLayer, "circle", { cx, cy: Math.max(42, barTop - 10), r: 10, fill: palette[i], stroke: "#ffffff", "stroke-width": 2 });
+          ctx.shape(chartLayer, "circle", { cx, cy: Math.max(42, barTop - 10), r: 10.5, fill: "var(--surface-lowest)", stroke: palette[i], "stroke-width": 2.5 });
           ctx.shape(
             chartLayer,
             "text",
-            { x: cx, y: Math.max(46, barTop - 6), "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "#ffffff" },
+            { x: cx, y: Math.max(46, barTop - 6), "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--ink)" },
             cnt,
           );
         }
@@ -242,7 +242,7 @@
       ctx.shape(
         chartLayer,
         "text",
-        { x: meanX, y: baseY + 58, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "#dc5434" },
+        { x: meanX, y: baseY + 58, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--warn-ink)" },
         `▲ Mean ${fmt(mean)}`,
       );
 
@@ -250,7 +250,7 @@
       ctx.shape(
         chartLayer,
         "text",
-        { x: medX, y: 42, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f6e56" },
+        { x: medX, y: 42, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent)" },
         `★ Median ${med}`,
       );
 
@@ -640,7 +640,7 @@
       ctx.shape(
         staticLayer,
         "text",
-        { x: ox, y: lineY - 60, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#b45309" },
+        { x: ox, y: lineY - 60, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cat-words-ink)" },
         `Outlier = ${fmt(outlier, 1)}`,
       );
 
@@ -654,7 +654,7 @@
       ctx.shape(
         staticLayer,
         "text",
-        { x: mx, y: lineY + 52, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "#dc5434" },
+        { x: mx, y: lineY + 52, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--warn-ink)" },
         `Mean = ${fmt(mean)}`,
       );
 
@@ -783,7 +783,7 @@
         ctx.shape(
           plotLayer,
           "text",
-          { x: clamp(fx, 96, 540), y: 58, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "#dc2626" },
+          { x: clamp(fx, 96, 540), y: 58, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--warn-ink)" },
           `Fence ${fmt(hiFence, 1)}`,
         );
       }
@@ -816,15 +816,15 @@
       ctx.shape(plotLayer, "line", { x1: xm, y1: by - 42, x2: xm, y2: by + 42, stroke: "#d97706", "stroke-width": 4.5 });
 
       // Labels for Q1, Med, Q3
-      ctx.shape(plotLayer, "text", { x: x1, y: by - 52, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f6e56" }, `Q1 ${fmt(q1, 1)}`);
-      ctx.shape(plotLayer, "text", { x: xm, y: by + 64, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "#b45309" }, `Med ${fmt(med, 1)}`);
-      ctx.shape(plotLayer, "text", { x: x3, y: by - 52, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f6e56" }, `Q3 ${fmt(q3, 1)}`);
+      ctx.shape(plotLayer, "text", { x: x1, y: by - 52, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent)" }, `Q1 ${fmt(q1, 1)}`);
+      ctx.shape(plotLayer, "text", { x: xm, y: by + 64, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--cat-words-ink)" }, `Med ${fmt(med, 1)}`);
+      ctx.shape(plotLayer, "text", { x: x3, y: by - 52, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent)" }, `Q3 ${fmt(q3, 1)}`);
 
       // Outlier stars on boxplot line
       outliers.forEach((ov) => {
         const ox = toPx(ov);
         ctx.shape(plotLayer, "circle", { cx: ox, cy: by, r: 9, fill: "#fee2e2", stroke: "#dc2626", "stroke-width": 3 });
-        ctx.shape(plotLayer, "text", { x: ox, y: by - 16, "text-anchor": "middle", "font-size": 11.5, "font-weight": 900, fill: "#dc2626" }, "Outlier!");
+        ctx.shape(plotLayer, "text", { x: ox, y: by - 16, "text-anchor": "middle", "font-size": 11.5, "font-weight": 900, fill: "var(--warn-ink)" }, "Outlier!");
       });
 
       // Data dots along y = 282
@@ -960,7 +960,7 @@
         ctx.shape(
           plotLayer,
           "text",
-          { x: 320, y: 46, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0369a1" },
+          { x: 320, y: 46, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--cat-numbers)" },
           "Empirical Rule: 68% (±1σ) · 95% (±2σ) · 99.7% (±3σ)",
         );
 
@@ -1351,13 +1351,13 @@
       ctx.shape(
         plotLayer,
         "text",
-        { x: 572, y: 58, "text-anchor": "end", "font-size": 12.5, "font-weight": 800, fill: "#d97706" },
+        { x: 572, y: 58, "text-anchor": "end", "font-size": 12.5, "font-weight": 800, fill: "var(--cat-words-ink)" },
         `— CLT Bell N(${fmt(mu)}, ${fmt(se, 3)}²)`,
       );
       ctx.shape(
         plotLayer,
         "text",
-        { x: 572, y: 78, "text-anchor": "end", "font-size": 12, "font-weight": 700, fill: "#0284c7" },
+        { x: 572, y: 78, "text-anchor": "end", "font-size": 12, "font-weight": 700, fill: "var(--cat-numbers)" },
         `Bars: Sample Means (n = ${sampleN})`,
       );
 
@@ -1471,7 +1471,7 @@
       ctx.shape(
         layer,
         "text",
-        { x: muX, y: 44, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "#0284c7" },
+        { x: muX, y: 44, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--cat-numbers)" },
         `True μ = ${trueMu}`,
       );
 
@@ -1485,7 +1485,7 @@
         ctx.shape(layer, "line", { x1, y1: yy, x2, y2: yy, stroke: col, "stroke-width": 3.5, "stroke-linecap": "round" });
         ctx.shape(layer, "circle", { cx: xm, cy: yy, r: 3.5, fill: col });
         if (!iv.hit) {
-          ctx.shape(layer, "text", { x: x2 + 12, y: yy + 4, "font-size": 11, "font-weight": 900, fill: "#dc2626" }, "✗");
+          ctx.shape(layer, "text", { x: x2 + 12, y: yy + 4, "font-size": 11, "font-weight": 900, fill: "var(--warn-ink)" }, "✗");
         }
       });
 
@@ -1614,10 +1614,10 @@
       // Critical threshold line
       const cx = toPx(zc);
       ctx.shape(layer, "line", { x1: cx, y1: 68, x2: cx, y2: baseY, stroke: "#dc2626", "stroke-width": 2.5, "stroke-dasharray": "6 4" });
-      ctx.shape(layer, "text", { x: cx, y: 58, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "#dc2626" }, `Cutoff z* = ${fmt(zc)}`);
+      ctx.shape(layer, "text", { x: cx, y: 58, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--warn-ink)" }, `Cutoff z* = ${fmt(zc)}`);
 
-      ctx.shape(layer, "text", { x: toPx(0), y: 108, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "#0284c7" }, "H₀ (No Effect)");
-      ctx.shape(layer, "text", { x: toPx(delta) + 46, y: 108, "text-anchor": "start", "font-size": 13, "font-weight": 900, fill: "#0f6e56" }, `Power ${Math.round(power * 100)}%`);
+      ctx.shape(layer, "text", { x: toPx(0), y: 108, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--cat-numbers)" }, "H₀ (No Effect)");
+      ctx.shape(layer, "text", { x: toPx(delta) + 46, y: 108, "text-anchor": "start", "font-size": 13, "font-weight": 900, fill: "var(--accent)" }, `Power ${Math.round(power * 100)}%`);
 
       moveHandle(h1Handle, toPx(delta), 132);
 
@@ -1721,7 +1721,7 @@
       const postMean = postA / (postA + postB);
       const meanX = minX + postMean * (maxX - minX);
       ctx.shape(layer, "line", { x1: meanX, y1: 68, x2: meanX, y2: baseY, stroke: "#7c3aed", "stroke-width": 2.5, "stroke-dasharray": "5 4" });
-      ctx.shape(layer, "text", { x: meanX, y: 56, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "#7c3aed" }, `E[θ|data] = ${fmt(postMean)}`);
+      ctx.shape(layer, "text", { x: meanX, y: 56, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--violet)" }, `E[θ|data] = ${fmt(postMean)}`);
 
       ctx.status(`Observed ${heads} Heads, ${tails} Tails — watch the purple posterior sharpen around true θ!`);
       addReadout(ctx, [
@@ -1832,11 +1832,11 @@
       if (dagType === "confounder") {
         ctx.shape(layer, "line", { x1: zx - 14, y1: zy + 20, x2: xx + 12, y2: xy - 20, stroke: "#0284c7", "stroke-width": 3 });
         ctx.shape(layer, "line", { x1: zx + 14, y1: zy + 20, x2: yx - 12, y2: xy - 20, stroke: "#0284c7", "stroke-width": 3 });
-        ctx.shape(layer, "text", { x: 147, y: 312, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: conditionOnZ ? "#15803d" : "#dc2626" }, conditionOnZ ? "Backdoor BLOCKED ✓" : "Backdoor OPEN!");
+        ctx.shape(layer, "text", { x: 147, y: 312, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: conditionOnZ ? "var(--success-ink)" : "var(--warn-ink)" }, conditionOnZ ? "Backdoor BLOCKED ✓" : "Backdoor OPEN!");
       } else {
         ctx.shape(layer, "line", { x1: xx + 12, y1: xy - 20, x2: zx - 14, y2: zy + 20, stroke: "#7c3aed", "stroke-width": 3 });
         ctx.shape(layer, "line", { x1: yx - 12, y1: xy - 20, x2: zx + 14, y2: zy + 20, stroke: "#7c3aed", "stroke-width": 3 });
-        ctx.shape(layer, "text", { x: 147, y: 312, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: conditionOnZ ? "#dc2626" : "#15803d" }, conditionOnZ ? "Collider OPENED (Bias!)" : "Collider CLOSED ✓");
+        ctx.shape(layer, "text", { x: 147, y: 312, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: conditionOnZ ? "var(--warn-ink)" : "var(--success-ink)" }, conditionOnZ ? "Collider OPENED (Bias!)" : "Collider CLOSED ✓");
       }
 
       // Nodes X, Y, Z
@@ -1891,7 +1891,7 @@
       ctx.shape(
         layer,
         "text",
-        { x: 438, y: 84, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: Math.abs(measuredR) > 0.3 ? "#dc2626" : "#15803d" },
+        { x: 438, y: 84, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: Math.abs(measuredR) > 0.3 ? "var(--warn-ink)" : "var(--success-ink)" },
         `Observed r(X, Y) = ${fmt(measuredR)}`,
       );
 
@@ -2314,7 +2314,7 @@
     title: "Statistics · Data Garden",
     icon: "📊",
     subtitle: "From little flower tallies to Bayesian inference & MCMC.",
-    help: "Explore 12 interactive statistics labs from Ages 3–6 to PhD. Tap columns, spin wheels, drag outliers and bell curves, sample the Central Limit Theorem, and walk MCMC chains.",
+    help: "Grow flower tallies, spin chance wheels, pull outliers, sample the Central Limit Theorem, and steer MCMC chains across 12 hands-on chapters from Ages 3–6 to PhD.",
     chapters,
   });
 })();

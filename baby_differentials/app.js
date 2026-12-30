@@ -50,6 +50,13 @@
   }
 
   function ctrlRow(ctx, nodes) {
+    for (const n of nodes) {
+      if (n && n.tagName === "BUTTON") {
+        n.style.flex = "1 1 auto";
+        n.style.whiteSpace = "normal";
+        n.style.lineHeight = "1.15";
+      }
+    }
     const row = ctx.E("div", { class: "diff-ctrl-row" }, nodes);
     ctx.controls.append(row);
     return row;
@@ -200,8 +207,8 @@
       ctx.shape(curveLayer, "circle", { cx: toPx(x1), cy: clamp(toPy(est), 42, 348), r: 6.5, fill: "#d97706", stroke: "#fff", "stroke-width": 2 });
 
       // Labels
-      ctx.shape(curveLayer, "text", { x: (toPx(x0) + toPx(x1)) / 2, y: clamp(toPy(y0) + 18, 50, 342), "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#0284c7" }, `dx = ${fmt(dx, 2)}`);
-      ctx.shape(curveLayer, "text", { x: clamp(toPx(x1) + 12, 120, 560), y: clamp((toPy(est) + toPy(actual)) / 2 + 4, 48, 340), "font-size": 12.5, "font-weight": 800, fill: "#dc2626" }, `gap = ${fmt(err, 3)}`);
+      ctx.shape(curveLayer, "text", { x: (toPx(x0) + toPx(x1)) / 2, y: clamp(toPy(y0) + 18, 50, 342), "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cat-numbers)" }, `dx = ${fmt(dx, 2)}`);
+      ctx.shape(curveLayer, "text", { x: clamp(toPx(x1) + 12, 120, 560), y: clamp((toPy(est) + toPy(actual)) / 2 + 4, 48, 340), "font-size": 12.5, "font-weight": 800, fill: "var(--warn-ink)" }, `gap = ${fmt(err, 3)}`);
 
       moveHandle(hX0, toPx(x0), toPy(y0));
       moveHandle(hDx, toPx(x1), clamp(toPy(actual), 42, 348));
@@ -324,8 +331,8 @@
       ctx.shape(lensLayer, "circle", { cx, cy, r: 6.5, fill: "#0f6e56", stroke: "#fff", "stroke-width": 2 });
 
       // Zoom badge & x0 slider track at bottom
-      ctx.shape(lensLayer, "text", { x: 52, y: 54, "font-size": 16, "font-weight": 900, fill: "#0f6e56" }, `🔍 ${zoom}× Zoom`);
-      ctx.shape(lensLayer, "text", { x: 588, y: 54, "text-anchor": "end", "font-size": 13, "font-weight": 800, fill: "#d97706" }, `Slope = ${fmt(slope, 2)}`);
+      ctx.shape(lensLayer, "text", { x: 52, y: 54, "font-size": 16, "font-weight": 900, fill: "var(--accent)" }, `🔍 ${zoom}× Zoom`);
+      ctx.shape(lensLayer, "text", { x: 588, y: 54, "text-anchor": "end", "font-size": 13, "font-weight": 800, fill: "var(--cat-words-ink)" }, `Slope = ${fmt(slope, 2)}`);
       ctx.shape(lensLayer, "line", { x1: 84, y1: 354, x2: 448, y2: 354, stroke: "var(--line-strong)", "stroke-width": 4, "stroke-linecap": "round" });
       ctx.shape(lensLayer, "text", { x: 530, y: 358, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, `x₀ = ${fmt(x0, 1)}`);
 
@@ -544,7 +551,7 @@
       });
       ctx.shape(plotLayer, "circle", { cx: toPx(x1), cy: clamp(toPy(est), 52, 342), r: 5.5, fill: "#d97706" });
 
-      ctx.shape(plotLayer, "text", { x: 92, y: 74, "font-size": 15, "font-weight": 900, fill: "#0f6e56" }, `f(x) = ${c.name}  ·  ${c.formula}`);
+      ctx.shape(plotLayer, "text", { x: 92, y: 74, "font-size": 15, "font-weight": 900, fill: "var(--accent)" }, `f(x) = ${c.name}  ·  ${c.formula}`);
 
       moveHandle(h0, toPx(x0), clamp(toPy(y0), 52, 342));
       moveHandle(h1, toPx(x1), clamp(toPy(actual), 52, 342));
@@ -654,11 +661,11 @@
         y: oy - hBase,
         width: wBase,
         height: hBase,
-        fill: "#d4f3e5",
-        stroke: "#0f6e56",
+        fill: "var(--success-soft)",
+        stroke: "var(--accent)",
         "stroke-width": 2.5,
       });
-      ctx.shape(boxLayer, "text", { x: ox + wBase / 2, y: oy - hBase / 2 + 5, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "#0a4634" }, `A = x·y = ${fmt(x * y, 2)}`);
+      ctx.shape(boxLayer, "text", { x: ox + wBase / 2, y: oy - hBase / 2 + 5, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--success-ink)" }, `A = x·y = ${fmt(x * y, 2)}`);
 
       // Right strip y * dx
       ctx.shape(boxLayer, "rect", {
@@ -666,12 +673,12 @@
         y: oy - hBase,
         width: wDx,
         height: hBase,
-        fill: "#d9effd",
+        fill: "var(--sky-soft)",
         stroke: "#0284c7",
         "stroke-width": 2,
       });
       if (wDx > 24) {
-        ctx.shape(boxLayer, "text", { x: ox + wBase + wDx / 2, y: oy - hBase / 2 + 5, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#0b4166" }, `y·dx`);
+        ctx.shape(boxLayer, "text", { x: ox + wBase + wDx / 2, y: oy - hBase / 2 + 5, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cat-numbers-ink)" }, `y·dx`);
       }
 
       // Top strip x * dy
@@ -680,12 +687,12 @@
         y: oy - hBase - hDy,
         width: wBase,
         height: hDy,
-        fill: "#fde9c6",
+        fill: "var(--yellow-soft)",
         stroke: "#d97706",
         "stroke-width": 2,
       });
       if (hDy > 20) {
-        ctx.shape(boxLayer, "text", { x: ox + wBase / 2, y: oy - hBase - hDy / 2 + 4, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#662d04" }, `x·dy`);
+        ctx.shape(boxLayer, "text", { x: ox + wBase / 2, y: oy - hBase - hDy / 2 + 4, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--yellow-ink)" }, `x·dy`);
       }
 
       // Corner dx * dy
@@ -699,10 +706,10 @@
         "stroke-width": 2.5,
       });
 
-      ctx.shape(boxLayer, "text", { x: ox + wBase / 2, y: oy + 22, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0f6e56" }, `x = ${fmt(x, 1)}`);
-      ctx.shape(boxLayer, "text", { x: ox + wBase + wDx / 2, y: oy + 22, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#0284c7" }, `+${fmt(dx, 2)}`);
-      ctx.shape(boxLayer, "text", { x: ox - 12, y: oy - hBase / 2 + 4, "text-anchor": "end", "font-size": 13, "font-weight": 800, fill: "#0f6e56" }, `y=${fmt(y, 1)}`);
-      ctx.shape(boxLayer, "text", { x: ox - 12, y: oy - hBase - hDy / 2 + 4, "text-anchor": "end", "font-size": 12, "font-weight": 800, fill: "#d97706" }, `+${fmt(dy, 2)}`);
+      ctx.shape(boxLayer, "text", { x: ox + wBase / 2, y: oy + 22, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--accent)" }, `x = ${fmt(x, 1)}`);
+      ctx.shape(boxLayer, "text", { x: ox + wBase + wDx / 2, y: oy + 22, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cat-numbers)" }, `+${fmt(dx, 2)}`);
+      ctx.shape(boxLayer, "text", { x: ox - 12, y: oy - hBase / 2 + 4, "text-anchor": "end", "font-size": 13, "font-weight": 800, fill: "var(--accent)" }, `y=${fmt(y, 1)}`);
+      ctx.shape(boxLayer, "text", { x: ox - 12, y: oy - hBase - hDy / 2 + 4, "text-anchor": "end", "font-size": 12, "font-weight": 800, fill: "var(--cat-words-ink)" }, `+${fmt(dy, 2)}`);
 
       moveHandle(cornerBase, ox + wBase, oy - hBase);
       moveHandle(cornerTol, ox + wBase + wDx, oy - hBase - hDy);
@@ -863,7 +870,7 @@
       const err = Math.abs(xCurr - t.root);
       moveHandle(startHandle, toPx(history[0]), zeroY);
 
-      ctx.shape(plotLayer, "text", { x: 92, y: 74, "font-size": 15, "font-weight": 900, fill: "#0f6e56" }, `f(x) = ${t.label}  ·  True root ≈ ${fmt(t.root, 5)}`);
+      ctx.shape(plotLayer, "text", { x: 92, y: 74, "font-size": 15, "font-weight": 900, fill: "var(--accent)" }, `f(x) = ${t.label}  ·  True root ≈ ${fmt(t.root, 5)}`);
 
       ctx.status(
         err < 0.001
@@ -994,18 +1001,18 @@
       // Velocity arrows (dx/dt right, dy/dt down)
       ctx.shape(sceneLayer, "line", { x1: fx + 18, y1: fy - 18, x2: fx + 62, y2: fy - 18, stroke: "#0284c7", "stroke-width": 4, "stroke-linecap": "round" });
       ctx.shape(sceneLayer, "polygon", { points: `${fx + 70},${fy - 18} ${fx + 56},${fy - 25} ${fx + 56},${fy - 11}`, fill: "#0284c7" });
-      ctx.shape(sceneLayer, "text", { x: fx + 42, y: fy - 28, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0284c7" }, `dx/dt = +${fmt(dxdt, 1)}`);
+      ctx.shape(sceneLayer, "text", { x: fx + 42, y: fy - 28, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--cat-numbers)" }, `dx/dt = +${fmt(dxdt, 1)}`);
 
       const arrowLen = clamp(Math.abs(dydt) * 14, 18, 120);
       ctx.shape(sceneLayer, "line", { x1: wx + 22, y1: wy, x2: wx + 22, y2: wy + arrowLen, stroke: "#dc2626", "stroke-width": 4, "stroke-linecap": "round" });
       ctx.shape(sceneLayer, "polygon", { points: `${wx + 22},${wy + arrowLen + 8} ${wx + 15},${wy + arrowLen - 6} ${wx + 29},${wy + arrowLen - 6}`, fill: "#dc2626" });
-      ctx.shape(sceneLayer, "text", { x: wx + 32, y: wy + arrowLen / 2 + 4, "font-size": 12.5, "font-weight": 900, fill: "#dc2626" }, `dy/dt = ${fmt(dydt, 2)}`);
+      ctx.shape(sceneLayer, "text", { x: wx + 32, y: wy + arrowLen / 2 + 4, "font-size": 12.5, "font-weight": 900, fill: "var(--warn-ink)" }, `dy/dt = ${fmt(dydt, 2)}`);
 
       // Pythagorean gauge box on the right
       ctx.shape(sceneLayer, "rect", { x: 438, y: 66, width: 156, height: 118, rx: 16, fill: "var(--surface-lowest)", stroke: "var(--line-strong)", "stroke-width": 1.8 });
       ctx.shape(sceneLayer, "text", { x: 516, y: 92, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--muted)" }, "x² + y² = 100");
-      ctx.shape(sceneLayer, "text", { x: 516, y: 120, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "#0f6e56" }, `x=${fmt(x, 1)}, y=${fmt(y, 2)}`);
-      ctx.shape(sceneLayer, "text", { x: 516, y: 150, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "#dc2626" }, `|dy/dt| = ${fmt(Math.abs(dydt), 2)}`);
+      ctx.shape(sceneLayer, "text", { x: 516, y: 120, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--accent)" }, `x=${fmt(x, 1)}, y=${fmt(y, 2)}`);
+      ctx.shape(sceneLayer, "text", { x: 516, y: 150, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--warn-ink)" }, `|dy/dt| = ${fmt(Math.abs(dydt), 2)}`);
       ctx.shape(sceneLayer, "text", { x: 516, y: 170, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--muted)" }, "ft/s");
 
       moveHandle(baseHandle, fx, fy);
@@ -1140,8 +1147,8 @@
       ctx.shape(plotLayer, "line", { x1: px, y1: pyT, x2: px, y2: pyP, stroke: "#dc2626", "stroke-width": 4.5 });
       ctx.shape(plotLayer, "circle", { cx: px, cy: pyP, r: 5.5, fill: "#d97706" });
 
-      ctx.shape(plotLayer, "text", { x: 74, y: 68, "font-size": 14, "font-weight": 900, fill: "#0f6e56" }, `True: ${fnKey === "exp" ? "eˣ" : fnKey + "(x)"}`);
-      ctx.shape(plotLayer, "text", { x: 220, y: 68, "font-size": 14, "font-weight": 900, fill: "#d97706" }, `Taylor P_${degree}(x)`);
+      ctx.shape(plotLayer, "text", { x: 74, y: 68, "font-size": 14, "font-weight": 900, fill: "var(--accent)" }, `True: ${fnKey === "exp" ? "eˣ" : fnKey + "(x)"}`);
+      ctx.shape(plotLayer, "text", { x: 220, y: 68, "font-size": 14, "font-weight": 900, fill: "var(--cat-words-ink)" }, `Taylor P_${degree}(x)`);
 
       moveHandle(probeHandle, px, pyT);
 
@@ -1276,7 +1283,7 @@
       const [nxP, nyP] = iso(x0 - fx * 0.6, y0 - fy * 0.6, z0 + 0.9);
       ctx.shape(surfaceLayer, "line", { x1: px0, y1: py0, x2: nxP, y2: nyP, stroke: "#dc2626", "stroke-width": 3.5, "stroke-linecap": "round" });
 
-      ctx.shape(surfaceLayer, "text", { x: 46, y: 54, "font-size": 14, "font-weight": 900, fill: "#0f6e56" }, surface === "bowl" ? "z = 3.4 − 0.28(x² + y²)" : "z = 1.8 + 0.32(x² − y²)");
+      ctx.shape(surfaceLayer, "text", { x: 46, y: 54, "font-size": 14, "font-weight": 900, fill: "var(--accent)" }, surface === "bowl" ? "z = 3.4 − 0.28(x² + y²)" : "z = 1.8 + 0.32(x² − y²)");
 
       moveHandle(ptHandle, px0, py0);
 
@@ -1359,7 +1366,7 @@
 
       // Left parameter grid (r, theta)
       ctx.shape(mapLayer, "rect", { x: 64, y: 58, width: 212, height: 276, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line-strong)" });
-      ctx.shape(mapLayer, "text", { x: 170, y: 82, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "#0284c7" }, "Parameter Box (r, θ)");
+      ctx.shape(mapLayer, "text", { x: 170, y: 82, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--cat-numbers)" }, "Parameter Box (r, θ)");
 
       for (let rr = 0.5; rr <= 2.5; rr += 0.5) {
         ctx.shape(mapLayer, "line", { x1: leftOx + rr * leftSc, y1: 112, x2: leftOx + rr * leftSc, y2: 292, stroke: "var(--line)", "stroke-width": 1.2 });
@@ -1385,7 +1392,7 @@
 
       // Right warped (x, y) = (r cos theta, r sin theta)
       ctx.shape(mapLayer, "rect", { x: 320, y: 58, width: 272, height: 276, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line-strong)" });
-      ctx.shape(mapLayer, "text", { x: 456, y: 82, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "#0f6e56" }, "Warped (x, y) = (r cos θ, r sin θ)");
+      ctx.shape(mapLayer, "text", { x: 456, y: 82, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--accent)" }, "Warped (x, y) = (r cos θ, r sin θ)");
 
       // Polar arcs and rays
       for (let rr = 0.5; rr <= 2.8; rr += 0.5) {
@@ -1538,7 +1545,7 @@
         "stroke-width": 4,
         "stroke-linecap": "round",
       });
-      ctx.shape(curveLayer, "text", { x: gx + 10, y: gy - 6, "font-size": 13, "font-weight": 900, fill: "#6d28d9" }, "∇F");
+      ctx.shape(curveLayer, "text", { x: gx + 10, y: gy - 6, "font-size": 13, "font-weight": 900, fill: "var(--violet)" }, "∇F");
 
       moveHandle(ptHandle, px, py);
 
@@ -1753,14 +1760,14 @@
             width: cell - 6,
             height: cell - 6,
             rx: 12,
-            fill: on ? "#d4f3e5" : "var(--surface-lowest)",
-            stroke: on ? "#0f6e56" : "var(--line)",
+            fill: on ? "var(--success-soft)" : "var(--surface-lowest)",
+            stroke: on ? "var(--accent)" : "var(--line)",
             "stroke-width": 2,
           });
           ctx.shape(
             tile,
             "text",
-            { x: rx + cell / 2, y: ry + cell / 2 + 8, "text-anchor": "middle", "font-size": 24, "font-weight": 900, fill: on ? "#0f6e56" : "var(--muted)", "pointer-events": "none" },
+            { x: rx + cell / 2, y: ry + cell / 2 + 8, "text-anchor": "middle", "font-size": 24, "font-weight": 900, fill: on ? "var(--success-ink)" : "var(--muted)", "pointer-events": "none" },
             on ? "↺" : "○",
           );
           tile.addEventListener("click", () => {

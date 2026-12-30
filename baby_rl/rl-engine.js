@@ -237,7 +237,7 @@
         const newAgentPhi = 0.15 * (maxD - this.manhattan(nextCell, crate));
         return {
           nextState: this.encode(nextCell, crate),
-          reward: this.stepPenalty + (newAgentPhi - oldAgentPhi),
+          reward: this.stepPenalty + (this.shapingGamma * newAgentPhi - oldAgentPhi),
           done: false,
         };
       }

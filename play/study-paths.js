@@ -86,7 +86,7 @@ window.StudyPaths = {
       "Bloom filter: hash bit probes",
     ],
     [
-      "Algorithmic mastery ladder (3–6 → PhD)",
+      "Algorithmic problem-solving ladder (3–6 → PhD)",
       "Sorting",
       "Huffman tree: merge the lightest piles",
       "Shortest delivery",
@@ -167,7 +167,7 @@ window.StudyPaths = {
       "Bellman backup: value from treasure",
     ],
     [
-      "AI & ML mastery ladder (3–6 → PhD)",
+      "AI & machine learning ladder (3–6 → PhD)",
       "Labels",
       "Train a tiny classifier",
       "Fit a curved model",
@@ -867,7 +867,7 @@ window.StudyPaths = {
     ],
   ],
   multivariable: [
-    ["Explore a surface", "Hill height", "Contour walk", "Slice a bowl"],
+    ["Walk a hilly surface", "Hill height", "Contour walk", "Slice a bowl"],
   ],
   differentials: [
     [

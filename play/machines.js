@@ -126,9 +126,27 @@
       start: [0, 0, 0],
       prompt: "Put version " + writes + " at both houses. Carry it by letter.",
       actions: [
-        act("🦊", "Draw at Fox", ([a, b, m]) => a < writes && [a + 1, b, m]),
-        act("✉️", "Send a copy", ([a, b, m]) => a > 0 && m === 0 && [a, b, a]),
-        act("🦉", "Open at Owl", ([a, b, m]) => m > 0 && [a, m, 0]),
+        act(
+          "🦊",
+          "Draw at Fox",
+          ([a, b, m]) => a < writes && [a + 1, b, m],
+          () => `Fox already has version ${writes}! Send a copy to Owl next.`,
+        ),
+        act(
+          "✉️",
+          "Send a copy",
+          ([a, b, m]) => a > 0 && m === 0 && [a, b, a],
+          ([a, , m]) =>
+            a === 0
+              ? "Nothing new at Fox yet — tap Draw at Fox first!"
+              : `Version ${m} is already in flight! Tap Open at Owl to deliver it.`,
+        ),
+        act(
+          "🦉",
+          "Open at Owl",
+          ([a, b, m]) => m > 0 && [a, m, 0],
+          () => "No letter in the mailbox yet — draw at Fox, then tap Send a copy!",
+        ),
       ],
       view: ([a, b, m]) => [
         ["🦊 Fox", a],

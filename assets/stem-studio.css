@@ -488,12 +488,18 @@
 }
 
 .stem-btn,
-.stem-chip {
+.stem-chip,
+.stem-app .stem-side-panel .stem-controls button.stem-btn,
+.stem-app .stem-side-panel .stem-controls button.stem-chip,
+.stem-controls button {
   min-height: 44px;
   padding: 8px 12px;
   border-radius: var(--radius-pill);
   font-size: 13.5px;
   font-weight: 700;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: break-word;
   flex: 1 1 auto;
   max-width: 100%;
   display: inline-flex;

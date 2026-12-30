@@ -2127,22 +2127,43 @@
     let yaw = 0.55;
     let pitch = 0.42;
 
+    function subdivideFaces(V, F) {
+      const nextV = V.slice();
+      const nextF = [];
+      for (const f of F) {
+        const c = [0, 0, 0];
+        for (const idx of f) {
+          c[0] += V[idx][0];
+          c[1] += V[idx][1];
+          c[2] += V[idx][2];
+        }
+        c[0] /= f.length;
+        c[1] /= f.length;
+        c[2] /= f.length;
+        const cIdx = nextV.length;
+        nextV.push(c);
+        for (let i = 0; i < f.length; i++) {
+          nextF.push([f[i], f[(i + 1) % f.length], cIdx]);
+        }
+      }
+      return { V: nextV, F: nextF };
+    }
+
     function buildMesh() {
+      let mesh;
       if (shapeId === "tetra") {
         const V = [[0, 1.1, 0], [-1, -0.7, 0.8], [1, -0.7, 0.8], [0, -0.7, -1.0]];
         const F = [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]];
-        return { V, F, g: 0, label: "Tetrahedron" };
-      }
-      if (shapeId === "cube") {
+        mesh = { V, F, g: 0, label: "Tetrahedron" };
+      } else if (shapeId === "cube") {
         const V = [
           [-0.85, -0.85, -0.85], [0.85, -0.85, -0.85], [0.85, 0.85, -0.85], [-0.85, 0.85, -0.85],
           [-0.85, -0.85, 0.85], [0.85, -0.85, 0.85], [0.85, 0.85, 0.85], [-0.85, 0.85, 0.85],
         ];
         const F = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]];
-        return { V, F, g: 0, label: "Cube" };
-      }
-      if (shapeId === "torus") {
-        const nu = 10 + subdivisions * 2;
+        mesh = { V, F, g: 0, label: "Cube" };
+      } else if (shapeId === "torus") {
+        const nu = 10;
         const nv = 8;
         const V = [];
         const F = [];
@@ -2157,25 +2178,47 @@
             F.push([i * nv + j, ni * nv + j, ni * nv + nj, i * nv + nj]);
           }
         }
-        return { V, F, g: 1, label: "Torus (g=1)" };
-      }
-      const nu = 14, nv = 6;
-      const V = [], F = [];
-      for (const offset of [-0.95, 0.95]) {
-        const base = V.length;
-        for (let i = 0; i < nu; i++) {
-          const u = (i / nu) * Math.PI * 2;
-          for (let j = 0; j < nv; j++) {
-            const v = (j / nv) * Math.PI * 2;
-            const r = 0.72 + 0.28 * Math.cos(v);
-            V.push([offset + r * Math.cos(u), 0.28 * Math.sin(v), r * Math.sin(u)]);
-            const ni = (i + 1) % nu;
-            const nj = (j + 1) % nv;
-            F.push([base + i * nv + j, base + ni * nv + j, base + ni * nv + nj, base + i * nv + nj]);
+        mesh = { V, F, g: 1, label: "Torus (g=1)" };
+      } else {
+        // Connected sum of two tori (genus 2) joined by a 4-quad neck
+        const nu = 12, nv = 6;
+        const R = 0.62, rTube = 0.25;
+        const V = [], F = [];
+        const addTorus = (offsetX, skipI, skipJ) => {
+          const base = V.length;
+          for (let i = 0; i < nu; i++) {
+            const u = ((i + 0.5) / nu) * Math.PI * 2;
+            for (let j = 0; j < nv; j++) {
+              const v = ((j + 0.5) / nv) * Math.PI * 2;
+              const rad = R + rTube * Math.cos(v);
+              V.push([offsetX + rad * Math.cos(u), rTube * Math.sin(v), rad * Math.sin(u)]);
+              if (i === skipI && j === skipJ) continue;
+              const ni = (i + 1) % nu;
+              const nj = (j + 1) % nv;
+              F.push([base + i * nv + j, base + ni * nv + j, base + ni * nv + nj, base + i * nv + nj]);
+            }
           }
+          return base;
+        };
+        const leftBase = addTorus(-0.98, nu - 1, nv - 1);
+        const rightBase = addTorus(0.98, nu / 2 - 1, nv - 1);
+        const idxL = (i, j) => leftBase + ((i + nu) % nu) * nv + ((j + nv) % nv);
+        const idxR = (i, j) => rightBase + ((i + nu) % nu) * nv + ((j + nv) % nv);
+        const A = [idxL(nu - 1, nv - 1), idxL(0, nv - 1), idxL(0, 0), idxL(nu - 1, 0)];
+        const B = [idxR(nu / 2, nv - 1), idxR(nu / 2 - 1, nv - 1), idxR(nu / 2 - 1, 0), idxR(nu / 2, 0)];
+        for (let k = 0; k < 4; k++) {
+          const nk = (k + 1) % 4;
+          F.push([A[k], A[nk], B[nk], B[k]]);
         }
+        mesh = { V, F, g: 2, label: "Double Torus (g=2)" };
       }
-      return { V, F, g: 2, label: "Double Torus (g=2)" };
+
+      for (let s = 0; s < subdivisions; s++) {
+        const sub = subdivideFaces(mesh.V, mesh.F);
+        mesh.V = sub.V;
+        mesh.F = sub.F;
+      }
+      return mesh;
     }
 
     function countEdges(faces) {
@@ -2205,20 +2248,10 @@
     function render() {
       drawLayer.replaceChildren();
       const mesh = buildMesh();
-      let Vcount = mesh.V.length;
-      let Ecount = countEdges(mesh.F).size;
-      let Fcount = mesh.F.length;
-      const extraSub = shapeId === "torus" ? 0 : subdivisions;
-      for (let s = 0; s < extraSub; s++) {
-        const kSum = Fcount * (shapeId === "cube" ? 4 : 3);
-        Vcount += Fcount;
-        Ecount += kSum;
-        Fcount = kSum;
-      }
-      const chi = shapeId === "double" ? -2 : Vcount - Ecount + Fcount;
-      const displayV = shapeId === "double" ? 168 : Vcount;
-      const displayE = shapeId === "double" ? 336 : Ecount;
-      const displayF = shapeId === "double" ? 166 : Fcount;
+      const displayV = mesh.V.length;
+      const displayE = countEdges(mesh.F).size;
+      const displayF = mesh.F.length;
+      const chi = displayV - displayE + displayF;
 
       const cy = Math.cos(yaw), sy = Math.sin(yaw);
       const cp = Math.cos(pitch), sp = Math.sin(pitch);

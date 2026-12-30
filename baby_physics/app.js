@@ -50,6 +50,13 @@
   }
 
   function ctrlRow(ctx, nodes) {
+    for (const n of nodes) {
+      if (n && n.tagName === "BUTTON") {
+        n.style.flex = "1 1 auto";
+        n.style.whiteSpace = "normal";
+        n.style.lineHeight = "1.15";
+      }
+    }
     const row = ctx.E("div", { class: "phys-ctrl-row" }, nodes);
     ctx.controls.append(row);
     return row;
@@ -235,7 +242,7 @@
     ]);
     ctrlRow(ctx, [
       ctx.btn("▶ Slide", startRace, { primary: true }),
-      ctx.btn("⚖️ Blue Mass (4↔8 kg)", () => {
+      ctx.btn("⚖️ Blue 4↔8 kg", () => {
         blueMass = blueMass === 4 ? 8 : 4;
         resetRun();
       }, { className: "phys-btn-sky" }),
@@ -1506,6 +1513,7 @@
       const L = wallR - wallL;
       const kScale = barrierType === "infinite" ? levelN * Math.PI : Math.max(2.3, levelN * Math.PI * 0.82);
       const kappa = barrierType === "infinite" ? 10 : Math.max(0.018, 0.048 - levelN * 0.008);
+      const delta = (levelN * Math.PI - kScale) / 2;
       const amp = 44;
 
       const pts = [];
@@ -1513,21 +1521,18 @@
         let val = 0;
         if (px < wallL) {
           if (barrierType === "finite") {
-            const edge = Math.sin(0.32);
-            val = edge * Math.exp(-kappa * (wallL - px));
+            val = Math.sin(delta) * Math.exp(-kappa * (wallL - px));
           }
         } else if (px > wallR) {
           if (barrierType === "finite") {
-            const edge = Math.sin(kScale + 0.32) * (levelN % 2 ? 1 : -1);
-            val = (levelN % 2 ? Math.sin(0.32) : -Math.sin(0.32)) * Math.exp(-kappa * (px - wallR));
-            void edge;
+            val = (levelN % 2 ? 1 : -1) * Math.sin(delta) * Math.exp(-kappa * (px - wallR));
           }
         } else {
           const u = (px - wallL) / L;
           if (barrierType === "infinite") {
             val = Math.sin(levelN * Math.PI * u);
           } else {
-            val = Math.sin(kScale * u + 0.32);
+            val = Math.sin(kScale * u + delta);
           }
         }
         const yOff = showProb ? -val * val * amp * 1.15 : -val * amp;
@@ -1932,7 +1937,7 @@
     title: "Physics · Motion Lab",
     icon: "🛷",
     subtitle: "From sledding ramps to relativity cones & quantum wells.",
-    help: "Explore 12 interactive physics simulations from Ages 3–6 to PhD. Tilt ramps, balance seesaws, collide carts, trace rays, compress gases, bend light near black holes, and test least action.",
+    help: "Tilt ramps, balance seesaws, crash carts, bend starlight near black holes, and test least action across 12 hands-on chapters from Ages 3–6 to PhD.",
     chapters,
   });
 })();

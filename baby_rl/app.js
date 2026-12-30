@@ -170,7 +170,7 @@
         "text-anchor": "middle",
         "font-size": 19,
         "font-weight": 900,
-        fill: "#0f172a",
+        fill: "var(--ink)",
         opacity: 0,
         "pointer-events": "none",
       });
@@ -180,7 +180,7 @@
         "text-anchor": "middle",
         "font-size": 11,
         "font-weight": 800,
-        fill: "#334155",
+        fill: "var(--ink)",
         opacity: 0,
         "pointer-events": "none",
       });
@@ -262,12 +262,16 @@
 
         const isWall = t === TILES.WALL;
         const isTerminal = i === curEnv.goal || t === TILES.GOAL || t === TILES.BERRY;
+        const isLightPastel = t !== TILES.EMPTY && t !== TILES.WALL;
+
+        c.arrow.setAttribute("fill", isLightPastel ? "#0f172a" : "var(--ink)");
+        c.valText.setAttribute("fill", isLightPastel ? "#1e293b" : "var(--ink)");
 
         // Heatmap overlay
         if ((viewMode === "heatmap" || viewMode === "arrows") && values && !isWall) {
           const norm = clamp((values[i] - minV) / (maxV - minV), 0, 1);
           c.heat.setAttribute("fill", norm >= 0.45 ? "#22c55e" : "#f59e0b");
-          c.heat.setAttribute("opacity", (0.12 + norm * 0.42).toFixed(2));
+          c.heat.setAttribute("opacity", (0.1 + norm * 0.34).toFixed(2));
         } else {
           c.heat.setAttribute("opacity", "0");
         }
@@ -445,8 +449,9 @@
       drawBoard();
     }
 
-    function drawBoard() {
-      const [cell, phase] = env.decode(td.state);
+    function drawBoard(stateOverride = null) {
+      const active = stateOverride != null ? stateOverride : td.state;
+      const [cell, phase] = env.decode(active);
       const values = td.cellValues(env.taskType === "tidy-room" ? phase : 0);
       const policy = new Uint8Array(env.numCells);
       for (let i = 0; i < env.numCells; i++) {
@@ -458,7 +463,7 @@
         values,
         policy,
         qTable: td.Q,
-        phase: env.taskType === "tidy-room" ? 0 : phase,
+        phase,
         crateCell: env.taskType === "tidy-room" ? phase : -1,
         treatIcon,
       });
@@ -489,9 +494,9 @@
     );
     ctx.controls.append(brushGroup);
 
-    const viewBtn = ctx.btn("🧠 Play", () => {
+    const viewBtn = ctx.btn("🧠 View", () => {
       viewIdx = (viewIdx + 1) % viewModes.length;
-      const names = ["🧠 Play", "🧠 Arrows", "🧠 Heat", "🧠 Q-Vals"];
+      const names = ["🧠 View", "🧠 Arrows", "🧠 Heat", "🧠 Q-Vals"];
       viewBtn.textContent = names[viewIdx];
       ctx.sfx.pop();
       drawBoard();
@@ -531,8 +536,12 @@
           mode = "show";
           ctx.sfx.chime();
           ctx.status("🎬 Show Off time! Pure learned skill (ε = 0%)!", "good");
+          drawBoard(showPath[0]);
         }
       }, { className: "rl-btn-show" }),
+    ]);
+
+    ctrlRow(ctx, [
       ctx.btn("🎲 Random Task", () => {
         randomSeed += 13;
         const task = R.TASK_TYPES[taskCursor % R.TASK_TYPES.length];
@@ -545,7 +554,6 @@
         ctx.sfx.whoosh();
         ctx.status(`🎲 New task: ${TASK_LABELS[task]}! Tap ⚡ Train or 🚀 +100 Ep!`);
       }, { className: "rl-btn-random" }),
-      viewBtn,
       ctx.btn("↺ Reset", () => {
         env = makeDefaultEnv();
         td = new R.TabularTD(env, { rng: R.mulberry32(77), dynaSteps: 4, maxSteps: 55 });
@@ -555,6 +563,7 @@
         ctx.sfx.pop();
         ctx.status("Fresh sandbox! Paint treats or tap ⚡ Train!");
       }),
+      viewBtn,
     ]);
 
     rebuildBoard();
@@ -586,8 +595,10 @@
           lastMood = "celebrate";
           ctx.sfx.win();
           ctx.status(`🎉 Buddy finished in ${showPath.length - 1} steps!`, "good");
+          drawBoard(showPath[showPath.length - 1]);
         } else {
           lastMood = "happy";
+          drawBoard(showPath[showIdx]);
         }
       }
 
@@ -1338,8 +1349,8 @@
     const board = createGridBoard(ctx, svg, env, { x: 36, y: 36, w: 568, h: 310 });
     const qPathLine = ctx.shape(svg, "polyline", { fill: "none", stroke: "#0284c7", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-dasharray": "7 5" });
     const sPathLine = ctx.shape(svg, "polyline", { fill: "none", stroke: "#16a34a", "stroke-width": 4.5, "stroke-linecap": "round", "stroke-linejoin": "round" });
-    ctx.shape(svg, "text", { x: 160, y: 24, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0284c7", text: "--- Q-Learning (Optimal Risk)" });
-    ctx.shape(svg, "text", { x: 470, y: 24, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#16a34a", text: "─── SARSA (Safe Detour)" });
+    ctx.shape(svg, "text", { x: 160, y: 24, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--cat-numbers)", text: "--- Q-Learning (Optimal Risk)" });
+    ctx.shape(svg, "text", { x: 470, y: 24, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--accent)", text: "─── SARSA (Safe Detour)" });
 
     const buddyLayer = ctx.shape(svg, "g", {});
     const buddy = C.create(buddyLayer, C.loadSelected());
@@ -1616,21 +1627,57 @@
     ctx.shape(svg, "rect", { x: 432, y: 88, width: 72, height: 224, fill: "#22c55e", opacity: 0.14 });
     ctx.shape(svg, "line", { x1: 348, y1: 200, x2: 590, y2: 200, stroke: "var(--muted)", "stroke-width": 1.2 });
     ctx.shape(svg, "line", { x1: 468, y1: 88, x2: 468, y2: 312, stroke: "var(--muted)", "stroke-width": 1.2, "stroke-dasharray": "4 4" });
-    ctx.shape(svg, "polyline", {
-      points: "354,280 432,226 468,200 504,174 584,174",
+    const curvePos = ctx.shape(svg, "polyline", {
       fill: "none",
       stroke: "#0ea5e9",
-      "stroke-width": 3.5,
+      "stroke-width": 3,
       "stroke-linecap": "round",
     });
+    const curveNeg = ctx.shape(svg, "polyline", {
+      fill: "none",
+      stroke: "#f59e0b",
+      "stroke-width": 3,
+      "stroke-linecap": "round",
+      "stroke-dasharray": "6 4",
+    });
+    const curveLabelPos = ctx.shape(svg, "text", { x: 556, y: 146, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--cat-numbers)", text: "A > 0" });
+    const curveLabelNeg = ctx.shape(svg, "text", { x: 382, y: 244, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--yellow-ink)", text: "A < 0" });
     const dotsLayer = ctx.shape(svg, "g", {});
 
+    function buildCurvePoints(advSign, advMag, isClippedMode) {
+      const A = advSign * advMag;
+      const ratios = [0.37, 0.8, 1.0, 1.2, 1.64];
+      return ratios
+        .map((r) => {
+          const unclip = r * A;
+          const clipR = clamp(r, 1 - ppo.epsClip, 1 + ppo.epsClip);
+          const val = isClippedMode ? Math.min(unclip, clipR * A) : unclip;
+          const px = clamp(468 + (r - 1) * 180, 354, 584);
+          const py = clamp(200 - val * 36, 94, 306);
+          return `${px.toFixed(1)},${py.toFixed(1)}`;
+        })
+        .join(" ");
+    }
+
     function renderPlot() {
+      const posPts = ppo.lastPoints.filter((p) => p.adv >= 0);
+      const negPts = ppo.lastPoints.filter((p) => p.adv < 0);
+      const posMag = posPts.length ? posPts.reduce((s, p) => s + p.adv, 0) / posPts.length : 1;
+      const negMag = negPts.length ? negPts.reduce((s, p) => s + Math.abs(p.adv), 0) / negPts.length : 1;
+      const domPos = posPts.length >= negPts.length;
+      curvePos.setAttribute("points", buildCurvePoints(1, posMag, mode === "clip"));
+      curveNeg.setAttribute("points", buildCurvePoints(-1, negMag, mode === "clip"));
+      curvePos.setAttribute("opacity", domPos ? "1" : "0.7");
+      curveNeg.setAttribute("opacity", domPos ? "0.7" : "1");
+      curveLabelPos.setAttribute("y", String(clamp(200 - (mode === "clip" ? 1.2 : 1.55) * posMag * 36 - 8, 102, 186)));
+      curveLabelNeg.setAttribute("y", String(clamp(200 + 0.8 * negMag * 36 + 16, 218, 298)));
+
       dotsLayer.replaceChildren();
       for (const pt of ppo.lastPoints.slice(0, 18)) {
         const px = clamp(468 + (pt.r - 1) * 180, 354, 584);
         const py = clamp(200 - pt.lClip * 36, 94, 306);
-        ctx.shape(dotsLayer, "circle", { cx: px, cy: py, r: 4.5, fill: mode === "clip" ? "#16a34a" : "#ef4444" });
+        const dotColor = mode === "clip" ? (pt.adv >= 0 ? "#16a34a" : "#d97706") : "#ef4444";
+        ctx.shape(dotsLayer, "circle", { cx: px, cy: py, r: 4.5, fill: dotColor });
       }
       addReadout(ctx, [
         ["Objective", mode === "clip" ? "PPO Clip (ε=0.2)" : "Unclipped PG"],
@@ -1708,8 +1755,8 @@
     // Left clip comparison card
     ctx.shape(svg, "rect", { x: 24, y: 34, width: 146, height: 330, rx: 18, fill: "var(--surface)", stroke: "var(--line-strong)", "stroke-width": 2 });
     const cardTitle = ctx.shape(svg, "text", { x: 97, y: 64, "text-anchor": "middle", "font-size": 13, "font-weight": 800, text: "Compare Clips" });
-    const clipAText = ctx.shape(svg, "text", { x: 97, y: 120, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#16a34a" });
-    const clipBText = ctx.shape(svg, "text", { x: 97, y: 230, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#d97706" });
+    const clipAText = ctx.shape(svg, "text", { x: 97, y: 120, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--success-ink)" });
+    const clipBText = ctx.shape(svg, "text", { x: 97, y: 230, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--yellow-ink)" });
 
     function solveAndDraw() {
       const res = rlhf.solveSoftVI(beta, 40, 0.9);

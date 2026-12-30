@@ -1905,7 +1905,7 @@
     id: "electrical",
     title: "Power & Signal Lab",
     icon: "🔌",
-    subtitle: "Explore fields, 3-phase motors, Fourier spectra, RF antennas & smart grids!",
+    subtitle: "Spin 3-phase motors, shape Fourier waves, aim antennas & balance smart grids!",
     help: "Drag charges, magnets, cutoff frequencies, duty-cycle handles, and grid dispatchers directly on the stage. Jump freely across all 12 chapters from Ages 3–6 to PhD.",
     chapters,
   });

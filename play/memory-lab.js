@@ -189,8 +189,14 @@
             wrongSlot = i;
             feedback.textContent = diagnoseWrong(i);
             B.sfx?.boing();
+            for (const b of shelf.querySelectorAll("button")) {
+              b.classList.remove("try-again");
+              b.style.borderStyle = "";
+              b.style.borderColor = "";
+            }
             const btn = shelf.children[i];
             if (btn) {
+              btn.classList.add("try-again");
               btn.style.borderStyle = "dashed";
               btn.style.borderColor = "#c96d4b";
             }
@@ -250,7 +256,6 @@
           }
           ticker.textContent = lastEvent;
 
-          const minArrival = Math.min(...slots.map((s) => s.arrival));
           shelf.replaceChildren(
             ...slots.map((s, i) => {
               let detail = "";
@@ -262,9 +267,7 @@
                   (i === hand ? "🕰️ Hand · " : "") +
                   (s.star ? "★ 2nd chance" : "○ Evictable");
               } else if (policy === "fifo") {
-                detail =
-                  `Loaded #${s.arrival + 1}` +
-                  (s.arrival === minArrival ? " (oldest)" : "");
+                detail = `Loaded #${s.arrival + 1}`;
               } else if (policy === "lru") {
                 const ago = Math.max(0, time - s.last);
                 detail = `Last used #${s.last + 1} (${ago} ago)`;
@@ -278,6 +281,7 @@
               const piece = E(
                 "button",
                 {
+                  class: wrongSlot === i ? "try-again" : "",
                   onclick: () => pick(i),
                   style: lastHitSet.has(i)
                     ? "outline:2px solid var(--accent);outline-offset:-2px"

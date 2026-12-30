@@ -1255,8 +1255,8 @@
   });
 
   toggleLab("music_theory", "Build a C Major 7th chord (with live audio!)", "hs", {
-    prompt: "Light up the 4 notes of Cmaj7 (C – E – G – B) and hear the lush jazz harmony!",
-    hint: "Cmaj7 stacks Root (C), Major 3rd (E), Perfect 5th (G), and Major 7th (B)!",
+    prompt: "Light up the 4 notes of a C Major 7th chord and hear the lush jazz harmony!",
+    hint: "Stack the Root, Major 3rd, Perfect 5th, and Major 7th from C!",
     items: [
       { label: "C (Root)", sub: "261.6 Hz" },
       { label: "D (2nd)", sub: "293.7 Hz" },
@@ -1295,7 +1295,7 @@
     check: (s) => ({
       ok: s[0] && s[1] && s[2] && !s[3],
       status: s[3] ? "Wait — plants AND animals both use mitochondria for ATP!" : `${[s[0], s[1], s[2]].filter(Boolean).length}/3 plant-unique organelles`,
-      win: "Botanical cell mastery! Chloroplasts + cellulose walls + large central vacuole define plant cells.",
+      win: "Green plant powerhouse complete! Chloroplasts + cellulose walls + a large central vacuole define plant cells.",
     }),
     solution: "Select Chloroplast, Cellulose Cell Wall, and Central Vacuole.\nEndosymbiotic theory: both mitochondria and chloroplasts evolved from engulfed ancestral bacteria.",
   });
@@ -1495,7 +1495,7 @@
     // 19. geometry_lab
     ["geometry_lab", "Compass & straightedge: perpendicular bisector", "hs", "📐", "Split a segment AB into two exact halves with zero ruler marks:", ["Sweep circle centered at A (r > AB/2)", "Sweep identical-radius circle at B", "Mark the two arc intersections P and Q", "Connect P–Q: exact 90° midpoint!"], "Symmetry of congruent rhombi guarantees PQ ⊥ AB and AM = MB (Euclid Elements Book I, Prop. 10)."],
     ["geometry_lab", "Inscribed angle & Thales’ semicircle theorem", "hs", "⭕", "Why every triangle sitting on a circle’s diameter has a 90° corner:", ["Central angle on diameter = 180°", "Inscribed angle equals ½ central angle", "½ × 180° = exact 90° right angle!", "Holds at EVERY point on the semicircle"], "Inscribed angle theorem: ∠ACB = ½ ∠AOB for any chord AB and point C on the major arc."],
-    ["geometry_lab", "Hyperbolic Poincaré disk: infinitely many parallels", "ug", "🌀", "Explore curved saddle geometry where Euclid’s 5th postulate fails:", ["Represent lines as arcs ⊥ to disk rim", "Pick point P outside hyperbolic line L", "Draw infinitely many arcs through P missing L", "Triangle angle sum drops strictly < 180°"], "Lobachevsky & Bolyai proved hyperbolic geometry is consistent; hyperbolic area equals angular defect π−∑α."],
+    ["geometry_lab", "Hyperbolic Poincaré disk: infinitely many parallels", "ug", "🌀", "Step onto a curved saddle where Euclid’s 5th postulate fails:", ["Represent lines as arcs ⊥ to disk rim", "Pick point P outside hyperbolic line L", "Draw infinitely many arcs through P missing L", "Triangle angle sum drops strictly < 180°"], "Lobachevsky & Bolyai proved hyperbolic geometry is consistent; hyperbolic area equals angular defect π−∑α."],
     ["geometry_lab", "Projective geometry & cross-ratio invariance", "ug", "🛤️", "Why railroad tracks meet on the horizon while ratios survive:", ["Add points at infinity (horizon line)", "Parallel lines now meet cleanly at 1 point", "Lengths & angles distort under perspective", "Cross-ratio (AC·BD)/(AD·BC) stays invariant!"], "Projective duality makes points and lines interchangeable; underpins 3D camera calibration."],
     ["geometry_lab", "Parallel transport & holonomy on a sphere", "ms", "🧭", "Walk a compass arrow around Earth and watch it rotate 90°!", ["Start at North Pole pointing down 0° lon", "Slide straight to Equator without twisting", "Walk 90° east along Equator & back to Pole", "Arrow now points 90° rotated from start!"], "Gauss-Bonnet: holonomy rotation Δθ equals integrated Gaussian curvature ∬ K dA inside the loop."],
     ["geometry_lab", "Persistent homology: find shape in noisy dots", "phd", "🔵", "Discover hidden rings & holes in high-dimensional data clouds:", ["Grow radius-ε balls around every dot", "Connect overlapping balls into simplices", "Track birth & death of loops (Betti β₁)", "Long barcode bars reveal true topology!"], "Topological Data Analysis (Vietoris-Rips persistence) distinguishes robust geometric loops from noise."],
@@ -1509,7 +1509,7 @@
     ["writing", "Peer-review defense: answer Reviewer 2 rigorously", "phd", "🛡️", "Respond to a tough scholarly critique without getting defensive:", ["Restate reviewer’s objection accurately", "Run robustness check or scope boundary", "Revise manuscript text transparently", "Explain why core contribution still holds"], "Constructive scholarly revision strengthens identification, falsifiability, and boundary conditions."],
 
     // 21. music_theory
-    ["music_theory", "Circle of Fifths: unlock every key signature", "hs", "🎡", "Walk clockwise by fifths (C → G → D → A) to predict every sharp:", ["Start at C major (0 sharps)", "Jump up a 5th to G (+1 sharp: F♯)", "Jump up a 5th to D (+2 sharps: F♯, C♯)", "Go counterclockwise for flats (F, B♭, E♭)"], "Order of sharps F-C-G-D-A-E-B reverses order of flats B-E-A-D-G-C-F around the 12-pitch cycle."],
+    ["music_theory", "Circle of Fifths: map every key signature", "hs", "🎡", "Walk clockwise by fifths (C → G → D → A) to predict every sharp:", ["Start at C major (0 sharps)", "Jump up a 5th to G (+1 sharp: F♯)", "Jump up a 5th to D (+2 sharps: F♯, C♯)", "Go counterclockwise for flats (F, B♭, E♭)"], "Order of sharps F-C-G-D-A-E-B reverses order of flats B-E-A-D-G-C-F around the 12-pitch cycle."],
     ["music_theory", "Seven church modes: brighten or darken a scale", "hs", "🌈", "Shift one note of Major to discover Lydian & Mixolydian:", ["Start on Ionian (Major): 1-2-3-4-5-6-7", "Raise 4th (♯4) → dreamy Lydian!", "Lower 7th (♭7) → bluesy Mixolydian!", "Lower 3rd & 7th → soulful Dorian!"], "Rotating the diatonic step pattern W-W-H-W-W-W-H generates all 7 modal color palettes."],
     ["music_theory", "SATB four-part voice leading & avoiding parallels", "ug", "🎼", "Connect chords smoothly like Bach chorales:", ["Keep common tones in the same voice", "Move other voices by smallest step", "Resolve leading tone 7̂ up to 1̂", "Avoid parallel 5ths & octaves (independence!)"], "Contrary and oblique motion preserve the perceptual independence of four simultaneous voices."],
     ["music_theory", "Jazz ii–V–I & tritone substitution", "ms", "🎷", "Swap G7 for D♭7 smoothly because they share the EXACT tritone:", ["Play Dm7 → G7 → Cmaj7", "Spot G7’s guide-tone tritone (B and F)", "D♭7 shares the same B(C♭) and F!", "Resolve chromatically Dm7 → D♭7 → Cmaj7"], "Symmetric division of the octave (6 semitones) lets V7 and ♭II7 resolve identically to I."],

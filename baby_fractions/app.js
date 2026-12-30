@@ -198,21 +198,21 @@
       ctx.shape(
         infoLayer,
         "text",
-        { x: 497, y: 142, "text-anchor": "middle", "font-size": 40, "font-weight": 800, fill: "#c2410c" },
+        { x: 497, y: 142, "text-anchor": "middle", "font-size": 40, "font-weight": 800, fill: "var(--warn-ink)" },
         `${num}`,
       );
       ctx.shape(infoLayer, "line", { x1: 454, y1: 158, x2: 540, y2: 158, stroke: "var(--ink)", "stroke-width": 3.5 });
       ctx.shape(
         infoLayer,
         "text",
-        { x: 497, y: 202, "text-anchor": "middle", "font-size": 40, "font-weight": 800, fill: "#0f6e56" },
+        { x: 497, y: 202, "text-anchor": "middle", "font-size": 40, "font-weight": 800, fill: "var(--accent)" },
         `${den}`,
       );
       if (split) {
         ctx.shape(
           infoLayer,
           "text",
-          { x: 497, y: 248, "text-anchor": "middle", "font-size": 22, "font-weight": 800, fill: "#7c3aed" },
+          { x: 497, y: 248, "text-anchor": "middle", "font-size": 22, "font-weight": 800, fill: "var(--violet)" },
           `= ${num * 2}/${den * 2}`,
         );
       }
@@ -394,7 +394,7 @@
       ctx.shape(
         barLayer,
         "text",
-        { x: 320, y: 340, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "#0f6e56" },
+        { x: 320, y: 340, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--accent)" },
         `${num}/${den}  =  ${eqNum}/${eqDen}  (same chocolate, ${mult}× more pieces!)`,
       );
 
@@ -533,7 +533,7 @@
             ctx.shape(
               drawLayer,
               "text",
-              { x: tx, y: ly + 34, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#0f6e56" },
+              { x: tx, y: ly + 34, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--accent)" },
               String(t / den),
             );
           }
@@ -551,7 +551,7 @@
         ctx.shape(
           drawLayer,
           "text",
-          { x: 320, y: 342, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "#c2410c" },
+          { x: 320, y: 342, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--warn-ink)" },
           showMixed ? `Mixed: ${mixedStr}  (= ${impStr})` : `Improper: ${impStr}  (= ${mixedStr})`,
         );
 
@@ -621,7 +621,7 @@
         ctx.shape(
           drawLayer,
           "text",
-          { x: 320, y: 326, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "#0f6e56" },
+          { x: 320, y: 326, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--accent)" },
           `A/(A+B) = ${ratioA}/${total} = ${pctA}%   ·   B/(A+B) = ${ratioB}/${total} = ${pctB}%`,
         );
 
@@ -834,19 +834,19 @@
         ctx.shape(
           gridLayer,
           "text",
-          { x: sx + sw / 2, y: sy - 10, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#d97706" },
+          { x: sx + sw / 2, y: sy - 10, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--cat-words-ink)" },
           `Width = ${a}/${b}`,
         );
         ctx.shape(
           gridLayer,
           "text",
-          { x: 472, y: 156, "text-anchor": "middle", "font-size": 24, "font-weight": 800, fill: "#0f6e56" },
+          { x: 472, y: 156, "text-anchor": "middle", "font-size": 24, "font-weight": 800, fill: "var(--accent)" },
           `${a}/${b} × ${c}/${d}`,
         );
         ctx.shape(
           gridLayer,
           "text",
-          { x: 472, y: 204, "text-anchor": "middle", "font-size": 28, "font-weight": 800, fill: "#10b981" },
+          { x: 472, y: 204, "text-anchor": "middle", "font-size": 28, "font-weight": 800, fill: "var(--success-ink)" },
           `= ${a * c}/${b * d}`,
         );
         ctx.shape(
@@ -916,7 +916,7 @@
         ctx.shape(
           gridLayer,
           "text",
-          { x: 320, y: 316, "text-anchor": "middle", "font-size": 19, "font-weight": 800, fill: "#0f6e56" },
+          { x: 320, y: 316, "text-anchor": "middle", "font-size": 19, "font-weight": 800, fill: "var(--accent)" },
           `${a}/${b} ÷ ${c}/${d}  =  ${quoNum}/${quoDen}  =  ${scoops.toFixed(2)} scoops`,
         );
 
@@ -1242,9 +1242,9 @@
       moveHandle(hA, 488, valToY(A));
       moveHandle(hB, 558, valToY(B));
 
-      ctx.shape(meterLayer, "text", { x: 488, y: 58, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "#d97706" }, `A=${A.toFixed(1)}`);
-      ctx.shape(meterLayer, "text", { x: 558, y: 58, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "#0284c7" }, `B=${B.toFixed(1)}`);
-      ctx.shape(meterLayer, "text", { x: 523, y: 352, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: matched ? "#0f6e56" : "var(--muted)" }, matched ? "✓ Locked!" : `Err: ${err.toFixed(2)}`);
+      ctx.shape(meterLayer, "text", { x: 488, y: 58, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--cat-words-ink)" }, `A=${A.toFixed(1)}`);
+      ctx.shape(meterLayer, "text", { x: 558, y: 58, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--cat-numbers)" }, `B=${B.toFixed(1)}`);
+      ctx.shape(meterLayer, "text", { x: 523, y: 352, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: matched ? "var(--accent)" : "var(--muted)" }, matched ? "✓ Locked!" : `Err: ${err.toFixed(2)}`);
 
       ctx.status(
         matched
@@ -1389,7 +1389,7 @@
       ctx.shape(
         lineLayer,
         "text",
-        { x: 320, y: 74, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#0f6e56" },
+        { x: 320, y: 74, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--accent)" },
         "Tap any amber mediant pill (a+c)/(b+d) to insert it cleanly between neighbors!",
       );
 
@@ -1629,7 +1629,7 @@
       ctx.shape(
         treeLayer,
         "text",
-        { x: 320, y: 336, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#0f6e56" },
+        { x: 320, y: 336, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--accent)" },
         `Target: ${target.p}/${target.q}   ·   Path: ${path.length ? path.join("") : "(root 1/1)"}`,
       );
 
@@ -1869,11 +1869,11 @@
       });
       ctx.shape(diskLayer, "text", { x: 496, y: 88, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, `${p}-adic Distance`);
       ctx.shape(diskLayer, "text", { x: 496, y: 128, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "var(--muted)" }, `a − b = ${a - b}`);
-      ctx.shape(diskLayer, "text", { x: 496, y: 164, "text-anchor": "middle", "font-size": 20, "font-weight": 800, fill: "#0f6e56" }, `v_${p}(a−b) = ${v === 99 ? "∞" : v}`);
-      ctx.shape(diskLayer, "text", { x: 496, y: 208, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "#c2410c" }, `|a−b|_${p} = ${a === b ? "0" : `1/${Math.pow(p, v)}`}`);
+      ctx.shape(diskLayer, "text", { x: 496, y: 164, "text-anchor": "middle", "font-size": 20, "font-weight": 800, fill: "var(--accent)" }, `v_${p}(a−b) = ${v === 99 ? "∞" : v}`);
+      ctx.shape(diskLayer, "text", { x: 496, y: 208, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--warn-ink)" }, `|a−b|_${p} = ${a === b ? "0" : `1/${Math.pow(p, v)}`}`);
       ctx.shape(diskLayer, "text", { x: 496, y: 266, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, "More powers of p");
       ctx.shape(diskLayer, "text", { x: 496, y: 286, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, "dividing (a − b)");
-      ctx.shape(diskLayer, "text", { x: 496, y: 306, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "#0284c7" }, "= closer in ℚ_p!");
+      ctx.shape(diskLayer, "text", { x: 496, y: 306, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--cat-numbers)" }, "= closer in ℚ_p!");
 
       ctx.status(`In ℚ_${p}, |${a} − ${b}|_${p} = ${normP === 0 ? "0" : `1/${Math.pow(p, v)}`} (v_${p} = ${v === 99 ? "∞" : v}).`, v >= 2 ? "good" : "");
       addReadout(ctx, [
@@ -1982,8 +1982,8 @@
           width: 102,
           height: 112,
           rx: 18,
-          fill: known ? "#d4f3e5" : isNext ? "#fef3c7" : "var(--surface)",
-          stroke: known ? "#0f6e56" : isNext ? "#d97706" : "var(--line)",
+          fill: known ? "var(--success-soft)" : isNext ? "var(--yellow-soft)" : "var(--surface)",
+          stroke: known ? "var(--accent)" : isNext ? "#d97706" : "var(--line)",
           "stroke-width": isNext ? 2.8 : 1.8,
         });
         ctx.shape(
@@ -1995,7 +1995,7 @@
         ctx.shape(
           liftLayer,
           "text",
-          { x: sx + 51, y: 174, "text-anchor": "middle", "font-size": 34, "font-weight": 800, fill: known ? "#0a4634" : "#d97706" },
+          { x: sx + 51, y: 174, "text-anchor": "middle", "font-size": 34, "font-weight": 800, fill: known ? "var(--success-ink)" : "var(--cat-words-ink)" },
           known ? String(digits[slot]) : isNext ? "?" : "·",
         );
       }
@@ -2033,7 +2033,7 @@
         ctx.shape(
           liftLayer,
           "text",
-          { x: 320, y: 278, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "#0f6e56" },
+          { x: 320, y: 278, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--accent)" },
           `🌟 Lifted to mod ${modK}:  x = ${xVal},  x² ≡ ${item.a} (mod ${modK})!`,
         );
       }
@@ -2041,7 +2041,7 @@
       ctx.shape(
         liftLayer,
         "text",
-        { x: 320, y: 338, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "#7c3aed" },
+        { x: 320, y: 338, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "var(--violet)" },
         `Check: ${xVal}² − (${item.a}) = ${xVal * xVal - item.a} ≡ ${resMod} (mod ${item.p}^${k})`,
       );
 
@@ -2090,7 +2090,7 @@
     title: "Pizza Picnic",
     icon: "🍕",
     subtitle: "Equal slices, number lines, area grids, Farey mediants & p-adic balls.",
-    help: "Slice pizzas and split chocolate bars (Ages 3–6), master fraction arithmetic and ratios (Ages 7–12), cancel rational holes and partial fractions (HS), explore Farey/Ford/Stern-Brocot trees (UG–MS), and lift p-adic roots (PhD)!",
+    help: "Slice pizzas and split chocolate bars (Ages 3–6), add and multiply fractions on live grids (Ages 7–12), cancel rational holes and split partial fractions (HS), climb Farey and Stern-Brocot trees (UG–MS), and lift p-adic roots (PhD)!",
     chapters: [
       {
         id: "pizza-picnic-slicer",
@@ -2137,9 +2137,9 @@
         tier: "7-12",
         icon: "📏",
         title: "Number Line, Mixed & Ratios",
-        prompt: "Slide ● along 0 to 3 to flip between improper and mixed numbers, or explore Ratio A:B!",
+        prompt: "Slide ● along 0 to 3 to flip between improper and mixed numbers, or switch to Ratio A:B!",
         speech: {
-          en: "Slide along the number line past one whole, or explore how ratios fill a hundred percent bar!",
+          en: "Slide along the number line past one whole, or switch to see how ratios fill a hundred percent bar!",
           fr: "Glisse sur la droite graduée au-delà de un, ou explore les ratios et pourcentages !",
           zh: "在数轴上滑动到一以上认识带分数，也可以切换成比例和百分比条！",
           yue: "喺數線上面滑過一去認識帶分數，亦可以切換去比例同百分比條！",

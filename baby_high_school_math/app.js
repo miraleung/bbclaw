@@ -67,9 +67,9 @@
     const svg = ctx.svg("Coordinate garden 6 by 6 grid", "0 0 640 400");
     ctx.stage.append(svg);
 
-    const gridOriginX = 148;
-    const gridOriginY = 334;
-    const cellSize = 48; // 6 * 48 = 288 -> x in [148, 436], y in [46, 334]
+    const gridOriginX = 114;
+    const gridOriginY = 346;
+    const cellSize = 54; // 6 * 54 = 324 -> x in [114, 438], y in [22, 346]
 
     let target = [2, 3];
     let found = false;
@@ -150,7 +150,7 @@
           "text",
           {
             x: cx,
-            y: gridOriginY + 26,
+            y: gridOriginY + 24,
             "text-anchor": "middle",
             "font-size": 14,
             "font-weight": 800,
@@ -177,7 +177,7 @@
         "text",
         {
           x: gridOriginX + 3 * cellSize,
-          y: gridOriginY + 46,
+          y: gridOriginY + 42,
           "text-anchor": "middle",
           "font-size": 13,
           "font-weight": 800,
@@ -215,6 +215,13 @@
             tabindex: 0,
             "data-coord": `${gx},${gy}`,
             "aria-label": `${gx} across, ${gy} up`,
+          });
+          ctx.shape(cellG, "rect", {
+            x: x0,
+            y: y0,
+            width: cellSize,
+            height: cellSize,
+            fill: "transparent",
           });
           ctx.shape(cellG, "rect", {
             x: x0 + 2,

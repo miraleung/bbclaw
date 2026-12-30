@@ -50,6 +50,13 @@
   }
 
   function ctrlRow(ctx, nodes) {
+    for (const n of nodes) {
+      if (n && n.tagName === "BUTTON") {
+        n.style.flex = "1 1 auto";
+        n.style.whiteSpace = "normal";
+        n.style.lineHeight = "1.15";
+      }
+    }
     const row = ctx.E("div", { class: "alg-ctrl-row" }, nodes);
     ctx.controls.append(row);
     return row;
@@ -1741,7 +1748,7 @@
     title: "Mystery Balance",
     icon: "⚖️",
     subtitle: "Keep both sides level — from mystery boxes to systems, groups & rings.",
-    help: "Tap apples on pans, drag handles directly on the graphs, and explore Algebra from Ages 3–6 to PhD!",
+    help: "Tip pans, pluck apples, drag curve handles, and watch algebra click from Ages 3–6 to PhD!",
     chapters: [
       {
         id: "mystery-balance",

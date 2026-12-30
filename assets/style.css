@@ -980,7 +980,7 @@ body:has(#locked) {background:#fff}
 .controls,.section-heading {margin:8px 0}
 .app-main .status {margin:5px auto;min-height:0}
 .app-main .alphabet-grid {display:flex;overflow-x:auto;margin:6px 0;gap:4px}
-.alphabet-grid button {flex:0 0 45px}
+.alphabet-grid button {flex:0 0 45px;min-width:44px;min-height:44px}
 .app-main .picture-hero {display:grid;grid-template-columns:auto 1fr;align-items:center;text-align:center;padding:8px 18px;max-width:640px;margin:auto}
 .picture-hero .big-emoji {grid-row:span 4;font-size:84px;line-height:1}
 .picture-hero p,.picture-hero .controls {margin:2px}
@@ -1044,7 +1044,7 @@ body {font-family:"Trebuchet MS",Arial,system-ui,"Baby Emoji","Apple Color Emoji
 }
 .alphabet-wrap {display:flex;align-items:center;gap:4px;margin:6px 0}
 .alphabet-wrap .alphabet-grid {margin:0;flex:1;min-width:0}
-.alphabet-wrap .rail-arrow {flex:0 0 42px;min-height:44px;padding:0;border-radius:12px}
+.alphabet-wrap .rail-arrow {flex:0 0 44px;min-width:44px;min-height:44px;padding:0;border-radius:12px}
 @media(min-width:760px){
   .app-main:has(#translationInput) {display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
   .app-main:has(#translationInput)>div:not(.section-heading):not(.history-list) {max-height:44dvh;overflow:auto}
@@ -1279,7 +1279,8 @@ body {font-family:var(--font-sans)}
   margin:2px 0;
 }
 .app-main .lang-pill {
-  min-height:34px;
+  min-width:44px;
+  min-height:44px;
   padding:4px 11px;
   border-radius:var(--radius-pill);
   font-size:13px;
@@ -1287,6 +1288,9 @@ body {font-family:var(--font-sans)}
   background:var(--surface-low);
   color:var(--muted);
   border:1.5px solid var(--line);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
   transition:background .18s,color .18s,border-color .18s,transform .18s,box-shadow .18s;
 }
 .app-main .lang-pill:hover {
@@ -1301,9 +1305,68 @@ body {font-family:var(--font-sans)}
   box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 26%,transparent);
 }
 .hero-trace-link {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:44px;
+  min-height:44px;
+  padding:4px 10px;
   font-size:13px;
   text-decoration:underline;
   text-underline-offset:3px;
+}
+.picture-mode-strip {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.app-main .picture-mode-pill {
+  flex:1 1 auto;
+  min-width:44px;
+  min-height:44px;
+  padding:6px 14px;
+  border-radius:var(--radius-pill);
+  background:var(--surface-low);
+  border:1.5px solid var(--line);
+  color:var(--ink);
+  font-size:14px;
+  font-weight:800;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+}
+.app-main .picture-mode-pill[aria-pressed="true"] {
+  border-radius:var(--radius-md);
+  background:var(--accent);
+  color:var(--accent-on);
+  border-color:var(--accent);
+  box-shadow:var(--shadow-xs);
+}
+.app-main .picture-workspace .listening-game {
+  margin:0;
+  padding:14px 16px;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:8px;
+}
+.app-main .picture-workspace .listening-game .section-heading {
+  margin:0;
+}
+.app-main .picture-workspace .listening-game .quiz-prompt {
+  margin:6px 0 4px;
+  font-size:clamp(18px,2.4vw,22px);
+}
+.app-main .picture-workspace .listening-game .controls {
+  margin:4px 0;
+}
+.app-main .picture-workspace .listening-game .quiz-choice {
+  padding:12px 6px;
+}
+.app-main .picture-workspace .listening-game .quiz-choice span {
+  font-size:clamp(44px,8dvh,64px);
 }
 .app-main .picture-workspace .tile-grid {
   display:grid;
@@ -1340,37 +1403,53 @@ body {font-family:var(--font-sans)}
     margin-top:4px;
   }
   .app-main .picture-workspace .picture-hero {
-    padding:10px 12px;
-    gap:4px;
+    padding:8px 10px;
+    gap:3px;
   }
   .app-main .picture-workspace .picture-hero .big-emoji {
-    font-size:clamp(64px,11dvh,92px);
+    font-size:clamp(54px,9.5dvh,84px);
   }
   .app-main .picture-workspace .picture-hero .word-display {
-    font-size:26px;
+    font-size:24px;
   }
   .app-main .picture-workspace .tile-grid {
-    gap:8px;
+    gap:7px;
   }
   .app-main .picture-workspace .picture-tile {
-    min-height:clamp(74px,14dvh,108px);
+    min-height:clamp(68px,12.5dvh,102px);
     padding:6px 4px;
   }
   .app-main .picture-workspace .picture-tile > span {
-    font-size:36px;
+    font-size:34px;
+  }
+  .app-main .picture-workspace .listening-game {
+    padding:10px 12px;
+    gap:4px;
+  }
+  .app-main .picture-workspace .listening-game .quiz-prompt {
+    margin:2px 0;
+    font-size:18px;
+  }
+  .app-main .picture-workspace .listening-game .quiz-choice {
+    padding:8px 4px;
+  }
+  .app-main .picture-workspace .listening-game .quiz-choice span {
+    font-size:44px;
   }
   .alphabet-wrap {
     margin:4px 0;
   }
   .alphabet-wrap .alphabet-grid button,
   .alphabet-wrap .rail-arrow {
-    min-height:40px;
+    min-width:44px;
+    min-height:44px;
     padding:4px;
     font-size:17px;
   }
   .app-main .lang-pill {
-    min-height:30px;
-    padding:2px 9px;
+    min-width:44px;
+    min-height:44px;
+    padding:4px 10px;
     font-size:12px;
   }
 }

@@ -46,6 +46,13 @@
   }
 
   function ctrlRow(ctx, nodes) {
+    for (const n of nodes) {
+      if (n && n.tagName === "BUTTON") {
+        n.style.flex = "1 1 auto";
+        n.style.whiteSpace = "normal";
+        n.style.lineHeight = "1.15";
+      }
+    }
     const row = ctx.E("div", { class: "ld-ctrl-row" }, nodes);
     ctx.controls.append(row);
     return row;
@@ -201,8 +208,7 @@
         width: 564,
         height: 98,
         rx: 18,
-        fill: "#fef3c7",
-        "fill-opacity": 0.65,
+        fill: "var(--yellow-soft)",
         stroke: "#d97706",
         "stroke-width": 1.8,
         "stroke-dasharray": "6 4",
@@ -210,7 +216,7 @@
       ctx.shape(
         blanketLayer,
         "text",
-        { x: 54, y: 105, "font-size": 13, "font-weight": 800, fill: "#78350f" },
+        { x: 54, y: 105, "font-size": 13, "font-weight": 800, fill: "var(--yellow-ink)" },
         allFairDealt
           ? remAfterFair > 0
             ? `Leftover apples (remainder r = ${remAfterFair}) — not enough for ${baskets} baskets!`
@@ -255,8 +261,8 @@
           width: bw,
           height: bh,
           rx: 18,
-          fill: allFairDealt ? "#d4f3e5" : "var(--surface)",
-          stroke: allFairDealt ? "#0f6e56" : "#b45309",
+          fill: allFairDealt ? "var(--success-soft)" : "var(--surface)",
+          stroke: allFairDealt ? "var(--success)" : "#b45309",
           "stroke-width": 2.4,
         });
         ctx.shape(
@@ -268,7 +274,7 @@
             "text-anchor": "middle",
             "font-size": 13.5,
             "font-weight": 800,
-            fill: allFairDealt ? "#0a4634" : "var(--ink)",
+            fill: allFairDealt ? "var(--success-ink)" : "var(--ink)",
           },
           `Basket ${b + 1}`,
         );
@@ -281,7 +287,7 @@
             "text-anchor": "middle",
             "font-size": 13,
             "font-weight": 800,
-            fill: "#0f6e56",
+            fill: allFairDealt ? "var(--success-ink)" : "var(--accent)",
           },
           `${countInBasket} inside`,
         );
@@ -336,7 +342,7 @@
       ctx.btn("+ Basket", () => { baskets = clamp(baskets + 1, 2, 6); dealt = 0; ctx.sfx.pop(); render(); }),
     ]);
     ctrlRow(ctx, [
-      ctx.btn("Deal 1 Round", () => {
+      ctx.btn("Deal 1 round", () => {
         const cap = Math.floor(total / baskets) * baskets;
         if (dealt < cap) {
           dealt = Math.min(cap, dealt + baskets);
@@ -532,14 +538,14 @@
             width: cellW,
             height: cellH,
             rx: 14,
-            fill: step === 4 ? "#d4f3e5" : "var(--surface)",
-            stroke: step === 4 ? "#0f6e56" : "var(--line)",
+            fill: step === 4 ? "var(--success-soft)" : "var(--surface)",
+            stroke: step === 4 ? "var(--success)" : "var(--line)",
             "stroke-width": 1.8,
           });
           ctx.shape(
             traysLayer,
             "text",
-            { x: tx + 10, y: ty + 18, "font-size": 11.5, "font-weight": 800, fill: step === 4 ? "#0a4634" : "var(--ink)" },
+            { x: tx + 10, y: ty + 18, "font-size": 11.5, "font-weight": 800, fill: step === 4 ? "var(--success-ink)" : "var(--ink)" },
             `Friend ${i + 1}`,
           );
           ctx.shape(
@@ -551,7 +557,7 @@
               "text-anchor": "end",
               "font-size": 11.5,
               "font-weight": 800,
-              fill: "#0f6e56",
+              fill: step === 4 ? "var(--success-ink)" : "var(--accent)",
             },
             step >= 3 ? `${qTotal}` : `${tq}×10`,
           );
@@ -566,7 +572,7 @@
             ctx.shape(
               traysLayer,
               "text",
-              { x: tx + 10, y: by + 14, "font-size": 11, "font-weight": 800, fill: "#92400e" },
+              { x: tx + 10, y: by + 14, "font-size": 11, "font-weight": 800, fill: "var(--cat-words-ink)" },
               `+${tq - 4}×10`,
             );
           }
@@ -594,14 +600,14 @@
             width: rw,
             height: rh,
             rx: 18,
-            fill: step === 2 ? "#e0f2fe" : "#fef3c7",
+            fill: step === 2 ? "var(--sky-soft)" : "var(--yellow-soft)",
             stroke: step === 2 ? "#0284c7" : "#d97706",
             "stroke-width": 2,
           });
           ctx.shape(
             traysLayer,
             "text",
-            { x: rx + rw / 2, y: ry + 26, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0f172a" },
+            { x: rx + rw / 2, y: ry + 26, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--ink)" },
             step === 1
               ? `Leftover tens (${tr})`
               : step === 2
@@ -622,7 +628,7 @@
             ctx.shape(
               traysLayer,
               "text",
-              { x: rx + rw / 2, y: ry + 184, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#0369a1" },
+              { x: rx + rw / 2, y: ry + 184, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--cat-numbers)" },
               `+ ${ones} singles waiting`,
             );
             for (let i = 0; i < ones; i++) {
@@ -637,7 +643,7 @@
               ctx.shape(
                 traysLayer,
                 "text",
-                { x: rx + rw / 2, y: ry + rh - 20, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0369a1" },
+                { x: rx + rw / 2, y: ry + rh - 20, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--cat-numbers)" },
                 `Total ${available} ones!`,
               );
             }
@@ -1402,7 +1408,7 @@
             "text-anchor": "middle",
             "font-size": 17,
             "font-weight": 800,
-            fill: "#0f6e56",
+            fill: "var(--accent)",
           },
           fmtTerm(sol.q[i], pow, i === 0),
         );
@@ -1412,7 +1418,7 @@
       ctx.shape(
         leftLayer,
         "text",
-        { x: 108, y: 104, "text-anchor": "end", "font-size": 16, "font-weight": 800, fill: "#0284c7" },
+        { x: 108, y: 104, "text-anchor": "end", "font-size": 16, "font-weight": 800, fill: "var(--cat-numbers)" },
         divStr,
       );
       ctx.shape(leftLayer, "path", {
@@ -1450,7 +1456,7 @@
           ctx.shape(
             leftLayer,
             "text",
-            { x: cols[c], y: ry, "text-anchor": "middle", "font-size": 14.5, "font-weight": 700, fill: "#7c3aed" },
+            { x: cols[c], y: ry, "text-anchor": "middle", "font-size": 14.5, "font-weight": 700, fill: "var(--violet)" },
             (c === k ? "−(" : "") + (fmtTerm(st.prod[c], pow, c === k) || "0") + (c === k + 1 ? ")" : ""),
           );
         }
@@ -1470,7 +1476,7 @@
           ctx.shape(
             leftLayer,
             "text",
-            { x: cols[c], y: ry, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#d97706" },
+            { x: cols[c], y: ry, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cat-words-ink)" },
             fmtTerm(st.rem[c], pow, c === startC) || "0",
           );
         }
@@ -1742,7 +1748,7 @@
       ctx.shape(
         synthLayer,
         "text",
-        { x: 432, y: 92, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#d97706" },
+        { x: 432, y: 92, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--cat-words-ink)" },
         r.toFixed(2),
       );
       ctx.shape(synthLayer, "path", {
@@ -1763,7 +1769,7 @@
           ctx.shape(
             synthLayer,
             "text",
-            { x: sxCols[i], y: 124, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#7c3aed" },
+            { x: sxCols[i], y: 124, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--violet)" },
             syn.m[i].toFixed(1),
           );
         }
@@ -2326,11 +2332,11 @@
       A.forEach((c, i) => {
         const bx = 248 + i * 54;
         const g = ctx.shape(stageLayer, "g", { class: "ld-clickable" });
-        ctx.shape(g, "rect", { x: bx, y: 44, width: 46, height: 32, rx: 9, fill: "#fef3c7", stroke: "#d97706", "stroke-width": 1.6 });
+        ctx.shape(g, "rect", { x: bx, y: 44, width: 46, height: 32, rx: 9, fill: "var(--yellow-soft)", stroke: "#d97706", "stroke-width": 1.6 });
         ctx.shape(
           g,
           "text",
-          { x: bx + 23, y: 65, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#451a03" },
+          { x: bx + 23, y: 65, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--yellow-ink)" },
           `${c}x^${3 - i}`.replace("x^0", "").replace("x^1", "x"),
         );
         g.onclick = () => {
@@ -2351,11 +2357,11 @@
       B.forEach((c, i) => {
         const bx = 248 + i * 54;
         const g = ctx.shape(stageLayer, "g", { class: "ld-clickable" });
-        ctx.shape(g, "rect", { x: bx, y: 82, width: 46, height: 32, rx: 9, fill: "#d9effd", stroke: "#0284c7", "stroke-width": 1.6 });
+        ctx.shape(g, "rect", { x: bx, y: 82, width: 46, height: 32, rx: 9, fill: "var(--sky-soft)", stroke: "#0284c7", "stroke-width": 1.6 });
         ctx.shape(
           g,
           "text",
-          { x: bx + 23, y: 103, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0b4166" },
+          { x: bx + 23, y: 103, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--cat-numbers-ink)" },
           `${c}${i === 0 ? "x" : ""}`,
         );
         g.onclick = () => {
@@ -2383,7 +2389,7 @@
       ctx.shape(
         stageLayer,
         "text",
-        { x: 56, y: 162, "font-size": 14, "font-weight": 800, fill: "#0f6e56" },
+        { x: 56, y: 162, "font-size": 14, "font-weight": 800, fill: "var(--accent)" },
         `In 𝔽_${p}[x]: lc(B) = ${B[0]}, so lc(B)⁻¹ ≡ ${lcInv} (mod ${p})`,
       );
 
@@ -2403,7 +2409,7 @@
         ctx.shape(
           stageLayer,
           "text",
-          { x: 66, y: sy + 4, "font-size": 13, "font-weight": 800, fill: "#7c3aed" },
+          { x: 66, y: sy + 4, "font-size": 13, "font-weight": 800, fill: "var(--violet)" },
           `Step ${i + 1}: q_term = ${st.factor}${st.pow === 0 ? "" : st.pow === 1 ? "x" : `x^${st.pow}`}  →  rem: [${st.after.join(", ")}]`,
         );
       }
@@ -2980,7 +2986,7 @@
       ctx.shape(
         normLayer,
         "text",
-        { x: 505, y: 342, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#0f6e56" },
+        { x: 505, y: 342, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--accent)" },
         `✓ N(r) ≤ ½ N(β) < N(β)`,
       );
 
@@ -3030,7 +3036,7 @@
     title: "Sharing Factory",
     icon: "🏭",
     subtitle: "Fair shares, long division, polynomials, GCD & Gaussian norms.",
-    help: "Explore division from sharing apples fairly into baskets (Ages 3–6) all the way up to Euclidean domains in ℤ[i] (PhD). Drag handles, tap tiles, and watch remainders shrink!",
+    help: "Share apples into baskets (Ages 3–6), pack tens bundles, divide polynomials, and shrink Gaussian remainders in ℤ[i] (PhD). Drag handles, tap tiles, and watch leftovers disappear!",
     chapters: [
       {
         id: "fair-share-baskets",

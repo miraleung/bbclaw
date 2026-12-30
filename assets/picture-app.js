@@ -300,6 +300,7 @@
     }
   }
   function letter(value) {
+    setPictureMode("browse");
     const n = V.normalize(value);
     const list = entries().filter((w) =>
       V.normalize(
@@ -314,6 +315,7 @@
     } else B.status("No match yet. Try a different letter or category.");
   }
   function find() {
+    setPictureMode("browse");
     const text = input.value.trim();
     result.replaceChildren();
     if (!text) {
@@ -395,6 +397,7 @@
       favoritesFilter.textContent = favoritesOnly
         ? "★ Favorites · show all"
         : "☆ Favorites";
+      setPictureMode("browse");
       render();
     },
   });
@@ -493,7 +496,6 @@
       choices,
     ],
   );
-  main.insertBefore(quiz, main.querySelector(".section-heading"));
   function newRound() {
     B.stop();
     answered = false;
@@ -564,35 +566,62 @@
     show(selected, false);
     render();
   });
+  const browseBtn = E("button", {
+    type: "button",
+    class: "picture-mode-pill",
+    "aria-pressed": "true",
+    text: "🖼️ Browse Words",
+    onclick: () => setPictureMode("browse"),
+  });
+  const listenBtn = E(
+    "button",
+    {
+      type: "button",
+      class: "picture-mode-pill",
+      "aria-label": "Listen & find",
+      "aria-pressed": "false",
+      onclick: () => setPictureMode("listen"),
+    },
+    [E("span", { "aria-hidden": "true", text: "👂 " }), "Listen & find"],
+  );
+  const modeStrip = E(
+    "div",
+    {
+      class: "picture-mode-strip",
+      role: "group",
+      "aria-label": "Picture activity mode",
+    },
+    [browseBtn, listenBtn],
+  );
+  function setPictureMode(mode) {
+    const isListen = mode === "listen";
+    browseBtn.setAttribute("aria-pressed", String(!isListen));
+    listenBtn.setAttribute("aria-pressed", String(isListen));
+    quiz.hidden = !isListen;
+    grid.hidden = isListen;
+    pager.hidden = isListen;
+    result.hidden = isListen;
+  }
   const help = main.parentNode.querySelector("dialog");
   help.append(
     E("p", {
       text: "Save words with the star and find them again in Favorites. Surprise me picks a word from your category. Listen & find gives you three different pictures; tap the word you hear. A retry costs nothing. New round starts another puzzle. Browse with Previous and Next pictures.",
     }),
   );
-  const games = E("dialog", { class: "settings-dialog" }, [
-    quiz,
-    E("button", { text: "Done", onclick: () => games.close() }),
-  ]);
-  document.body.append(games);
   main.querySelector(".section-heading").remove();
-  form.append(
-    favoritesFilter,
-    E("button", {
-      type: "button",
-      text: "Listen & find",
-      onclick: () => games.showModal(),
-    }),
-  );
+  form.append(favoritesFilter);
   main.querySelectorAll(".controls:empty").forEach((node) => {
     if (node !== result) node.remove();
   });
   const browser = E("div", { class: "picture-browser" }, [
+    modeStrip,
+    quiz,
     grid,
     pager,
     result,
     status,
   ]);
+  setPictureMode("browse");
   const workspace = E("div", { class: "picture-workspace" }, [hero, browser]);
   const alphaWrap = main.querySelector(".alphabet-wrap");
   if (alphaWrap) {

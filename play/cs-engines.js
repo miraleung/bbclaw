@@ -630,61 +630,147 @@
   });
 
   // 2e. Diffie-Hellman Paint Mixing & Modular Key Exchange (internet)
-  add("internet", "Diffie-Hellman secret paint mixing", "3-6", ({ B, E, stage, solution, feedback }, round) => {
+  add("internet", "Diffie-Hellman secret paint mixing", "hs", ({ B, E, stage, solution, feedback }, round) => {
     const p = 23, g = 5;
-    const a = [6, 4, 3][round % 3], b = [15, 7, 5][round % 3];
+    const a = [6, 4, 3][round % 3];
     const modPow = (base, exp, mod) => { let r = 1; for (let i = 0; i < exp; i++) r = (r * base) % mod; return r; };
-    const A = modPow(g, a, p), Bv = modPow(g, b, p), S = modPow(Bv, a, p);
-    let step = 0;
-    const beakers = compactSvg("Alice and Bob mixing paint beakers while Eve watches", "0 0 540 112", "min(16dvh,106px)");
-    const cards = E("div", { class: "model-state" });
-    const btn = E("button", {
-      class: "primary",
-      onclick: () => {
-        step = step < 3 ? step + 1 : 0;
-        paint();
-      },
-    });
-    const labels = [
-      "1. Mix public yellow (g=5) with secret colors",
-      "2. Trade public mixes across the open wire",
-      "3. Mix your secret into your friend’s mix",
-      "★ Shared secret unlocked!",
+    const A = modPow(g, a, p);
+    const bobSecrets = [
+      { b: 2, color: "#10b981", label: "Mint (b=2)" },
+      { b: 3, color: "#3b82f6", label: "Cobalt (b=3)" },
+      { b: 5, color: "#a855f7", label: "Violet (b=5)" },
     ];
-    function drawBeaker(cx, cy, liquidColor, labelTxt) {
-      shape(beakers, "rect", { x: cx - 26, y: cy - 22, width: 52, height: 48, rx: 8, fill: "#ffffff", stroke: "#475569", "stroke-width": 2.5 });
-      shape(beakers, "rect", { x: cx - 22, y: cy - 4, width: 44, height: 26, rx: 5, fill: liquidColor });
-      shape(beakers, "text", { x: cx, y: cy + 40, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "var(--ink,#1e293b)" }, labelTxt);
-    }
-    function paint(silent) {
-      beakers.replaceChildren();
-      const aliceColor = step === 0 ? "#fde047" : step < 3 ? "#fb923c" : "#78350f";
-      const bobColor = step === 0 ? "#fde047" : step < 3 ? "#4ade80" : "#78350f";
-      drawBeaker(85, 42, aliceColor, step === 0 ? "🦊 Yellow (g=5)" : step < 3 ? `🦊 Orange (A=${A})` : `🦊 Brown (S=${S})`);
-      drawBeaker(455, 42, bobColor, step === 0 ? "🦉 Yellow (g=5)" : step < 3 ? `🦉 Green (B=${Bv})` : `🦉 Brown (S=${S})`);
-      // Open wire + Eve
-      shape(beakers, "line", { x1: 120, y1: 42, x2: 420, y2: 42, stroke: step >= 2 ? "#0284c7" : "#cbd5e1", "stroke-width": 4, "stroke-dasharray": step >= 2 ? "none" : "6 4" });
-      shape(beakers, "rect", { x: 215, y: 12, width: 110, height: 54, rx: 12, fill: "#f1f5f9", stroke: "#64748b", "stroke-width": 2 });
-      shape(beakers, "text", { x: 270, y: 34, "text-anchor": "middle", "font-size": 16 }, "👀");
-      shape(beakers, "text", { x: 270, y: 54, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "#334155" }, step < 2 ? "Wire idle" : `Sees ${A} & ${Bv}`);
+    let bChoice = bobSecrets[round % bobSecrets.length].b;
+    let pickedS = null;
+    let won = false;
 
-      cards.replaceChildren(
-        E("div", {}, [E("small", { text: "🦊 Alice (secret a=" + a + ")" }), E("strong", { text: step === 0 ? "Public g=5" : step < 3 ? `Sends A = ${A}` : `Secret S = ${S}` })]),
-        E("div", {}, [E("small", { text: "👀 Eve on wire" }), E("strong", { text: step < 2 ? "Sees g=5, p=23" : `Sees A=${A}, B=${Bv} (stuck!)` })]),
-        E("div", {}, [E("small", { text: "🦉 Bob (secret b=" + b + ")" }), E("strong", { text: step === 0 ? "Public g=5" : step < 3 ? `Sends B = ${Bv}` : `Secret S = ${S}` })]),
-      );
-      btn.textContent = step < 3 ? "▶ " + labels[step] : "↺ Mix again";
-      if (!silent) {
-        if (step === 3) B.sfx?.win();
-        else B.sfx?.chime();
+    const beakers = compactSvg("Alice and Bob mixing paint beakers while Eve watches", "0 0 540 88", "min(11dvh,68px)");
+    const cards = E("output", { class: "lab-output", style: "padding:4px 10px;font-size:13px" });
+    const secretRow = E("div", { class: "cs-mini-row", style: "align-items:center" });
+    const guessRow = E("div", { class: "cs-nodes", style: "grid-template-columns:repeat(4,minmax(0,1fr))" });
+
+    function buildCandidates(Bv, S) {
+      const addTrap = (A + Bv) % p;
+      const mulTrap = (A * Bv) % p;
+      const set = new Set([S]);
+      for (const c of [addTrap, mulTrap, (S + 3) % p, (S + 7) % p, (S + 11) % p]) {
+        if (set.size < 4) set.add(c);
       }
-      feedback.textContent = step === 3
-        ? `★ Both reach S = ${S} (g^(ab) mod ${p}), while Eve cannot un-mix paint (Discrete Log hardness)!`
-        : "Tap the step button to watch Alice and Bob agree on a secret in public.";
+      return [...set].sort((x, y) => x - y);
     }
-    stage.append(E("h2", { text: "Make a shared secret even while Eve watches the wire" }), beakers, cards, btn);
-    solution(`1. Alice computes A = ${g}^${a} mod ${p} = ${A}; Bob computes B = ${g}^${b} mod ${p} = ${Bv}\n2. Exchange A and B publicly\n3. Shared secret S = B^a mod p = A^b mod p = ${S}\nSecurity relies on the Discrete Logarithm / CDH assumption.`);
-    paint(true);
+
+    function drawInteractiveBox(x, y, w, h, label, onClick) {
+      const hit = shape(beakers, "rect", {
+        x, y, width: w, height: h, rx: 10, fill: "transparent", style: "cursor:pointer",
+        role: "button", tabindex: "0", "aria-label": label,
+      });
+      hit.onclick = onClick;
+      hit.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); }
+      };
+    }
+
+    function paint(silent) {
+      const bobObj = bobSecrets.find((item) => item.b === bChoice) || bobSecrets[0];
+      const Bv = modPow(g, bChoice, p);
+      const S = modPow(A, bChoice, p);
+      const addTrap = (A + Bv) % p;
+      const mulTrap = (A * Bv) % p;
+
+      beakers.replaceChildren();
+      const drawBeaker = (cx, cy, liquidColor, labelTxt) => {
+        shape(beakers, "rect", { x: cx - 26, y: cy - 20, width: 52, height: 42, rx: 8, fill: "#ffffff", stroke: "#475569", "stroke-width": 2.5 });
+        shape(beakers, "rect", { x: cx - 22, y: cy - 3, width: 44, height: 22, rx: 5, fill: liquidColor });
+        shape(beakers, "text", { x: cx, y: cy + 35, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "var(--ink,#1e293b)" }, labelTxt);
+      };
+
+      drawBeaker(85, 36, won ? "#78350f" : "#fb923c", won ? `🦊 Shared (S=${S})` : `🦊 Orange (A=${A})`);
+      drawBeaker(455, 36, won ? "#78350f" : bobObj.color, won ? `🦉 Shared (S=${S})` : `🦉 Mix (B=${Bv})`);
+      shape(beakers, "line", { x1: 120, y1: 36, x2: 420, y2: 36, stroke: "#0284c7", "stroke-width": 4 });
+      shape(beakers, "rect", { x: 205, y: 10, width: 130, height: 46, rx: 12, fill: "#f1f5f9", stroke: "#64748b", "stroke-width": 2 });
+      shape(beakers, "text", { x: 270, y: 29, "text-anchor": "middle", "font-size": 14 }, "👀");
+      shape(beakers, "text", { x: 270, y: 46, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "#334155" }, `Eve sees ${A} & ${Bv}`);
+
+      drawInteractiveBox(52, 12, 66, 68, "Inspect Alice beaker", () => {
+        B.sfx?.pop();
+        feedback.textContent = `🦊 Alice mixed g=${g} with secret a=${a} → sent A=${A}. Now she computes B^a mod ${p}.`;
+      });
+      drawInteractiveBox(205, 10, 130, 46, "Test Eve wiretapper", () => {
+        B.sfx?.boing();
+        feedback.textContent = `👀 Eve sees g=${g}, p=${p}, A=${A}, B=${Bv}, but reversing 5^a ≡ ${A} (mod ${p}) is the hard Discrete Log problem!`;
+      });
+      drawInteractiveBox(422, 12, 66, 68, "Inspect Bob beaker", () => {
+        B.sfx?.pop();
+        feedback.textContent = `🦉 Bob mixed g=${g} with your secret b=${bChoice} → sent B=${Bv}. Raise A=${A} to power ${bChoice} mod ${p}!`;
+      });
+
+      cards.textContent = `🦊 Alice (a=${a}) sends A=${A} · 👀 Eve sees A=${A}, B=${Bv} (stuck!) · 🦉 Bob (b=${bChoice}) sends B=${Bv}`;
+
+      secretRow.replaceChildren(
+        E("span", { text: "🦉 Bob’s secret:", style: "font-weight:700;font-size:13px" }),
+        ...bobSecrets.map((item) =>
+          E("button", {
+            class: item.b === bChoice ? "primary" : "",
+            "aria-pressed": String(item.b === bChoice),
+            text: item.label,
+            onclick: () => {
+              bChoice = item.b;
+              pickedS = null;
+              won = false;
+              B.sfx?.pop();
+              paint(true);
+            },
+          }),
+        ),
+      );
+
+      const candidates = buildCandidates(Bv, S);
+      guessRow.replaceChildren(
+        ...candidates.map((val) => {
+          const isPicked = pickedS === val;
+          const cls = "cs-tile" + (isPicked ? (val === S ? " cs-hit" : " try-again") : "");
+          return E("button", {
+            class: cls,
+            style: "min-height:46px;padding:4px 6px;gap:2px",
+            "data-secret": String(val),
+            onclick: () => {
+              pickedS = val;
+              if (val === S) {
+                won = true;
+                paint(true);
+                B.sfx?.win();
+                feedback.textContent = `★ Shared secret S = ${S} unlocked! Both A^${bChoice} and B^${a} equal ${S} (mod ${p}), while Eve cannot un-mix paint.`;
+              } else {
+                won = false;
+                paint(true);
+                B.sfx?.boing();
+                if (val === addTrap) {
+                  feedback.textContent = `Not ${val}! That’s A + B mod ${p} — Eve can add public mixes too! Raise A^${bChoice} mod ${p} instead.`;
+                } else if (val === mulTrap) {
+                  feedback.textContent = `Not ${val}! That’s A × B mod ${p} — Eve sees A and B on the wire! Use exponentiation A^${bChoice} mod ${p}.`;
+                } else {
+                  feedback.textContent = `Not ${val}! Mix Bob’s secret power b=${bChoice} into Alice’s A=${A}: compute ${A}^${bChoice} mod ${p}.`;
+                }
+              }
+            },
+          }, [E("small", { text: "S =" }), E("strong", { text: String(val) })]);
+        }),
+      );
+
+      solution(`1. Alice sends A = ${g}^${a} mod ${p} = ${A}; Bob (b=${bChoice}) sends B = ${g}^${bChoice} mod ${p} = ${Bv}\n2. Shared secret S = ${A}^${bChoice} mod ${p} = ${Bv}^${a} mod ${p} = ${S}\nEve only sees A=${A} and B=${Bv}; finding a or b is the Discrete Logarithm problem.`);
+      if (!silent && !won) {
+        feedback.textContent = `Pick Bob’s secret b, then tap the shared secret S = A^b mod ${p} (Eve can’t deduce it from A + B or A × B)!`;
+      }
+    }
+
+    stage.append(
+      E("h2", { text: `Pick Bob’s secret & find S = A^b mod ${p} (g=${g})` }),
+      beakers,
+      cards,
+      secretRow,
+      guessRow,
+    );
+    paint(false);
   });
 
   // 2f. Huffman Coding: Merge the Two Lightest Piles (algorithms)

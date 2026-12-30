@@ -179,7 +179,7 @@
         "stroke-linecap": "round",
       });
       ctx.shape(plotLayer, "circle", { cx: dx, cy: dy, r: 7, fill: "#0284c7" });
-      ctx.shape(plotLayer, "text", { x: dx, y: dy + 42, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "#0284c7" }, `${fmt(v, 1)} m/s`);
+      ctx.shape(plotLayer, "text", { x: dx, y: dy + 42, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--cat-numbers)" }, `${fmt(v, 1)} m/s`);
       ctx.shape(plotLayer, "text", { x: dx, y: dy - 84, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--muted)" }, "Speedometer");
 
       moveHandle(carHandle, cx, cy);
@@ -284,7 +284,7 @@
         ctx.shape(barLayer, "text", { x: toPx(i), y: 356, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800 }, `${i}s`);
       }
 
-      ctx.shape(barLayer, "text", { x: 102, y: 78, "font-size": 15, "font-weight": 900, fill: "#0284c7" }, `💧 ${n} Rain Buckets  ·  Width Δt = ${fmt(dt, 2)}s`);
+      ctx.shape(barLayer, "text", { x: 102, y: 78, "font-size": 15, "font-weight": 900, fill: "var(--cat-numbers)" }, `💧 ${n} Rain Buckets  ·  Width Δt = ${fmt(dt, 2)}s`);
 
       moveHandle(endHandle, toPx(T), 332);
 
@@ -465,9 +465,9 @@
       // Shaded triangle under v(t) = t
       ctx.shape(plotLayer, "polygon", {
         points: `${toPx(0)},${toPy(0)} ${toPx(T)},${toPy(0)} ${toPx(T)},${toPy(T)}`,
-        fill: "#a7f3d0",
-        "fill-opacity": 0.78,
-        stroke: "#0f6e56",
+        fill: "var(--success-soft)",
+        "fill-opacity": 0.85,
+        stroke: "var(--accent)",
         "stroke-width": 2,
       });
 
@@ -475,7 +475,7 @@
       ctx.shape(plotLayer, "line", { x1: 86, y1: 332, x2: 556, y2: 332, stroke: "var(--ink)", "stroke-width": 2 });
 
       const area = 0.5 * T * T;
-      ctx.shape(plotLayer, "text", { x: toPx(T * 0.65), y: toPy(T * 0.24), "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "#0a4634" }, `½·${fmt(T, 1)}·${fmt(T, 1)} = ${fmt(area, 2)}`);
+      ctx.shape(plotLayer, "text", { x: toPx(T * 0.65), y: toPy(T * 0.24), "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--success-ink)" }, `½·${fmt(T, 1)}·${fmt(T, 1)} = ${fmt(area, 2)}`);
 
       moveHandle(tHandle, toPx(T), toPy(T));
 
@@ -560,9 +560,9 @@
       drawGear(320, 178, 52, u, "#d97706", `u = g(x)  (×${fmt(gPrime, 1)})`);
       drawGear(500, 178, 58, y, "#0f6e56", `f(u)  (×${fmt(fPrime, 1)})`);
 
-      ctx.shape(gearLayer, "text", { x: 230, y: 120, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "#d97706" }, `g' = ${fmt(gPrime, 1)}`);
-      ctx.shape(gearLayer, "text", { x: 410, y: 120, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "#0f6e56" }, `f' = ${fmt(fPrime, 1)}`);
-      ctx.shape(gearLayer, "text", { x: 320, y: 338, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "#6d28d9" }, `Total Gear Ratio df/dx = ${fmt(fPrime, 1)} × ${fmt(gPrime, 1)} = ${fmt(chainRate, 2)}`);
+      ctx.shape(gearLayer, "text", { x: 230, y: 120, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--cat-words-ink)" }, `g' = ${fmt(gPrime, 1)}`);
+      ctx.shape(gearLayer, "text", { x: 410, y: 120, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--accent)" }, `f' = ${fmt(fPrime, 1)}`);
+      ctx.shape(gearLayer, "text", { x: 320, y: 338, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--violet)" }, `Total Gear Ratio df/dx = ${fmt(fPrime, 1)} × ${fmt(gPrime, 1)} = ${fmt(chainRate, 2)}`);
 
       moveHandle(xHandle, 140 + Math.cos(x) * 58, 178 + Math.sin(x) * 58);
 
@@ -794,8 +794,8 @@
       });
 
       ctx.shape(plotLayer, "line", { x1: toPx(x), y1: 48, x2: toPx(x), y2: 350, stroke: "#d97706", "stroke-width": 1.8, "stroke-dasharray": "5 4" });
-      ctx.shape(plotLayer, "text", { x: 96, y: 64, "font-size": 13, "font-weight": 900, fill: "#0f6e56" }, `Rate f(t) = ${fnKey === "sine" ? "sin t" : "t − 2"}`);
-      ctx.shape(plotLayer, "text", { x: 96, y: 226, "font-size": 13, "font-weight": 900, fill: "#0284c7" }, `Area Accumulator F(x) = ∫₀ˣ f(t) dt`);
+      ctx.shape(plotLayer, "text", { x: 96, y: 64, "font-size": 13, "font-weight": 900, fill: "var(--accent)" }, `Rate f(t) = ${fnKey === "sine" ? "sin t" : "t − 2"}`);
+      ctx.shape(plotLayer, "text", { x: 96, y: 226, "font-size": 13, "font-weight": 900, fill: "var(--cat-numbers)" }, `Area Accumulator F(x) = ∫₀ˣ f(t) dt`);
 
       moveHandle(xHandle, toPx(x), clamp(botY(Fx), 212, 348));
 
@@ -1012,7 +1012,7 @@
         belowPts.push([ox + uFn(t) * ux, oy - vFn(t) * vy]);
       }
       belowPts.push([ox + uEnd * ux, oy]);
-      ctx.shape(boxLayer, "polygon", { points: belowPts.map((p) => p.join(",")).join(" "), fill: "#a7f3d0", "fill-opacity": 0.78, stroke: "#0f6e56", "stroke-width": 2 });
+      ctx.shape(boxLayer, "polygon", { points: belowPts.map((p) => p.join(",")).join(" "), fill: "var(--success-soft)", "fill-opacity": 0.85, stroke: "var(--accent)", "stroke-width": 2 });
 
       // v du region (above curve inside uv rectangle, sky)
       const abovePts = [[ox, oy], [ox, oy - vEnd * vy], [ox + uEnd * ux, oy - vEnd * vy]];
@@ -1020,7 +1020,7 @@
         const t = (i / 50) * b;
         abovePts.push([ox + uFn(t) * ux, oy - vFn(t) * vy]);
       }
-      ctx.shape(boxLayer, "polygon", { points: abovePts.map((p) => p.join(",")).join(" "), fill: "#bae6fd", "fill-opacity": 0.78, stroke: "#0284c7", "stroke-width": 2 });
+      ctx.shape(boxLayer, "polygon", { points: abovePts.map((p) => p.join(",")).join(" "), fill: "var(--sky-soft)", "fill-opacity": 0.85, stroke: "var(--cat-numbers)", "stroke-width": 2 });
 
       // Rectangle outline u*v
       ctx.shape(boxLayer, "rect", {
@@ -1033,8 +1033,8 @@
         "stroke-width": 2.5,
       });
 
-      ctx.shape(boxLayer, "text", { x: ox + uEnd * ux * 0.65, y: oy - vEnd * vy * 0.2, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "#0a4634" }, "∫ v du");
-      ctx.shape(boxLayer, "text", { x: ox + uEnd * ux * 0.35, y: oy - vEnd * vy * 0.68, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "#0b4166" }, "∫ u dv");
+      ctx.shape(boxLayer, "text", { x: ox + uEnd * ux * 0.65, y: oy - vEnd * vy * 0.2, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--success-ink)" }, "∫ v du");
+      ctx.shape(boxLayer, "text", { x: ox + uEnd * ux * 0.35, y: oy - vEnd * vy * 0.68, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--cat-numbers-ink)" }, "∫ u dv");
 
       moveHandle(ptHandle, ox + uEnd * ux, oy - vEnd * vy);
 
@@ -1116,7 +1116,7 @@
       if (s.limit !== null) {
         const ly = toPy(s.limit);
         ctx.shape(plotLayer, "line", { x1: 84, y1: ly, x2: 568, y2: ly, stroke: "#0f6e56", "stroke-width": 2.5, "stroke-dasharray": "7 5" });
-        ctx.shape(plotLayer, "text", { x: 560, y: ly - 8, "text-anchor": "end", "font-size": 12.5, "font-weight": 900, fill: "#0f6e56" }, `Limit ≈ ${fmt(s.limit, 3)}`);
+        ctx.shape(plotLayer, "text", { x: 560, y: ly - 8, "text-anchor": "end", "font-size": 12.5, "font-weight": 900, fill: "var(--accent)" }, `Limit ≈ ${fmt(s.limit, 3)}`);
       }
 
       let sum = 0;
@@ -1143,7 +1143,7 @@
       }
 
       ctx.shape(plotLayer, "line", { x1: 84, y1: 344, x2: 568, y2: 344, stroke: "var(--line-strong)", "stroke-width": 4, "stroke-linecap": "round" });
-      ctx.shape(plotLayer, "text", { x: 88, y: 70, "font-size": 14, "font-weight": 900, fill: mode === "harmonic" ? "#dc2626" : "#0f6e56" }, s.label);
+      ctx.shape(plotLayer, "text", { x: 88, y: 70, "font-size": 14, "font-weight": 900, fill: mode === "harmonic" ? "var(--warn-ink)" : "var(--accent)" }, s.label);
 
       moveHandle(nHandle, toPx(N), 344);
 
@@ -1302,7 +1302,7 @@
       // Probe level line at y = probeY
       const pyProbe = toPy(probeY);
       ctx.shape(plotLayer, "line", { x1: 84, y1: pyProbe, x2: 560, y2: pyProbe, stroke: "#6d28d9", "stroke-width": 2.5, "stroke-dasharray": "6 4" });
-      ctx.shape(plotLayer, "text", { x: 554, y: pyProbe - 8, "text-anchor": "end", "font-size": 12.5, "font-weight": 900, fill: "#6d28d9" }, `μ({f > ${fmt(probeY, 1)}}) = ${fmt(levelMeasure, 2)}`);
+      ctx.shape(plotLayer, "text", { x: 554, y: pyProbe - 8, "text-anchor": "end", "font-size": 12.5, "font-weight": 900, fill: "var(--violet)" }, `μ({f > ${fmt(probeY, 1)}}) = ${fmt(levelMeasure, 2)}`);
 
       moveHandle(yHandle, 84, pyProbe);
 

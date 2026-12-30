@@ -3032,7 +3032,7 @@ window.Experiments = (() => {
   ];
 
   linear.forEach(([name, action, tier], index) =>
-    register("linear_algebra", name, tier, ({ E, B, stage, choose }) => {
+    register("linear_algebra", name, tier, ({ E, B, stage, choose, feedback }) => {
       const a = rand(2, 3),
         b = rand(1, 2),
         x = b,
@@ -3042,35 +3042,35 @@ window.Experiments = (() => {
           [[0, 0], [x, 0], [x, y]],
           "How many horizontal steps?",
           String(x),
-          [String(x), String(x + 1), String(x - 1)],
+          numChoices(x, x + 1, Math.max(0, x - 1)),
           "Read the first coordinate.",
         ],
         [
           [[1, 0], [a, 1]],
           "Where does the red unit arrow land? How far right?",
           String(a),
-          [String(a), String(a + 1), String(a - 1)],
+          numChoices(a, a + 1, a - 1),
           `The first column (${a}, 1) is the image of (1, 0).`,
         ],
         [
           [[x, y], [a * x, y], [-y, a * x]],
           "How high is the dot after both machines?",
           String(a * x),
-          [String(a * x), String(a * x + 1), String(x)],
+          numChoices(a * x, a * x + 1, x),
           `First stretch x by ${a}, then rotate (u, v) to (−v, u). Matrix multiplication composes those two moves.`,
         ],
         [
           [[x, y], [-y, x], [-a * y, x]],
           "Turn first, stretch sideways second. How high now?",
           String(x),
-          [String(x), String(a * x), String(x + 1)],
+          numChoices(x, a * x, x + 1),
           "The sideways stretch leaves height alone. Reversing matrix order changes the result.",
         ],
         [
           [[1, 1], [a, b]],
           "Stretch the unit square! How many unit tiles fit in the gold rectangle?",
           String(a * b),
-          [String(a * b), String(a * b + 1), String(a + b)],
+          numChoices(a * b, a * b + 1, a + b),
           `det(diag(${a}, ${b})) = ${a} × ${b}. Its absolute value scales area.`,
         ],
         [
@@ -3084,70 +3084,70 @@ window.Experiments = (() => {
           [[x, 0], [a * x, 0]],
           "How many times longer is this arrow?",
           String(a),
-          [String(a), String(a + 1), String(a - 1)],
+          numChoices(a, a + 1, a - 1),
           `A v = ${a} v. The multiplier is the eigenvalue.`,
         ],
         [
           [[x, y], [x, 0]],
           "Everything lands on one line. How many independent directions survive?",
           "1",
-          ["1", "2", "0"],
+          numChoices(1, 2, 0),
           "Rank counts independent output directions.",
         ],
         [
           [[0, b], [0, 0]],
           "Erase height. How far from home does an up-only walk land?",
           "0",
-          ["0", "1", String(b)],
+          numChoices(0, 1, b),
           "All vertical vectors map to zero. They form the null space.",
         ],
         [
           [[a * b, 0], [b, 0]],
           `Undo a ×${a} stretch. How far right is home base?`,
           String(b),
-          [String(b), String(b + 1), String(a * b)],
+          numChoices(b, b + 1, a * b),
           `Divide ${a * b} by ${a} to reverse the stretch.`,
         ],
         [
           [[x, b], [x, 0]],
           "Drop straight down. How far right is the shadow?",
           String(x),
-          [String(x), String(b + 1), "0"],
+          numChoices(x, b + 1, 0),
           "Orthogonal projection onto the horizontal axis preserves x and removes y.",
         ],
         [
           [[a * b, 0], [b, 0]],
           `Switch to a ruler with footsteps ${a} tiles long. How many big steps?`,
           String(b),
-          [String(b), String(b + 1), String(a * b)],
+          numChoices(b, b + 1, a * b),
           "The point stays still while its coordinates change in the bigger basis.",
         ],
         [
           [[1, 0], [a, 0]],
           `Stretch across ×${a} and up ×1. What is the longest stretch of a unit arrow?`,
           String(a),
-          [String(a), String(a + 1), "1"],
+          numChoices(a, a + 1, 1),
           "The largest singular value is the maximum length of the transformed unit vector.",
         ],
         [
           [[1, 1], [a, 1], [a * a, 1]],
           "Stretch twice. How far right after two trips?",
           String(a * a),
-          [String(a * a), String(a * a + 1), String(a)],
+          numChoices(a * a, a * a + 1, a),
           "Repeated applications favor the dominant eigendirection.",
         ],
         [
           [[x, b], [x, 0]],
           "How far is the shortest perpendicular drop to the floor?",
           String(b),
-          [String(b), String(b + 1), String(x + b)],
+          numChoices(b, b + 1, x + b),
           "The perpendicular residual is shorter than any slanted path to the floor.",
         ],
         [
           [[0, b], [b, b], [2 * b, b]],
           "Slide right by the current height twice. How far right?",
           String(2 * b),
-          [String(2 * b), String(2 * b + 1), String(b)],
+          numChoices(2 * b, 2 * b + 1, b),
           "A shear adds y to x each time.",
         ],
       ];
@@ -3157,15 +3157,47 @@ window.Experiments = (() => {
       const scale = Math.min(36, 175 / extent);
       const pos = ([px, py]) => [280 + scale * px, 175 - scale * py];
       let step = 0;
+      let [vx, vy] = points[0];
 
       const advance = E("button", {
-        text: `${action} (step 1/${points.length})`,
+        text: `${action} (1/${points.length})`,
         onclick: () => {
           step = (step + 1) % points.length;
+          [vx, vy] = points[step];
           B.sfx?.pop();
           paint();
         },
       });
+
+      function describeLive() {
+        if (index === 4) {
+          return `Rectangle (${vx}, ${vy}) has area |${vx} × ${vy}| = ${Math.abs(vx * vy)} unit tiles.`;
+        }
+        if (index === 5) {
+          return vy === 0 && vx !== 0
+            ? `Vector (${vx}, 0) stretches to (${a * vx}, 0) — stays on the horizontal eigen-line!`
+            : `Vector (${vx}, ${vy}) maps to (${a * vx}, ${vy}) — tilted off its original line. Drag to y = 0!`;
+        }
+        if (index === 6) {
+          return `Input (${vx}, ${vy}) stretches horizontally to (${a * vx}, ${vy}) (×${a} along x).`;
+        }
+        if (index === 8) {
+          return vx === 0
+            ? `(${vx}, ${vy}) drops straight to (0, 0) — inside the null space!`
+            : `(${vx}, ${vy}) drops to (${vx}, 0) — nonzero shadow. Drag onto the vertical axis (x=0)!`;
+        }
+        if (index === 10 || index === 14) {
+          return `From (${vx}, ${vy}), perpendicular floor drop lands at (${vx}, 0) (distance ${Math.abs(vy)}).`;
+        }
+        if (index === 11) {
+          const bigSteps = (vx / a).toFixed(2).replace(/\.?0+$/, "");
+          return `At x = ${vx} with ruler unit ${a}: ${bigSteps} big steps.`;
+        }
+        if (index === 15) {
+          return `At (${vx}, ${vy}), one horizontal shear adds y = ${vy} → (${vx + vy}, ${vy}).`;
+        }
+        return `Vector tip at (${vx}, ${vy}) — drag the arrow or tap a waypoint, then pick your answer below.`;
+      }
 
       function paint() {
         graph.replaceChildren();
@@ -3178,26 +3210,93 @@ window.Experiments = (() => {
             shape(graph, "text", { x: 268, y: gy + 3, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, fill: "var(--muted)" }, String(i));
           }
         }
-        // Ghost target outline for Determinant before stepping
-        if (index === 4) {
-          const [tx, ty] = pos([a, b]);
+
+        // Chapter-specific geometric overlays
+        if (index === 0) {
+          const [zx, zy] = pos([vx, 0]);
+          const [px, py] = pos([vx, vy]);
+          shape(graph, "line", { x1: 280, y1: 175, x2: zx, y2: zy, stroke: "#d97706", "stroke-width": 3, "stroke-dasharray": "5 4" });
+          shape(graph, "line", { x1: zx, y1: zy, x2: px, y2: py, stroke: "#0d7a5f", "stroke-width": 3, "stroke-dasharray": "5 4" });
+        } else if (index === 4) {
+          const [tx, ty] = pos([vx, vy]);
+          const rx = Math.min(280, tx), ry = Math.min(175, ty);
           shape(graph, "rect", {
-            x: 280,
-            y: ty,
-            width: tx - 280,
-            height: 175 - ty,
-            fill: step === 1 ? "#fbbe56" : "none",
-            "fill-opacity": 0.55,
+            x: rx,
+            y: ry,
+            width: Math.abs(tx - 280),
+            height: Math.abs(175 - ty),
+            fill: "#fbbe56",
+            "fill-opacity": 0.48,
             stroke: "#b45309",
-            "stroke-width": 2,
-            "stroke-dasharray": step === 1 ? "none" : "5 4",
+            "stroke-width": 2.5,
           });
+        } else if (index === 5 || index === 6 || index === 12) {
+          const [sx, sy] = pos([a * vx, vy]);
+          if (index === 12) {
+            shape(graph, "circle", { cx: 280, cy: 175, r: scale, fill: "none", stroke: "#94a3b8", "stroke-width": 2, "stroke-dasharray": "4 3" });
+            shape(graph, "ellipse", { cx: 280, cy: 175, rx: a * scale, ry: scale, fill: "rgba(40,126,171,0.08)", stroke: "#287eab", "stroke-width": 2 });
+          }
+          shape(graph, "line", { x1: 280, y1: 175, x2: sx, y2: sy, stroke: "#d97706", "stroke-width": 4, "stroke-dasharray": "6 4", "stroke-linecap": "round" });
+          shape(graph, "circle", { cx: sx, cy: sy, r: 5.5, fill: "#d97706" });
+          shape(graph, "text", { x: sx + 8, y: sy - 6, "font-size": 11, "font-weight": 800, fill: "#92400e" }, `A·v=(${a * vx},${vy})`);
+        } else if (index === 7 || index === 8 || index === 10 || index === 14) {
+          const [px, py] = pos([vx, vy]);
+          const [fx, fy] = pos([vx, 0]);
+          shape(graph, "line", { x1: px, y1: py, x2: fx, y2: fy, stroke: "#c96346", "stroke-width": 3, "stroke-dasharray": "5 4" });
+          if (index === 14) {
+            shape(graph, "line", { x1: px, y1: py, x2: 280, y2: 175, stroke: "#94a3b8", "stroke-width": 2, "stroke-dasharray": "3 3" });
+          }
+          shape(graph, "circle", { cx: fx, cy: fy, r: 6.5, fill: "#0d7a5f" });
+        } else if (index === 11) {
+          const rulerStep = step === 0 ? 1 : a;
+          for (let k = -extent; k <= extent; k += rulerStep) {
+            const [rx] = pos([k, 0]);
+            shape(graph, "line", { x1: rx, y1: 168, x2: rx, y2: 182, stroke: "#0369a1", "stroke-width": 2.5 });
+          }
+        } else if (index === 15) {
+          const [sx, sy] = pos([vx + vy, vy]);
+          shape(graph, "line", { x1: 280, y1: 175, x2: sx, y2: sy, stroke: "#d97706", "stroke-width": 3.5, "stroke-dasharray": "5 4" });
+          shape(graph, "circle", { cx: sx, cy: sy, r: 5, fill: "#d97706" });
         }
-        const [px, py] = pos(points[step]);
+
+        // Waypoint markers (clickable + keyboard accessible)
+        points.forEach((pt, idx) => {
+          const [wx, wy] = pos(pt);
+          const isCur = pt[0] === vx && pt[1] === vy;
+          const dot = shape(graph, "circle", {
+            cx: wx,
+            cy: wy,
+            r: 8,
+            fill: isCur ? "rgba(40,126,171,0.18)" : "rgba(100,116,139,0.2)",
+            stroke: isCur ? "#287eab" : "#64748b",
+            "stroke-width": 2,
+            role: "button",
+            tabindex: "0",
+            "aria-label": `Move vector to (${pt[0]}, ${pt[1]})`,
+            style: "cursor:pointer",
+          });
+          const pickWaypoint = (ev) => {
+            ev?.stopPropagation?.();
+            step = idx;
+            [vx, vy] = pt;
+            B.sfx?.pop();
+            feedback.textContent = describeLive();
+            paint();
+          };
+          dot.onclick = pickWaypoint;
+          dot.onkeydown = (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              pickWaypoint(ev);
+            }
+          };
+        });
+
+        const [px, py] = pos([vx, vy]);
         const arrowColor = index === 1 && step === 0 ? "#c96346" : "#287eab";
         shape(graph, "line", { x1: 280, y1: 175, x2: px, y2: py, stroke: arrowColor, "stroke-width": 5.5, "stroke-linecap": "round" });
-        handle(graph, px, py, { color: arrowColor, r: 10 });
-        shape(graph, "text", { x: 22, y: 34, "font-size": 19, "font-weight": 800, fill: "var(--ink)" }, `(${points[step].join(", ")}) · step ${step + 1}/${points.length}`);
+        handle(graph, px, py, { color: arrowColor, r: 10, pulse: step === 0 && vx === points[0][0] && vy === points[0][1] });
+        shape(graph, "text", { x: 22, y: 34, "font-size": 19, "font-weight": 800, fill: "var(--ink)" }, `(${vx}, ${vy}) · step ${step + 1}/${points.length}`);
         if (index === 11) {
           const rulerStep = step === 0 ? 1 : a;
           shape(graph, "text", { x: 22, y: 58, "font-size": 13, "font-weight": 700, fill: "#0369a1" }, `Ruler unit = ${rulerStep} tile${rulerStep === 1 ? "" : "s"}`);
@@ -3205,13 +3304,27 @@ window.Experiments = (() => {
         advance.textContent = `${action} (${step + 1}/${points.length})`;
       }
 
-      drag(graph, (_gx, _gy, e) => {
-        if (e.type === "pointerdown") advance.click();
+      drag(graph, (gx, gy, e) => {
+        const nx = clamp(Math.round((gx - 280) / scale), -extent, extent);
+        const ny = clamp(Math.round((175 - gy) / scale), -1, extent);
+        if (nx !== vx || ny !== vy || e.type === "pointerdown") {
+          vx = nx;
+          vy = ny;
+          const hitStep = points.findIndex(([px, py]) => px === vx && py === vy);
+          if (hitStep >= 0) step = hitStep;
+          B.sfx?.pop();
+          feedback.textContent = describeLive();
+          paint();
+        }
       });
 
       stage.append(graph, E("div", { class: "controls center" }, [advance]));
       paint();
-      choose(prompt, choiceList, value, why);
+      choose(prompt, choiceList, value, why, () => {
+        step = points.length - 1;
+        [vx, vy] = points[step];
+        paint();
+      });
     }),
   );
 

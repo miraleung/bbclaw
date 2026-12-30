@@ -2549,7 +2549,7 @@
     title: "Wilderness Camp",
     icon: "🏕️",
     subtitle: "Filter water, tie knots, navigate, and stay warm.",
-    help: "Explore 12 survival skills from ages 3–6 up to PhD modeling. Drag handles, tap slots, and test your choices directly on stage. Open 'The bigger idea' any time for formulas and deeper principles.",
+    help: "Filter muddy water, tie rescue knots, read the stars, and keep warm across 12 outdoor challenges from ages 3–6 up to PhD modeling. Drag handles, tap slots, and open 'The bigger idea' any time for formulas and deeper principles.",
     chapters: chapters.map((ch) => ({
       ...ch,
       mount: (ctx) => ch.mount(wrapCtx(ctx)),

@@ -81,7 +81,7 @@
   const dictionaryStatus = E("p", {
     class: "status",
     role: "status",
-    text: "Explore advanced vocabulary with meanings and alternative translations.",
+    text: "Look up deeper school words with meanings and everyday alternatives.",
   });
   let lookupVersion = 0;
   const dictionaryForm = E("form", { class: "controls" }, [
@@ -90,7 +90,7 @@
     E("button", { class: "primary", type: "submit", text: "📚 Look up" }),
   ]);
   const dictionaryPanel = E("details", { class: "panel extended-dictionary" }, [
-    E("summary", { text: "📚 Big dictionary · explore further" }),
+    E("summary", { text: "📚 Big dictionary · look up more words" }),
     E("p", {
       class: "muted",
       text: "English, French, and Chinese word lookup, including advanced school vocabulary. Choose the word’s language. Different meanings appear separately.",
