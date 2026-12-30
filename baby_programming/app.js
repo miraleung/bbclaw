@@ -199,6 +199,8 @@
     challengeSteps: "🌱 Challenge · three steps",
     challengeTurn: "🌻 Challenge · turn a corner",
     challengeLoop: "🌟 Challenge · collect four stars",
+    "wall-follower": "🧱 Robotics · Wall follower (right-hand rule)",
+    "beacon-sweep": "⭐ Robotics · Beacon sweep",
   }))
     template.append(E("option", { value, text }));
   const functionName = E("input", {
@@ -274,10 +276,69 @@
     functionName.parentElement,
     editorPanel.querySelector(".program-files"),
   );
-  main.append(
-    E("div", { class: "workshop" }, [worldPanel, editorPanel]),
-    status,
-  );
+  const workshopEl = E("div", { class: "workshop" }, [worldPanel, editorPanel]);
+  const roboticsPane = E("div", { class: "robotics-pane", hidden: true });
+  let currentMode = "workshop";
+  let roboticsHandle = null;
+
+  const workshopModeBtn = E("button", {
+    type: "button",
+    "aria-pressed": "true",
+    text: "🤖 Block Workshop",
+    onclick: () => switchMode("workshop"),
+  });
+  const roboticsModeBtn = E("button", {
+    type: "button",
+    "aria-pressed": "false",
+    text: "⚙️ Robotics Lab (12 Chapters)",
+    onclick: () => switchMode("robotics"),
+  });
+  const modeBar = E("div", { class: "robot-mode-bar", role: "group", "aria-label": "Workspace mode" }, [
+    workshopModeBtn,
+    roboticsModeBtn,
+  ]);
+
+  function switchMode(nextMode) {
+    if (nextMode === currentMode && (nextMode === "workshop" || roboticsHandle)) return;
+    currentMode = nextMode;
+    const isRob = nextMode === "robotics";
+    workshopModeBtn.setAttribute("aria-pressed", String(!isRob));
+    roboticsModeBtn.setAttribute("aria-pressed", String(isRob));
+
+    if (isRob) {
+      stop();
+      workshopEl.hidden = true;
+      status.hidden = true;
+      roboticsPane.hidden = false;
+      main.classList.add("is-robotics-mode");
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set("mode", "robotics");
+        history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+      } catch {}
+      if (!roboticsHandle && window.RoboticsLab) {
+        roboticsHandle = window.RoboticsLab.mount(roboticsPane);
+      }
+    } else {
+      if (roboticsHandle) {
+        roboticsHandle.unmount();
+        roboticsHandle = null;
+      }
+      B.stop();
+      roboticsPane.hidden = true;
+      main.classList.remove("is-robotics-mode");
+      workshopEl.hidden = false;
+      status.hidden = false;
+      try {
+        const url = new URL(location.href);
+        url.searchParams.delete("mode");
+        url.searchParams.delete("chapter");
+        history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+      } catch {}
+    }
+  }
+
+  main.append(modeBar, workshopEl, status, roboticsPane);
   const projectTests = RobotProjects.open(
     E,
     () => project.code,
@@ -839,6 +900,44 @@
         project.stars = [57, 58, 59, 60];
       }
     }
+    if (template.value === "wall-follower") {
+      project.start = 56;
+      project.goal = 14;
+      project.walls = [48, 49, 50, 42, 34, 26, 27, 28, 29, 37, 45];
+      project.stars = [58, 51, 21, 14];
+      project.code.fn_step = [
+        block("if", {
+          condition: "clear",
+          children: [block("move")],
+          otherwise: [block("right")],
+        }),
+      ];
+      project.code.start = [
+        block("while", {
+          condition: "untilGoal",
+          children: [block("call", { fn: "fn_step" })],
+        }),
+        block("say", { value: "Maze solved!" }),
+      ];
+    }
+    if (template.value === "beacon-sweep") {
+      project.start = 56;
+      project.goal = 39;
+      project.walls = [48, 49, 50, 51, 52, 53];
+      project.stars = [57, 59, 61, 39];
+      project.code.start = [
+        block("repeat", {
+          value: 7,
+          children: [block("move")],
+        }),
+        block("left"),
+        block("repeat", {
+          value: 3,
+          children: [block("move")],
+        }),
+        block("say", { value: "Beacon swept!" }),
+      ];
+    }
     template.value = "none";
     selectEvent("start");
     persist();
@@ -846,6 +945,7 @@
   };
   document.addEventListener("keydown", (event) => {
     if (
+      currentMode !== "workshop" ||
       event.target.matches("input,select,textarea") ||
       event.ctrlKey ||
       event.metaKey ||
@@ -865,8 +965,16 @@
   });
   window.addEventListener("pagehide", () => {
     runId++;
+    if (roboticsHandle) {
+      roboticsHandle.unmount();
+      roboticsHandle = null;
+    }
   });
   selectEvent("start");
   draw();
   B.status("Your project saves automatically on this device.");
+  const initParams = new URLSearchParams(location.search);
+  if (initParams.get("mode") === "robotics" || initParams.has("chapter")) {
+    switchMode("robotics");
+  }
 })();

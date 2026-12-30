@@ -301,3 +301,92 @@
 .robot-test-maps .test-passed {background:var(--success-soft,#c5e6cc);color:var(--success-ink,#24513b)}
 .robot-test-maps .test-retry {background:var(--warn-soft,#f8dbc5);color:var(--warn-ink,#623b31)}
 .robot-project-hint {background:var(--yellow-soft,#fff0be);color:var(--ink,#3a4938);line-height:1.35;padding:8px;font-size:14px;text-align:start}
+
+/* Compact Block Workshop | Robotics Lab mode switcher */
+.robot-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 6px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-xs);
+}
+.robot-mode-bar button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.robot-mode-bar button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-on);
+  border-color: transparent;
+}
+@media (min-width: 640px) and (max-height: 780px) {
+  .robot-mode-bar {
+    margin-bottom: 4px;
+    padding: 2px;
+  }
+  .robot-mode-bar button {
+    min-height: 30px;
+    padding: 3px 10px;
+    font-size: 12.5px;
+  }
+  .workshop .robot-controls button {
+    min-height: 44px;
+    padding: 4px;
+  }
+  .workshop .status {
+    margin-top: 4px;
+    min-height: 0;
+  }
+}
+.robotics-pane {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.app-main.is-robotics-mode {
+  max-width: 1260px;
+  width: 100%;
+  padding: 6px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+@media (min-width: 700px) {
+  .app-main.is-robotics-mode {
+    height: calc(100dvh - 62px);
+    overflow: hidden;
+  }
+}
+@media (min-width: 700px) and (max-height: 740px) {
+  .app-main.is-robotics-mode {
+    height: calc(100dvh - 54px);
+    padding: 4px 12px 6px;
+  }
+}
+@media (max-width: 640px) {
+  .robot-mode-bar {
+    border-radius: 16px;
+  }
+  .robot-mode-bar button {
+    min-height: 36px;
+    font-size: 12.5px;
+    padding: 4px 10px;
+  }
+}
