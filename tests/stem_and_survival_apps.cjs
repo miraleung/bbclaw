@@ -19,6 +19,10 @@ const NEW_APPS = [
   { id: "survival", dir: "baby_survival", title: "Wilderness Camp", group: "Science", practice: "biology", dragChapter: "shelter-loft" },
   { id: "rl", dir: "baby_rl", title: "RL Buddy Lab", group: "Coding", practice: "learning", dragChapter: "mdp-discount" },
   { id: "geometry", dir: "baby_geometry", title: "Shape Studio", group: "Numbers", practice: "geometry", dragChapter: "shape-builder" },
+  { id: "long_division", dir: "baby_long_division", title: "Sharing Factory", group: "Numbers", practice: "long_division", dragChapter: "synthetic-factor-theorem" },
+  { id: "fractions", dir: "baby_fractions", title: "Pizza Picnic", group: "Numbers", practice: "fractions", dragChapter: "rational-asymptotes-holes" },
+  { id: "high_school_math", dir: "baby_high_school_math", title: "Graph Garden", group: "Numbers", practice: "high_school_math", dragChapter: "unit-circle-waves" },
+  { id: "algebra", dir: "baby_algebra", title: "Mystery Balance", group: "Numbers", practice: "algebra", dragChapter: "systems-intersection" },
 ];
 
 const ALL_STEM_SUBJECTS = [
@@ -50,6 +54,10 @@ async function checkStaticInvariants() {
     "baby_rl/characters.js",
     "baby_rl/rl-engine.js",
     "baby_geometry/style.css",
+    "baby_long_division/style.css",
+    "baby_fractions/style.css",
+    "baby_high_school_math/style.css",
+    "baby_algebra/style.css",
     ...NEW_APPS.flatMap((a) => [`${a.dir}/index.html`, `${a.dir}/app.js`]),
   ];
   for (const file of filesToCheck) {
@@ -61,7 +69,7 @@ async function checkStaticInvariants() {
   }
 
   const swRaw = fs.readFileSync("sw.js", "utf8");
-  assert.ok(swRaw.includes("baby-apps-v32"), "sw.js keeps baby-apps-v32 cache prefix");
+  assert.ok(swRaw.includes("baby-apps-v33"), "sw.js keeps baby-apps-v33 cache prefix");
   for (const required of [
     "./assets/stem-studio.js",
     "./assets/stem-studio.css",
@@ -70,6 +78,10 @@ async function checkStaticInvariants() {
     "./baby_rl/characters.js",
     "./baby_rl/rl-engine.js",
     "./baby_geometry/style.css",
+    "./baby_long_division/style.css",
+    "./baby_fractions/style.css",
+    "./baby_high_school_math/style.css",
+    "./baby_algebra/style.css",
     ...NEW_APPS.flatMap((a) => [`./${a.dir}/index.html`, `./${a.dir}/app.js`]),
   ]) {
     assert.ok(swRaw.includes(required), `sw.js CORE includes ${required}`);
@@ -537,8 +549,8 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       }
     }
 
-    assert.equal(totalVisitedChapters, 120, "visited all 120 chapters across 10 subjects");
-    console.log("PASS all 10 STEM/Robotics/RL/Geometry apps, zero-scroll viewports, 120 chapters, optional reading, and direct manipulation");
+    assert.equal(totalVisitedChapters, 168, "visited all 168 chapters across 14 subjects");
+    console.log("PASS all 14 STEM/Robotics/RL/Geometry/Math apps, zero-scroll viewports, 168 chapters, optional reading, and direct manipulation");
 
     // 4. 4-language speech (en-CA, fr-CA, zh-CN, zh-HK): online Chrome/Google preference vs offline fallback
     await page.setViewportSize({ width: 1024, height: 768 });

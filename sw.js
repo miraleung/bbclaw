@@ -1,5 +1,5 @@
 /* Same-origin assets only. External translation requests and user photos are never cached here. */
-const CACHE = "baby-apps-v32-discover";
+const CACHE = "baby-apps-v33-math-hs";
 const DATA_CACHE = "baby-apps-data-v1";
 
 /* Fast unlock & home shell cached first during install so password unlock works offline immediately. */
@@ -79,8 +79,10 @@ const CORE = [
   "./baby_differential_equations/app.js",
   "./baby_differential_equations/index.html",
   "./baby_long_division/app.js",
+  "./baby_long_division/style.css",
   "./baby_long_division/index.html",
   "./baby_high_school_math/app.js",
+  "./baby_high_school_math/style.css",
   "./baby_high_school_math/index.html",
   "./baby_programming/app.js",
   "./baby_programming/engine.js",
@@ -100,8 +102,10 @@ const CORE = [
   "./baby_statistics/app.js",
   "./baby_statistics/index.html",
   "./baby_algebra/app.js",
+  "./baby_algebra/style.css",
   "./baby_algebra/index.html",
   "./baby_fractions/app.js",
+  "./baby_fractions/style.css",
   "./baby_fractions/index.html",
   "./baby_camera/app.js",
   "./baby_camera/index.html",

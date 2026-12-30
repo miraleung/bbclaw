@@ -155,7 +155,7 @@ const ALL_BABY_APPS = [
 
 function checkStaticOfflineCoverage() {
   const swRaw = fs.readFileSync("sw.js", "utf8");
-  assert.ok(swRaw.includes("baby-apps-v32-discover"), "sw.js uses v32-discover cache name");
+  assert.ok(swRaw.includes("baby-apps-v33-math-hs"), "sw.js uses v33-math-hs cache name");
   assert.ok(swRaw.includes("baby-apps-data-v1"), "sw.js separates persistent DATA_CACHE");
   assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled");
 
@@ -413,7 +413,7 @@ function checkStaticOfflineCoverage() {
       assert.equal(statusOnline.packs.dictionary.cached, 6);
 
       const cacheNames = await page.evaluate(() => caches.keys());
-      assert.ok(cacheNames.includes("baby-apps-v32-discover"));
+      assert.ok(cacheNames.includes("baby-apps-v33-math-hs"));
       assert.ok(cacheNames.includes("baby-apps-data-v1"));
 
       // NOW CUT OFF THE SERVER COMPLETELY (not just setOffline, which doesn't block SW fetch in Chromium!)
@@ -930,7 +930,7 @@ function checkStaticOfflineCoverage() {
         return { keys, preserved };
       });
       assert.ok(!afterUpgrade.keys.includes("baby-apps-v27-unlock"), "old cache cleaned up");
-      assert.ok(afterUpgrade.keys.includes("baby-apps-v32-discover"), "new app cache active");
+      assert.ok(afterUpgrade.keys.includes("baby-apps-v33-math-hs"), "new app cache active");
       assert.equal(afterUpgrade.preserved, true, "DATA_CACHE preserved across SW update");
       console.log("PASS SW upgrade cleans old app cache while preserving persistent DATA_CACHE");
     } finally {

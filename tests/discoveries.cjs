@@ -37,47 +37,44 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
   );
   await visit("fractions");
   await page.getByRole("button", { name: "Slice 2", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Check for half", exact: false })
-    .click();
+  await page.getByRole("button", { name: /Check Half/ }).click();
   assert.match(
-    await page.locator(".challenge-result").textContent(),
+    await page.locator(".stem-status-pill").textContent(),
     /Exactly half/,
   );
-  await page
-    .getByRole("button", { name: "Split each slice", exact: false })
-    .click();
-  assert.equal(
-    await page.locator(".lesson-equation").textContent(),
-    "2/4 = 4/8",
+  await page.getByRole("button", { name: /Split ×2/ }).click();
+  assert.match(
+    await page.locator(".stem-readout").textContent(),
+    /2\/4 = 4\/8/,
   );
-  await visit("long_division");
+  await page.goto(base + "/baby_long_division/index.html?chapter=bundle-packing");
+  await page.getByRole("button", { name: "47 ÷ 3", exact: true }).click();
   for (let i = 0; i < 4; i++)
     await page.getByRole("button", { name: "Next step", exact: false }).click();
-  assert.equal(
-    await page.locator(".lesson-equation").textContent(),
-    "47 ÷ 3 = 15 remainder 2",
+  assert.match(
+    await page.locator(".stem-readout").textContent(),
+    /47 ÷ 3 = 15 remainder 2/,
   );
-  await slide("Blocks", 0);
+  await page.getByRole("button", { name: "0 ÷ 3", exact: true }).click();
   for (let i = 0; i < 4; i++)
     await page.getByRole("button", { name: "Next step", exact: false }).click();
-  assert.equal(
-    await page.locator(".lesson-equation").textContent(),
-    "0 ÷ 3 = 0",
+  assert.match(
+    await page.locator(".stem-readout").textContent(),
+    /0 ÷ 3 = 0/,
   );
   await visit("algebra");
   for (let i = 0; i < 2; i++)
     await page
-      .getByRole("button", { name: "from BOTH sides", exact: false })
+      .getByRole("button", { name: /BOTH sides/ })
       .click();
   await page
-    .getByRole("button", { name: "Share between boxes", exact: false })
+    .getByRole("button", { name: /Share boxes/ })
     .click();
   await page
-    .getByRole("button", { name: "Open the mystery", exact: false })
+    .getByRole("button", { name: /Open mystery box/ })
     .click();
   assert.match(
-    await page.locator(".discovery-prompt").textContent(),
+    await page.locator(".stem-status-pill").textContent(),
     /3 apples/,
   );
   await visit("calculus");
@@ -287,36 +284,37 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
   // Zero Dead-Click Canvas Probe across Graph Garden, Shape Studio, and /play/ Geometry & Multivariable
   await page.setViewportSize({ width: 1024, height: 768 });
 
-  // 1. Graph Garden (baby_high_school_math): all 3 modes respond directly on central stage
+  // 1. Graph Garden (baby_high_school_math StemStudio): coordinates, chance, and linear-graph respond directly on central stage
   await visit("high_school_math");
-  const coordBtn = page.locator(".coordinate-grid button").first();
-  const coordBefore = await coordBtn.textContent();
-  await coordBtn.click();
-  const coordAfter = await coordBtn.textContent();
-  const coordFeedback = await page.locator(".challenge-result").textContent();
-  assert.notEqual(coordAfter, coordBefore, "Graph Garden coordinates click updates cell");
+  const coordCell = page.locator('.stem-stage svg [data-coord="0,0"]');
+  const coordBefore = await coordCell.locator("text").textContent();
+  await coordCell.click();
+  const coordAfter = await coordCell.locator("text").textContent();
+  const coordStatus = await page.locator(".stem-status-pill").textContent();
+  assert.notEqual(coordAfter, coordBefore, "Graph Garden coordinates click updates SVG cell");
   assert.ok(
-    /Tapped|found/i.test(coordFeedback),
-    `Graph Garden coordinates click updates feedback: ${coordFeedback}`,
+    /Tapped|Bloom/i.test(coordStatus),
+    `Graph Garden coordinates click updates status: ${coordStatus}`,
   );
 
-  await page.getByRole("button", { name: /Grow a pattern/ }).click();
-  await page.waitForSelector(".discovery-stage svg");
-  const eqBefore = await page.locator(".lesson-equation").textContent();
-  const graphHandleBox = await page.locator('.discovery-stage svg [data-handle="x"]').boundingBox();
-  assert.ok(graphHandleBox, "Graph Garden graph mode renders draggable handle on SVG");
+  await page.goto(base + "/baby_high_school_math/index.html?chapter=chance");
+  await page.waitForSelector('.stem-stage svg [aria-label="Tap bag to draw a token"]');
+  await page.locator('.stem-stage svg [aria-label="Tap bag to draw a token"]').click();
+  assert.match(await page.locator(".stem-readout").textContent(), /Observed Draws\s*[01]\/1\b/);
+  assert.match(await page.locator(".stem-status-pill").textContent(), /Drew a (?:red|blue) token/);
+  assert.match(await page.locator(".stem-stage svg").textContent(), /Last Draw: (?:🔴 Red|🔵 Blue)/);
+
+  await page.goto(base + "/baby_high_school_math/index.html?chapter=linear-graph");
+  await page.waitForSelector('.stem-stage svg .stem-handle');
+  const eqBefore = await page.locator(".stem-readout").textContent();
+  const graphHandleBox = await page.locator('.stem-stage svg [aria-label="Drag input point x"]').boundingBox();
+  assert.ok(graphHandleBox, "Graph Garden linear-graph renders draggable handle on SVG");
   await page.mouse.move(graphHandleBox.x + graphHandleBox.width / 2, graphHandleBox.y + graphHandleBox.height / 2);
   await page.mouse.down();
   await page.mouse.move(graphHandleBox.x + graphHandleBox.width / 2 + 120, graphHandleBox.y + graphHandleBox.height / 2 - 20, { steps: 6 });
   await page.mouse.up();
-  const eqAfter = await page.locator(".lesson-equation").textContent();
-  assert.notEqual(eqAfter, eqBefore, "Graph Garden SVG drag updates equation");
-
-  await page.getByRole("button", { name: /Explore chance/ }).click();
-  const bag = page.locator('[aria-label="Tap bag to draw a token"]');
-  await bag.click();
-  assert.match(await page.locator(".lesson-note").last().textContent(), /1 tries/);
-  assert.match(await page.locator(".challenge-result").textContent(), /Drew a (?:red|blue) token/);
+  const eqAfter = await page.locator(".stem-readout").textContent();
+  assert.notEqual(eqAfter, eqBefore, "Graph Garden linear-graph SVG drag updates readout");
 
   // 2. Shape Studio (baby_geometry): shape-builder rotate handle + symmetry-mirror freehand draw
   await page.goto(base + "/baby_geometry/index.html?chapter=shape-builder");

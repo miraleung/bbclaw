@@ -1,0 +1,137 @@
+/* High School Math · Graph Garden — Precalculus & Trigonometry Workbench */
+
+.stem-app[data-stem-id="high_school_math"] {
+  --hsm-stage-a: #fbf8f1;
+  --hsm-stage-b: #ebf5f1;
+  --hsm-grid: rgba(15, 110, 86, 0.08);
+  --hsm-mint: #d4f3e5;
+  --hsm-mint-ink: #0a4634;
+  --hsm-sky: #d9effd;
+  --hsm-sky-ink: #0b4166;
+  --hsm-amber: #fde9c6;
+  --hsm-amber-ink: #662d04;
+  --hsm-violet: #ede6fe;
+  --hsm-violet-ink: #4c1d95;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="high_school_math"] {
+  --hsm-stage-a: #121c24;
+  --hsm-stage-b: #162831;
+  --hsm-grid: rgba(74, 217, 164, 0.08);
+  --hsm-mint: #10382b;
+  --hsm-mint-ink: #a7f3d0;
+  --hsm-sky: #103046;
+  --hsm-sky-ink: #bae6fd;
+  --hsm-amber: #3d2b10;
+  --hsm-amber-ink: #fde68a;
+  --hsm-violet: #2b214a;
+  --hsm-violet-ink: #ddd6fe;
+}
+
+.stem-app[data-stem-id="high_school_math"] .stem-stage {
+  background:
+    linear-gradient(var(--hsm-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--hsm-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--hsm-stage-a), var(--hsm-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="high_school_math"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.hsm-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.hsm-ctrl-row .stem-btn,
+.hsm-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.hsm-btn-mint {
+  background: var(--hsm-mint);
+  color: var(--hsm-mint-ink);
+  border-color: color-mix(in srgb, var(--hsm-mint-ink) 24%, transparent);
+}
+
+.hsm-btn-amber {
+  background: var(--hsm-amber);
+  color: var(--hsm-amber-ink);
+  border-color: color-mix(in srgb, var(--hsm-amber-ink) 24%, transparent);
+}
+
+.hsm-btn-sky {
+  background: var(--hsm-sky);
+  color: var(--hsm-sky-ink);
+  border-color: color-mix(in srgb, var(--hsm-sky-ink) 24%, transparent);
+}
+
+.hsm-btn-violet {
+  background: var(--hsm-violet);
+  color: var(--hsm-violet-ink);
+  border-color: color-mix(in srgb, var(--hsm-violet-ink) 24%, transparent);
+}
+
+.hsm-harmonic-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+
+.hsm-harmonic-grid .stem-btn {
+  min-height: 44px;
+  padding: 5px 4px;
+  font-size: 12.5px;
+}
+
+.hsm-svg-btn {
+  cursor: pointer;
+}
+
+.hsm-svg-btn:focus-visible rect,
+.hsm-svg-btn:focus-visible circle {
+  stroke: #d97706;
+  stroke-width: 3.5;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="high_school_math"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="high_school_math"] .hsm-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="high_school_math"] .hsm-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 7px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="high_school_math"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="high_school_math"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .hsm-ctrl-row .stem-btn,
+  .hsm-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

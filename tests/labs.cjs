@@ -229,10 +229,9 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.equal(await board.locator('svg path[fill="#367c69"]').count(), 1);
     await fits("handwriting practice");
 
-    await page.goto(base + "/baby_long_division/index.html");
-    await page.getByRole("slider", { name: "Blocks" }).fill("89");
-    await page.getByRole("slider", { name: "Friends" }).fill("9");
-    await page.getByRole("button", { name: "Unpack leftovers" }).click();
+    await page.goto(base + "/baby_long_division/index.html?chapter=bundle-packing");
+    await page.getByRole("button", { name: "Next step →" }).click();
+    await page.getByRole("button", { name: "Next step →" }).click();
     await fits("nine baskets and 89 loose pieces");
 
     await page.goto(base + "/baby_geometry/index.html");

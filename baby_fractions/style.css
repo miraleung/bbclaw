@@ -1,0 +1,122 @@
+/* Fractions · Pizza Picnic — GM3 Expressive fractions & rational workbench styles */
+
+.stem-app[data-stem-id="fractions"] {
+  --fr-stage-a: #fffaf2;
+  --fr-stage-b: #fef0db;
+  --fr-grid: rgba(194, 65, 12, 0.08);
+  --fr-mint: #d4f3e5;
+  --fr-mint-ink: #0a4634;
+  --fr-sky: #d9effd;
+  --fr-sky-ink: #0b4166;
+  --fr-amber: #fde9c6;
+  --fr-amber-ink: #662d04;
+  --fr-violet: #ede6fe;
+  --fr-violet-ink: #4c1d95;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="fractions"] {
+  --fr-stage-a: #1a1816;
+  --fr-stage-b: #241e18;
+  --fr-grid: rgba(251, 191, 36, 0.08);
+  --fr-mint: #10382b;
+  --fr-mint-ink: #a7f3d0;
+  --fr-sky: #103046;
+  --fr-sky-ink: #bae6fd;
+  --fr-amber: #3d2b10;
+  --fr-amber-ink: #fde68a;
+  --fr-violet: #2b214a;
+  --fr-violet-ink: #ddd6fe;
+}
+
+.stem-app[data-stem-id="fractions"] .stem-stage {
+  background:
+    linear-gradient(var(--fr-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--fr-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--fr-stage-a), var(--fr-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="fractions"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.fr-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.fr-ctrl-row .stem-btn,
+.fr-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.fr-btn-mint {
+  background: var(--fr-mint);
+  color: var(--fr-mint-ink);
+  border-color: color-mix(in srgb, var(--fr-mint-ink) 24%, transparent);
+}
+
+.fr-btn-amber {
+  background: var(--fr-amber);
+  color: var(--fr-amber-ink);
+  border-color: color-mix(in srgb, var(--fr-amber-ink) 24%, transparent);
+}
+
+.fr-btn-sky {
+  background: var(--fr-sky);
+  color: var(--fr-sky-ink);
+  border-color: color-mix(in srgb, var(--fr-sky-ink) 24%, transparent);
+}
+
+.fr-btn-violet {
+  background: var(--fr-violet);
+  color: var(--fr-violet-ink);
+  border-color: color-mix(in srgb, var(--fr-violet-ink) 24%, transparent);
+}
+
+.fr-clickable {
+  cursor: pointer;
+}
+
+.fr-clickable:hover {
+  filter: brightness(1.06);
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="fractions"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="fractions"] .fr-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="fractions"] .fr-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="fractions"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="fractions"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .fr-ctrl-row .stem-btn,
+  .fr-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}
