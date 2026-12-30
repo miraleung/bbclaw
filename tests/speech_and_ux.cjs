@@ -363,6 +363,248 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       "baby_translate active fits 800x600",
     );
 
+    // 20. Verify zero Unicode 13+ home/catalog/hanzi icons + customArt SVG coverage in Emoji Safari
+    const homeRaw = fs.readFileSync("index.html", "utf8");
+    const catRaw = fs.readFileSync("assets/catalog.js", "utf8");
+    const handsRaw = fs.readFileSync("play/hands.js", "utf8");
+    for (const bad of ["🛝", "🪄", "🫀", "🪞", "🛞", "🫶"]) {
+      assert.ok(!homeRaw.includes(bad), `index.html should not contain ${bad}`);
+      assert.ok(!catRaw.includes(bad), `assets/catalog.js should not contain ${bad}`);
+      assert.ok(!handsRaw.includes(bad), `play/hands.js should not contain ${bad}`);
+    }
+    const swRaw = fs.readFileSync("sw.js", "utf8");
+    assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled caching");
+    assert.ok(swRaw.includes("baby-apps-v26"), "sw.js cache version bumped");
+
+    // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang pills, customArt SVG, and emoji-wiggle animation
+    for (const vp of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {
+      await page.setViewportSize(vp);
+      for (const appPath of ["/baby_emoji/index.html", "/baby_pictogram/index.html"]) {
+        await page.goto(base + appPath);
+        await page.waitForSelector(".picture-tile");
+        const layout = await page.evaluate(() => {
+          const hero = document.querySelector(".picture-hero").getBoundingClientRect();
+          const browser = document.querySelector(".picture-browser").getBoundingClientRect();
+          const bigStyle = getComputedStyle(document.querySelector(".picture-hero .big-emoji"));
+          const tileStyle = getComputedStyle(document.querySelector(".picture-tile > span"));
+          return {
+            sideBySide: browser.left >= hero.right - 2,
+            scrollH: document.documentElement.scrollHeight,
+            innerH: window.innerHeight,
+            scrollW: document.documentElement.scrollWidth,
+            innerW: window.innerWidth,
+            bigAnim: bigStyle.animationName,
+            tileAnim: tileStyle.animationName,
+            pills: document.querySelectorAll(".lang-pill").length,
+          };
+        });
+        assert.ok(layout.sideBySide, `${appPath} 41/59 split at ${vp.width}x${vp.height}`);
+        assert.ok(layout.scrollH <= layout.innerH + 2, `${appPath} zero vertical scroll at ${vp.width}x${vp.height}: ${layout.scrollH} > ${layout.innerH}`);
+        assert.ok(layout.scrollW <= layout.innerW + 2, `${appPath} zero horizontal scroll at ${vp.width}x${vp.height}`);
+        assert.match(layout.bigAnim, /emoji-wiggle/, `${appPath} hero emoji wiggles back and forth`);
+        assert.match(layout.tileAnim, /emoji-wiggle/, `${appPath} grid emoji tiles wiggle back and forth`);
+        assert.equal(layout.pills, 4, `${appPath} displays 4 language pills`);
+      }
+    }
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(base + "/baby_emoji/index.html");
+    // Search toothbrush & butter and verify inline SVG customArt + wiggle
+    for (const term of ["toothbrush", "butter", "slide", "mirror"]) {
+      await page.getByRole("searchbox").fill(term);
+      await page.waitForSelector(".picture-hero .big-emoji svg");
+      const anim = await page.locator(".picture-hero .big-emoji").evaluate((el) => getComputedStyle(el).animationName);
+      assert.match(anim, /emoji-wiggle/, `${term} SVG customArt wiggles`);
+    }
+    // Tap single language pill (FR, then 粤语) and verify single-language playback + babyspeechactive highlight
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator('.lang-pill[data-lang-code="fr"]').click();
+    await page.waitForFunction(() => window.spoken.length === 1);
+    assert.equal(await page.evaluate(() => window.spoken[0].lang), "fr-CA");
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator('.lang-pill[data-lang-code="yue"]').click();
+    await page.waitForFunction(() => window.spoken.length === 1);
+    assert.equal(await page.evaluate(() => window.spoken[0].lang), "zh-HK");
+    // Verify babyspeechactive event toggles .speaking on the matching pill
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: { lang: "zh-CN", text: "镜子" } }));
+    });
+    assert.equal(
+      await page.locator('.lang-pill[data-lang-code="zh"]').evaluate((el) => el.classList.contains("speaking")),
+      true,
+    );
+    await page.evaluate(() => {
+      document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: null }));
+    });
+    // Reduced motion disables wiggle cleanly
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(
+      await page.locator(".picture-hero .big-emoji").evaluate((el) => getComputedStyle(el).animationName),
+      "none",
+    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+
+    // 22. Verify /play/ lands immediately on an interactive visual lab when ?chapter= is omitted
+    for (const subj of ["computers", "algorithms", "biology", "medicine", "graphics"]) {
+      await page.goto(base + "/play/index.html?app=" + subj);
+      const isInteractive = await page.evaluate(() => {
+        const modeSelect = document.querySelector('select[aria-label="Game"]');
+        return modeSelect ? modeSelect.hidden : false;
+      });
+      assert.equal(isInteractive, true, `/play/?app=${subj} lands immediately on an interactive lab`);
+    }
+
+    // 23. Verify Virtual Lego Studio (10x8, 8 colors, 12 guides, step progress, completion, zero-scroll at 3 viewports)
+    for (const vp of [{ width: 800, height: 600 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }]) {
+      await page.setViewportSize(vp);
+      await page.goto(base + "/play/index.html?app=bricks");
+      const metrics = await page.evaluate(() => ({
+        studs: document.querySelectorAll(".brick-grid .stud").length,
+        swatches: document.querySelectorAll(".brick-palette .brick-swatch").length,
+        guides: document.querySelector('select[aria-label="Building guide"]').options.length,
+        ghosts: document.querySelectorAll(".brick-grid .ghost-stud").length,
+        hasNext: Boolean(document.querySelector(".brick-grid .next-stud")),
+        cadLink: document.querySelector('a[href*="app=cad"]')?.getAttribute("href"),
+        scrollH: document.documentElement.scrollHeight,
+        innerH: window.innerHeight,
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+      }));
+      assert.equal(metrics.studs, 80, "10x8 studded baseplate");
+      assert.equal(metrics.swatches, 8, "8 vibrant Lego colors");
+      assert.equal(metrics.guides, 12, "12 guided blueprints including Free Build");
+      assert.ok(metrics.ghosts > 10 && metrics.hasNext, "ghost silhouette & glowing next stud");
+      assert.ok(metrics.cadLink, "Build in 3D link preserved");
+      assert.ok(metrics.scrollH <= metrics.innerH + 2 && metrics.scrollW <= metrics.innerW + 2, `Lego studio zero-scroll at ${vp.width}x${vp.height}: ${metrics.scrollH}/${metrics.innerH}`);
+    }
+    // Snap all studs of Duck blueprint to completion
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(base + "/play/index.html?app=bricks");
+    while (await page.locator(".brick-grid .next-stud").count()) {
+      await page.locator(".brick-grid .next-stud").click();
+    }
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+    assert.equal(await page.locator(".brick-grid").evaluate((el) => el.classList.contains("is-complete")), true);
+
+    // 24. Verify Toddler Drawing Studio (10 colors + Rainbow + Eraser, Mirror, Stamp, Paper tint, zero-scroll)
+    for (const vp of [{ width: 800, height: 600 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }]) {
+      await page.setViewportSize(vp);
+      await page.goto(base + "/play/index.html?app=drawing");
+      const drawMetrics = await page.evaluate(() => ({
+        swatches: document.querySelectorAll(".draw-swatches .swatch-dot").length,
+        scrollH: document.documentElement.scrollHeight,
+        innerH: window.innerHeight,
+        scrollW: document.documentElement.scrollWidth,
+        innerW: window.innerWidth,
+      }));
+      assert.equal(drawMetrics.swatches, 12, "10 colors + Rainbow + Eraser");
+      assert.ok(drawMetrics.scrollH <= drawMetrics.innerH + 2 && drawMetrics.scrollW <= drawMetrics.innerW + 2, `Drawing studio zero-scroll at ${vp.width}x${vp.height}: ${drawMetrics.scrollH}/${drawMetrics.innerH}`);
+    }
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(base + "/play/index.html?app=drawing");
+    await page.getByRole("button", { name: "🦋 Mirror" }).click();
+    assert.equal(await page.locator(".paper .mirror-guide").count(), 1);
+    await page.getByRole("button", { name: "⭐ Stamp" }).click();
+    assert.equal(await page.locator(".stamp-bar").isVisible(), true);
+    const paperBox = await page.locator(".paper").boundingBox();
+    await page.mouse.click(paperBox.x + 120, paperBox.y + 120);
+    assert.equal(await page.locator(".paper text").count(), 2, "mirror stamp places twin stamps");
+    const bgBefore = await page.locator(".paper .paper-bg").getAttribute("fill");
+    await page.getByRole("button", { name: "Paper tint" }).click();
+    const bgAfter = await page.locator(".paper .paper-bg").getAttribute("fill");
+    assert.notEqual(bgBefore, bgAfter, "paper tint cycles cleanly");
+
+    // 25. Verify Clock Garden 4-language Say time + Alphabet Trace mode
+    await page.goto(base + "/play/index.html?app=clock");
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.getByRole("button", { name: "🔊 Say time" }).click();
+    await page.waitForFunction(() => window.spoken.length === 4);
+    assert.deepEqual(
+      await page.evaluate(() => window.spoken.map((s) => s.lang)),
+      ["en-CA", "fr-CA", "zh-CN", "zh-HK"],
+    );
+
+    await page.goto(base + "/play/index.html?app=alphabet");
+    await page.getByLabel("Letter game").selectOption({ label: "✏️ Trace the letter" });
+    await page.locator(".letter-rail").getByRole("button", { name: "L", exact: true }).click();
+    await page.waitForSelector(".trace-pad");
+    const padBox = await page.locator(".trace-pad").boundingBox();
+    const toScreen = (x, y) => [padBox.x + (x / 200) * padBox.width, padBox.y + (y / 200) * padBox.height];
+    // Trace vertical stroke of L: (58,28) -> (58,172)
+    await page.mouse.move(...toScreen(58, 28));
+    await page.mouse.down();
+    await page.mouse.move(...toScreen(58, 172), { steps: 8 });
+    await page.mouse.up();
+    // Trace horizontal stroke of L: (58,172) -> (148,172)
+    await page.mouse.move(...toScreen(58, 172));
+    await page.mouse.down();
+    await page.mouse.move(...toScreen(148, 172), { steps: 8 });
+    await page.mouse.up();
+    assert.match(await page.locator(".feedback").textContent(), /^★ Great tracing!/);
+
+    // 26. Verify Chrome/Google online voice preference, offline local fallback, and onerror runtime retry
+    const chromeVoiceTest = await page.evaluate(async () => {
+      const savedVoices = window.testVoices;
+      const savedSpeak = window.speechSynthesis.speak;
+      const onlineDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine");
+      const setOnline = (val) => Object.defineProperty(navigator, "onLine", { configurable: true, get: () => val });
+      window.testVoices = [
+        { lang: "en-US", name: "espeak English", voiceURI: "espeak-en", localService: true },
+        { lang: "en-US", name: "Samantha", voiceURI: "local-samantha", localService: true },
+        { lang: "en-US", name: "Google US English", voiceURI: "google-en", localService: false },
+        { lang: "fr-FR", name: "Amélie", voiceURI: "local-amelie", localService: true },
+        { lang: "fr-FR", name: "Google français", voiceURI: "google-fr", localService: false },
+        { lang: "zh-CN", name: "Tingting", voiceURI: "local-tingting", localService: true },
+        { lang: "zh-CN", name: "Google 普通话（中国大陆）", voiceURI: "google-zh", localService: false },
+        { lang: "zh-HK", name: "Sinji", voiceURI: "local-sinji", localService: true },
+        { lang: "zh-HK", name: "Google 粤語（香港）", voiceURI: "google-yue", localService: false },
+      ];
+      setOnline(true);
+      const onlinePick = {
+        en: BabyApps.chooseVoice("en-CA")?.voiceURI,
+        fr: BabyApps.chooseVoice("fr-CA")?.voiceURI,
+        zh: BabyApps.chooseVoice("zh-CN")?.voiceURI,
+        yue: BabyApps.chooseVoice("zh-HK")?.voiceURI,
+      };
+      setOnline(false);
+      const offlinePick = {
+        en: BabyApps.chooseVoice("en-CA")?.voiceURI,
+        fr: BabyApps.chooseVoice("fr-CA")?.voiceURI,
+        zh: BabyApps.chooseVoice("zh-CN")?.voiceURI,
+        yue: BabyApps.chooseVoice("zh-HK")?.voiceURI,
+      };
+      // Runtime fallback: online Google voice fires onerror -> retries automatically with local offline voice
+      setOnline(true);
+      const attempts = [];
+      window.speechSynthesis.speak = (u) => {
+        attempts.push(u.voice?.voiceURI);
+        queueMicrotask(() => {
+          if (u.voice?.localService === false) u.onerror?.();
+          else u.onend?.();
+        });
+      };
+      const retriedOk = await BabyApps.speak("你好", "zh-CN");
+      // Restore mocks
+      window.speechSynthesis.speak = savedSpeak;
+      window.testVoices = savedVoices;
+      if (onlineDesc) Object.defineProperty(navigator, "onLine", onlineDesc);
+      else delete navigator.onLine;
+      return { onlinePick, offlinePick, attempts, retriedOk };
+    });
+    assert.deepEqual(chromeVoiceTest.onlinePick, {
+      en: "google-en",
+      fr: "google-fr",
+      zh: "google-zh",
+      yue: "google-yue",
+    });
+    assert.deepEqual(chromeVoiceTest.offlinePick, {
+      en: "local-samantha",
+      fr: "local-amelie",
+      zh: "local-tingting",
+      yue: "local-sinji",
+    });
+    assert.deepEqual(chromeVoiceTest.attempts, ["google-zh", "local-tingting"]);
+    assert.equal(chromeVoiceTest.retriedOk, true);
+
     assert.deepEqual(errors, [], "No uncaught page errors");
     console.log(
       `PASS voice ranking (anti-Eloquence), 4-language default & single-language setting, B1–B12 checks, ${stats.totalChapters} deep chapters across ${stats.subjects} subjects, ${imageUrls.length} verified book images, and zero-scroll tablet fit across all ${appDirs.length} baby_* apps`,
