@@ -1,0 +1,114 @@
+/* Linear Algebra · Shape Machine — Matrices, Eigenvalues, SVD & Markov Workbench */
+
+.stem-app[data-stem-id="linear_algebra"] {
+  --la-stage-a: #fbf8f1;
+  --la-stage-b: #f1effb;
+  --la-grid: rgba(109, 40, 217, 0.08);
+  --la-mint: #d4f3e5;
+  --la-mint-ink: #0a4634;
+  --la-sky: #d9effd;
+  --la-sky-ink: #0b4166;
+  --la-amber: #fde9c6;
+  --la-amber-ink: #662d04;
+  --la-violet: #ede6fe;
+  --la-violet-ink: #4c1d95;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="linear_algebra"] {
+  --la-stage-a: #141926;
+  --la-stage-b: #1c1931;
+  --la-grid: rgba(167, 139, 250, 0.09);
+  --la-mint: #10382b;
+  --la-mint-ink: #a7f3d0;
+  --la-sky: #103046;
+  --la-sky-ink: #bae6fd;
+  --la-amber: #3d2b10;
+  --la-amber-ink: #fde68a;
+  --la-violet: #2b214a;
+  --la-violet-ink: #ddd6fe;
+}
+
+.stem-app[data-stem-id="linear_algebra"] .stem-stage {
+  background:
+    linear-gradient(var(--la-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--la-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--la-stage-a), var(--la-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="linear_algebra"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.la-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.la-ctrl-row .stem-btn,
+.la-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.la-btn-mint {
+  background: var(--la-mint);
+  color: var(--la-mint-ink);
+  border-color: color-mix(in srgb, var(--la-mint-ink) 24%, transparent);
+}
+
+.la-btn-amber {
+  background: var(--la-amber);
+  color: var(--la-amber-ink);
+  border-color: color-mix(in srgb, var(--la-amber-ink) 24%, transparent);
+}
+
+.la-btn-sky {
+  background: var(--la-sky);
+  color: var(--la-sky-ink);
+  border-color: color-mix(in srgb, var(--la-sky-ink) 24%, transparent);
+}
+
+.la-btn-violet {
+  background: var(--la-violet);
+  color: var(--la-violet-ink);
+  border-color: color-mix(in srgb, var(--la-violet-ink) 24%, transparent);
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="linear_algebra"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .la-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="linear_algebra"] .la-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .la-ctrl-row .stem-btn,
+  .la-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

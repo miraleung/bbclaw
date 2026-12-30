@@ -258,7 +258,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       ["/baby_music/index.html", ".hand-switcher button", 3],
       ["/baby_programming/index.html", ".robot-mode-bar button", 2],
       ["/baby_circuits/index.html", ".stem-chapter-pill", 12],
-      ["/baby_calculus/index.html", ".lesson-pill-strip .lesson-pill", 2],
+      ["/baby_calculus/index.html", ".stem-chapter-pill", 12],
       ["/baby_high_school_math/index.html", ".stem-chapter-pill", 12],
       ["/baby_logic/index.html", ".lesson-pill-strip .lesson-pill", 7],
     ]) {
@@ -362,9 +362,9 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await page.goto(base + "/baby_linear_algebra/index.html");
     assert.ok((await page.locator(".drag-handle").count()) >= 1);
     await page.getByRole("button", { name: "✨ Mirror", exact: true }).click();
-    const beforeMirror = await page.locator(".math-detail").textContent();
-    await page.locator(".lesson-svg").click();
-    assert.notEqual(await page.locator(".math-detail").textContent(), beforeMirror);
+    const beforeMirror = await page.locator(".stem-readout").textContent();
+    await page.locator(".stem-svg").click();
+    assert.notEqual(await page.locator(".stem-readout").textContent(), beforeMirror);
 
     // 19. Verify active-state zero-scroll fit on baby_long_division (89/9 @ 1024x768) & baby_translate (@ 800x600)
     await page.goto(base + "/baby_long_division/index.html?chapter=bundle-packing");
@@ -401,7 +401,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     }
     const swRaw = fs.readFileSync("sw.js", "utf8");
     assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled caching");
-    assert.ok(swRaw.includes("baby-apps-v33"), "sw.js cache version bumped");
+    assert.ok(swRaw.includes("baby-apps-v34"), "sw.js cache version bumped");
 
     // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang pills, customArt SVG, and emoji-wiggle animation
     for (const vp of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {

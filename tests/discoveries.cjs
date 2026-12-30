@@ -78,20 +78,22 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     /3 apples/,
   );
   await visit("calculus");
-  await page.getByRole("button", { name: /How much/ }).click();
-  await slide("Time", 4);
-  await slide("Little strips", 20);
-  assert.match(
-    await page.locator(".lesson-equation").textContent(),
-    /Pieces: 7.60 · Exact: 8.00/,
-  );
+  const calcBefore = await page.locator(".stem-readout").textContent();
+  const calcHandle = await page.locator(".stem-stage .stem-handle").first().boundingBox();
+  assert.ok(calcHandle);
+  await page.mouse.move(calcHandle.x + calcHandle.width / 2, calcHandle.y + calcHandle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(calcHandle.x + calcHandle.width / 2 + 70, calcHandle.y + calcHandle.height / 2 - 20, { steps: 5 });
+  await page.mouse.up();
+  assert.notEqual(await page.locator(".stem-readout").textContent(), calcBefore);
+  await page.goto(base + "/baby_calculus/index.html?chapter=rain-bucket-integrator");
+  await page.getByRole("button", { name: "16", exact: true }).click();
+  assert.match(await page.locator(".stem-readout").textContent(), /Buckets \(n\)\s*16/);
+  assert.match(await page.locator(".stem-readout").textContent(), /Exact Area T²\/2\s*8\.00/);
   await visit("differentials");
-  await slide("Starting place", 1);
-  await slide("Step size", 0.5);
-  assert.match(
-    await page.locator(".lesson-equation").textContent(),
-    /Guess 2.00 · Real 2.25/,
-  );
+  await page.getByRole("button", { name: "Medium Step (0.50)", exact: true }).click();
+  assert.match(await page.locator(".stem-readout").textContent(), /Step dx\s*0\.50/);
+  assert.match(await page.locator(".stem-readout").textContent(), /Curvature Gap \(dx\)²\s*0\.2500/);
   await visit("multivariable");
   await slide("Across", 0);
   await slide("Up", 0);
@@ -100,16 +102,22 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     /found the top/,
   );
   await visit("linear_algebra");
-  await slide("Across stretch", 0);
-  assert.match(
-    await page.locator(".math-detail").textContent(),
-    /Determinant = 0.00/,
-  );
+  const laBefore = await page.locator(".stem-readout").textContent();
+  const laHandle = await page.locator(".stem-stage .drag-handle").first().boundingBox();
+  assert.ok(laHandle);
+  await page.mouse.move(laHandle.x + laHandle.width / 2, laHandle.y + laHandle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(laHandle.x + laHandle.width / 2 - 60, laHandle.y + laHandle.height / 2 + 25, { steps: 5 });
+  await page.mouse.up();
+  assert.notEqual(await page.locator(".stem-readout").textContent(), laBefore);
+  await page.getByRole("button", { name: "✨ Mirror", exact: true }).click();
+  await page.locator(".stem-svg").click();
+  assert.match(await page.locator(".stem-readout").textContent(), /Determinant\s*-1\.00/);
   await visit("statistics");
-  assert.match(
-    await page.locator(".lesson-equation").textContent(),
-    /Fair share 3.00 · Middle 2/,
-  );
+  assert.match(await page.locator(".stem-readout").textContent(), /Fair Share \(Mean\)\s*3\.00/);
+  assert.match(await page.locator(".stem-readout").textContent(), /Middle \(Median\)\s*2(?![0-9])/);
+  await page.getByRole("button", { name: "Add height 6", exact: true }).click();
+  assert.match(await page.locator(".stem-readout").textContent(), /Flowers \(n\)\s*6/);
   await visit("complex_numbers");
   for (let i = 0; i < 4; i++)
     await page
@@ -179,14 +187,17 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     /100%/,
   );
   await visit("physics");
-  await slide("Ramp angle", 5);
-  await slide("Friction", 0.6);
-  await page
-    .getByRole("button", { name: "Race the sleds", exact: false })
-    .click();
+  await page.getByRole("button", { name: "🌿 Grass", exact: true }).click();
+  const rampHandle = await page.locator(".stem-stage .stem-handle").first().boundingBox();
+  assert.ok(rampHandle);
+  await page.mouse.move(rampHandle.x + rampHandle.width / 2, rampHandle.y + rampHandle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rampHandle.x + rampHandle.width / 2, rampHandle.y + rampHandle.height / 2 - 48, { steps: 5 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "▶ Slide", exact: true }).click();
   assert.match(
-    await page.locator(".challenge-result").textContent(),
-    /stay still/,
+    await page.locator(".stem-status-pill").textContent(),
+    /Stuck! Friction holds the sleds still/,
   );
   console.log(
     "PASS mathematical models, truth tables, interference, and edge cases",

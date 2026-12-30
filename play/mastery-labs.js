@@ -347,8 +347,8 @@
   });
 
   quantLab("computation", "Shannon entropy: maximize coin surprise", "ug", {
-    prompt: "Tune coin heads probability p to reach maximum Shannon entropy H = 1.00 bit!",
-    hint: "A biased coin is predictable (low entropy). Which p makes outcomes maximally surprising?",
+    prompt: "Tune coin heads probability p to hit the 1.00 bit incompressible Shannon coding bound!",
+    hint: "A skewed coin compresses below 1 bit/flip; an unbiased p=0.5 coin resists all lossless compression!",
     params: [
       { label: "P(Heads)", min: 0.1, max: 0.9, step: 0.1, init: 0.2, fmt: (v) => v.toFixed(1) },
     ],
@@ -356,22 +356,25 @@
       const h = -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p));
       return {
         ok: Math.abs(p - 0.5) < 0.01,
-        display: `p=${p.toFixed(1)} ⇒ H(X) = ${h.toFixed(3)} bits`,
-        win: `H(0.5) = 1.000 bit! Maximum uncertainty occurs at the uniform distribution.`,
+        display: `p=${p.toFixed(1)} ⇒ Coding bound H(X) = ${h.toFixed(3)} bits/flip (Raw = 1.000 bit)`,
+        win: `H(0.5) = 1.000 bit! Zero redundancy — no lossless compressor can shrink fair coin flips below 1 bit/flip.`,
       };
     },
     viz: (g, [p], res) => {
       const pts = Array.from({ length: 49 }, (_, i) => {
         const x = 0.02 + (i / 48) * 0.96;
         const h = -(x * Math.log2(x) + (1 - x) * Math.log2(1 - x));
-        return `${70 + x * 380},${82 - h * 64}`;
+        return `${70 + x * 320},${82 - h * 62}`;
       }).join(" ");
       shape(g, "polyline", { points: pts, fill: "none", stroke: "#0284c7", "stroke-width": 3 });
       const hNow = -(p * Math.log2(p) + (1 - p) * Math.log2(1 - p));
-      shape(g, "circle", { cx: 70 + p * 380, cy: 82 - hNow * 64, r: 7, fill: res.ok ? "#16a34a" : "#f59e0b", stroke: "#fff", "stroke-width": 2 });
-      shape(g, "text", { x: 260, y: 12, "text-anchor": "middle", "font-size": 11, fill: "var(--ink,#334155)" }, "H(p) peak = 1.00 bit at p = 0.5");
+      shape(g, "circle", { cx: 70 + p * 320, cy: 82 - hNow * 62, r: 7, fill: res.ok ? "#16a34a" : "#f59e0b", stroke: "#fff", "stroke-width": 2 });
+      shape(g, "rect", { x: 410, y: 20, width: 90, height: 60, rx: 10, fill: "#f1f5f9", stroke: "#64748b", "stroke-width": 1.5 });
+      shape(g, "text", { x: 455, y: 42, "text-anchor": "middle", "font-size": 10.5, "font-weight": "bold", fill: "#334155" }, "Min Code");
+      shape(g, "text", { x: 455, y: 62, "text-anchor": "middle", "font-size": 13, "font-weight": "bold", fill: res.ok ? "#15803d" : "#0284c7" }, `${hNow.toFixed(2)} b`);
+      shape(g, "text", { x: 230, y: 12, "text-anchor": "middle", "font-size": 11, fill: "var(--ink,#334155)" }, "Shannon Source Coding Bound H(p)");
     },
-    solution: "Set P(Heads) = 0.5.\nShannon entropy H(X) = −∑ p(x) log₂ p(x) lower-bounds average lossless code length.",
+    solution: "Set P(Heads) = 0.5.\nShannon’s Source Coding Theorem: H(X) = −∑ p(x) log₂ p(x) is the exact minimum average bits/symbol for lossless compression.",
   });
 
   quantLab("vision", "Pinhole camera: focal length & depth", "ug", {
@@ -426,23 +429,34 @@
   });
 
   quantLab("logic", "Two’s complement 4-bit signed integer", "hs", {
-    prompt: "Set signed 4-bit weights (−8, +4, +2, +1) to represent −5!",
-    hint: "In two’s complement, the leftmost bit has negative weight −2^(n−1) = −8!",
+    prompt: "Find the signed 4-bit overflow boundary value −8 (what +7 wraps into when you add +1)!",
+    hint: "In 4-bit two’s complement [−8, +7], flipping ONLY the −8 sign bit reaches the asymmetric minimum without a +8 counterpart!",
     params: [
       { label: "Bit 3 (−8)", min: 0, max: 1, step: 1, init: 0 },
-      { label: "Bit 2 (+4)", min: 0, max: 1, step: 1, init: 0 },
-      { label: "Bit 1 (+2)", min: 0, max: 1, step: 1, init: 0 },
-      { label: "Bit 0 (+1)", min: 0, max: 1, step: 1, init: 0 },
+      { label: "Bit 2 (+4)", min: 0, max: 1, step: 1, init: 1 },
+      { label: "Bit 1 (+2)", min: 0, max: 1, step: 1, init: 1 },
+      { label: "Bit 0 (+1)", min: 0, max: 1, step: 1, init: 1 },
     ],
     compute: ([b3, b2, b1, b0]) => {
       const val = -8 * b3 + 4 * b2 + 2 * b1 + b0;
       return {
-        ok: val === -5,
-        display: `Bits ${b3}${b2}${b1}${b0}₂ = ${val} (Goal: −5)`,
-        win: `1011₂ = −8 + 2 + 1 = −5! Same adder hardware handles positive and negative numbers!`,
+        ok: val === -8,
+        display: `Bits ${b3}${b2}${b1}${b0}₂ = ${val} · Range [−8, +7] (Goal: −8 overflow boundary)`,
+        win: `1000₂ = −8! Adding +1 to +7 (0111₂) carries into Bit 3 and overflows straight to −8!`,
       };
     },
-    solution: "1011₂ = −8 + 0 + 2 + 1 = −5.\n4-bit two’s complement covers [−8, +7] with a single zero and wrap-around modular addition.",
+    viz: (g, [b3, b2, b1, b0], res) => {
+      const val = -8 * b3 + 4 * b2 + 2 * b1 + b0;
+      shape(g, "rect", { x: 40, y: 20, width: 440, height: 48, rx: 12, fill: "#f1f5f9", stroke: "#475569", "stroke-width": 1.8 });
+      const pos = 68 + ((val + 8) / 15) * 384;
+      shape(g, "line", { x1: 68, y1: 44, x2: 452, y2: 44, stroke: "#94a3b8", "stroke-width": 3 });
+      shape(g, "circle", { cx: 68, cy: 44, r: 10, fill: "none", stroke: "#dc2626", "stroke-width": 2.5, "stroke-dasharray": "3 2" });
+      shape(g, "circle", { cx: pos, cy: 44, r: 8, fill: res.ok ? "#16a34a" : "#d97706" });
+      shape(g, "text", { x: 68, y: 84, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "#dc2626" }, "−8 (1000₂)");
+      shape(g, "text", { x: 452, y: 84, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "#0284c7" }, "+7 (0111₂)");
+      shape(g, "text", { x: 260, y: 84, "text-anchor": "middle", "font-size": 11.5, "font-weight": "bold", fill: "var(--ink,#334155)" }, `Now: ${val} (+7 + 1 wraps to −8!)`);
+    },
+    solution: "1000₂ = −8 (Bit 3=1, Bits 2..0=0).\n4-bit two’s complement spans [−8, +7]; signed overflow occurs when carry into the MSB differs from carry out (INT_MAX + 1 = INT_MIN).",
   });
 
   quantLab("cad", "3D printer overhang & infill strength", "hs", {
@@ -858,33 +872,35 @@
     solution: "Enable Ephemeral ECDHE, Signed Certificate, and AES-GCM/ChaCha20 (disable Plaintext).\nTLS 1.3 deprecates static RSA key transport to enforce Perfect Forward Secrecy.",
   });
 
-  toggleLab("algorithms", "Bloom filter: probabilistic set membership", "ms", {
-    prompt: "Insert 'cat' using h₁(w) = (len(w) + 3) % 5 and h₂(w) = firstCharCode(w) % 5!",
-    hint: "'cat' has length 3 and first character 'c' (ASCII 99). Flip ONLY those two hash slots!",
-    items: [
-      { label: "Bit 0", sub: "Slot 0" },
-      { label: "Bit 1", sub: "Slot 1" },
-      { label: "Bit 2", sub: "Slot 2" },
-      { label: "Bit 3", sub: "Slot 3" },
-      { label: "Bit 4", sub: "Slot 4" },
+  quantLab("algorithms", "Bloom filter sizing & false-positive tuning", "ms", {
+    prompt: "Tune bits per item (m/n) and hash count k to push Bloom filter false-positive error below 2.0%!",
+    hint: "Memory m/n sets capacity; for a chosen m/n, optimal hash count k ≈ (m/n)·ln 2 avoids over-filling the bit array!",
+    params: [
+      { label: "Bits / item (m/n)", min: 4, max: 12, step: 2, init: 4 },
+      { label: "Hash probes (k)", min: 1, max: 8, step: 1, init: 2 },
     ],
-    viz: (g, s, res) => {
-      for (let i = 0; i < 5; i++) {
-        const x = 90 + i * 76;
-        shape(g, "rect", { x, y: 24, width: 54, height: 42, rx: 10, fill: s[i] ? (res.ok ? "#86efac" : "#fde68a") : "#f1f5f9", stroke: "#475569", "stroke-width": 2 });
-        shape(g, "text", { x: x + 27, y: 48, "text-anchor": "middle", "font-size": 14, "font-weight": "bold", fill: "#1e293b" }, s[i] ? "1" : "0");
-        shape(g, "text", { x: x + 27, y: 82, "text-anchor": "middle", "font-size": 11, fill: "var(--ink,#334155)" }, `b${i}`);
-      }
-    },
-    check: (s) => {
-      const ok = s[1] && s[4] && !s[0] && !s[2] && !s[3];
+    compute: ([bitsPerItem, k]) => {
+      const fp = Math.pow(1 - Math.exp(-k / bitsPerItem), k);
+      const pct = fp * 100;
+      const kOpt = bitsPerItem * Math.LN2;
       return {
-        ok,
-        status: `Bits: [${s.map((b) => (b ? 1 : 0)).join("")}] · 'cat' present? ${s[1] && s[4] ? "MAYBE (no false negatives!)" : "DEFINITELY NO"}`,
-        win: "Exact Bloom insertion! O(k) space-efficient membership with zero false negatives and tunable false-positive rate (1 − e^(−kn/m))^k.",
+        ok: pct < 2.0,
+        display: `m/n=${bitsPerItem} bits, k=${k} ⇒ False-Positive = ${pct.toFixed(2)}% (k_opt ≈ ${kOpt.toFixed(1)})`,
+        win: `${pct.toFixed(2)}% false-positive rate! Balancing m/n ≥ 10 with k ≈ 0.693·(m/n) keeps false alarms tiny.`,
       };
     },
-    solution: "Turn ON Bit 1 and Bit 4 only ((3+3)%5 = 1, 99%5 = 4).\nOptimal hash count k = (m/n) ln 2 minimizes false-positive probability.",
+    viz: (g, [bitsPerItem, k], res) => {
+      const fp = Math.pow(1 - Math.exp(-k / bitsPerItem), k);
+      const pct = fp * 100;
+      const fillFrac = 1 - Math.exp(-k / bitsPerItem);
+      shape(g, "rect", { x: 40, y: 20, width: 260, height: 26, rx: 8, fill: "#e2e8f0", stroke: "#475569", "stroke-width": 1.5 });
+      shape(g, "rect", { x: 40, y: 20, width: Math.round(260 * fillFrac), height: 26, rx: 8, fill: fillFrac > 0.65 ? "#f59e0b" : "#38bdf8" });
+      shape(g, "text", { x: 170, y: 66, "text-anchor": "middle", "font-size": 11.5, "font-weight": "bold", fill: "var(--ink,#334155)" }, `Bit density: ${(fillFrac * 100).toFixed(0)}% filled`);
+      shape(g, "rect", { x: 330, y: 14, width: 160, height: 58, rx: 12, fill: res.ok ? "#d4f3e0" : "#fee2e2", stroke: res.ok ? "#15803d" : "#dc2626", "stroke-width": 2 });
+      shape(g, "text", { x: 410, y: 38, "text-anchor": "middle", "font-size": 11, fill: "#334155" }, "FP Rate (< 2% goal)");
+      shape(g, "text", { x: 410, y: 58, "text-anchor": "middle", "font-size": 15, "font-weight": "bold", fill: res.ok ? "#15803d" : "#dc2626" }, `${pct.toFixed(2)}%`);
+    },
+    solution: "Set Bits/item ≥ 10 and Hash probes k between 4 and 8 (e.g. m/n=10, k=6 gives ~0.82%).\nBloom filter sizing: p ≈ (1 − e^(−kn/m))^k; minimum occurs at k = (m/n) ln 2 (~1.44 log₂(1/p) bits per element).",
   });
 
   toggleLab("distributed", "CAP theorem: pick 2 during a network split", "ug", {
@@ -1041,25 +1057,29 @@
   });
 
   toggleLab("systems", "Coffman deadlock: break one of 4 conditions", "ug", {
-    prompt: "All 4 Coffman deadlock conditions are ON! Turn OFF the ONE condition that OS lock ordering breaks without losing Mutual Exclusion!",
-    hint: "Numbering every lock globally prevents threads from forming a closed waiting ring.",
+    prompt: "Coffman deadlock prevention: turn OFF the ONE condition broken by global lock ordering (keeping Mutual Exclusion ON)!",
+    hint: "Spooling targets Mutual Exclusion; two-phase all-at-once acquisition targets Hold & Wait; lock ordering prevents Circular Wait.",
     items: [
-      { label: "Mutual Exclusion", sub: "Exclusive lock ownership", init: true },
-      { label: "Hold & Wait", sub: "Keep lock A while asking B", init: true },
-      { label: "No Preemption", sub: "Can’t steal a held lock", init: true },
-      { label: "Circular Wait", sub: "Closed dependency ring", init: true },
+      { label: "Mutual Exclusion", sub: "Exclusive resource lock", init: true },
+      { label: "Hold & Wait", sub: "Hold A while waiting B", init: true },
+      { label: "No Preemption", sub: "Cannot yank held lock", init: true },
+      { label: "Circular Wait", sub: "Closed wait-for cycle", init: true },
     ],
     viz: (g, s) => {
       const broken = !s[3];
-      shape(g, "circle", { cx: 260, cy: 48, r: 34, fill: "none", stroke: broken ? "#16a34a" : "#dc2626", "stroke-width": 4, "stroke-dasharray": broken ? "8 14" : "none" });
-      shape(g, "text", { x: 260, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: broken ? "#15803d" : "#dc2626" }, broken ? "Cycle Broken ✓" : "Cycle Active 🔒");
+      ["Mutex", "Hold+Wait", "No Preempt", "Cycle"].forEach((lbl, i) => {
+        const x = 42 + i * 114;
+        shape(g, "rect", { x, y: 24, width: 98, height: 42, rx: 10, fill: s[i] ? "#fee2e2" : "#bbf7d0", stroke: s[i] ? "#dc2626" : "#15803d", "stroke-width": 2 });
+        shape(g, "text", { x: x + 49, y: 49, "text-anchor": "middle", "font-size": 11.5, "font-weight": "bold", fill: "#1e293b" }, `${lbl}: ${s[i] ? "ON" : "OFF"}`);
+      });
+      shape(g, "text", { x: 260, y: 86, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: broken ? "#15803d" : "#dc2626" }, broken ? "✅ Lock-Ordering Prevention Active" : "🔒 All 4 Coffman Preconditions Hold");
     },
     check: (s) => ({
       ok: s[0] && !s[3],
-      status: s.every(Boolean) ? "🔒 DEADLOCK POSSIBLE (4/4 active!)" : !s[3] ? "✅ Circular Wait broken — deadlock impossible!" : "Try breaking the condition targeted by lock ordering while keeping Mutual Exclusion!",
-      win: "Deadlock eliminated! Strict global lock ordering (acquire lower ID first) breaks Circular Wait.",
+      status: s.every(Boolean) ? "🔒 DEADLOCK POSSIBLE (4/4 active!)" : !s[3] ? "✅ Circular Wait prevented — deadlock impossible!" : "Use global lock ordering to break Circular Wait while keeping Mutual Exclusion!",
+      win: "Coffman prevention complete! Acquiring locks in strict ID order guarantees no cycle can ever form.",
     }),
-    solution: "Turn OFF Circular Wait (keep Mutual Exclusion ON).\nCoffman (1971): breaking any one of the 4 necessary conditions prevents deadlock.",
+    solution: "Turn OFF Circular Wait (keep Mutual Exclusion ON).\nCoffman (1971) deadlock prevention: negate Mutex (spooling), Hold & Wait (atomic claim), No Preemption (rollback), or Circular Wait (lock hierarchy).",
   });
 
   toggleLab("civil", "Statically determinate truss: Maxwell’s rule", "ug", {
@@ -1349,6 +1369,7 @@
     ["algorithms", "Amortized analysis: dynamic array doubling", "ug", "📈", "Why appending n items to a resizing array averages O(1) each:", ["Append in O(1) until full", "Allocate 2× capacity array", "Copy existing elements once", "Amortize copy cost across next n adds"], "Potential method Φ = 2·size − capacity proves amortized cost ≤ 3 per push_back."],
     ["algorithms", "Max-Flow Min-Cut & Ford-Fulkerson residual graph", "ms", "🚰", "Push maximum water through pipes and prove no more can fit:", ["Find augmenting path in residual graph", "Push bottleneck flow Δ", "Add backward residual edge Δ", "Stop when S-T cut is saturated"], "Ford-Fulkerson theorem: maximum s-t flow value ALWAYS equals minimum s-t cut capacity."],
     ["algorithms", "Fast Fourier Transform (FFT): O(n log n) convolution", "ms", "🌀", "Multiply two degree-n polynomials faster than O(n²):", ["Evaluate at n roots of unity (FFT)", "Multiply pointwise in O(n)", "Interpolate via inverse FFT", "Recover exact product coefficients"], "Cooley-Tukey exploits ω² symmetry to split size-n DFT into two size-n/2 DFTs: T(n)=2T(n/2)+O(n)."],
+    ["algorithms", "Kruskal cycle check vs Cut Property", "ug", "🌉", "Prove why greedy shortest-edge sorting builds an exact Minimum Spanning Tree:", ["Sort all edges by increasing weight", "Check Union-Find roots before adding", "Cut Property: lightest cross-cut edge is safe", "Stop once V − 1 acyclic edges connect graph"], "Union-Find rejects cycles in O(α(V)) amortized time while the Cut Property proves global optimality."],
     ["algorithms", "Randomized skip lists & Treaps", "phd", "🎲", "Stay O(log n) balanced without tricky rotation code:", ["Flip coin for random node height", "Search from top express lane down", "Drop a level when next key > target", "Insert and wire pointers per level"], "Randomization yields O(log n) expected height with high probability independent of input order."],
 
     // 4. distributed
@@ -1363,7 +1384,7 @@
     ["learning", "Backpropagation: reverse-mode autodiff", "ug", "🔄", "Teach every weight in a deep network how to fix an error:", ["Run forward pass & cache activations", "Compute output loss gradient ∂L/∂ŷ", "Apply chain rule backward layer by layer", "Step weights opposite gradient (−η∇L)"], "Reverse-mode automatic differentiation computes all parameter gradients in one backward sweep."],
     ["learning", "Transformer self-attention mechanism", "ms", "🔦", "Let every word in a sentence look directly at relevant words:", ["Project tokens into Q, K, V vectors", "Score similarity QKᵀ / √d_k", "Apply Softmax attention weights", "Mix Value vectors into rich context"], "Vaswani et al. (2017): Attention(Q,K,V) = softmax(QKᵀ/√d_k)V replaces sequential recurrence with O(1) path length."],
     ["learning", "Bias-variance decomposition of test error", "ug", "🎯", "Understand why too-simple and too-complex models both fail:", ["Underfitting = high bias (misses pattern)", "Overfitting = high variance (fits noise)", "Cross-validate to tune capacity", "Minimize Bias² + Variance + Noise"], "E[(y − f̂)²] = Bias[f̂]² + Var[f̂] + σ² guides model selection across all statistical learning."],
-    ["learning", "Reinforcement learning: Bellman Q-update", "ms", "🕹️", "Learn long-term winning moves from delayed rewards:", ["Observe state s and pick action a", "Receive reward r and next state s′", "Compute TD target r + γ max Q(s′,a′)", "Update Q(s,a) toward TD target"], "Bellman optimality equation Q*(s,a) = E[r + γ max_{a′} Q*(s′,a′)] underpins Q-learning & DQN."],
+    ["learning", "Bellman backup vs policy convergence", "ms", "🕹️", "Trace how repeated Bellman optimality backups converge to one unique optimal policy:", ["Start with arbitrary table Q₀(s,a)", "Apply Bellman operator T* across states", "Discount γ < 1 contracts max-norm error", "Extract greedy optimal policy π*(s) = argmax Q*"], "Banach Fixed-Point Theorem: because T* is a γ-contraction in L_∞, value iteration converges uniquely to Q*."],
     ["learning", "Diffusion models: denoising score matching", "phd", "🌫️", "Generate crisp images by reversing gradual Gaussian noise:", ["Forward process adds noise over T steps", "Train U-Net/DiT to predict added noise ε", "Start from pure random static z_T", "Iteratively denoise z_T → clean image x₀"], "Score-based generative models approximate ∇_x log p_t(x) to invert a stochastic differential equation."],
     ["learning", "PAC learning & VC dimension bounds", "phd", "📐", "How many examples guarantee a learned rule generalizes?", ["Measure hypothesis class VC dimension d", "Pick target error ε and confidence 1−δ", "Collect m = O((d + log 1/δ)/ε) samples", "Low training error implies low test error"], "Valiant’s PAC framework + Vapnik-Chervonenkis theory formalize sample complexity of learning."],
 
@@ -1440,7 +1461,7 @@
     ["electricity", "Kalman filter: fuse noisy sensors optimally", "phd", "🛰️", "Track a rocket’s exact position using shaky GPS + gyroscope:", ["Predict next state & uncertainty covariance", "Compare prediction to noisy sensor reading", "Compute optimal Kalman gain K", "Update minimum-variance state estimate"], "For linear Gaussian systems, the Kalman filter is the provably optimal minimum-MSE recursive estimator."],
 
     // 15. web
-    ["web", "Event loop: call stack, microtasks & paint", "ug", "🔁", "Trace why Promise.then runs BEFORE setTimeout(..., 0):", ["Run synchronous script on Call Stack", "Drain ALL Microtasks (Promises) next", "Render/Paint frame if vsync ready", "Run next Macrotask (setTimeout/click)"], "Understanding the browser event loop prevents UI freezes and subtle async ordering bugs."],
+    ["web", "Event loop starvation vs microtask fairness", "ms", "🔁", "Trace why a recursive Promise loop freezes page painting and timers:", ["Run synchronous click handler on Call Stack", "Queue Promise.then that spawns another microtask", "Microtask checkpoint drains endlessly", "Paint frame & setTimeout macrotasks starve!"], "Because browsers drain the ENTIRE microtask queue before rendering, unbounded microtasks block UI frames while yielding via setTimeout restores fairness."],
     ["web", "CSS specificity, cascade & layout containment", "hs", "🎨", "Predict which CSS rule wins when two styles target a button:", ["Check !important & cascade layers", "Compare ID > Class/Attr > Element score", "Break ties by later source order", "Isolate repaint cost with CSS contain"], "Knowing the cascade prevents `!important` wars and keeps large stylesheets maintainable."],
     ["web", "Service Worker offline-first caching (PWA)", "ug", "📶", "Make a web app open instantly even in airplane mode:", ["Register sw.js in browser background", "Precache shell assets on install event", "Intercept fetch() requests offline", "Serve cached response or stale-while-revalidate"], "Service Workers + Cache Storage + IndexedDB power resilient offline-first web applications."],
     ["web", "Accessibility tree, ARIA & keyboard focus", "ug", "♿", "Make every interactive canvas usable by screen readers & keyboards:", ["Use semantic buttons, headings, landmarks", "Expose live updates with role='status'", "Support Tab + Arrow keys + Escape in modals", "Maintain ≥4.5:1 color contrast & 44px targets"], "WCAG 2.2 AA accessibility improves usability for children, touch tablets, and assistive technology alike."],

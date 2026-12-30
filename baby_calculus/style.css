@@ -1,0 +1,122 @@
+/* Calculus · Change Playground — Derivatives, Integrals, Series & Analysis Workbench */
+
+.stem-app[data-stem-id="calculus"] {
+  --calc-stage-a: #fbf8f1;
+  --calc-stage-b: #eef5f9;
+  --calc-grid: rgba(2, 132, 199, 0.08);
+  --calc-mint: #d4f3e5;
+  --calc-mint-ink: #0a4634;
+  --calc-sky: #d9effd;
+  --calc-sky-ink: #0b4166;
+  --calc-amber: #fde9c6;
+  --calc-amber-ink: #662d04;
+  --calc-violet: #ede6fe;
+  --calc-violet-ink: #4c1d95;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="calculus"] {
+  --calc-stage-a: #121c24;
+  --calc-stage-b: #142230;
+  --calc-grid: rgba(56, 189, 248, 0.08);
+  --calc-mint: #10382b;
+  --calc-mint-ink: #a7f3d0;
+  --calc-sky: #103046;
+  --calc-sky-ink: #bae6fd;
+  --calc-amber: #3d2b10;
+  --calc-amber-ink: #fde68a;
+  --calc-violet: #2b214a;
+  --calc-violet-ink: #ddd6fe;
+}
+
+.stem-app[data-stem-id="calculus"] .stem-stage {
+  background:
+    linear-gradient(var(--calc-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--calc-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--calc-stage-a), var(--calc-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="calculus"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.calc-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.calc-ctrl-row .stem-btn,
+.calc-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.calc-btn-mint {
+  background: var(--calc-mint);
+  color: var(--calc-mint-ink);
+  border-color: color-mix(in srgb, var(--calc-mint-ink) 24%, transparent);
+}
+
+.calc-btn-amber {
+  background: var(--calc-amber);
+  color: var(--calc-amber-ink);
+  border-color: color-mix(in srgb, var(--calc-amber-ink) 24%, transparent);
+}
+
+.calc-btn-sky {
+  background: var(--calc-sky);
+  color: var(--calc-sky-ink);
+  border-color: color-mix(in srgb, var(--calc-sky-ink) 24%, transparent);
+}
+
+.calc-btn-violet {
+  background: var(--calc-violet);
+  color: var(--calc-violet-ink);
+  border-color: color-mix(in srgb, var(--calc-violet-ink) 24%, transparent);
+}
+
+.calc-clickable {
+  cursor: pointer;
+}
+
+.calc-clickable:hover {
+  filter: brightness(1.06);
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="calculus"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="calculus"] .calc-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="calculus"] .calc-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="calculus"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="calculus"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .calc-ctrl-row .stem-btn,
+  .calc-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

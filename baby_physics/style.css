@@ -1,0 +1,134 @@
+/* Physics · Motion Lab — Classical, Relativistic & Quantum Workbench */
+
+.stem-app[data-stem-id="physics"] {
+  --phys-stage-a: #fbf8f1;
+  --phys-stage-b: #eef3fa;
+  --phys-grid: rgba(3, 105, 161, 0.075);
+  --phys-mint: #d4f3e5;
+  --phys-mint-ink: #0a4634;
+  --phys-sky: #d9effd;
+  --phys-sky-ink: #0b4166;
+  --phys-amber: #fde9c6;
+  --phys-amber-ink: #662d04;
+  --phys-violet: #ede6fe;
+  --phys-violet-ink: #4c1d95;
+  --phys-coral: #fee2e2;
+  --phys-coral-ink: #881337;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="physics"] {
+  --phys-stage-a: #111b26;
+  --phys-stage-b: #162334;
+  --phys-grid: rgba(56, 189, 248, 0.08);
+  --phys-mint: #10382b;
+  --phys-mint-ink: #a7f3d0;
+  --phys-sky: #103046;
+  --phys-sky-ink: #bae6fd;
+  --phys-amber: #3d2b10;
+  --phys-amber-ink: #fde68a;
+  --phys-violet: #2b214a;
+  --phys-violet-ink: #ddd6fe;
+  --phys-coral: #3f1822;
+  --phys-coral-ink: #fecdd3;
+}
+
+.stem-app[data-stem-id="physics"] .stem-stage {
+  background:
+    linear-gradient(var(--phys-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--phys-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--phys-stage-a), var(--phys-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="physics"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.phys-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.phys-ctrl-row .stem-btn,
+.phys-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.phys-btn-mint {
+  background: var(--phys-mint);
+  color: var(--phys-mint-ink);
+  border-color: color-mix(in srgb, var(--phys-mint-ink) 24%, transparent);
+}
+
+.phys-btn-amber {
+  background: var(--phys-amber);
+  color: var(--phys-amber-ink);
+  border-color: color-mix(in srgb, var(--phys-amber-ink) 24%, transparent);
+}
+
+.phys-btn-sky {
+  background: var(--phys-sky);
+  color: var(--phys-sky-ink);
+  border-color: color-mix(in srgb, var(--phys-sky-ink) 24%, transparent);
+}
+
+.phys-btn-violet {
+  background: var(--phys-violet);
+  color: var(--phys-violet-ink);
+  border-color: color-mix(in srgb, var(--phys-violet-ink) 24%, transparent);
+}
+
+.phys-btn-coral {
+  background: var(--phys-coral);
+  color: var(--phys-coral-ink);
+  border-color: color-mix(in srgb, var(--phys-coral-ink) 24%, transparent);
+}
+
+.phys-svg-btn {
+  cursor: pointer;
+}
+
+.phys-svg-btn:focus-visible rect,
+.phys-svg-btn:focus-visible circle {
+  stroke: #d97706;
+  stroke-width: 3.5;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="physics"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="physics"] .phys-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="physics"] .phys-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="physics"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="physics"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .phys-ctrl-row .stem-btn,
+  .phys-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

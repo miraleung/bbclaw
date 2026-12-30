@@ -1,0 +1,149 @@
+/* Statistics · Data Garden — Probability, Inference & Bayesian Workbench */
+
+.stem-app[data-stem-id="statistics"] {
+  --stat-stage-a: #fbf8f1;
+  --stat-stage-b: #eef5f2;
+  --stat-grid: rgba(15, 110, 86, 0.075);
+  --stat-mint: #d4f3e5;
+  --stat-mint-ink: #0a4634;
+  --stat-sky: #d9effd;
+  --stat-sky-ink: #0b4166;
+  --stat-amber: #fde9c6;
+  --stat-amber-ink: #662d04;
+  --stat-violet: #ede6fe;
+  --stat-violet-ink: #4c1d95;
+  --stat-coral: #fee2e2;
+  --stat-coral-ink: #881337;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="statistics"] {
+  --stat-stage-a: #121c24;
+  --stat-stage-b: #162831;
+  --stat-grid: rgba(74, 217, 164, 0.08);
+  --stat-mint: #10382b;
+  --stat-mint-ink: #a7f3d0;
+  --stat-sky: #103046;
+  --stat-sky-ink: #bae6fd;
+  --stat-amber: #3d2b10;
+  --stat-amber-ink: #fde68a;
+  --stat-violet: #2b214a;
+  --stat-violet-ink: #ddd6fe;
+  --stat-coral: #3f1822;
+  --stat-coral-ink: #fecdd3;
+}
+
+.stem-app[data-stem-id="statistics"] .stem-stage {
+  background:
+    linear-gradient(var(--stat-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--stat-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--stat-stage-a), var(--stat-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="statistics"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.stat-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.stat-ctrl-row .stem-btn,
+.stat-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.stat-die-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+
+.stat-die-grid .stem-btn {
+  min-height: 44px;
+  padding: 5px 6px;
+  font-size: 13px;
+  border-radius: 14px;
+}
+
+.stat-btn-mint {
+  background: var(--stat-mint);
+  color: var(--stat-mint-ink);
+  border-color: color-mix(in srgb, var(--stat-mint-ink) 24%, transparent);
+}
+
+.stat-btn-amber {
+  background: var(--stat-amber);
+  color: var(--stat-amber-ink);
+  border-color: color-mix(in srgb, var(--stat-amber-ink) 24%, transparent);
+}
+
+.stat-btn-sky {
+  background: var(--stat-sky);
+  color: var(--stat-sky-ink);
+  border-color: color-mix(in srgb, var(--stat-sky-ink) 24%, transparent);
+}
+
+.stat-btn-violet {
+  background: var(--stat-violet);
+  color: var(--stat-violet-ink);
+  border-color: color-mix(in srgb, var(--stat-violet-ink) 24%, transparent);
+}
+
+.stat-btn-coral {
+  background: var(--stat-coral);
+  color: var(--stat-coral-ink);
+  border-color: color-mix(in srgb, var(--stat-coral-ink) 24%, transparent);
+}
+
+.stat-svg-btn {
+  cursor: pointer;
+}
+
+.stat-svg-btn:focus-visible rect,
+.stat-svg-btn:focus-visible circle {
+  stroke: #d97706;
+  stroke-width: 3.5;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="statistics"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="statistics"] .stat-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="statistics"] .stat-ctrl-row .stem-chip,
+  .stem-app[data-stem-id="statistics"] .stat-die-grid .stem-btn {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="statistics"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="statistics"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .stat-ctrl-row .stem-btn,
+  .stat-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

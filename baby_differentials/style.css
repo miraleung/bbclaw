@@ -1,0 +1,122 @@
+/* Differentials · Tiny Steps — Linearization, Taylor & Exterior Calculus Workbench */
+
+.stem-app[data-stem-id="differentials"] {
+  --diff-stage-a: #fbf8f1;
+  --diff-stage-b: #eef5f4;
+  --diff-grid: rgba(15, 110, 86, 0.08);
+  --diff-mint: #d4f3e5;
+  --diff-mint-ink: #0a4634;
+  --diff-sky: #d9effd;
+  --diff-sky-ink: #0b4166;
+  --diff-amber: #fde9c6;
+  --diff-amber-ink: #662d04;
+  --diff-violet: #ede6fe;
+  --diff-violet-ink: #4c1d95;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="differentials"] {
+  --diff-stage-a: #121c24;
+  --diff-stage-b: #15252e;
+  --diff-grid: rgba(74, 217, 164, 0.08);
+  --diff-mint: #10382b;
+  --diff-mint-ink: #a7f3d0;
+  --diff-sky: #103046;
+  --diff-sky-ink: #bae6fd;
+  --diff-amber: #3d2b10;
+  --diff-amber-ink: #fde68a;
+  --diff-violet: #2b214a;
+  --diff-violet-ink: #ddd6fe;
+}
+
+.stem-app[data-stem-id="differentials"] .stem-stage {
+  background:
+    linear-gradient(var(--diff-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--diff-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--diff-stage-a), var(--diff-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="differentials"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.diff-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.diff-ctrl-row .stem-btn,
+.diff-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+
+.diff-btn-mint {
+  background: var(--diff-mint);
+  color: var(--diff-mint-ink);
+  border-color: color-mix(in srgb, var(--diff-mint-ink) 24%, transparent);
+}
+
+.diff-btn-amber {
+  background: var(--diff-amber);
+  color: var(--diff-amber-ink);
+  border-color: color-mix(in srgb, var(--diff-amber-ink) 24%, transparent);
+}
+
+.diff-btn-sky {
+  background: var(--diff-sky);
+  color: var(--diff-sky-ink);
+  border-color: color-mix(in srgb, var(--diff-sky-ink) 24%, transparent);
+}
+
+.diff-btn-violet {
+  background: var(--diff-violet);
+  color: var(--diff-violet-ink);
+  border-color: color-mix(in srgb, var(--diff-violet-ink) 24%, transparent);
+}
+
+.diff-clickable {
+  cursor: pointer;
+}
+
+.diff-clickable:hover {
+  filter: brightness(1.06);
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="differentials"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="differentials"] .diff-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="differentials"] .diff-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="differentials"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="differentials"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .diff-ctrl-row .stem-btn,
+  .diff-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}
