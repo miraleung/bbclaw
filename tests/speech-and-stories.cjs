@@ -105,7 +105,10 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
 
     // 1a. Desktop unlock WITHOUT clicking (even after blur to body), Enter/Escape clear,
     //     case sensitivity, typo/suffix recovery, and trailing whitespace.
-    const deskCtx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+    const deskCtx = await browser.newContext({
+      viewport: { width: 1024, height: 768 },
+      serviceWorkers: "block",
+    });
     try {
       await deskCtx.route("**/assets/app.js", stubAppHash);
       const dp = await deskCtx.newPage();
@@ -150,6 +153,73 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       await dp3.locator("#unlockInput").fill(testPass + " ");
       assert.equal(await dp3.locator("#locked").count(), 0);
       assert.equal(await dp3.locator("#content").isVisible(), true);
+
+      // Clicking left edge or pressing Home after a wrong attempt never poisons the next entry;
+      // synthetic keydown with undefined event.key (Chrome autofill) does not throw.
+      const dp4 = await deskCtx.newPage();
+      dp4.on("pageerror", (e) => errors.push(e.message));
+      await dp4.goto(base + "/index.html");
+      await dp4.evaluate(() => {
+        document.activeElement?.blur();
+        document.body.dispatchEvent(new Event("keydown", { bubbles: true }));
+      });
+      await dp4.keyboard.type("wrong-desktop");
+      await dp4.mouse.click(2, 300);
+      assert.equal(
+        await dp4.evaluate(() => document.getElementById("unlockInput").selectionStart),
+        "wrong-desktop".length,
+      );
+      await dp4.keyboard.press("Home");
+      await dp4.keyboard.type(testPass);
+      assert.equal(await dp4.locator("#locked").count(), 0);
+      assert.equal(await dp4.locator("#content").isVisible(), true);
+
+      // SecurityError from history.replaceState (e.g. file:// or sandboxed WebView) still unlocks.
+      const dp5 = await deskCtx.newPage();
+      dp5.on("pageerror", (e) => errors.push(e.message));
+      await dp5.addInitScript(() => {
+        history.replaceState = () => {
+          throw new DOMException("blocked", "SecurityError");
+        };
+      });
+      await dp5.goto(base + "/index.html");
+      await dp5.keyboard.type(testPass);
+      assert.equal(await dp5.locator("#locked").count(), 0);
+      assert.equal(await dp5.locator("#content").isVisible(), true);
+
+      // AltGr (Ctrl+Alt) and macOS Option non-ASCII characters work even while unfocused.
+      const altPass = "p@£s";
+      const altHash = crypto.createHash("sha256").update(altPass, "utf8").digest("hex");
+      const altCtx = await browser.newContext({
+        viewport: { width: 1024, height: 768 },
+        serviceWorkers: "block",
+      });
+      try {
+        await altCtx.route("**/assets/app.js", async (route) => {
+          const response = await route.fetch();
+          const body = await response.text();
+          await route.fulfill({ response, body: body.replace(realHash, altHash) });
+        });
+        const ap = await altCtx.newPage();
+        ap.on("pageerror", (e) => errors.push(e.message));
+        await ap.goto(base + "/index.html");
+        await ap.evaluate(() => {
+          const fire = (key, mods = {}) => {
+            document.activeElement?.blur();
+            document.body.dispatchEvent(
+              new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...mods }),
+            );
+          };
+          fire("p");
+          fire("@", { ctrlKey: true, altKey: true });
+          fire("£", { altKey: true });
+          fire("s");
+        });
+        assert.equal(await ap.locator("#locked").count(), 0);
+        assert.equal(await ap.locator("#content").isVisible(), true);
+      } finally {
+        await altCtx.close();
+      }
     } finally {
       await deskCtx.close();
     }
@@ -160,6 +230,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       viewport: { width: 390, height: 844 },
       isMobile: true,
       hasTouch: true,
+      serviceWorkers: "block",
     });
     try {
       await mobileCtx.addInitScript(() => {
@@ -184,10 +255,15 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       );
       const darkLockColors = await mp.evaluate(() => {
         const cs = getComputedStyle(document.getElementById("locked"));
-        return { bg: cs.backgroundColor, color: cs.color };
+        return {
+          bg: cs.backgroundColor,
+          color: cs.color,
+          bodyBg: getComputedStyle(document.body).backgroundColor,
+        };
       });
       assert.equal(darkLockColors.bg, "rgb(255, 255, 255)");
       assert.equal(darkLockColors.color, "rgb(15, 23, 42)");
+      assert.equal(darkLockColors.bodyBg, "rgb(255, 255, 255)");
 
       // Simulate mobile browser ignoring autofocus; tapping anywhere on blank screen focuses input.
       await mp.evaluate(() => document.activeElement?.blur());
@@ -198,13 +274,32 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       await mp.keyboard.type("wrong-mobile");
       assert.equal(await mp.locator("#content").isVisible(), false);
       assert.equal(await mp.locator("#status").textContent(), "");
-      await mp.keyboard.press("Enter");
+      // Mobile soft-keyboard Go/Return via beforeinput insertLineBreak clears wrong attempt.
+      await mp.evaluate(() => {
+        document.getElementById("unlockInput").dispatchEvent(
+          new InputEvent("beforeinput", {
+            inputType: "insertLineBreak",
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      });
       assert.equal(await mp.locator("#unlockInput").inputValue(), "");
 
-      // Right password unlocks cleanly on mobile without crypto.subtle!
+      // Mistyped text followed by tapping left edge of blank screen pins caret to end and unlocks!
+      await mp.keyboard.type("typo-mobile");
+      await mp.touchscreen.tap(2, 400);
+      assert.equal(
+        await mp.evaluate(() => document.getElementById("unlockInput").selectionStart),
+        "typo-mobile".length,
+      );
       await mp.keyboard.type(testPass);
       assert.equal(await mp.locator("#locked").count(), 0);
       assert.equal(await mp.locator("#content").isVisible(), true);
+      assert.equal(
+        await mp.evaluate(() => getComputedStyle(document.body).backgroundColor),
+        "rgb(11, 19, 25)",
+      );
       assert.ok((await mp.locator(".app-card:visible").count()) >= 30);
     } finally {
       await mobileCtx.close();

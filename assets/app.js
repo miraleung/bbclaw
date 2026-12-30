@@ -738,34 +738,65 @@ window.BabyApps = (() => {
     if (contentEl) contentEl.hidden = false;
   } else if (unlockInput) {
     let unlocked = false;
-    const matchesPassword = (raw) => {
+    let composing = false;
+    const matchesPassword = (raw, caretEnd = raw.length) => {
       if (!raw) return false;
-      const candidates = [raw];
-      const trimmed = raw.trim();
-      if (trimmed && trimmed !== raw) candidates.push(trimmed);
-      for (const text of candidates) {
-        if (sha256Hex(text) === UNLOCK_HASH) return true;
-        // Recover cleanly when stray or mistyped characters precede the password on the blank screen.
-        const start = Math.max(1, text.length - 64);
-        for (let i = start; i < text.length; i++) {
-          if (sha256Hex(text.slice(i)) === UNLOCK_HASH) return true;
+      const slices = [raw];
+      if (
+        typeof caretEnd === "number" &&
+        caretEnd > 0 &&
+        caretEnd < raw.length
+      ) {
+        slices.push(raw.slice(0, caretEnd));
+      }
+      const seen = new Set();
+      for (const piece of slices) {
+        const variants = [piece];
+        const trimmed = piece.trim();
+        if (trimmed && trimmed !== piece) variants.push(trimmed);
+        for (const text of variants) {
+          if (!seen.has(text)) {
+            seen.add(text);
+            if (sha256Hex(text) === UNLOCK_HASH) return true;
+          }
+          // Recover cleanly when stray or mistyped characters precede the password on the blank screen.
+          const start = Math.max(1, text.length - 64);
+          for (let i = start; i < text.length; i++) {
+            const sub = text.slice(i);
+            if (seen.has(sub)) continue;
+            seen.add(sub);
+            if (sha256Hex(sub) === UNLOCK_HASH) return true;
+          }
         }
       }
       return false;
     };
+    const pinCaretEnd = () => {
+      try {
+        const end = unlockInput.value.length;
+        unlockInput.setSelectionRange(end, end);
+      } catch {}
+    };
     const cleanup = () => {
       document.removeEventListener("keydown", onDocKeyDown);
       document.removeEventListener("paste", onDocPaste);
-      lockedEl?.removeEventListener("click", focusUnlock);
-      lockedEl?.removeEventListener("touchend", focusUnlock);
+      lockedEl?.removeEventListener("click", onLockedGesture);
+      lockedEl?.removeEventListener("touchend", onLockedGesture);
+      unlockInput.removeEventListener("input", checkUnlock);
+      unlockInput.removeEventListener("change", checkUnlock);
+      unlockInput.removeEventListener("beforeinput", onBeforeInput);
+      unlockInput.removeEventListener("compositionstart", onCompositionStart);
+      unlockInput.removeEventListener("compositionend", onCompositionEnd);
     };
     const openLibrary = () => {
       if (unlocked) return;
       unlocked = true;
       cleanup();
-      history.replaceState({ ...history.state, libraryOpen: true }, "");
       lockedEl?.remove();
       if (contentEl) contentEl.hidden = false;
+      try {
+        history.replaceState({ ...history.state, libraryOpen: true }, "");
+      } catch {}
     };
     const checkUnlock = () => {
       if (unlocked) return false;
@@ -774,22 +805,55 @@ window.BabyApps = (() => {
         return false;
       }
       const val = unlockInput.value;
-      if (matchesPassword(val)) {
+      const caretEnd =
+        typeof unlockInput.selectionEnd === "number"
+          ? unlockInput.selectionEnd
+          : val.length;
+      if (matchesPassword(val, caretEnd)) {
         openLibrary();
         return true;
       }
-      if (val.length > 256) {
-        unlockInput.value = val.slice(-128);
+      if (val.length > 256 && !composing) {
+        const keepEnd = caretEnd > 0 ? caretEnd : val.length;
+        unlockInput.value = val.slice(Math.max(0, keepEnd - 128), keepEnd);
+        pinCaretEnd();
       }
       return false;
     };
-    const focusUnlock = () => {
+    const focusUnlock = (fromUserGesture = false) => {
       if (unlocked || !unlockInput.isConnected) {
         cleanup();
         return;
       }
       if (document.activeElement !== unlockInput) {
         unlockInput.focus({ preventScroll: true });
+      }
+      pinCaretEnd();
+      if (fromUserGesture) {
+        try {
+          navigator.virtualKeyboard?.show?.();
+        } catch {}
+      }
+    };
+    const onLockedGesture = () => focusUnlock(true);
+    const onCompositionStart = () => {
+      composing = true;
+    };
+    const onCompositionEnd = () => {
+      composing = false;
+      checkUnlock();
+    };
+    const onBeforeInput = (event) => {
+      if (unlocked || !unlockInput.isConnected) {
+        cleanup();
+        return;
+      }
+      if (
+        event.inputType === "insertLineBreak" ||
+        event.inputType === "insertParagraph"
+      ) {
+        event.preventDefault();
+        if (!checkUnlock()) unlockInput.value = "";
       }
     };
     const onDocKeyDown = (event) => {
@@ -798,40 +862,52 @@ window.BabyApps = (() => {
         return;
       }
       if (event.isComposing || event.key === "Process") return;
-      const isEnter = event.key === "Enter" || event.keyCode === 13;
-      if (event.key === "Unidentified" && !isEnter) return;
+      const key = typeof event.key === "string" ? event.key : "";
+      const isEnter = key === "Enter" || event.keyCode === 13;
+      if (key === "Unidentified" && !isEnter) return;
       if (event.target === unlockInput) {
         if (isEnter) {
           event.preventDefault();
           if (!checkUnlock()) unlockInput.value = "";
-        } else if (event.key === "Escape") {
+        } else if (key === "Escape") {
           event.preventDefault();
           unlockInput.value = "";
         }
         return;
       }
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+      const isAltGrChar =
+        key.length === 1 &&
+        (Boolean(event.getModifierState?.("AltGraph")) ||
+          (event.ctrlKey && event.altKey && !event.metaKey));
+      const isMacOptionChar =
+        key.length === 1 &&
+        event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        key.charCodeAt(0) > 127;
+      if (hasModifier && !isAltGrChar && !isMacOptionChar) return;
       if (isEnter) {
         event.preventDefault();
         if (!checkUnlock()) unlockInput.value = "";
         return;
       }
-      if (event.key === "Escape") {
+      if (key === "Escape") {
         event.preventDefault();
         unlockInput.value = "";
         return;
       }
-      if (event.key === "Backspace") {
+      if (key === "Backspace") {
         event.preventDefault();
         focusUnlock();
         unlockInput.value = unlockInput.value.slice(0, -1);
         checkUnlock();
         return;
       }
-      if (event.key.length === 1) {
+      if (key.length === 1) {
         event.preventDefault();
         focusUnlock();
-        unlockInput.value += event.key;
+        unlockInput.value += key;
         checkUnlock();
       }
     };
@@ -850,9 +926,11 @@ window.BabyApps = (() => {
     };
     unlockInput.addEventListener("input", checkUnlock);
     unlockInput.addEventListener("change", checkUnlock);
-    unlockInput.addEventListener("compositionend", checkUnlock);
-    lockedEl?.addEventListener("click", focusUnlock);
-    lockedEl?.addEventListener("touchend", focusUnlock);
+    unlockInput.addEventListener("beforeinput", onBeforeInput);
+    unlockInput.addEventListener("compositionstart", onCompositionStart);
+    unlockInput.addEventListener("compositionend", onCompositionEnd);
+    lockedEl?.addEventListener("click", onLockedGesture);
+    lockedEl?.addEventListener("touchend", onLockedGesture);
     document.addEventListener("keydown", onDocKeyDown);
     document.addEventListener("paste", onDocPaste);
     focusUnlock();
