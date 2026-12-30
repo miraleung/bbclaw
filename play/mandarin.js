@@ -239,7 +239,7 @@
   for (const [name, prompt, icon, rounds] of lessons) {
     (Experiments.mandarin ||= []).push({
       name,
-      play: ({ E, B, stage, solution, feedback, shuffle }, round) => {
+      play: ({ E, B, stage, solution, feedback, shuffle, onListen }, round) => {
         const [sentence, explanation] = rounds[round % rounds.length];
         const parts = sentence.split("｜");
         const picture = E("button", {
@@ -258,6 +258,7 @@
           B.stop();
           B.speakChinese(text);
         }
+        onListen?.(() => speak(parts.join("")));
         for (const [part, index] of parts.map((part, index) => [part, index])) {
           line.append(
             E("span", { "aria-label": "第" + (index + 1) + "格", text: "□" }),

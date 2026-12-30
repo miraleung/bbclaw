@@ -124,7 +124,11 @@
           text: "🔊 Read Chinese",
           onclick: () => {
             B.stop();
-            B.speakChinese(text.value);
+            const cleaned = B.cleanChineseGloss(
+              String(text.value || "").replace(/[^\p{Script=Han}\p{N}，。！？、；：,\.!\?\s]+/gu, " "),
+            );
+            if (cleaned) B.speakChinese(cleaned);
+            else B.status("No Chinese characters found to read.");
           },
         }),
         online,
@@ -318,7 +322,8 @@
             text: "🔊 Listen",
             onclick: () => {
               B.stop();
-              if (lang === "zh") B.speakChinese(r[lang]);
+              if (lang === "zh")
+                B.speakChinese(B.cleanChineseGloss(r[lang]) || r[lang]);
               else B.speak(r[lang], B.voiceLang(lang));
             },
           }),
@@ -379,7 +384,12 @@
         E("span", { class: "tag", text: "Offline Dictionary · " + label }),
       ]);
       for (const [sense, list] of entries.slice(0, 3)) {
-        const terms = list.split(" | ");
+        const rawTerms = list.split(" | ");
+        const terms =
+          target === "zh"
+            ? rawTerms.map((t) => B.cleanChineseGloss(t)).filter(Boolean)
+            : rawTerms;
+        if (!terms.length) continue;
         section.append(
           E("p", { class: "translated", text: terms.join(" · ") }),
         );

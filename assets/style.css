@@ -355,6 +355,42 @@ h3 {
 .settings-dialog p {
   color: var(--muted);
 }
+.voice-picker-box {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.voice-picker-box summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  user-select: none;
+}
+.voice-picker {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.voice-picker-row label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.voice-picker-controls {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+.voice-test-btn {
+  white-space: nowrap;
+  padding: 8px 12px;
+  min-height: 40px;
+  font-size: 13px;
+}
 .hidden,
 [hidden] {
   display: none !important;

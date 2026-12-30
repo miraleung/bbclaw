@@ -1816,8 +1816,8 @@ window.RoboticsLab = (() => {
       speech: {
         en: "Compare Bug2 wall-hugging against A* shortest-path search.",
         fr: "Compare le contournement Bug2 à la recherche optimale A étoile.",
-        zh: "对比 Bug2 沿墙绕行与 A* 最优路径规划。",
-        yue: "對比 Bug2 貼牆繞行同 A* 最短路徑規劃。",
+        zh: "对比 Bug2 沿墙绕行与 A星 最优路径规划。",
+        yue: "對比 Bug2 貼牆繞行同 A星 最短路徑規劃。",
       },
       biggerIdea: {
         summary:

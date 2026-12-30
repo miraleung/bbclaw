@@ -83,9 +83,17 @@
       render();
     },
   });
+  let listenHandler = null;
+  function onListen(fn) {
+    listenHandler = typeof fn === "function" ? fn : null;
+  }
   const listen = E("button", {
     text: "🔊 Listen",
     onclick: () => {
+      if (typeof listenHandler === "function") {
+        listenHandler();
+        return;
+      }
       B.stop();
       const spoken = B.cleanSpeechText(stage.innerText);
       if (id === "mandarin") B.speakChinese(spoken);
@@ -141,6 +149,7 @@
     choose,
     shuffle,
     onCleanup,
+    onListen,
   };
   if (window.Hands[id]) {
     const teardown = window.Hands[id](api);
@@ -404,6 +413,7 @@
   }
   function render() {
     runCleanups();
+    listenHandler = null;
     B.stop();
     flipped = false;
     syncBar();

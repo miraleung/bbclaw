@@ -327,6 +327,21 @@ window.StemStudio = (() => {
       }
     }
 
+    function normalizeChineseTechSpeech(text) {
+      return B.cleanSpeechText(
+        String(text || "")
+          .replace(/\bA\*/g, "A星")
+          .replace(/([A-Za-z][A-Za-z0-9]*)·([A-Za-z][A-Za-z0-9]*)/g, "$1乘$2")
+          .replace(/\bOBD-II\b/gi, "OBD二")
+          .replace(/([\p{Script=Han}])-([\p{Script=Han}])/gu, "$1$2")
+          .replace(/≠/g, "不等于")
+          .replace(/≤/g, "小于等于")
+          .replace(/≥/g, "大于等于")
+          .replace(/×/g, "乘")
+          .replace(/÷/g, "除以"),
+      );
+    }
+
     function speakCue(overrideSpeech = null, preferredLang = "en") {
       const ch = chapters[activeIndex];
       const payload = overrideSpeech ?? ch?.speech ?? ch?.prompt ?? ch?.title;
@@ -336,7 +351,12 @@ window.StemStudio = (() => {
         const cleaned = B.cleanSpeechText(payload);
         return cleaned ? B.speak(cleaned, "en-CA") : Promise.resolve(false);
       }
-      return B.speakMultilingual(payload, preferredLang);
+      const normalized = { ...payload };
+      if (normalized.zh)
+        normalized.zh = normalizeChineseTechSpeech(normalized.zh);
+      if (normalized.yue)
+        normalized.yue = normalizeChineseTechSpeech(normalized.yue);
+      return B.speakMultilingual(normalized, preferredLang);
     }
 
     speakAllBtn.addEventListener("click", () => {
@@ -348,11 +368,14 @@ window.StemStudio = (() => {
       langButtons[item.code].addEventListener("click", () => {
         const ch = chapters[activeIndex];
         const speech = ch?.speech || {};
-        const raw =
-          item.code === "yue"
-            ? speech.yue || speech.zh || speech.en || ch?.title
-            : speech[item.code] || speech.en || ch?.title;
-        const text = B.cleanSpeechText(raw);
+        let raw;
+        if (item.code === "zh") raw = speech.zh || "";
+        else if (item.code === "yue") raw = speech.yue || speech.zh || "";
+        else raw = speech[item.code] || speech.en || ch?.title;
+        const text =
+          item.code === "zh" || item.code === "yue"
+            ? normalizeChineseTechSpeech(raw)
+            : B.cleanSpeechText(raw);
         B.stop();
         if (!text) return;
         B.speak(text, item.lang);

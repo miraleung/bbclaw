@@ -381,7 +381,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     }
     const swRaw = fs.readFileSync("sw.js", "utf8");
     assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled caching");
-    assert.ok(swRaw.includes("baby-apps-v27"), "sw.js cache version bumped");
+    assert.ok(swRaw.includes("baby-apps-v28"), "sw.js cache version bumped");
 
     // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang pills, customArt SVG, and emoji-wiggle animation
     for (const vp of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {
@@ -737,6 +737,239 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       wordEmojiFallback.activeEvents.some((e) => e.source === "audio" && e.text === "狮子"),
       "fallback played bundled native Mandarin audio",
     );
+
+    // 26c. Cantonese anti-eSpeak + bundled native Cantonese audio + Early Childhood Educator default + Settings Voice Picker
+    const cantoneseAndPicker = await page.evaluate(async () => {
+      const savedVoices = window.testVoices;
+      const savedSpeak = window.speechSynthesis.speak;
+
+      // (a) Early childhood educator default ranking prefers warm educator voices over harsh/generic ones
+      window.testVoices = [
+        { lang: "en-US", name: "Daniel", voiceURI: "daniel", localService: true },
+        { lang: "en-US", name: "Samantha", voiceURI: "samantha", localService: true },
+        { lang: "fr-CA", name: "Thomas", voiceURI: "thomas", localService: true },
+        { lang: "fr-CA", name: "Amélie", voiceURI: "amelie", localService: true },
+        { lang: "zh-CN", name: "Microsoft Kangkang", voiceURI: "kangkang", localService: true },
+        { lang: "zh-CN", name: "Microsoft Xiaoxiao", voiceURI: "xiaoxiao", localService: true },
+        { lang: "zh-HK", name: "Microsoft Danny", voiceURI: "danny", localService: true },
+        { lang: "zh-HK", name: "Microsoft HiuMaan", voiceURI: "hiumaan", localService: true },
+        { lang: "yue", name: "Chinese (Cantonese)", voiceURI: "espeak-yue", localService: true },
+      ];
+      const educatorPicks = {
+        en: BabyApps.chooseVoice("en-CA")?.voiceURI,
+        fr: BabyApps.chooseVoice("fr-CA")?.voiceURI,
+        zh: BabyApps.chooseVoice("zh-CN")?.voiceURI,
+        yue: BabyApps.chooseVoice("zh-HK")?.voiceURI,
+      };
+      const espeakYueLow = BabyApps.isLowQualityVoice(window.testVoices.at(-1));
+
+      // (b) Settings voice picker lets user pick a custom voice per language, persists, and has 🔊 Test
+      document.querySelector(".icon-button").click();
+      document.dispatchEvent(new Event("babyvoiceschanged"));
+      const zhPicker = document.querySelector("#voicePref_zh");
+      const yuePicker = document.querySelector("#voicePref_yue");
+      const zhOptions = [...zhPicker.options].map((o) => o.textContent);
+      const yueOptions = [...yuePicker.options].map((o) => o.textContent);
+      zhPicker.value = "kangkang";
+      zhPicker.onchange();
+      const customZhPick = BabyApps.chooseVoice("zh-CN")?.voiceURI;
+      const customZhSaved = BabyApps.voicePreference("zh-CN");
+      // Test button speaks with selected voice and warm educator pitch (~1.03)
+      const testSpoken = [];
+      window.speechSynthesis.speak = (u) => {
+        testSpoken.push({ text: u.text, lang: u.lang, uri: u.voice?.voiceURI, pitch: u.pitch, rate: u.rate });
+        queueMicrotask(() => u.onend?.());
+      };
+      document.querySelector('[aria-label="Test English voice"]').click();
+      await new Promise((r) => setTimeout(r, 30));
+      // Reset voice pref back to Auto (Warm Educator)
+      zhPicker.value = "";
+      zhPicker.onchange();
+      document.querySelector("dialog")?.close();
+
+      // (c) Cantonese eSpeak-only routes bundled Word Emoji word ("狮子") to native Cantonese audio (NOT eSpeak!)
+      window.testVoices = [
+        { lang: "yue", name: "Chinese (Cantonese)", voiceURI: "espeak-yue", localService: true },
+      ];
+      const yueSynthCalls = [];
+      const yueActive = [];
+      const onYue = (e) => { if (e.detail) yueActive.push(e.detail); };
+      document.addEventListener("babyspeechactive", onYue);
+      window.speechSynthesis.speak = (u) => {
+        yueSynthCalls.push(u.voice?.voiceURI);
+        queueMicrotask(() => u.onend?.());
+      };
+      const yueBundledOk = await BabyApps.speak("狮子", "zh-HK");
+      document.removeEventListener("babyspeechactive", onYue);
+
+      const yueManifest = await (await fetch("../assets/audio/yue-words.json")).json();
+
+      window.speechSynthesis.speak = savedSpeak;
+      window.testVoices = savedVoices;
+      document.dispatchEvent(new Event("babyvoiceschanged"));
+      return {
+        educatorPicks,
+        espeakYueLow,
+        zhOptions,
+        yueOptions,
+        customZhPick,
+        customZhSaved,
+        testSpoken,
+        yueBundledOk,
+        yueSynthCalls,
+        yueActive,
+        yueManifestCount: Object.keys(yueManifest).length,
+      };
+    });
+    assert.deepEqual(cantoneseAndPicker.educatorPicks, {
+      en: "samantha",
+      fr: "amelie",
+      zh: "xiaoxiao",
+      yue: "hiumaan",
+    });
+    assert.equal(cantoneseAndPicker.espeakYueLow, true, "eSpeak Cantonese flagged low quality");
+    assert.ok(cantoneseAndPicker.zhOptions[0].includes("Warm Educator"), "default option is Auto (Warm Educator)");
+    assert.ok(cantoneseAndPicker.yueOptions.some((t) => t.includes("robotic")), "robotic Cantonese voice clearly badged");
+    assert.equal(cantoneseAndPicker.customZhPick, "kangkang", "user voice preference honored by chooseVoice()");
+    assert.equal(cantoneseAndPicker.customZhSaved, "kangkang", "user voice preference persisted");
+    assert.equal(cantoneseAndPicker.testSpoken.length, 1, "Test button speaks sample phrase");
+    assert.ok(cantoneseAndPicker.testSpoken[0].pitch >= 1.0 && cantoneseAndPicker.testSpoken[0].pitch <= 1.06, "warm educator pitch");
+    assert.equal(cantoneseAndPicker.yueManifestCount, 665, "all 665 Cantonese Word Emoji clips in manifest");
+    assert.equal(cantoneseAndPicker.yueBundledOk, true, "Cantonese bundled audio plays cleanly");
+    assert.equal(cantoneseAndPicker.yueSynthCalls.length, 0, "eSpeak Cantonese NEVER called for bundled Word Emoji word");
+    assert.ok(
+      cantoneseAndPicker.yueActive.some((e) => e.source === "audio" && e.lang === "zh-HK" && e.text === "狮子"),
+      "native Cantonese audio played for 狮子",
+    );
+
+    // 26d. Milestone 2 regressions across remaining apps:
+    // (1) Mandarin Sentence Game 🔊 Listen speaks clean target sentence, NOT scrambled tray tiles!
+    await page.goto(base + "/play/index.html?app=mandarin");
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.getByRole("button", { name: "🔊 Listen", exact: true }).click();
+    await page.waitForFunction(() => window.spoken.length >= 1);
+    const mandarinListenTexts = await page.evaluate(() => window.spoken.map((s) => s.text));
+    assert.equal(mandarinListenTexts[0], "三只兔子", "Mandarin Sentence Game Listen speaks clean target sentence");
+    assert.ok(!mandarinListenTexts[0].includes("几只小兔"), "Listen does not dump prompt + scrambled tiles");
+
+    // (2) cleanChineseGloss strips [pinyin], (gloss), w:zh, [[#, }}, trailing pinyin;
+    //     Word Bridge Big Dictionary & Camera Explorer Read Chinese speak clean Hanzi!
+    await page.goto(base + "/baby_translate/index.html");
+    const glossCheck = await page.evaluate(() => ({
+      pinyin: BabyApps.cleanChineseGloss("爆炸 [bàozhà]"),
+      gloss: BabyApps.cleanChineseGloss("(军队建制)排"),
+      wiki: BabyApps.cleanChineseGloss("域 w:zh"),
+      broken1: BabyApps.cleanChineseGloss("[[#"),
+      broken2: BabyApps.cleanChineseGloss("}}"),
+      unclosed: BabyApps.cleanChineseGloss("活着huó)"),
+      trailingPy: BabyApps.cleanChineseGloss("熊猫 xiong mao"),
+    }));
+    assert.deepEqual(glossCheck, {
+      pinyin: "爆炸",
+      gloss: "排",
+      wiki: "域",
+      broken1: "",
+      broken2: "",
+      unclosed: "活着",
+      trailingPy: "熊猫",
+    });
+
+    await page.goto(base + "/baby_camera/index.html");
+    await page.locator("#recognizedText").fill("| 图书馆 [túshūguǎn] w:zh ]]");
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.getByRole("button", { name: "🔊 Read Chinese", exact: true }).click();
+    await page.waitForFunction(() => window.spoken.length >= 1);
+    assert.equal(await page.evaluate(() => window.spoken[0].text), "图书馆", "Camera Read Chinese cleans noisy OCR text");
+
+    // (3) Story Shelf guards stale robotic localStorage readerVoice.zh so it cannot override rankVoices()
+    await page.goto(base + "/baby_reader/index.html");
+    const readerGuard = await page.evaluate(async () => {
+      const savedVoices = window.testVoices;
+      window.testVoices = [
+        { lang: "cmn", name: "Chinese (Mandarin)", voiceURI: "espeak-zh", localService: true },
+        { lang: "zh-CN", name: "Tingting", voiceURI: "tingting", localService: true },
+      ];
+      BabyApps.save("readerVoice.zh", "espeak-zh");
+      document.querySelector("#displayLanguage").value = "zh";
+      document.querySelector("#displayLanguage").dispatchEvent(new Event("change"));
+      document.dispatchEvent(new Event("babyvoiceschanged"));
+      const menuVal = document.querySelector("#readerVoice").value;
+      const hasRoboticLabel = [...document.querySelector("#readerVoice").options].some((o) =>
+        o.textContent.includes("(robotic)"),
+      );
+      window.spoken.length = 0;
+      document.querySelector(".book-cover").click();
+      document.querySelector("button.primary").click();
+      await new Promise((r) => setTimeout(r, 40));
+      const firstVoice = window.spoken[0]?.uri;
+      BabyApps.stop();
+      BabyApps.save("readerVoice.zh", "");
+      window.testVoices = savedVoices;
+      document.dispatchEvent(new Event("babyvoiceschanged"));
+      return { menuVal, hasRoboticLabel, firstVoice };
+    });
+    assert.equal(readerGuard.menuVal, "", "stale robotic readerVoice.zh ignored when natural voice exists");
+    assert.equal(readerGuard.hasRoboticLabel, true, "robotic voices marked in Story Shelf voiceMenu");
+    assert.equal(readerGuard.firstVoice, "tingting", "Story Shelf reads with natural Tingting instead of stale eSpeak");
+
+    // (4) Word Garden does NOT force pure Latin English/French words into zh-CN/zh-HK when speechMode is zh/yue
+    await page.goto(base + "/baby_editor/index.html");
+    await page.locator(".header-voice-pill").selectOption("zh");
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator("#editor").fill("hello ");
+    await page.waitForFunction(() => window.spoken.length >= 1);
+    assert.equal(await page.evaluate(() => window.spoken[0].lang), "en-CA", "Word Garden keeps Latin English word in en-CA even when speechMode=zh");
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator("#editor").fill("苹果 ");
+    await page.waitForFunction(() => window.spoken.length >= 1);
+    assert.equal(await page.evaluate(() => window.spoken[0].lang), "zh-CN", "Word Garden speaks Hanzi in zh-CN when speechMode=zh");
+    await page.locator(".header-voice-pill").selectOption("all");
+
+    // (5) STEM Studio & Robotics Lab normalize technical symbols (A* -> A星, R1·R4 -> R1乘R4) in Mandarin speech
+    await page.goto(base + "/baby_programming/index.html?mode=robotics&chapter=bug2-astar");
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator('.stem-lang-pill[data-lang="zh-CN"]').click();
+    await page.waitForFunction(() => window.spoken.length >= 1);
+    const roboticsZh = await page.evaluate(() => window.spoken[0].text);
+    assert.ok(roboticsZh.includes("A星") && !roboticsZh.includes("A*"), `Robotics A* normalized: ${roboticsZh}`);
+
+    await page.goto(base + "/baby_circuits/index.html");
+    const wheatstoneIdx = await page.evaluate(() =>
+      [...document.querySelectorAll(".stem-chapter-pill")].findIndex((b) => /wheatstone/i.test(b.textContent)),
+    );
+    if (wheatstoneIdx >= 0) {
+      await page.locator(".stem-chapter-pill").nth(wheatstoneIdx).click();
+      await page.evaluate(() => { window.spoken.length = 0; });
+      await page.locator('.stem-lang-pill[data-lang="zh-CN"]').click();
+      await page.waitForFunction(() => window.spoken.length >= 1);
+      const wheatZh = await page.evaluate(() => window.spoken[0].text);
+      assert.ok(wheatZh.includes("R1乘R4") && !wheatZh.includes("R1·R4"), `Circuits R1·R4 normalized: ${wheatZh}`);
+    }
+    const noEnglishFallback = await page.evaluate(async () => {
+      const box = document.createElement("div");
+      document.body.append(box);
+      const handle = StemStudio.mount(box, {
+        id: "test-no-en-fallback",
+        title: "Test",
+        chapters: [{
+          id: "only-en",
+          tier: "3-6",
+          title: "English Title",
+          prompt: "English prompt",
+          speech: { en: "English only sentence" },
+          mount() {},
+        }],
+      });
+      window.spoken.length = 0;
+      box.querySelector('.stem-lang-pill[data-lang="zh-CN"]').click();
+      box.querySelector('.stem-lang-pill[data-lang="zh-HK"]').click();
+      await new Promise((r) => setTimeout(r, 30));
+      const count = window.spoken.length;
+      handle?.destroy?.();
+      box.remove();
+      return count;
+    });
+    assert.equal(noEnglishFallback, 0, "StemStudio zh/yue pills NEVER fall back to English text");
 
     // 25. Verify Little Piano Left/Right/Both Hands support, split zones, multi-touch, dual-hand chords, Teach Me modes, and zero-scroll across 4 viewports
     for (const vp of [

@@ -174,12 +174,16 @@
     const r = { start, end, text, valid: true };
     tracked.add(r);
     const globalMode = B.speechMode ? B.speechMode() : "all";
+    const hasHan = /\p{Script=Han}/u.test(text);
+    const hasLatin = /\p{Script=Latin}/u.test(text);
     let items;
-    if (globalMode === "zh") items = [{ text, lang: "zh-CN" }];
-    else if (globalMode === "yue") items = [{ text, lang: "zh-HK" }];
-    else if (globalMode === "en") items = [{ text, lang: "en-CA" }];
-    else if (globalMode === "fr") items = [{ text, lang: "fr-CA" }];
-    else {
+    if (globalMode === "zh" || globalMode === "yue") {
+      if (hasLatin && !hasHan) items = [{ text, lang: cfg.speech }];
+      else items = [{ text, lang: globalMode === "yue" ? "zh-HK" : "zh-CN" }];
+    } else if (globalMode === "en" || globalMode === "fr") {
+      if (hasHan && !hasLatin) items = [{ text, lang: B.voiceLang("zh") }];
+      else items = [{ text, lang: globalMode === "fr" ? "fr-CA" : "en-CA" }];
+    } else {
       items = [{ text, lang: cfg.speech }];
       if (cfg.both) items.push({ text, lang: "zh-HK" });
     }

@@ -94,15 +94,26 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     const fallback = await p.evaluate(async () => {
       testVoices.pop();
       spoken.length = 0;
-      return [
-        await BabyApps.speakSequence([
-          { text: "你好", lang: "zh-HK" },
-          { text: "Hello", lang: "en-CA" },
-        ]),
-        spoken,
-      ];
+      const unbundledOk = await BabyApps.speakSequence([
+        { text: "大家好，今天天气真好", lang: "zh-HK" },
+        { text: "Hello", lang: "en-CA" },
+      ]);
+      const unbundledSpoken = spoken.slice();
+      spoken.length = 0;
+      const bundledOk = await BabyApps.speakSequence([
+        { text: "你好", lang: "zh-HK" },
+        { text: "Hello", lang: "en-CA" },
+      ]);
+      return { unbundledOk, unbundledSpoken, bundledOk, bundledSpoken: spoken.slice() };
     });
-    assert.deepEqual(fallback, [false, [["en-CA", undefined]]]);
+    assert.deepEqual(
+      [fallback.unbundledOk, fallback.unbundledSpoken],
+      [false, [["en-CA", undefined]]],
+    );
+    assert.deepEqual(
+      [fallback.bundledOk, fallback.bundledSpoken],
+      [true, [["en-CA", undefined]]],
+    );
     assert.deepEqual(errors, []);
     console.log(
       "PASS scrollable home, pinyin toggle, second-octave keyboard, and Cantonese speech across Chinese activities",

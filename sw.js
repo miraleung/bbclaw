@@ -1,5 +1,5 @@
 /* Same-origin assets only. External translation requests and user photos are never cached here. */
-const CACHE = "baby-apps-v27-offline";
+const CACHE = "baby-apps-v28-mandarin";
 const DATA_CACHE = "baby-apps-data-v1";
 
 /* Fast unlock & home shell cached first during install so password unlock works offline immediately. */
@@ -184,9 +184,11 @@ const HANZI_PACKS = Array.from(
 
 const EMOJI_FONT = "./assets/vendor/emoji/noto-color-emoji.woff2";
 const MANDARIN_WORDS = "./assets/mandarin/words.json";
-const MANDARIN_AUDIO = [
+const WORD_AUDIO = [
   "./assets/audio/zh-words.json",
   "./assets/audio/zh-words.mp3",
+  "./assets/audio/yue-words.json",
+  "./assets/audio/yue-words.mp3",
 ];
 
 const ROOT_PATH = new URL("./", self.location.href).pathname;
@@ -256,7 +258,7 @@ async function getDataPacks() {
     { key: "hanzi", urls: HANZI_PACKS, batchSize: 12 },
     { key: "font", urls: [EMOJI_FONT], batchSize: 1 },
     { key: "mandarin", urls: [MANDARIN_WORDS], batchSize: 1 },
-    { key: "audio", urls: MANDARIN_AUDIO, batchSize: 2 },
+    { key: "audio", urls: WORD_AUDIO, batchSize: 2 },
     { key: "ocr", urls: [ocrCore, ...OCR_LANGS], batchSize: 2 },
     { key: "dictionary", urls: DICTIONARY_PAIRS, batchSize: 2 },
   ];

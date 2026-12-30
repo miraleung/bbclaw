@@ -146,20 +146,27 @@
           const entry = E("div", { class: "dictionary-sense" }, [
             E("p", { text: sense || "Translation" }),
           ]);
-          for (const term of terms)
+          const cleanZhTerms = [];
+          for (const term of terms) {
+            const spokenTerm =
+              target === "zh" ? B.cleanChineseGloss(term) : term;
+            if (target === "zh" && !spokenTerm) continue;
+            if (target === "zh") cleanZhTerms.push(spokenTerm);
             entry.append(
               E("button", {
-                text: term + " 🔊",
+                text: (target === "zh" ? spokenTerm : term) + " 🔊",
                 onclick: () => {
                   B.stop();
-                  if (target === "zh") B.speakChinese(term);
+                  if (target === "zh") B.speakChinese(spokenTerm);
                   else B.speak(term, B.voiceLang(target));
                 },
               }),
             );
+          }
+          if (target === "zh" && !cleanZhTerms.length) continue;
           if (target === "zh")
             entry.append(
-              E("p", { class: "pinyin", text: V.pinyin(terms.join(" · ")) }),
+              E("p", { class: "pinyin", text: V.pinyin(cleanZhTerms.join(" · ")) }),
             );
           section.append(entry);
         }
@@ -223,7 +230,8 @@
             text: "🔊",
             onclick: () => {
               B.stop();
-              if (lang === "zh") B.speakChinese(result[lang]);
+              if (lang === "zh")
+                B.speakChinese(B.cleanChineseGloss(result[lang]) || result[lang]);
               else B.speak(result[lang], B.voiceLang(lang));
             },
           }),

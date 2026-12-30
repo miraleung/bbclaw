@@ -318,10 +318,11 @@
               .next().value.segment
           : remaining.match(/^[\s\S]*?[.!?。！？]+[”’»"]*|^[\s\S]+/u)[0];
       let after = word + 1;
+      const maxChunkChars = lang.value === "zh" ? 80 : 220;
       while (
         after < tiles.length &&
         offsets[after] < start + sentence.length &&
-        offsets[after] - start < 220
+        offsets[after] - start < maxChunkChars
       )
         after++;
       const chunk = text.slice(
@@ -333,7 +334,7 @@
       const ok = await B.speak(
         chunk.replace(/\n/g, " "),
         B.voiceLang(lang.value),
-        B.load(voiceKey()),
+        activeNarratorURI(),
         {
           boundary: (event) => {
             if (
@@ -529,26 +530,64 @@
     E("button", { text: "My books", onclick: () => manage.showModal() }),
   );
   const voiceMenu = E("select", { id: "readerVoice" });
+  const voiceWarn = E("p", { class: "muted", role: "status" });
   const voiceKey = () =>
     "readerVoice." + (B.voiceLang(lang.value) === "zh-HK" ? "yue" : lang.value);
+  function activeNarratorURI() {
+    const locale = B.voiceLang(lang.value);
+    const available = B.rankVoices(locale);
+    const stored = B.load(voiceKey(), "");
+    if (!stored) return null;
+    const match = available.find((v) => v.voiceURI === stored);
+    if (!match) return null;
+    if (
+      B.isLowQualityVoice?.(match) &&
+      available.some((v) => !B.isLowQualityVoice?.(v))
+    ) {
+      return null;
+    }
+    return match.voiceURI;
+  }
   function voices() {
     const locale = B.voiceLang(lang.value);
     const available = B.rankVoices(locale);
     voiceMenu.replaceChildren(
       E("option", { value: "", text: "Device default" }),
       ...available.map((v) =>
-        E("option", { value: v.voiceURI, text: v.name + " · " + v.lang }),
+        E("option", {
+          value: v.voiceURI,
+          text:
+            v.name +
+            " · " +
+            v.lang +
+            (B.isLowQualityVoice?.(v) ? " (robotic)" : ""),
+        }),
       ),
     );
-    const stored = B.load(voiceKey(), "");
-    voiceMenu.value = available.some((voice) => voice.voiceURI === stored)
-      ? stored
-      : "";
+    const safeStored = activeNarratorURI();
+    voiceMenu.value = safeStored || "";
+    const chosen = B.chooseVoice(locale, safeStored);
+    if (!chosen) {
+      voiceWarn.textContent =
+        "No narrator voice installed for " + locale + " on this device.";
+    } else if (B.isLowQualityVoice?.(chosen)) {
+      voiceWarn.textContent =
+        "Only a robotic narrator (" +
+        chosen.name +
+        ") is available. Install a natural voice in device settings for clearest story reading.";
+    } else {
+      voiceWarn.textContent = "";
+    }
+    voiceWarn.hidden = !voiceWarn.textContent;
   }
-  voiceMenu.onchange = () => B.save(voiceKey(), voiceMenu.value);
+  voiceMenu.onchange = () => {
+    B.save(voiceKey(), voiceMenu.value);
+    voices();
+  };
   dialog.append(
     E("label", { for: "readerVoice", text: "Story narrator" }),
     voiceMenu,
+    voiceWarn,
   );
   lang.addEventListener("change", voices);
   document.addEventListener("babyvoiceschanged", voices);
