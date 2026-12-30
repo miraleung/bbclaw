@@ -8,12 +8,13 @@
 }
 .discovery-stage {
   position: relative;
-  background: linear-gradient(155deg, var(--soft), var(--surface));
-  border: 2px solid var(--line);
-  border-radius: 30px;
+  background: radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--soft) 55%, var(--surface-lowest)), var(--surface-low));
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-xl, 26px);
   padding: 26px;
   min-height: 300px;
   overflow: hidden;
+  box-shadow: var(--shadow-sm);
 }
 .lesson-controls {
   display: flex;
@@ -27,10 +28,11 @@
   flex: 1;
   min-width: 180px;
   max-width: 320px;
-  background: var(--surface);
+  background: var(--surface-lowest);
   padding: 14px 20px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-lg, 22px);
+  box-shadow: var(--shadow-xs);
 }
 .lesson-slider label {
   margin: 0 0 10px;
@@ -106,10 +108,11 @@
   padding: 16px;
   min-width: 100px;
   max-width: 200px;
-  background: var(--surface);
-  border: 2px solid var(--line);
-  border-radius: 22px;
+  background: var(--surface-lowest);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-lg, 22px);
   text-align: center;
+  box-shadow: var(--shadow-xs);
 }
 .lesson-basket strong {
   display: block;

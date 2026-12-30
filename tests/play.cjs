@@ -15,11 +15,12 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     let chapters=0;
     for(const id of subjects){
       await page.goto(base+"/play/index.html?app="+id);
-      const menu=page.getByRole("combobox",{name:"Chapter",exact:true});
-      if(await menu.count()){
-        const total=await menu.locator("option").count();
+      const tabs=page.locator('[role="tablist"][aria-label="Chapters"] [role="tab"]');
+      const total=await tabs.count();
+      if(total){
+        assert.equal(await page.locator('select[aria-label="Chapter"]').count(),0,id+" no duplicate chapter select");
         for(let n=0;n<total;n++){
-          await menu.selectOption(String(n));
+          await tabs.nth(n).click();
           assert.equal(await page.locator(".answer-card").getAttribute("aria-expanded"),"true",id+" solution");
           assert.ok((await page.locator(".answer-card strong").innerText()).length>0,id);
           chapters++;
@@ -27,7 +28,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       }
     }
     await page.goto(base+"/play/index.html?practice=linear_algebra");
-    await page.getByLabel("Chapter",{exact:true}).selectOption({label:"Matrix multiplication"});
+    await page.locator('[role="tablist"][aria-label="Chapters"]').getByRole("tab",{name:"Matrix multiplication",exact:true}).click();
     const card=page.locator(".answer-card");
     await page.getByText("Hide solutions",{exact:true}).click();
     assert.equal(await card.getAttribute("aria-expanded"),"false");

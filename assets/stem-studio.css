@@ -42,10 +42,10 @@
   gap: 6px;
   min-width: 0;
   max-width: 100%;
-  padding: 4px 6px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  padding: 5px 7px;
+  background: var(--surface-low);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-xs);
 }
 
@@ -54,12 +54,12 @@
   flex: 0 0 auto;
   min-height: 44px;
   padding: 6px 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   font-size: 13.5px;
   font-weight: 800;
   white-space: nowrap;
-  background: var(--surface-low);
-  border: 1px solid var(--line);
+  background: var(--surface-lowest);
+  border: 1.5px solid var(--line);
 }
 
 .stem-all-btn {
@@ -91,7 +91,7 @@
   padding: 6px 11px;
   border-radius: var(--radius-pill);
   border: 1.5px solid var(--line);
-  background: var(--surface);
+  background: var(--surface-lowest);
   color: var(--ink);
   display: inline-flex;
   align-items: center;
@@ -99,14 +99,32 @@
   font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
-  transition: background 0.16s, border-color 0.16s, transform 0.16s;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    border-radius 0.24s var(--ease-spring),
+    transform 0.24s var(--ease-spring),
+    box-shadow 0.18s ease;
 }
 
 .stem-chapter-pill.is-active {
+  border-radius: var(--radius-md);
   background: var(--accent);
   color: var(--accent-on);
   border-color: var(--accent);
   box-shadow: var(--shadow-xs);
+}
+
+.stem-pill-tier {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.stem-chapter-pill.is-active .stem-pill-tier {
+  background: color-mix(in srgb, var(--accent-on) 20%, transparent);
+  color: var(--accent-on);
+  border-color: transparent;
 }
 
 .stem-pill-num {
@@ -146,47 +164,39 @@
 }
 
 .stem-tier-badge[data-tier="3-6"] {
-  background: var(--success-soft);
-  color: var(--success-ink);
-  border-color: color-mix(in srgb, var(--success) 26%, transparent);
+  background: var(--tier-3-6-bg);
+  color: var(--tier-3-6-ink);
+  border-color: color-mix(in srgb, var(--tier-3-6-ink) 20%, transparent);
 }
 
 .stem-tier-badge[data-tier="7-12"] {
-  background: var(--sky-soft);
-  color: var(--cat-numbers);
-  border-color: color-mix(in srgb, var(--sky) 28%, transparent);
+  background: var(--tier-7-12-bg);
+  color: var(--tier-7-12-ink);
+  border-color: color-mix(in srgb, var(--tier-7-12-ink) 20%, transparent);
 }
 
 .stem-tier-badge[data-tier="hs"] {
-  background: var(--yellow-soft);
-  color: var(--yellow-ink);
-  border-color: color-mix(in srgb, var(--yellow) 34%, transparent);
+  background: var(--tier-hs-bg);
+  color: var(--tier-hs-ink);
+  border-color: color-mix(in srgb, var(--tier-hs-ink) 22%, transparent);
 }
 
 .stem-tier-badge[data-tier="ug"] {
-  background: var(--violet-soft);
-  color: var(--violet);
-  border-color: color-mix(in srgb, var(--violet) 26%, transparent);
+  background: var(--tier-ug-bg);
+  color: var(--tier-ug-ink);
+  border-color: color-mix(in srgb, var(--tier-ug-ink) 20%, transparent);
 }
 
 .stem-tier-badge[data-tier="ms"] {
-  background: var(--warn-soft);
-  color: var(--warn-ink);
-  border-color: color-mix(in srgb, var(--coral) 30%, transparent);
+  background: var(--tier-ms-bg);
+  color: var(--tier-ms-ink);
+  border-color: color-mix(in srgb, var(--tier-ms-ink) 22%, transparent);
 }
 
 .stem-tier-badge[data-tier="phd"] {
-  background: var(--cat-music-bg);
-  color: var(--cat-music);
-  border-color: color-mix(in srgb, var(--cat-music) 28%, transparent);
-}
-
-:root[data-theme="dark"] .stem-tier-badge[data-tier="7-12"] {
-  color: var(--sky);
-}
-
-:root[data-theme="dark"] .stem-tier-badge[data-tier="phd"] {
-  color: #f472b6;
+  background: var(--tier-phd-bg);
+  color: var(--tier-phd-ink);
+  border-color: color-mix(in srgb, var(--tier-phd-ink) 22%, transparent);
 }
 
 .stem-bar-tier {
@@ -236,9 +246,9 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  padding: 9px 11px;
+  background: var(--surface-lowest);
+  border: 1.5px solid var(--line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
@@ -456,9 +466,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  padding: 11px;
+  background: var(--surface-lowest);
+  border: 1.5px solid var(--line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   overflow-y: auto;
@@ -481,7 +491,7 @@
 .stem-chip {
   min-height: 44px;
   padding: 8px 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   font-size: 13.5px;
   font-weight: 700;
   flex: 1 1 auto;
@@ -491,6 +501,10 @@
   justify-content: center;
   gap: 6px;
   text-align: center;
+}
+
+.stem-btn {
+  border-radius: var(--radius-md);
 }
 
 .stem-chip-group {
@@ -503,6 +517,7 @@
 
 .stem-chip[aria-pressed="true"],
 .stem-btn.is-active {
+  border-radius: var(--radius-md);
   background: var(--soft);
   color: var(--accent);
   border-color: var(--accent);

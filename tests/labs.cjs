@@ -31,8 +31,13 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       const query = new URLSearchParams({ app, chapter: name });
       await page.goto(base + "/play/index.html?" + query);
       assert.equal(
+        await page.locator('select[aria-label="Chapter"]').count(),
+        0,
+        "no duplicate chapter select",
+      );
+      assert.equal(
         await page
-          .locator("select[aria-label=Chapter] option:checked")
+          .locator('[role="tablist"][aria-label="Chapters"] [role="tab"][aria-current="true"] .chapter-pill-name')
           .innerText(),
         name,
       );

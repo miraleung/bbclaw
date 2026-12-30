@@ -294,18 +294,22 @@ window.StemStudio = (() => {
 
     // Build quick-jump chapter pills
     const pillButtons = chapters.map((ch, idx) => {
+      const info = tierInfo(ch.tier);
       const btn = E("button", {
         type: "button",
         class: "stem-chapter-pill",
         role: "tab",
+        "aria-label": ch.title,
         "aria-selected": "false",
+        "aria-current": "false",
         "data-chapter-id": ch.id,
         "data-tier": ch.tier,
         onclick: () => openChapter(idx),
       }, [
-        E("span", { class: "stem-pill-num", text: String(idx + 1) }),
+        E("span", { class: "stem-pill-num", "aria-hidden": "true", text: String(idx + 1) }),
         E("span", { class: "stem-pill-icon", "aria-hidden": "true", text: ch.icon || "✨" }),
         E("span", { class: "stem-pill-title", text: ch.title }),
+        E("span", { class: "stem-tier-badge stem-pill-tier", "aria-hidden": "true", "data-tier": ch.tier, text: info.short }),
       ]);
       pillsTrack.append(btn);
       return btn;
@@ -685,6 +689,7 @@ window.StemStudio = (() => {
         const isCurrent = idx === activeIndex;
         btn.classList.toggle("is-active", isCurrent);
         btn.setAttribute("aria-selected", String(isCurrent));
+        btn.setAttribute("aria-current", isCurrent ? "true" : "false");
         if (isCurrent) {
           btn.scrollIntoView?.({ block: "nearest", inline: "center" });
         }

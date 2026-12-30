@@ -178,7 +178,6 @@
   function openChapter(n) {
     chapter = n;
     round = 0;
-    chapterMenu.value = n;
     try {
       const url = new URL(location.href);
       url.searchParams.set("chapter", chapters[n].name);
@@ -186,16 +185,10 @@
     } catch {}
     render();
   }
-  const chapterMenu = select(
-    "Chapter",
-    chapters.map((c) => c.name),
-    openChapter,
-  );
   chapter = Math.max(
     0,
     chapters.findIndex((c) => c.name === query.get("chapter")),
   );
-  chapterMenu.value = chapter;
   const modes = select(
     "Game",
     ["Build the path", "Find the missing piece", "Find the start"],
@@ -225,10 +218,6 @@
     E("option", { value: "phd", text: "🔬 PhD" }),
     E("option", { value: "deep", text: "✨ All HS–PhD" }),
   ]);
-  tierMenu.onchange = () => {
-    tierFilter = tierMenu.value;
-    paintChapters(0);
-  };
   const chapterTier = (c) => c.tier || (c.play ? "7-12" : "3-6");
   const tierMatches = (c, filter) => {
     if (filter === "all") return true;
@@ -245,6 +234,16 @@
     phd: "🔬 PhD",
     deep: "🔬 Deep",
   };
+  const TIER_PILLS = [
+    { id: "all", label: "All" },
+    { id: "3-6", label: "🌱 3–6" },
+    { id: "7-12", label: "🧭 7–12" },
+    { id: "hs", label: "📐 HS" },
+    { id: "ug", label: "🎓 UG" },
+    { id: "ms", label: "🧪 MS" },
+    { id: "phd", label: "🔬 PhD" },
+    { id: "deep", label: "✨ All HS–PhD" },
+  ];
   const tiles = E("div", { class: "chapter-tiles" });
   const count = E("span", { role: "status" });
   let sheet = 0;
@@ -257,12 +256,13 @@
     onclick: () => paintChapters(sheet + 1),
   });
   const browse = E("button", {
+    type: "button",
+    class: "chapters-dir-btn",
     text: "▦ Chapters",
     "aria-haspopup": "dialog",
     onclick: () => {
       search.value = "";
-      tierFilter = "all";
-      tierMenu.value = "all";
+      tierMenu.value = tierFilter;
       paintChapters(Math.floor(chapter / 6));
       if (!pathsPanel.hidden) paintPath(Number(pathMenu.value));
       picker.showModal();
@@ -291,9 +291,12 @@
           text: name,
           "aria-current": position === chapter ? "step" : "false",
           onclick: () => {
+            if (position >= 0 && !tierMatches(chapters[position], tierFilter)) {
+              setTierFilter("all");
+            }
             openChapter(position);
             picker.close();
-            chapterMenu.focus();
+            (barButtons[position] || browse).focus();
           },
         });
         button.disabled = position < 0;
@@ -334,7 +337,10 @@
             onclick: () => {
               openChapter(i);
               picker.close();
-              chapterMenu.focus();
+              (barButtons[i] && !barButtons[i].hidden
+                ? barButtons[i]
+                : browse
+              ).focus();
             },
           },
           [
@@ -342,6 +348,7 @@
             E("span", {
               class: "tier-badge",
               "aria-hidden": "true",
+              "data-tier": chapterTier(c),
               text: tierBadge[chapterTier(c)],
             }),
           ],
@@ -363,25 +370,68 @@
     pathsPanel,
   );
   main.append(picker);
-  row.append(chapterMenu, browse, modes, next, listen);
+  row.append(modes, next, listen);
   if (id === "mandarin")
     row.append(E("a", { class: "button", href: "?app=hanzi", text: "写汉字" }));
   const chapterBar = E("div", {
     class: "chapter-bar",
     role: "tablist",
-    "aria-label": "Quick chapter strip",
+    "aria-label": "Chapters",
   });
-  const barButtons = chapters.map((c, i) =>
+  const barButtons = chapters.map((c, i) => {
+    const t = chapterTier(c);
+    return E(
+      "button",
+      {
+        type: "button",
+        role: "tab",
+        class: "chapter-pill",
+        "aria-label": c.name,
+        "aria-selected": String(i === chapter),
+        "aria-current": i === chapter ? "true" : "false",
+        "data-tier": t,
+        onclick: () => openChapter(i),
+      },
+      [
+        E("span", { class: "chapter-pill-name", text: c.name }),
+        E("span", {
+          class: "tier-badge",
+          "aria-hidden": "true",
+          "data-tier": t,
+          text: tierBadge[t] || t,
+        }),
+      ],
+    );
+  });
+  chapterBar.append(...barButtons);
+  const tierStrip = E("div", {
+    class: "tier-strip",
+    role: "group",
+    "aria-label": "Filter chapters by level",
+  });
+  const tierButtons = TIER_PILLS.map((spec) =>
     E("button", {
       type: "button",
-      role: "tab",
-      text: c.name,
-      "aria-selected": String(i === chapter),
-      "aria-current": i === chapter ? "true" : "false",
-      onclick: () => openChapter(i),
+      class: "tier-pill",
+      "data-tier": spec.id,
+      "aria-pressed": String(spec.id === tierFilter),
+      text: spec.label,
+      onclick: () => setTierFilter(spec.id),
     }),
   );
-  chapterBar.append(...barButtons);
+  tierStrip.append(...tierButtons);
+  function setTierFilter(nextTier) {
+    tierFilter = nextTier || "all";
+    tierMenu.value = tierFilter;
+    tierButtons.forEach((b) =>
+      b.setAttribute("aria-pressed", String(b.dataset.tier === tierFilter)),
+    );
+    barButtons.forEach((btn, i) => {
+      btn.hidden = !tierMatches(chapters[i], tierFilter);
+    });
+    paintChapters(0);
+  }
+  tierMenu.onchange = () => setTierFilter(tierMenu.value);
   const barWrap = E("div", { class: "chapter-bar-wrap" }, [
     E("button", {
       type: "button",
@@ -398,18 +448,26 @@
       text: "▶",
       onclick: () => chapterBar.scrollBy({ left: 240, behavior: "smooth" }),
     }),
+    browse,
   ]);
-  row.after(barWrap);
+  const chapterNav = E(
+    "nav",
+    { class: "chapter-nav", "aria-label": "Chapter navigation" },
+    [barWrap, tierStrip],
+  );
+  row.before(chapterNav);
   function syncBar() {
     barButtons.forEach((btn, i) => {
       btn.setAttribute("aria-selected", String(i === chapter));
       btn.setAttribute("aria-current", i === chapter ? "true" : "false");
     });
-    barButtons[chapter]?.scrollIntoView({
-      behavior: "smooth",
-      inline: "nearest",
-      block: "nearest",
-    });
+    if (!barButtons[chapter]?.hidden) {
+      barButtons[chapter]?.scrollIntoView({
+        behavior: "smooth",
+        inline: "nearest",
+        block: "nearest",
+      });
+    }
   }
   function render() {
     runCleanups();

@@ -69,12 +69,21 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     for (const subject of subjects) {
       await page.goto(base + "/play/index.html?app=" + subject);
       solved += await page.evaluate(() => {
-        const menu = document.querySelector('select[aria-label="Chapter"]');
+        const tabs = [
+          ...document.querySelectorAll(
+            '[role="tablist"][aria-label="Chapters"] [role="tab"]',
+          ),
+        ];
         let count = 0;
-        if (!menu) return 0;
-        for (const opt of menu.options) {
-          menu.value = opt.value;
-          menu.onchange();
+        if (!tabs.length) return 0;
+        for (const tab of tabs) {
+          tab.click();
+          const opt = {
+            text:
+              tab.querySelector(".chapter-pill-name")?.textContent ||
+              tab.getAttribute("aria-label") ||
+              tab.textContent,
+          };
           const board = document.querySelector(".game-board"),
             answer = () =>
               document.querySelector(".answer-card strong").innerText;

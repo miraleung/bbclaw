@@ -144,13 +144,27 @@ const newChapters = [
     await board.getByRole("button", { name: /I · C Major/ }).click();
     assert.match(await page.locator(".feedback").textContent(), /^★/);
 
-    // Multi-age tier filter in Chapters dialog
+    // Multi-age tier filter: persistent inline strip synced with Chapters dialog (not reset on modal open)
     await page.goto(base + "/play/index.html?app=learning");
+    await page.locator('.tier-strip [data-tier="deep"]').click();
+    assert.ok(
+      (await page.locator('[role="tablist"][aria-label="Chapters"] [role="tab"]:visible').count()) >= 3,
+      "inline deep tier filter keeps >= 3 visible chapter tabs",
+    );
     await page.getByRole("button", { name: "▦ Chapters" }).click();
-    await page.getByLabel("Age level").selectOption("deep");
+    assert.equal(
+      await page.getByLabel("Age level").inputValue(),
+      "deep",
+      "modal preserves inline tier filter without resetting",
+    );
     assert.ok((await page.locator(".chapter-tiles button").count()) >= 3);
     await page.getByLabel("Age level").selectOption("3-6");
     assert.ok((await page.locator(".chapter-tiles button").count()) >= 1);
+    assert.equal(
+      await page.locator('.tier-strip [data-tier="3-6"]').getAttribute("aria-pressed"),
+      "true",
+      "inline tier strip synced with modal selection",
+    );
 
     assert.deepEqual(errors, []);
     console.log(

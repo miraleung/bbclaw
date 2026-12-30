@@ -298,7 +298,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       assert.equal(await mp.locator("#content").isVisible(), true);
       assert.equal(
         await mp.evaluate(() => getComputedStyle(document.body).backgroundColor),
-        "rgb(11, 19, 25)",
+        "rgb(14, 20, 27)",
       );
       assert.ok((await mp.locator(".app-card:visible").count()) >= 30);
     } finally {

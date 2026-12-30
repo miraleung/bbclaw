@@ -172,10 +172,16 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.ok(stats.subjects >= 24, "at least 24 subject courses: " + stats.subjects);
     assert.ok(stats.totalChapters >= 850, "deep curriculum 850+ chapters: " + stats.totalChapters);
 
-    // Test 6-tier level filter inside Chapters picker
+    // Test 6-tier level filter via inline tier strip & synced Chapters modal
+    const inlineTiers = await page
+      .locator(".tier-strip .tier-pill")
+      .evaluateAll((btns) => btns.map((b) => b.dataset.tier));
+    assert.deepEqual(inlineTiers, ["all", "3-6", "7-12", "hs", "ug", "ms", "phd", "deep"]);
+    await page.locator('.tier-strip [data-tier="hs"]').click();
     await page.getByRole("button", { name: "▦ Chapters" }).click();
     const picker = page.getByRole("dialog", { name: "Find a chapter" });
     const levelSelect = picker.locator("select").first();
+    assert.equal(await levelSelect.inputValue(), "hs", "Chapters modal preserves inline tier filter");
     const levelOptions = await levelSelect
       .locator("option")
       .evaluateAll((opts) => opts.map((o) => o.value));
@@ -185,6 +191,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       const count = await picker.locator(".chapter-tiles button").count();
       assert.ok(count >= 1, `Algorithms has chapters for tier ${tier}`);
     }
+    await levelSelect.selectOption("all");
     await picker.getByRole("button", { name: "Close" }).click();
 
     // Interactive playtest of new mastery-labs.js engines (quantLab + toggleLab)
@@ -381,7 +388,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     }
     const swRaw = fs.readFileSync("sw.js", "utf8");
     assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled caching");
-    assert.ok(swRaw.includes("baby-apps-v29"), "sw.js cache version bumped");
+    assert.ok(swRaw.includes("baby-apps-v30"), "sw.js cache version bumped");
 
     // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang pills, customArt SVG, and emoji-wiggle animation
     for (const vp of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {
