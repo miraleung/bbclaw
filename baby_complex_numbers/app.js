@@ -106,7 +106,7 @@
       },
     }),
     E("button", {
-      text: "🪞 Flip",
+      text: "✨ Flip",
       onclick: () => {
         im = -im;
         render();

@@ -31,7 +31,7 @@
  board("computers","Build a binary register",[switcher("Fours"),switcher("Twos"),switcher("Ones")],(a,b,c)=>4*a+2*b+c,"in memory","Each lit bit adds its place value.");
  board("computers","Cache working set",[count("Different toys","🧸"),count("Shelf spaces","🗃️")],(a,b)=>Math.max(0,a-b),"toys without a shelf","A working set fits only when there is space for every distinct item.");
  board("internet","Packets on a link",[count("Pieces","✉️"),["Pieces per turn",["1","2","3"]]],(a,b)=>Math.ceil(a/(b+1)),"delivery turns","Each turn carries at most the link's capacity.");
- board("internet","Route cost",[count("Forest path","🌲"),count("River path","💧"),count("Direct path","🪨")],(a,b,c)=>Math.min(a+b,c),"steps on the shortest route","Compare the two-hop cost with the direct cost.");
+ board("internet","Route cost",[count("Forest path","🌲"),count("River path","💧"),count("Direct path","⛰️")],(a,b,c)=>Math.min(a+b,c),"steps on the shortest route","Compare the two-hop cost with the direct cost.");
  board("distributed","Vote together",[switcher("Fox votes yes"),switcher("Owl votes yes"),switcher("Bear votes yes")],(a,b,c)=>a+b+c>=2?"a YES":"a NO","majority","Any two of three voters form a majority.");
  board("distributed","Vector clocks",[count("Fox events","🦊"),count("Fox events known to owl","🦉")],(a,b)=>Math.max(a,b),"fox events after merging","Merge a vector clock by taking the maximum in each coordinate.");
  board("algorithms","Merge two queues",[count("Red line","🔴"),count("Blue line","🔵")],(a,b)=>a&&b?a+b-1:0,"comparisons in the worst case","When both nonempty sorted lists interleave, one pick can be needed for every element except the last.");

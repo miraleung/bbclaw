@@ -363,18 +363,25 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       "baby_translate active fits 800x600",
     );
 
-    // 20. Verify zero Unicode 13+ home/catalog/hanzi icons + customArt SVG coverage in Emoji Safari
-    const homeRaw = fs.readFileSync("index.html", "utf8");
-    const catRaw = fs.readFileSync("assets/catalog.js", "utf8");
-    const handsRaw = fs.readFileSync("play/hands.js", "utf8");
-    for (const bad of ["🛝", "🪄", "🫀", "🪞", "🛞", "🫶"]) {
-      assert.ok(!homeRaw.includes(bad), `index.html should not contain ${bad}`);
-      assert.ok(!catRaw.includes(bad), `assets/catalog.js should not contain ${bad}`);
-      assert.ok(!handsRaw.includes(bad), `play/hands.js should not contain ${bad}`);
+    // 20. Verify zero Unicode 13+ home/catalog/hanzi/lab icons + customArt SVG coverage in Emoji Safari
+    const uiIconFiles = [
+      "index.html",
+      "assets/catalog.js",
+      "play/hands.js",
+      "play/labs.js",
+      "play/cs-engines.js",
+      "play/mastery-labs.js",
+      "baby_complex_numbers/app.js",
+    ];
+    for (const file of uiIconFiles) {
+      const raw = fs.readFileSync(file, "utf8");
+      for (const bad of ["🛝", "🪄", "🫀", "🪞", "🛞", "🫶", "🪨", "🪙", "🪜", "🪟", "🪣", "🫧"]) {
+        assert.ok(!raw.includes(bad), `${file} should not contain ${bad}`);
+      }
     }
     const swRaw = fs.readFileSync("sw.js", "utf8");
     assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled caching");
-    assert.ok(swRaw.includes("baby-apps-v26"), "sw.js cache version bumped");
+    assert.ok(swRaw.includes("baby-apps-v27"), "sw.js cache version bumped");
 
     // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang pills, customArt SVG, and emoji-wiggle animation
     for (const vp of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {
@@ -512,6 +519,46 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await page.getByRole("button", { name: "Paper tint" }).click();
     const bgAfter = await page.locator(".paper .paper-bg").getAttribute("fill");
     assert.notEqual(bgBefore, bgAfter, "paper tint cycles cleanly");
+    // Verify eraser uses maskUnits="userSpaceOnUse" (horizontal line survives erasing elsewhere) and merges consecutive erases
+    await page.getByRole("button", { name: "Fresh paper" }).click();
+    await page.getByRole("button", { name: "🦋 Mirror" }).click(); // turn mirror off
+    await page.locator('.swatch-dot[data-ink="#e53935"]').click();
+    const pPt = (x, y) => [paperBox.x + (x / 800) * paperBox.width, paperBox.y + (y / 450) * paperBox.height];
+    await page.mouse.move(...pPt(100, 100));
+    await page.mouse.down();
+    await page.mouse.move(...pPt(300, 100), { steps: 5 });
+    await page.mouse.up();
+    await page.locator('.swatch-dot[data-ink="erase"]').click();
+    for (let k = 0; k < 3; k++) {
+      await page.mouse.move(...pPt(540, 320 + k * 25));
+      await page.mouse.down();
+      await page.mouse.move(...pPt(640, 320 + k * 25), { steps: 3 });
+      await page.mouse.up();
+    }
+    const maskRes = await page.evaluate(async () => {
+      const svg = document.querySelector("svg.paper");
+      const masks = svg.querySelectorAll("defs mask");
+      const clone = svg.cloneNode(true);
+      clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      clone.setAttribute("width", "800");
+      clone.setAttribute("height", "450");
+      const img = new Image();
+      await new Promise((res, rej) => {
+        img.onload = res;
+        img.onerror = rej;
+        img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+      });
+      const c = document.createElement("canvas");
+      c.width = 800;
+      c.height = 450;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      const px = Array.from(ctx.getImageData(200, 100, 1, 1).data);
+      return { maskCount: masks.length, maskUnits: masks[0]?.getAttribute("maskUnits"), redPixel: px };
+    });
+    assert.equal(maskRes.maskCount, 1, "consecutive eraser strokes merge into one SVG mask");
+    assert.equal(maskRes.maskUnits, "userSpaceOnUse", "eraser mask uses userSpaceOnUse");
+    assert.ok(maskRes.redPixel[0] > 180 && maskRes.redPixel[1] < 90, `horizontal red line survives distant erase: ${maskRes.redPixel}`);
 
     // 25. Verify Clock Garden 4-language Say time + Alphabet Trace mode
     await page.goto(base + "/play/index.html?app=clock");
@@ -538,6 +585,16 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await page.mouse.move(...toScreen(58, 172));
     await page.mouse.down();
     await page.mouse.move(...toScreen(148, 172), { steps: 8 });
+    await page.mouse.up();
+    assert.match(await page.locator(".feedback").textContent(), /^★ Great tracing!/);
+    // Trace closed loop O clockwise (reverse of stored CCW path) and verify acceptance
+    await page.locator(".letter-rail").getByRole("button", { name: "O", exact: true }).click();
+    const padBoxO = await page.locator(".trace-pad").boundingBox();
+    const toScreenO = (x, y) => [padBoxO.x + (x / 200) * padBoxO.width, padBoxO.y + (y / 200) * padBoxO.height];
+    const cwO = [[100,28],[146,60],[146,140],[100,172],[54,140],[54,60],[100,28]];
+    await page.mouse.move(...toScreenO(...cwO[0]));
+    await page.mouse.down();
+    for (let i = 1; i < cwO.length; i++) await page.mouse.move(...toScreenO(...cwO[i]), { steps: 4 });
     await page.mouse.up();
     assert.match(await page.locator(".feedback").textContent(), /^★ Great tracing!/);
 
@@ -583,12 +640,51 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         });
       };
       const retriedOk = await BabyApps.speak("你好", "zh-CN");
+      // Canceled onerror must NOT retry with local voice
+      const canceledAttempts = [];
+      window.speechSynthesis.speak = (u) => {
+        canceledAttempts.push(u.voice?.voiceURI);
+        queueMicrotask(() => u.onerror?.({ error: "canceled" }));
+      };
+      await BabyApps.speak("hello", "en-CA");
+      // Online-only Cantonese failure in multilingual sequence must NOT abort remaining EN/FR
+      window.testVoices = window.testVoices.filter((v) => v.voiceURI !== "local-sinji");
+      const seqAttempts = [];
+      window.speechSynthesis.speak = (u) => {
+        seqAttempts.push(u.lang + ":" + (u.voice?.voiceURI || "none"));
+        queueMicrotask(() => {
+          if (u.voice?.voiceURI === "google-yue") u.onerror?.({ error: "network" });
+          else u.onend?.();
+        });
+      };
+      await BabyApps.speakSequence([
+        { text: "獅子", lang: "zh-HK" },
+        { text: "lion", lang: "en-CA" },
+        { text: "lion", lang: "fr-CA" },
+      ]);
+      // Settings dialog active voices readout updates live on offline/online events
+      document.querySelector(".icon-button").click();
+      document.dispatchEvent(new Event("babyvoiceschanged"));
+      const beforeOfflineInfo = document.querySelector("#speechMode + p")?.textContent || "";
+      setOnline(false);
+      window.dispatchEvent(new Event("offline"));
+      const afterOfflineInfo = document.querySelector("#speechMode + p")?.textContent || "";
+      document.querySelector("dialog")?.close();
       // Restore mocks
       window.speechSynthesis.speak = savedSpeak;
       window.testVoices = savedVoices;
       if (onlineDesc) Object.defineProperty(navigator, "onLine", onlineDesc);
       else delete navigator.onLine;
-      return { onlinePick, offlinePick, attempts, retriedOk };
+      return {
+        onlinePick,
+        offlinePick,
+        attempts,
+        retriedOk,
+        canceledAttempts,
+        seqAttempts,
+        beforeOfflineInfo,
+        afterOfflineInfo,
+      };
     });
     assert.deepEqual(chromeVoiceTest.onlinePick, {
       en: "google-en",
@@ -604,6 +700,11 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     });
     assert.deepEqual(chromeVoiceTest.attempts, ["google-zh", "local-tingting"]);
     assert.equal(chromeVoiceTest.retriedOk, true);
+    assert.deepEqual(chromeVoiceTest.canceledAttempts, ["google-en"]);
+    assert.deepEqual(chromeVoiceTest.seqAttempts, ["zh-HK:google-yue", "en-CA:google-en", "fr-CA:google-fr"]);
+    assert.match(chromeVoiceTest.beforeOfflineInfo, /Google US English/);
+    assert.match(chromeVoiceTest.afterOfflineInfo, /Samantha/);
+    assert.doesNotMatch(chromeVoiceTest.afterOfflineInfo, /Google US English/);
 
     assert.deepEqual(errors, [], "No uncaught page errors");
     console.log(

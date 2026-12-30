@@ -101,8 +101,8 @@ const newChapters = [
 
     // Dynamic Programming Coin Change (3 + 3 = 6)
     await page.goto(base + "/play/index.html?" + new URLSearchParams({ app: "algorithms", chapter: "Dynamic programming: beat greedy coins" }));
-    await board.getByRole("button", { name: "🪙 +3" }).click();
-    await board.getByRole("button", { name: "🪙 +3" }).click();
+    await board.getByRole("button", { name: "💰 +3" }).click();
+    await board.getByRole("button", { name: "💰 +3" }).click();
     assert.match(await page.locator(".feedback").textContent(), /^★/);
 
     // Byzantine Quorum (3 nodes for f=1, n=4)

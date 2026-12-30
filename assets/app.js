@@ -26,7 +26,7 @@ window.BabyApps = (() => {
     /^(?:yue|zh-(?:yue|(?:hant-)?(?:hk|mo)))(?:-|$)/.test(tag);
   const isCantoneseVoice = (voice) =>
     isCantonese(localeTag(voice.lang)) ||
-    /cantonese|sin-?ji|hiumaan|hiugai|wanlung|粵語|粤语|廣東話|广东话/i.test(
+    /cantonese|sin-?ji|hiumaan|hiugai|wanlung|[粵粤][語语]|廣東話|广东话/i.test(
       voice.name || "",
     );
   const isMandarinTag = (tag) =>
@@ -35,7 +35,7 @@ window.BabyApps = (() => {
     /^(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b|\b(?:eloquence|espeak|novelty)\b/i;
   const preferredByLang = {
     zh: /ting-?ting|li-?li|yu-?shu|xiaoxiao|yunxi|xiaoyi|huihui|yaoyao|kangkang|putonghua|普通话|mandarin|meijia/i,
-    yue: /sin-?ji|hiumaan|hiugai|wanlung|cantonese|粵語|粤语|廣東話|广东话/i,
+    yue: /sin-?ji|hiumaan|hiugai|wanlung|cantonese|[粵粤][語语]|廣東話|广东话/i,
     fr: /am[ée]lie|audrey|thomas|denise|sylvie|antoine|chlo[ée]|l[ée]a|fran[çc]ais|french/i,
     en: /samantha|karen|moira|daniel|tessa|ava|allison|alex|aria|jenny|guy|zira|susan|english/i,
   };
@@ -135,67 +135,86 @@ window.BabyApps = (() => {
   async function pump() {
     if (running) return;
     running = true;
-    while (tasks.length) {
-      const job = tasks.shift(),
-        token = generation;
-      if (!synth || !window.SpeechSynthesisUtterance) {
-        job.end?.();
-        job.resolve(false);
-        continue;
-      }
-      if (!getVoices().length) await waitForVoices();
-      let ok = true;
-      for (const item of job.items) {
-        if (token !== generation) break;
-        const text = String(item.text || "").trim();
-        if (!text) continue;
-        const lang = (item.lang || "en-CA").replaceAll("_", "-");
-        const chosen = chooseVoice(lang, item.voiceURI);
-        if (isCantonese(localeTag(lang)) && !chosen) {
-          ok = false;
+    try {
+      while (tasks.length) {
+        const job = tasks.shift(),
+          token = generation;
+        if (!synth || !window.SpeechSynthesisUtterance) {
+          job.end?.();
+          job.resolve(false);
           continue;
         }
-        const speakOnce = (voice) =>
-          new Promise((resolve) => {
-            const utterance = new SpeechSynthesisUtterance(text);
-            if (voice) utterance.voice = voice;
-            utterance.lang = lang;
-            utterance.rate = Math.max(0.5, Math.min(1.2, Number(load("rate", 0.85)) || 0.85));
-            utterance.onstart = () => {
-              document.dispatchEvent(
-                new CustomEvent("babyspeechactive", { detail: { lang, text } }),
-              );
-              job.start?.();
-            };
-            utterance.onboundary = (event) => job.boundary?.(event);
-            const finish = (value) => {
-              if (active?.utterance === utterance) {
-                active = null;
-                document.dispatchEvent(
-                  new CustomEvent("babyspeechactive", { detail: null }),
-                );
-              }
-              resolve(value);
-            };
-            utterance.onend = () => finish(true);
-            utterance.onerror = () => finish(false);
-            active = { utterance, finish };
-            synth.speak(utterance);
-          });
-        let success = await speakOnce(chosen);
-        if (!success && token === generation && chosen && chosen.localService === false) {
-          const fallback = chooseVoice(lang, null, { localOnly: true });
-          if (fallback && fallback !== chosen) {
-            success = await speakOnce(fallback);
+        if (!getVoices().length) await waitForVoices();
+        let ok = true;
+        for (const item of job.items) {
+          if (token !== generation) break;
+          const text = String(item.text || "").trim();
+          if (!text) continue;
+          const lang = (item.lang || "en-CA").replaceAll("_", "-");
+          const chosen = chooseVoice(lang, item.voiceURI);
+          if (isCantonese(localeTag(lang)) && !chosen) {
+            ok = false;
+            continue;
           }
+          const speakOnce = (voice) =>
+            new Promise((resolve) => {
+              let settled = false;
+              const utterance = new SpeechSynthesisUtterance(text);
+              const finish = (value, error = "") => {
+                if (settled) return;
+                settled = true;
+                if (active?.utterance === utterance) {
+                  active = null;
+                  document.dispatchEvent(
+                    new CustomEvent("babyspeechactive", { detail: null }),
+                  );
+                }
+                resolve({ ok: value, error });
+              };
+              try {
+                if (voice) utterance.voice = voice;
+                utterance.lang = lang;
+                utterance.rate = Math.max(0.5, Math.min(1.2, Number(load("rate", 0.85)) || 0.85));
+                utterance.onstart = () => {
+                  document.dispatchEvent(
+                    new CustomEvent("babyspeechactive", { detail: { lang, text } }),
+                  );
+                  job.start?.();
+                };
+                utterance.onboundary = (event) => job.boundary?.(event);
+                utterance.onend = () => finish(true);
+                utterance.onerror = (event) => finish(false, String(event?.error || ""));
+                active = { utterance, finish: (v) => finish(v, "canceled") };
+                synth.speak(utterance);
+              } catch (err) {
+                finish(false, err?.message || "synthesis-failed");
+              }
+            });
+          let result = await speakOnce(chosen);
+          const canceled =
+            token !== generation ||
+            result.error === "canceled" ||
+            result.error === "interrupted";
+          if (!result.ok && !canceled && chosen && chosen.localService === false) {
+            const fallback = chooseVoice(lang, null, { localOnly: true });
+            if (fallback && fallback !== chosen) {
+              result = await speakOnce(fallback);
+            }
+          }
+          ok = ok && result.ok;
+          if (
+            token !== generation ||
+            result.error === "canceled" ||
+            result.error === "interrupted"
+          )
+            break;
         }
-        ok = ok && success;
-        if (!success) break;
+        job.end?.();
+        job.resolve(ok);
       }
-      job.end?.();
-      job.resolve(ok);
+    } finally {
+      running = false;
     }
-    running = false;
   }
   function speakSequence(items, callbacks = {}) {
     return new Promise((resolve) => {
@@ -344,6 +363,8 @@ window.BabyApps = (() => {
     document.addEventListener("babyspeechmodechanged", update);
     document.addEventListener("babyvoiceschanged", update);
     window.addEventListener("pageshow", update);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
     window.addEventListener("storage", (event) => {
       if (event.key !== "babyApps_speechMode") return;
       update();

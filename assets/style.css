@@ -1014,13 +1014,13 @@ body {font-family:var(--font-sans)}
   cursor:pointer;
   transform-origin:50% 65%;
   animation:emoji-wiggle 2.4s ease-in-out infinite;
-  transition:transform .2s var(--ease-spring);
+  transition:scale .2s var(--ease-spring);
 }
 .app-main .picture-workspace .picture-hero .big-emoji.pop {
   animation:pop .48s cubic-bezier(.34,1.56,.64,1), emoji-wiggle 2.4s ease-in-out .48s infinite;
 }
 .app-main .picture-workspace .picture-hero .big-emoji:hover {
-  transform:scale(1.06);
+  scale:1.06;
 }
 .app-main .picture-workspace .picture-tile > span {
   display:inline-flex;

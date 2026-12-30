@@ -672,7 +672,7 @@
             ? `You made ${target} in ${bag.length} coins — can you beat greedy in just ${dp[target]} coins?`
             : `Tap coins [${coins.join(", ")}] to make ${target} in the fewest coins.`;
     }
-    coins.forEach((c) => tray.append(E("button", { text: `🪙 +${c}`, onclick: () => { bag.push(c); paint(); } })));
+    coins.forEach((c) => tray.append(E("button", { text: `💰 +${c}`, onclick: () => { bag.push(c); paint(); } })));
     tray.append(E("button", { text: "↺ Reset", onclick: () => { bag = []; paint(); } }));
     stage.append(E("h2", { text: `Make ${target} with the fewest coins from {${coins.join(", ")}}` }), tray, out);
     solution(`Use ${coins[1]} + ${coins[1]} = ${target} (${dp[target]} coins)\nDP table dp[0..${target}] = [${dp.join(", ")}].\nGreedy takes ${coins[2]} first and uses 3 coins; DP solves optimal substructure.`);

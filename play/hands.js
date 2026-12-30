@@ -47,6 +47,7 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
 
   const drawStrokeItem = (art, defs, s, idx, maskSeqRef) => {
     if (s.kind === "stamp") {
+      maskSeqRef.activeMask = null;
       const sz = s.size || 52;
       LessonKit.shape(
         art,
@@ -65,9 +66,23 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
       return;
     }
     if (s.ink === "erase") {
-      const id = "erase-mask-" + ++maskSeqRef.n;
-      const mask = LessonKit.shape(defs, "mask", { id });
-      LessonKit.shape(mask, "rect", { x: 0, y: 0, width: 800, height: 450, fill: "#fff" });
+      let mask = maskSeqRef.activeMask;
+      if (!mask) {
+        const id = "erase-mask-" + ++maskSeqRef.n;
+        mask = LessonKit.shape(defs, "mask", {
+          id,
+          maskUnits: "userSpaceOnUse",
+          x: 0,
+          y: 0,
+          width: 800,
+          height: 450,
+        });
+        LessonKit.shape(mask, "rect", { x: 0, y: 0, width: 800, height: 450, fill: "#fff" });
+        const wrapped = LessonKit.shape(canvas, "g", { mask: `url(#${id})` });
+        while (art.firstChild) wrapped.append(art.firstChild);
+        art.append(wrapped);
+        maskSeqRef.activeMask = mask;
+      }
       LessonKit.shape(mask, "polyline", {
         points: s.points.join(" "),
         fill: "none",
@@ -86,11 +101,9 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
           "stroke-linejoin": "round",
         });
       }
-      const wrapped = LessonKit.shape(canvas, "g", { mask: `url(#${id})` });
-      while (art.firstChild) wrapped.append(art.firstChild);
-      art.append(wrapped);
       return;
     }
+    maskSeqRef.activeMask = null;
     if (s.ink === "rainbow") {
       const g = LessonKit.shape(art, "g", { "data-stroke": idx });
       const baseHue = s.hue || 0;
@@ -149,7 +162,7 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
       class: "paper-bg",
     });
     const art = LessonKit.shape(canvas, "g", {});
-    const maskSeqRef = { n: 0 };
+    const maskSeqRef = { n: 0, activeMask: null };
     strokes.forEach((s, idx) => drawStrokeItem(art, defs, s, idx, maskSeqRef));
     if (mirrorMode) {
       LessonKit.shape(canvas, "line", {
@@ -283,10 +296,14 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
       }
     }
   };
-  canvas.onlostpointercapture = () => {
+  const finishStroke = (e) => {
+    if (!current || (e && e.pointerId != null && current.id !== e.pointerId)) return;
     current = null;
     save();
   };
+  canvas.onpointerup = finishStroke;
+  canvas.onpointercancel = finishStroke;
+  canvas.onlostpointercapture = () => finishStroke();
 
   const prompts = [
     ["Draw a snail", "🐌"],
@@ -554,7 +571,7 @@ Hands.clock = ({ B, E, row, stage, solution, select, feedback }) => {
 
   function challenge() {
     matched = false;
-    const start = 1 + Math.floor(Math.random() * 12);
+    let start = 1 + Math.floor(Math.random() * 12);
     targetM =
       level === 0
         ? 0
@@ -564,6 +581,10 @@ Hands.clock = ({ B, E, row, stage, solution, select, feedback }) => {
             ? Math.floor(Math.random() * 60)
             : 5 * Math.floor(Math.random() * 12);
     targetH = level === 3 ? (start % 12) + 1 : start;
+    if ((level < 4 || level > 6) && targetH === hours && targetM === minutes) {
+      start = (start % 12) + 1;
+      targetH = level === 3 ? (start % 12) + 1 : start;
+    }
     if (level >= 4 && level <= 6) {
       const startM = 5 * Math.floor(Math.random() * 12);
       const change = level === 4 ? 25 : level === 5 ? -35 : 95;
@@ -843,6 +864,16 @@ Hands.bricks = ({ B, E, row, stage, solution, feedback, select }) => {
     }
     const done = !free && total > 0 && placed === total;
     grid.classList.toggle("is-complete", done);
+    if (!free && next >= 0) {
+      const nextCode = Number(plan[Math.floor(next / COLS)][next % COLS]);
+      for (const b of swatchBar.children) {
+        b.setAttribute("aria-pressed", String(Number(b.dataset.color) === nextCode));
+      }
+    } else if (free) {
+      for (const b of swatchBar.children) {
+        b.setAttribute("aria-pressed", String(Number(b.dataset.color) === ink));
+      }
+    }
     if (done && !celebrated) {
       celebrated = true;
       B.sfx?.win();
@@ -1067,6 +1098,22 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
             "stroke-linecap": "round",
           });
           const [sx, sy] = pts[0];
+          if (pts.length >= 2) {
+            const [nx, ny] = pts[1];
+            const dx = nx - sx,
+              dy = ny - sy,
+              len = Math.hypot(dx, dy);
+            if (len > 14) {
+              const ux = dx / len,
+                uy = dy / len,
+                ax = sx + ux * Math.min(26, len * 0.65),
+                ay = sy + uy * Math.min(26, len * 0.65);
+              LessonKit.shape(svg, "polygon", {
+                points: `${ax},${ay} ${ax - ux * 10 - uy * 6},${ay - uy * 10 + ux * 6} ${ax - ux * 10 + uy * 6},${ay - uy * 10 - ux * 6}`,
+                fill: "#d97706",
+              });
+            }
+          }
           LessonKit.shape(svg, "circle", { cx: sx, cy: sy, r: 10, fill: "#16a34a", stroke: "#fff", "stroke-width": 2.5 });
         }
       });
@@ -1100,26 +1147,39 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
       trail = [];
       drawPad();
     };
-    svg.onpointerup = () => {
+    svg.onpointerup = (e) => {
       if (step >= guides.length || !trail.length) return;
+      const ctm = svg.getScreenCTM();
+      if (ctm && e && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+        const upPt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+        sample(upPt.x, upPt.y);
+      }
       const target = guides[step];
       const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
       // Densify target points for forgiving stroke coverage check
-      const dense = [];
-      for (let i = 0; i < target.length; i++) {
-        dense.push(target[i]);
-        if (i + 1 < target.length) {
-          const [x1, y1] = target[i],
-            [x2, y2] = target[i + 1];
-          const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 24));
-          for (let k = 1; k < n; k++) dense.push([x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n]);
+      const densify = (pts) => {
+        const out = [];
+        for (let i = 0; i < pts.length; i++) {
+          out.push(pts[i]);
+          if (i + 1 < pts.length) {
+            const [x1, y1] = pts[i],
+              [x2, y2] = pts[i + 1];
+            const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 24));
+            for (let k = 1; k < n; k++) out.push([x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n]);
+          }
         }
-      }
-      let cursor = 0;
-      const follows = dense.every((p) => {
-        while (cursor < trail.length && dist(trail[cursor], p) > 42) cursor++;
-        return cursor < trail.length;
-      });
+        return out;
+      };
+      const matchesPath = (pts) => {
+        const dense = densify(pts);
+        let cursor = 0;
+        return dense.every((p) => {
+          while (cursor < trail.length && dist(trail[cursor], p) > 42) cursor++;
+          return cursor < trail.length;
+        });
+      };
+      const isClosedLoop = dist(target[0], target.at(-1)) < 2;
+      const follows = matchesPath(target) || (isClosedLoop && matchesPath([...target].reverse()));
       const startOk = dist(trail[0], target[0]) < 46;
       const endOk = dist(trail.at(-1), target.at(-1)) < 46;
       trail = [];
