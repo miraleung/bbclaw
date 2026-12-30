@@ -401,7 +401,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     }
     const swRaw = fs.readFileSync("sw.js", "utf8");
     assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled caching");
-    assert.ok(swRaw.includes("baby-apps-v34"), "sw.js cache version bumped");
+    assert.ok(swRaw.includes("baby-apps-v35"), "sw.js cache version bumped");
 
     // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang pills, customArt SVG, and emoji-wiggle animation
     for (const vp of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {
@@ -783,18 +783,34 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       };
       const espeakYueLow = BabyApps.isLowQualityVoice(window.testVoices.at(-1));
 
-      // (b) Settings voice picker lets user pick a custom voice per language, persists, and has 🔊 Test
+      // (b) Settings voice picker lets user pick a custom voice per language across all 4 families, persists, and has 🔊 Test
       document.querySelector(".icon-button").click();
       document.dispatchEvent(new Event("babyvoiceschanged"));
+      const enPicker = document.querySelector("#voicePref_en");
+      const frPicker = document.querySelector("#voicePref_fr");
       const zhPicker = document.querySelector("#voicePref_zh");
       const yuePicker = document.querySelector("#voicePref_yue");
       const zhOptions = [...zhPicker.options].map((o) => o.textContent);
       const yueOptions = [...yuePicker.options].map((o) => o.textContent);
-      zhPicker.value = "kangkang";
-      zhPicker.onchange();
-      const customZhPick = BabyApps.chooseVoice("zh-CN")?.voiceURI;
-      const customZhSaved = BabyApps.voicePreference("zh-CN");
-      // Test button speaks with selected voice and warm educator pitch (~1.03)
+      enPicker.value = "daniel"; enPicker.onchange();
+      frPicker.value = "thomas"; frPicker.onchange();
+      zhPicker.value = "kangkang"; zhPicker.onchange();
+      yuePicker.value = "danny"; yuePicker.onchange();
+      const customPicks = {
+        en: BabyApps.chooseVoice("en-CA")?.voiceURI,
+        fr: BabyApps.chooseVoice("fr-CA")?.voiceURI,
+        zh: BabyApps.chooseVoice("zh-CN")?.voiceURI,
+        yue: BabyApps.chooseVoice("zh-HK")?.voiceURI,
+      };
+      const customSaved = {
+        en: BabyApps.voicePreference("en-CA"),
+        fr: BabyApps.voicePreference("fr-CA"),
+        zh: BabyApps.voicePreference("zh-CN"),
+        yue: BabyApps.voicePreference("zh-HK"),
+      };
+      const customZhPick = customPicks.zh;
+      const customZhSaved = customSaved.zh;
+      // Test button speaks with selected voice and warm educator pitch (1.03) and rate (0.85)
       const testSpoken = [];
       window.speechSynthesis.speak = (u) => {
         testSpoken.push({ text: u.text, lang: u.lang, uri: u.voice?.voiceURI, pitch: u.pitch, rate: u.rate });
@@ -802,14 +818,22 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       };
       document.querySelector('[aria-label="Test English voice"]').click();
       await new Promise((r) => setTimeout(r, 30));
-      // Reset voice pref back to Auto (Warm Educator)
-      zhPicker.value = "";
-      zhPicker.onchange();
+      // Reset voice prefs back to Auto (Warm Educator)
+      for (const p of [enPicker, frPicker, zhPicker, yuePicker]) {
+        p.value = "";
+        p.onchange();
+      }
       document.querySelector("dialog")?.close();
 
-      // (c) Cantonese eSpeak-only routes bundled Word Emoji word ("狮子") to native Cantonese audio (NOT eSpeak!)
+      // (c) Cantonese eSpeak-only (including region-qualified zh-HK/zh-MO/yue-HK) routes bundled Word Emoji word ("狮子") to native Cantonese audio (NOT eSpeak!)
+      const regionRoboticLow = [
+        BabyApps.isLowQualityVoice({ lang: "zh-HK", name: "Chinese (Hong Kong)", voiceURI: "espeak-zh-hk", localService: true }),
+        BabyApps.isLowQualityVoice({ lang: "zh-MO", name: "Cantonese (Macau)", voiceURI: "espeak-zh-mo", localService: true }),
+        BabyApps.isLowQualityVoice({ lang: "yue-HK", name: "Robotic HK", voiceURI: "robotic-yue-hk", localService: true }),
+        BabyApps.isLowQualityVoice({ lang: "yue-HK", name: "Cantonese", voiceURI: "mock-no-local" }),
+      ];
       window.testVoices = [
-        { lang: "yue", name: "Chinese (Cantonese)", voiceURI: "espeak-yue", localService: true },
+        { lang: "zh-HK", name: "Chinese (Hong Kong)", voiceURI: "espeak-zh-hk", localService: true },
       ];
       const yueSynthCalls = [];
       const yueActive = [];
@@ -830,8 +854,11 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       return {
         educatorPicks,
         espeakYueLow,
+        regionRoboticLow,
         zhOptions,
         yueOptions,
+        customPicks,
+        customSaved,
         customZhPick,
         customZhSaved,
         testSpoken,
@@ -848,12 +875,16 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       yue: "hiumaan",
     });
     assert.equal(cantoneseAndPicker.espeakYueLow, true, "eSpeak Cantonese flagged low quality");
+    assert.deepEqual(cantoneseAndPicker.regionRoboticLow, [true, true, true, false], "region-qualified robotic Cantonese flagged when localService=true, mock undefined preserved");
     assert.ok(cantoneseAndPicker.zhOptions[0].includes("Warm Educator"), "default option is Auto (Warm Educator)");
     assert.ok(cantoneseAndPicker.yueOptions.some((t) => t.includes("robotic")), "robotic Cantonese voice clearly badged");
+    assert.deepEqual(cantoneseAndPicker.customPicks, { en: "daniel", fr: "thomas", zh: "kangkang", yue: "danny" }, "user voice preference honored across all 4 families");
+    assert.deepEqual(cantoneseAndPicker.customSaved, { en: "daniel", fr: "thomas", zh: "kangkang", yue: "danny" }, "user voice preference persisted across all 4 families");
     assert.equal(cantoneseAndPicker.customZhPick, "kangkang", "user voice preference honored by chooseVoice()");
     assert.equal(cantoneseAndPicker.customZhSaved, "kangkang", "user voice preference persisted");
     assert.equal(cantoneseAndPicker.testSpoken.length, 1, "Test button speaks sample phrase");
-    assert.ok(cantoneseAndPicker.testSpoken[0].pitch >= 1.0 && cantoneseAndPicker.testSpoken[0].pitch <= 1.06, "warm educator pitch");
+    assert.ok(Math.abs(cantoneseAndPicker.testSpoken[0].pitch - 1.03) < 0.01, "warm educator pitch 1.03");
+    assert.ok(Math.abs(cantoneseAndPicker.testSpoken[0].rate - 0.85) < 0.01, "warm educator rate 0.85");
     assert.equal(cantoneseAndPicker.yueManifestCount, 665, "all 665 Cantonese Word Emoji clips in manifest");
     assert.equal(cantoneseAndPicker.yueBundledOk, true, "Cantonese bundled audio plays cleanly");
     assert.equal(cantoneseAndPicker.yueSynthCalls.length, 0, "eSpeak Cantonese NEVER called for bundled Word Emoji word");

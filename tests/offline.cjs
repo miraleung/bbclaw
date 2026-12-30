@@ -155,7 +155,7 @@ const ALL_BABY_APPS = [
 
 function checkStaticOfflineCoverage() {
   const swRaw = fs.readFileSync("sw.js", "utf8");
-  assert.ok(swRaw.includes("baby-apps-v34-phd"), "sw.js uses v34-phd cache name");
+  assert.ok(swRaw.includes("baby-apps-v35-voice-offline"), "sw.js uses v35-voice-offline cache name");
   assert.ok(swRaw.includes("baby-apps-data-v1"), "sw.js separates persistent DATA_CACHE");
   assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled");
 
@@ -413,7 +413,7 @@ function checkStaticOfflineCoverage() {
       assert.equal(statusOnline.packs.dictionary.cached, 6);
 
       const cacheNames = await page.evaluate(() => caches.keys());
-      assert.ok(cacheNames.includes("baby-apps-v34-phd"));
+      assert.ok(cacheNames.includes("baby-apps-v35-voice-offline"));
       assert.ok(cacheNames.includes("baby-apps-data-v1"));
 
       // NOW CUT OFF THE SERVER COMPLETELY (not just setOffline, which doesn't block SW fetch in Chromium!)
@@ -648,19 +648,62 @@ function checkStaticOfflineCoverage() {
       );
       console.log("PASS first-visit truly-offline Camera Explorer WASM OCR, CC-CEDICT, and English Big Dictionary");
 
-      // 2i. Offline 4-language speech uses local natural voices
+      // 2i. Offline 4-language speech: Word Emoji zh-CN/zh-HK words play bundled AudioContext audio
+      //     (source: "audio" via babyspeechactive) while EN/FR use local natural voices, and unbundled
+      //     Mandarin/Cantonese sentences fall back cleanly to local natural voices (tingting/sinji).
       await page.goto(fullSrv.url + "/baby_emoji/index.html");
       await page.waitForSelector(".picture-tile");
       await page.locator("#displayLanguage").selectOption("en");
-      await page.evaluate(() => (window.__spoken.length = 0));
+      await page.evaluate(() => {
+        window.__spoken.length = 0;
+        window.__activeEvents = [];
+        window.__onActive = (e) => {
+          if (e.detail) window.__activeEvents.push(e.detail);
+        };
+        document.addEventListener("babyspeechactive", window.__onActive);
+      });
       await page.getByRole("button", { name: "🔊 Listen", exact: true }).click();
-      await page.waitForFunction(() => window.__spoken.length === 4);
-      const offlineSpoken = await page.evaluate(() => window.__spoken);
+      await page.waitForFunction(
+        () =>
+          window.__spoken.length === 2 &&
+          window.__activeEvents.filter((e) => e.source === "audio").length === 2,
+      );
+      const offlineWordSpeech = await page.evaluate(() => {
+        document.removeEventListener("babyspeechactive", window.__onActive);
+        return {
+          spoken: window.__spoken.slice(),
+          active: window.__activeEvents.slice(),
+        };
+      });
       assert.deepEqual(
-        offlineSpoken.map((s) => [s.lang, s.uri, s.local]),
+        offlineWordSpeech.spoken.map((s) => [s.lang, s.uri, s.local]),
         [
           ["en-CA", "samantha", true],
           ["fr-CA", "amelie", true],
+        ],
+      );
+      assert.deepEqual(
+        offlineWordSpeech.active
+          .filter((e) => e.source === "audio")
+          .map((e) => [e.lang, e.source]),
+        [
+          ["zh-CN", "audio"],
+          ["zh-HK", "audio"],
+        ],
+      );
+
+      // Unbundled Mandarin & Cantonese sentences offline fall back cleanly to local natural voices
+      const offlineSentenceSpeech = await page.evaluate(async () => {
+        window.__spoken.length = 0;
+        const okZh = await BabyApps.speak("今天天气真好，我们一起去看星星。", "zh-CN");
+        const okYue = await BabyApps.speak("今日天氣真好，我哋一齊去睇星星。", "zh-HK");
+        return { okZh, okYue, spoken: window.__spoken.slice() };
+      });
+      assert.equal(offlineSentenceSpeech.okZh, true);
+      assert.equal(offlineSentenceSpeech.okYue, true);
+      assert.deepEqual(
+        offlineSentenceSpeech.spoken.map((s) => [s.lang, s.uri, s.local]),
+        [
           ["zh-CN", "tingting", true],
           ["zh-HK", "sinji", true],
         ],
@@ -930,7 +973,7 @@ function checkStaticOfflineCoverage() {
         return { keys, preserved };
       });
       assert.ok(!afterUpgrade.keys.includes("baby-apps-v27-unlock"), "old cache cleaned up");
-      assert.ok(afterUpgrade.keys.includes("baby-apps-v34-phd"), "new app cache active");
+      assert.ok(afterUpgrade.keys.includes("baby-apps-v35-voice-offline"), "new app cache active");
       assert.equal(afterUpgrade.preserved, true, "DATA_CACHE preserved across SW update");
       console.log("PASS SW upgrade cleans old app cache while preserving persistent DATA_CACHE");
     } finally {

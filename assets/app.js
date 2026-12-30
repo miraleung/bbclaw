@@ -107,7 +107,9 @@ window.BabyApps = (() => {
     if (tag === "cmn-latn-pinyin") return true;
     if (
       voice.localService === true &&
-      /^(?:cmn|zh|yue|zh-yue)$/.test(tag) &&
+      /^(?:cmn|zh|yue|zh-yue|zh-hk|zh-mo|yue-hk|zh-hant-hk|zh-hant-mo|yue-hant-hk)$/.test(
+        tag,
+      ) &&
       !naturalChineseEngine.test(label)
     )
       return true;

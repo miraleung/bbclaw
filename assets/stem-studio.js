@@ -341,16 +341,18 @@ window.StemStudio = (() => {
       }
     }
 
-    function normalizeChineseTechSpeech(text) {
+    function normalizeChineseTechSpeech(text, isYue = false) {
       return B.cleanSpeechText(
         String(text || "")
           .replace(/\bA\*/g, "A星")
           .replace(/([A-Za-z][A-Za-z0-9]*)·([A-Za-z][A-Za-z0-9]*)/g, "$1乘$2")
           .replace(/\bOBD-II\b/gi, "OBD二")
           .replace(/([\p{Script=Han}])-([\p{Script=Han}])/gu, "$1$2")
-          .replace(/≠/g, "不等于")
-          .replace(/≤/g, "小于等于")
-          .replace(/≥/g, "大于等于")
+          .replace(/∧/g, "楔")
+          .replace(/ᵀ/g, isYue ? "轉置" : "转置")
+          .replace(/≠/g, isYue ? "不等於" : "不等于")
+          .replace(/≤/g, isYue ? "小於等於" : "小于等于")
+          .replace(/≥/g, isYue ? "大於等於" : "大于等于")
           .replace(/×/g, "乘")
           .replace(/÷/g, "除以"),
       );
@@ -367,9 +369,9 @@ window.StemStudio = (() => {
       }
       const normalized = { ...payload };
       if (normalized.zh)
-        normalized.zh = normalizeChineseTechSpeech(normalized.zh);
+        normalized.zh = normalizeChineseTechSpeech(normalized.zh, false);
       if (normalized.yue)
-        normalized.yue = normalizeChineseTechSpeech(normalized.yue);
+        normalized.yue = normalizeChineseTechSpeech(normalized.yue, true);
       return B.speakMultilingual(normalized, preferredLang);
     }
 
@@ -388,7 +390,7 @@ window.StemStudio = (() => {
         else raw = speech[item.code] || speech.en || ch?.title;
         const text =
           item.code === "zh" || item.code === "yue"
-            ? normalizeChineseTechSpeech(raw)
+            ? normalizeChineseTechSpeech(raw, item.code === "yue")
             : B.cleanSpeechText(raw);
         B.stop();
         if (!text) return;
