@@ -213,6 +213,7 @@
   for (const [caseIndex, project] of cases.entries()) {
     (Experiments.writing ||= []).push({
       name: project.title,
+      tier: caseIndex === 2 ? "7-12" : "3-6",
       play: ({ E, B, stage, feedback, solution, shuffle }, round) => {
         const key = "writing-project-" + caseIndex;
         const saved = B.load(key);

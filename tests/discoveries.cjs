@@ -81,7 +81,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     /3 apples/,
   );
   await visit("calculus");
-  await page.getByRole("combobox").selectOption("area");
+  await page.getByRole("button", { name: /How much/ }).click();
   await slide("Time", 4);
   await slide("Little strips", 20);
   assert.match(
@@ -151,7 +151,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     NOR: [true, false, false, false],
     XNOR: [true, false, false, true],
   })) {
-    await page.getByRole("combobox").selectOption(gate);
+    await page.getByRole("button", { name: gate, exact: true }).click();
     const rows = await page.locator("tbody tr").allTextContents();
     assert.equal(rows.length, 4);
     for (let i = 0; i < 4; i++)
@@ -264,11 +264,15 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     document.getElementById("locked").remove();
     document.getElementById("content").hidden = false;
   });
-  assert.equal(await page.locator(".app-card").count(), 34 + await page.evaluate(()=>Object.keys(PlayCatalog).length));
+  assert.equal(await page.locator(".app-card").count(), 35 + await page.evaluate(()=>Object.keys(PlayCatalog).length));
   await page.getByRole("searchbox", { name: "Find an app" }).fill("quantum");
   assert.equal(await page.locator(".app-card:visible").count(), 1);
+  await page.getByRole("searchbox", { name: "Find an app" }).fill("linear algebra");
+  assert.equal(await page.locator(".app-card:visible").count(), 1);
+  await page.getByRole("searchbox", { name: "Find an app" }).fill("high school");
+  assert.ok((await page.locator(".app-card:visible").count()) >= 1);
   await page.getByRole("searchbox", { name: "Find an app" }).fill("");
-  for (const width of [320, 1280]) {
+  for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     assert.equal(
       await page.evaluate(
@@ -296,7 +300,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     `Graph Garden coordinates click updates feedback: ${coordFeedback}`,
   );
 
-  await page.getByLabel("Garden activity", { exact: true }).selectOption("graph");
+  await page.getByRole("button", { name: /Grow a pattern/ }).click();
   await page.waitForSelector(".discovery-stage svg");
   const eqBefore = await page.locator(".lesson-equation").textContent();
   const graphHandleBox = await page.locator('.discovery-stage svg [data-handle="x"]').boundingBox();
@@ -308,7 +312,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
   const eqAfter = await page.locator(".lesson-equation").textContent();
   assert.notEqual(eqAfter, eqBefore, "Graph Garden SVG drag updates equation");
 
-  await page.getByLabel("Garden activity", { exact: true }).selectOption("chance");
+  await page.getByRole("button", { name: /Explore chance/ }).click();
   const bag = page.locator('[aria-label="Tap bag to draw a token"]');
   await bag.click();
   assert.match(await page.locator(".lesson-note").last().textContent(), /1 tries/);

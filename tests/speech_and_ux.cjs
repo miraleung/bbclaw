@@ -228,7 +228,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       assert.equal(res.status, 200, "book image exists: " + url);
     }
 
-    // 10. Verify Back button, live "✦ Games" link (B1), and no-scroll tablet layout across all 26 baby_* apps at 1024x768
+    // 10. Verify Back button, no hidden "✦ Games" (.practice-link), and no-scroll tablet layout across all baby_* apps at 1024x768
     const fs = require("node:fs");
     const appDirs = fs.readdirSync(".").filter((n) => n.startsWith("baby_")).sort();
     for (const dir of appDirs) {
@@ -237,6 +237,11 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       assert.ok(
         await page.locator(".home-link").isVisible(),
         "Back button visible on " + path,
+      );
+      assert.equal(
+        await page.locator(".practice-link").count(),
+        0,
+        "No hidden ✦ Games (.practice-link) header link on " + path,
       );
       const fit = await page.evaluate(() => ({
         scroll: document.documentElement.scrollHeight,
@@ -248,15 +253,24 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       );
     }
 
-    // 11. Verify B1: "✦ Games" from baby_music & baby_emoji lands on real chapters (NOT dead fallback)
-    for (const src of ["/baby_music/index.html", "/baby_emoji/index.html", "/baby_editor/index.html"]) {
+    // 11. Verify inline on-screen chapter/mode/game pills are immediately visible on screen (plus live /play/ courses)
+    for (const [src, sel, minCount] of [
+      ["/baby_music/index.html", ".hand-switcher button", 3],
+      ["/baby_programming/index.html", ".robot-mode-bar button", 2],
+      ["/baby_circuits/index.html", ".stem-chapter-pill", 12],
+      ["/baby_calculus/index.html", ".lesson-pill-strip .lesson-pill", 2],
+      ["/baby_high_school_math/index.html", ".lesson-pill-strip .lesson-pill", 3],
+      ["/baby_logic/index.html", ".lesson-pill-strip .lesson-pill", 7],
+    ]) {
       await page.goto(base + src);
-      const href = await page.locator(".practice-link").getAttribute("href");
-      assert.ok(href, "practice link on " + src);
-      await page.locator(".practice-link").click();
+      assert.ok((await page.locator(sel).count()) >= minCount, `inline pills visible on ${src} (${sel})`);
+      assert.ok(await page.locator(sel).first().isVisible(), `first inline pill visible on ${src}`);
+    }
+    for (const playApp of ["music_theory", "alphabet", "writing"]) {
+      await page.goto(base + "/play/index.html?app=" + playApp);
       await page.waitForSelector(".game-board");
       const text = await page.locator(".game-board").innerText();
-      assert.ok(!text.includes("Choose a game from the library."), "live games from " + src);
+      assert.ok(!text.includes("Choose a game from the library."), "live games for " + playApp);
     }
 
     // 12. Verify B3 (Alphabet Find-the-first-letter doesn't spoil the first letter) & B7 (Clock minute rollover)
@@ -347,7 +361,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     // 18. Verify baby_linear_algebra drag handles & interactive mirror axis flip
     await page.goto(base + "/baby_linear_algebra/index.html");
     assert.ok((await page.locator(".drag-handle").count()) >= 1);
-    await page.getByLabel("Shape machine", { exact: true }).selectOption("mirror");
+    await page.getByRole("button", { name: "✨ Mirror", exact: true }).click();
     const beforeMirror = await page.locator(".math-detail").textContent();
     await page.locator(".lesson-svg").click();
     assert.notEqual(await page.locator(".math-detail").textContent(), beforeMirror);
@@ -388,7 +402,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     }
     const swRaw = fs.readFileSync("sw.js", "utf8");
     assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled caching");
-    assert.ok(swRaw.includes("baby-apps-v31"), "sw.js cache version bumped");
+    assert.ok(swRaw.includes("baby-apps-v32"), "sw.js cache version bumped");
 
     // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang pills, customArt SVG, and emoji-wiggle animation
     for (const vp of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {

@@ -5,6 +5,9 @@
   const { svg, shape } = LessonKit;
   function add(subject, name, tier, play) {
     (Experiments[subject] ||= []).push({ name, tier, play });
+    if (subject === "logic") {
+      (Experiments.boolean ||= []).push({ name, tier, play });
+    }
   }
   function makeSvg(label, viewBox = "0 0 520 96") {
     const g = svg(label);
@@ -466,7 +469,7 @@
     solution: "Set Overhang ≤ 45° and Infill ≥ 40%.\nDesign for Additive Manufacturing (DfAM) minimizes support material and anisotropic layer shear.",
   });
 
-  quantLab("os", "Little’s Law: queue latency & concurrency", "ms", {
+  quantLab("systems", "Little’s Law: queue latency & concurrency", "ms", {
     prompt: "An API receives λ = 20 req/s with avg latency W = 0.25 s. Set worker threads L to avoid queueing!",
     hint: "Little’s Law: average items in system L = λ · W.",
     params: [
@@ -1037,7 +1040,7 @@
     solution: "Enable 2-Manifold Edges, Outward Normals, and Closed Shell.\nHalf-edge data structures enforce topological manifold invariants in CAD kernels.",
   });
 
-  toggleLab("os", "Coffman deadlock: break one of 4 conditions", "ug", {
+  toggleLab("systems", "Coffman deadlock: break one of 4 conditions", "ug", {
     prompt: "All 4 Coffman deadlock conditions are ON! Turn OFF the ONE condition that OS lock ordering breaks without losing Mutual Exclusion!",
     hint: "Numbering every lock globally prevents threads from forming a closed waiting ring.",
     items: [
@@ -1404,13 +1407,13 @@
     ["cad", "Inverse kinematics for a 2-link robot arm", "ms", "🦾", "Compute elbow & shoulder angles so the gripper touches (x, y):", ["Measure distance r = √(x²+y²)", "Use Law of Cosines for elbow θ₂", "Solve shoulder offset θ₁", "Drive motors smoothly to target"], "Analytical/Jacobian IK maps Cartesian end-effector goals back to joint-space angles."],
     ["cad", "Topology optimization: grow bionic lightweight parts", "phd", "🦴", "Remove unloaded material so a bracket is 60% lighter yet just as stiff:", ["Start with full solid design block", "Run FEA to map strain energy density", "Erode low-stress voxels (SIMP method)", "Converge to bone-like optimal lattice"], "SIMP topology optimization minimizes compliance subject to volume fraction constraints."],
 
-    // 11. os
-    ["os", "System call & user-to-kernel mode switch", "ug", "🚪", "How an app safely asks Linux to read a file without touching hardware:", ["App invokes read() wrapper (Ring 3)", "Execute SYSCALL trap to Ring 0", "Kernel validates permissions & fd", "Copy bytes & SYSRET back to user"], "Hardware privilege rings enforce memory and I/O isolation between untrusted user processes and the kernel."],
-    ["os", "Preemptive context switch & timer interrupt", "ug", "⏱️", "Give 100 apps the illusion of running simultaneously on 1 core:", ["Hardware timer fires IRQ", "Save CPU registers & PC to PCB", "Scheduler picks next runnable thread", "Restore next PCB & resume execution"], "Timer interrupts prevent infinite loops from monopolizing the CPU."],
-    ["os", "Copy-on-Write (CoW) fork()", "ms", "📄", "Clone a 4 GB process in milliseconds without copying 4 GB:", ["Duplicate page tables only", "Mark shared frames read-only", "Trigger page fault only on first write", "Copy just that single 4 KB page"], "Lazy CoW lets Unix fork()+exec() spawn processes with minimal RAM and latency."],
-    ["os", "Multi-level page tables & TLB shootdown", "ms", "🗂️", "Translate 64-bit virtual addresses without wasting gigabytes of tables:", ["Check hardware TLB cache first", "On miss, walk 4-level radix tree", "Allocate leaf tables only for used RAM", "Cache PTE in TLB for 1-cycle hits"], "Hierarchical x86-64/ARM64 page tables keep sparse virtual address spaces compact."],
-    ["os", "Log-structured & B-tree filesystems (ext4/ZFS)", "ms", "💾", "Protect files from corruption when power cuts mid-save:", ["Write new data blocks out-of-place", "Record metadata intent in journal/CoW tree", "Atomically flip root superblock pointer", "Mount cleanly with zero fsck delay"], "Copy-on-write trees (ZFS/Btrfs) and journaling (ext4) preserve filesystem invariants across crashes."],
-    ["os", "eBPF in-kernel safe bytecode verifier", "phd", "🐝", "Run custom high-speed observability code inside the kernel safely:", ["Compile C hook to eBPF bytecode", "Kernel verifier proves termination & bounds", "JIT-compile to native machine code", "Attach to tracepoint or XDP network hook"], "Static verification guarantees zero kernel panics or infinite loops without kernel-module risk."],
+    // 11. systems
+    ["systems", "System call & user-to-kernel mode switch", "ug", "🚪", "How an app safely asks Linux to read a file without touching hardware:", ["App invokes read() wrapper (Ring 3)", "Execute SYSCALL trap to Ring 0", "Kernel validates permissions & fd", "Copy bytes & SYSRET back to user"], "Hardware privilege rings enforce memory and I/O isolation between untrusted user processes and the kernel."],
+    ["systems", "Preemptive context switch & timer interrupt", "ug", "⏱️", "Give 100 apps the illusion of running simultaneously on 1 core:", ["Hardware timer fires IRQ", "Save CPU registers & PC to PCB", "Scheduler picks next runnable thread", "Restore next PCB & resume execution"], "Timer interrupts prevent infinite loops from monopolizing the CPU."],
+    ["systems", "Copy-on-Write (CoW) fork()", "ms", "📄", "Clone a 4 GB process in milliseconds without copying 4 GB:", ["Duplicate page tables only", "Mark shared frames read-only", "Trigger page fault only on first write", "Copy just that single 4 KB page"], "Lazy CoW lets Unix fork()+exec() spawn processes with minimal RAM and latency."],
+    ["systems", "Multi-level page tables & TLB shootdown", "ms", "🗂️", "Translate 64-bit virtual addresses without wasting gigabytes of tables:", ["Check hardware TLB cache first", "On miss, walk 4-level radix tree", "Allocate leaf tables only for used RAM", "Cache PTE in TLB for 1-cycle hits"], "Hierarchical x86-64/ARM64 page tables keep sparse virtual address spaces compact."],
+    ["systems", "Log-structured & B-tree filesystems (ext4/ZFS)", "ms", "💾", "Protect files from corruption when power cuts mid-save:", ["Write new data blocks out-of-place", "Record metadata intent in journal/CoW tree", "Atomically flip root superblock pointer", "Mount cleanly with zero fsck delay"], "Copy-on-write trees (ZFS/Btrfs) and journaling (ext4) preserve filesystem invariants across crashes."],
+    ["systems", "eBPF in-kernel safe bytecode verifier", "phd", "🐝", "Run custom high-speed observability code inside the kernel safely:", ["Compile C hook to eBPF bytecode", "Kernel verifier proves termination & bounds", "JIT-compile to native machine code", "Attach to tracepoint or XDP network hook"], "Static verification guarantees zero kernel panics or infinite loops without kernel-module risk."],
 
     // 12. civil
     ["civil", "Free-body diagram & static equilibrium", "hs", "⚖️", "Verify a bridge pier won’t slide, sink, or tip over:", ["Isolate structure & draw all loads", "Balance horizontal forces ∑F_x = 0", "Balance vertical forces ∑F_y = 0", "Balance turning moments ∑M = 0"], "Newton’s static equilibrium equations determine support reactions on every statically determinate structure."],

@@ -268,15 +268,16 @@
     );
     paint(true);
   }
-  for (const [id, name, kind] of [
-    ["cad", "Build from a blueprint", "build"],
-    ["cad", "Orthographic shadow", "shadow"],
-    ["cad", "Free solid design", "free"],
-    ["geometry_lab", "Volume by layers", "build"],
-    ["graphics", "Silhouette reconstruction", "shadow"],
+  for (const [id, name, kind, tier] of [
+    ["cad", "Build from a blueprint", "build", "3-6"],
+    ["cad", "Orthographic shadow", "shadow", "7-12"],
+    ["cad", "Free solid design", "free", "3-6"],
+    ["geometry_lab", "Volume by layers", "build", "7-12"],
+    ["graphics", "Silhouette reconstruction", "shadow", "hs"],
   ]) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: (api, round) => atelier(api, round, kind),
     });
   }

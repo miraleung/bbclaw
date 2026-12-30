@@ -1,5 +1,5 @@
 /* Same-origin assets only. External translation requests and user photos are never cached here. */
-const CACHE = "baby-apps-v31-games";
+const CACHE = "baby-apps-v32-discover";
 const DATA_CACHE = "baby-apps-data-v1";
 
 /* Fast unlock & home shell cached first during install so password unlock works offline immediately. */

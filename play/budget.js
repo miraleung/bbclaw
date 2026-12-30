@@ -20,6 +20,8 @@
         [3, 4],
       ],
       "Knapsack: the best feasible combination can beat taking the most valuable object first.",
+      undefined,
+      "7-12",
     ],
     [
       "algorithms",
@@ -38,6 +40,8 @@
         [2, 2],
       ],
       "The two size-three pieces together score fourteen. Selecting by individual value first can miss that combination.",
+      undefined,
+      "7-12",
     ],
     [
       "computers",
@@ -56,6 +60,8 @@
         [3, 6],
       ],
       "Memory is limited. Selecting routines is a tradeoff between footprint and the work they enable.",
+      undefined,
+      "hs",
     ],
     [
       "systems",
@@ -74,6 +80,8 @@
         [3, 5],
       ],
       "An admission rule can compare bundles of jobs against the sum of their memory reservations.",
+      undefined,
+      "hs",
     ],
     [
       "distributed",
@@ -93,6 +101,7 @@
       ],
       "A placement constraint can represent two failure domains. Plenty of copies in one room still share that room’s risk.",
       ["Room 1", "Room 2"],
+      "hs",
     ],
     [
       "internet",
@@ -112,6 +121,7 @@
       ],
       "A throughput budget limits total streaming rate. A coverage requirement can rule out a high-scoring plan that leaves a room out.",
       ["Room 1", "Room 2"],
+      "hs",
     ],
     [
       "learning",
@@ -131,6 +141,7 @@
       ],
       "In this model the usefulness scores are given. Diversity constraints prevent choosing only one kind of training example.",
       ["Kind A", "Kind B"],
+      "hs",
     ],
     [
       "civil",
@@ -150,6 +161,7 @@
       ],
       "The game models a design budget and two required locations. The strength scores are given for this toy design.",
       ["West End", "East End"],
+      "7-12",
     ],
     [
       "graphics",
@@ -168,6 +180,8 @@
         [3, 6],
       ],
       "A renderer can choose detail levels to stay within a frame budget. This simple model assumes costs add.",
+      undefined,
+      "7-12",
     ],
     [
       "vision",
@@ -187,6 +201,7 @@
       ],
       "A search budget determines which areas can be analyzed at full detail. Coverage requirements can protect less obvious regions.",
       ["Left Side", "Right Side"],
+      "7-12",
     ],
     [
       "cad",
@@ -205,6 +220,8 @@
         [2, 3],
       ],
       "An optimization model makes the objective and constraints explicit. Here the parts have given scores and do not interact.",
+      undefined,
+      "7-12",
     ],
     [
       "web",
@@ -224,6 +241,7 @@
       ],
       "A page budget counts assets across the whole page. A small text cost can protect basic content alongside images.",
       ["Text", "Image"],
+      "7-12",
     ],
     [
       "backend",
@@ -243,6 +261,7 @@
       ],
       "Batching can improve total work. A constraint for each counter makes sure both types of order are served.",
       ["Counter 1", "Counter 2"],
+      "hs",
     ],
     [
       "linear_algebra",
@@ -262,6 +281,7 @@
       ],
       "Two nonzero coordinate directions span the plane. Any number of arrows along only one axis spans a line.",
       ["Horizontal →", "Vertical ↑"],
+      "ug",
     ],
     [
       "writing",
@@ -281,6 +301,7 @@
       ],
       "The toy points reward relevance and the word budget limits length. A fair comparison includes evidence about both views.",
       ["View A", "View B"],
+      "7-12",
     ],
   ];
 
@@ -315,9 +336,11 @@
     pieces,
     idea,
     group,
+    tier,
   ] of models) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback, shuffle }) => {
         const masks = Array.from(
           { length: 1 << pieces.length },

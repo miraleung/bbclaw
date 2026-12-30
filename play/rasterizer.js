@@ -33,15 +33,16 @@
     ],
   ];
   const rasterLessons = [
-    ["graphics", "Sample the inside of a triangle", "mix"],
-    ["graphics", "Interpolate colour from three corners", "centre"],
-    ["graphics", "Follow a texture into the distance", "perspective"],
-    ["graphics", "Why perspective correction bends the weights", "difference"],
-    ["vision", "Find a partially covered pixel", "coverage"],
+    ["graphics", "Sample the inside of a triangle", "mix", "7-12"],
+    ["graphics", "Interpolate colour from three corners", "centre", "ug"],
+    ["graphics", "Follow a texture into the distance", "perspective", "ug"],
+    ["graphics", "Why perspective correction bends the weights", "difference", "ms"],
+    ["vision", "Find a partially covered pixel", "coverage", "hs"],
   ];
-  for (const [id, name, kind] of rasterLessons) {
+  for (const [id, name, kind, tier] of rasterLessons) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, feedback, solution }, round) => {
         const points = triangles[round % triangles.length];
         const depth = [1, 3, 5];
@@ -275,15 +276,16 @@
     { label: "Gold", color: [245, 193, 73], z: 7, alpha: 0.48 },
   ];
   const layers = [
-    ["graphics", "Test every draw order with a depth buffer", "depth"],
-    ["graphics", "Mix translucent layers in order", "alpha"],
-    ["graphics", "Why two transparent layers do not commute", "swap"],
-    ["web", "Build a stacking order", "alpha"],
-    ["cad", "Inspect layered depth", "depth"],
+    ["graphics", "Test every draw order with a depth buffer", "depth", "hs"],
+    ["graphics", "Mix translucent layers in order", "alpha", "ug"],
+    ["graphics", "Why two transparent layers do not commute", "swap", "ug"],
+    ["web", "Build a stacking order", "alpha", "7-12"],
+    ["cad", "Inspect layered depth", "depth", "7-12"],
   ];
-  for (const [id, name, kind] of layers) {
+  for (const [id, name, kind, tier] of layers) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, feedback, solution, shuffle }, round) => {
         const zbuf = kind === "depth";
         const targetOrder =

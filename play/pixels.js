@@ -27,6 +27,8 @@
       "Each lit pixel also lights its four neighbors.",
       (g) => cross(g) > 0,
       "Cross-shaped dilation expands the foreground by one grid step.",
+      false,
+      "7-12",
     ],
     [
       "vision",
@@ -35,6 +37,8 @@
       "A pixel survives only when its four neighbors and its center are lit.",
       (g) => cross(g) === 5,
       "Erosion removes boundary pixels. Here the border outside the frame is dark.",
+      false,
+      "7-12",
     ],
     [
       "vision",
@@ -43,6 +47,8 @@
       "Keep a lit pixel if one of its four neighbors is dark.",
       (g) => g() && cross(g) < 5,
       "Subtract an erosion from the original foreground to extract its inner boundary.",
+      false,
+      "hs",
     ],
     [
       "vision",
@@ -51,6 +57,8 @@
       "Light a pixel when at least five of the nine nearby positions are lit.",
       (g) => square(g) >= 5,
       "A binary median filter rejects isolated bright specks and fills small dark holes.",
+      false,
+      "hs",
     ],
     [
       "graphics",
@@ -59,6 +67,8 @@
       "Each output square copies the square just to its left.",
       (g) => g(-1, 0),
       "Sampling the source at the inverse-transformed position avoids holes in a translated sprite.",
+      false,
+      "3-6",
     ],
     [
       "graphics",
@@ -67,6 +77,8 @@
       "Keep only lit tiles in the middle four squares.",
       (g, o, x, y) => g() && x >= 1 && x <= 2 && y >= 1 && y <= 2,
       "Clipping limits drawing to a chosen region.",
+      false,
+      "3-6",
     ],
     [
       "graphics",
@@ -76,6 +88,7 @@
       (g, o) => g() && o,
       "A stencil test can mask which fragments reach a framebuffer.",
       true,
+      "7-12",
     ],
     [
       "cad",
@@ -85,6 +98,7 @@
       (g, o) => g() && !o,
       "On a slice through a solid, Boolean difference retains material outside the cutting tool.",
       true,
+      "3-6",
     ],
     [
       "cad",
@@ -94,6 +108,7 @@
       (g, o) => g() || o,
       "A union contains points that belong to either solid. Stacking slices gives a voxel model.",
       true,
+      "3-6",
     ],
     [
       "cad",
@@ -103,6 +118,7 @@
       (g, o) => g() && o,
       "A solid intersection contains the points common to both inputs.",
       true,
+      "7-12",
     ],
     [
       "boolean",
@@ -112,6 +128,7 @@
       (g, o) => g() !== o,
       "XOR is addition modulo two. Applying the same mask twice restores the original picture.",
       true,
+      "7-12",
     ],
     [
       "boolean",
@@ -120,6 +137,8 @@
       "Each light becomes dark, and each dark square lights up.",
       (g) => !g(),
       "Complement reverses membership in this finite set of grid cells.",
+      false,
+      "3-6",
     ],
     [
       "computation",
@@ -131,6 +150,8 @@
         return nearby === 3 || (g() && nearby === 2);
       },
       "A cellular automaton applies one local rule simultaneously to every cell.",
+      false,
+      "7-12",
     ],
     [
       "computation",
@@ -139,6 +160,8 @@
       "A cell lights when exactly one of its left and right neighbors is lit.",
       (g) => g(-1, 0) !== g(1, 0),
       "This is elementary cellular automaton rule 90, applied independently to each row.",
+      false,
+      "hs",
     ],
     [
       "biology",
@@ -147,6 +170,8 @@
       "A plant keeps its square and drops seeds one square downwind to the right.",
       (g) => g() || g(-1, 0),
       "This simplified dispersal model separates the direction of spread from the number of starting plants.",
+      false,
+      "3-6",
     ],
     [
       "civil",
@@ -156,6 +181,7 @@
       (g, o) => o && (g() || g(0, -1)),
       "This one-step grid model routes runoff downhill. Catchment boundaries depend on the chosen flow directions.",
       true,
+      "7-12",
     ],
     [
       "computers",
@@ -165,6 +191,7 @@
       (g, o) => g() && o,
       "Bitwise AND can select several independent flags in one operation.",
       true,
+      "7-12",
     ],
     [
       "linux",
@@ -174,6 +201,7 @@
       (g, o) => g() && !o,
       "New mode bits equal the requested bits AND the complement of the umask.",
       true,
+      "hs",
     ],
     [
       "terminals",
@@ -183,6 +211,7 @@
       (g, o) => g() !== o,
       "A comparison mask marks differences position by position.",
       true,
+      "7-12",
     ],
     [
       "web",
@@ -192,6 +221,7 @@
       (g, o) => g() || o,
       "For opaque shapes of the same color the visible coverage is their union.",
       true,
+      "3-6",
     ],
     [
       "geometry_lab",
@@ -200,6 +230,8 @@
       "Light a location when it or its reflected partner is lit.",
       (g, o, x) => g() || g(size - 1 - 2 * x, 0),
       "Reflection across the vertical midline pairs columns A with D and B with C.",
+      false,
+      "3-6",
     ],
   ];
   for (const [
@@ -210,9 +242,11 @@
     rule,
     idea,
     hasMask,
+    tier,
   ] of lessons) {
     (Experiments[subject] ||= []).push({
       name: nameOfChapter,
+      tier,
       play: ({ B, E, stage, solution, feedback, shuffle }, round) => {
         let start, goal, input, witness, extra;
         // Try structured patterns first, then varied puzzles.

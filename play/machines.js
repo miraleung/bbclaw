@@ -19,9 +19,10 @@
     throw Error("No path to the chapter goal");
   }
 
-  function chapter(id, name, make) {
+  function chapter(id, name, tier, make) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }, round) => {
         const { start, actions, goal, prompt, view, idea } = make(round);
         const path = solve(start, actions, goal);
@@ -119,7 +120,7 @@
 
   const act = (icon, name, run, failMsg) => ({ icon, name, run, failMsg });
 
-  chapter("distributed", "Mail with a memory", (round) => {
+  chapter("distributed", "Mail with a memory", "hs", (round) => {
     const writes = 1 + (round % 3);
     return {
       start: [0, 0, 0],
@@ -139,7 +140,7 @@
     };
   });
 
-  chapter("distributed", "A consistent snapshot", () => ({
+  chapter("distributed", "A consistent snapshot", "ms", () => ({
     start: [2, 0, 0, null, null],
     prompt: "Send a token, then take a picture with one token still in flight.",
     actions: [
@@ -174,7 +175,7 @@
     idea: "The houses alone can miss a token. This frozen snapshot includes the messages between them.",
   }));
 
-  chapter("backend", "Retry without paying twice", (round) => {
+  chapter("backend", "Retry without paying twice", "ug", (round) => {
     const amount = 1 + (round % 3);
     return {
       start: [0, false, false, 0],
@@ -222,7 +223,7 @@
     };
   });
 
-  chapter("systems", "A safe lock order", () => ({
+  chapter("systems", "A safe lock order", "ug", () => ({
     start: [0, 0],
     prompt: "Help both cooks finish. Each needs the spoon first, then the pan.",
     actions: [0, 1].map((who) =>
@@ -253,7 +254,7 @@
     idea: "Both tasks acquire resources in the same order. Neither can hold the pan while waiting for the spoon.",
   }));
 
-  chapter("systems", "Copy the page on its first write", (round) => {
+  chapter("systems", "Copy the page on its first write", "ms", (round) => {
     const target = 2 + (round % 2);
     return {
       start: [1, 1, true],
@@ -279,7 +280,7 @@
     };
   });
 
-  chapter("linux", "Follow the file tree", (round) => {
+  chapter("linux", "Follow the file tree", "7-12", (round) => {
     const names = ["/", "home", "pictures", "fox.png", "school", "notes.txt"],
       parent = [-1, 0, 1, 2, 0, 4],
       target = round % 2 ? 3 : 5,
@@ -319,7 +320,7 @@
     };
   });
 
-  chapter("computation", "Parenthesis machine", (round) => {
+  chapter("computation", "Parenthesis machine", "hs", (round) => {
     const input = ["(())", "()()", "(()())"][round % 3];
     return {
       start: [0, 0],
@@ -353,7 +354,7 @@
     };
   });
 
-  chapter("computation", "Build a word for two rules", (round) => {
+  chapter("computation", "Build a word for two rules", "ug", (round) => {
     const length = 3 + (round % 3);
     return {
       start: [""],
@@ -382,7 +383,7 @@
     };
   });
 
-  chapter("boolean", "Trace a family rule", (round) => {
+  chapter("boolean", "Trace a family rule", "7-12", (round) => {
     const names = ["Owl", "Kit", "Pip", "Dot", "Ash", "Bee"],
       steps = 2 + (round % 3);
     return {
@@ -413,7 +414,7 @@
     };
   });
 
-  chapter("algorithms", "A tiny Hanoi tower", (round) => {
+  chapter("algorithms", "A tiny Hanoi tower", "7-12", (round) => {
     const n = round % 2 ? 3 : 2,
       start = Array(n).fill(0);
     const actions = [];
@@ -449,7 +450,7 @@
     };
   });
 
-  chapter("geometry_lab", "Measure with two jugs", (round) => {
+  chapter("geometry_lab", "Measure with two jugs", "7-12", (round) => {
     const target = [1, 2, 4][round % 3];
     return {
       start: [0, 0],

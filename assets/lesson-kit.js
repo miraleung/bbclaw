@@ -62,12 +62,69 @@ window.LessonKit = (() => {
     ]);
   }
   function select(label, options, change) {
-    const node = E("select", { "aria-label": label });
-    Object.entries(options).forEach(([value, text]) =>
-      node.append(E("option", { value, text })),
+    const entries = Object.entries(options);
+    let current = String(entries[0]?.[0] ?? "");
+    const strip = E("div", {
+      class: "lesson-pill-strip",
+      role: "group",
+      "aria-label": label,
+    });
+    const buttons = [];
+    const syncButtons = (val) => {
+      current = String(val);
+      buttons.forEach((btn) => {
+        const active = btn.dataset.value === current;
+        btn.setAttribute("aria-pressed", String(active));
+        btn.classList.toggle("active", active);
+      });
+    };
+    for (const [value, text] of entries) {
+      const active = String(value) === current;
+      const btn = E("button", {
+        type: "button",
+        class: "lesson-pill" + (active ? " active" : ""),
+        "data-value": String(value),
+        "aria-pressed": String(active),
+        text: String(text),
+        onclick: () => {
+          if (current === String(value)) return;
+          syncButtons(value);
+          B.sfx?.pop();
+          change(String(value));
+        },
+      });
+      buttons.push(btn);
+      strip.append(btn);
+    }
+    const hiddenSelect = E("select", {
+      hidden: "",
+      "aria-hidden": "true",
+      tabindex: "-1",
+    });
+    entries.forEach(([value, text]) =>
+      hiddenSelect.append(E("option", { value, text })),
     );
-    node.onchange = () => change(node.value);
-    return node;
+    const desc = Object.getOwnPropertyDescriptor(
+      HTMLSelectElement.prototype,
+      "value",
+    );
+    if (desc?.get && desc?.set) {
+      Object.defineProperty(hiddenSelect, "value", {
+        get() {
+          return desc.get.call(this);
+        },
+        set(v) {
+          desc.set.call(this, v);
+          syncButtons(v);
+        },
+      });
+    }
+    hiddenSelect.onchange = () => {
+      syncButtons(hiddenSelect.value);
+      change(hiddenSelect.value);
+    };
+    strip.append(hiddenSelect);
+    return strip;
   }
   function svg(label) {
     const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");

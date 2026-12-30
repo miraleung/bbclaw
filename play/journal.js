@@ -2,16 +2,17 @@
 // Persistent transfer banner, boundary checklist, and strict uncommitted-log check.
 (() => {
   const lessons = [
-    ["systems", "See a torn update", "torn"],
-    ["systems", "Recover a committed transfer", "redo"],
-    ["backend", "Retry after a crash halfway through", "redo"],
-    ["linux", "Ignore an uncommitted journal entry", "discard"],
-    ["systems", "Compare crash boundaries", "boundaries"],
+    ["systems", "See a torn update", "torn", "ug"],
+    ["systems", "Recover a committed transfer", "redo", "ug"],
+    ["backend", "Retry after a crash halfway through", "redo", "ug"],
+    ["linux", "Ignore an uncommitted journal entry", "discard", "ms"],
+    ["systems", "Compare crash boundaries", "boundaries", "ms"],
   ];
 
-  for (const [id, name, kind] of lessons) {
+  for (const [id, name, kind, tier] of lessons) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }, round) => {
         const origin = [4 + (round % 3), 1],
           amount = 2,

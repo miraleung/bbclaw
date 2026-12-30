@@ -9,6 +9,7 @@
       "Make the fewest mistakes on the practice seeds.",
       "train",
       "Training error counts the wrong predictions on the examples used to choose a rule.",
+      "hs",
     ],
     [
       "learning",
@@ -16,6 +17,7 @@
       "Choose the best cut on the practice tray. Then inspect the test tray.",
       "test",
       "A held-out tray is seen only after training. Even the best training cut can miss new examples.",
+      "hs",
     ],
     [
       "learning",
@@ -23,6 +25,7 @@
       "A missed sprout costs three stars. An empty seed waved through costs one. Spend the fewest stars.",
       "weighted",
       "Expected cost changes the optimal threshold when mistakes have different consequences.",
+      "ug",
     ],
     [
       "statistics",
@@ -30,6 +33,7 @@
       "Predict which seeds sprout with the fewest wrong guesses.",
       "train",
       "False alarms and missed sprouts add up to the total number of mistakes.",
+      "7-12",
     ],
     [
       "statistics",
@@ -37,6 +41,7 @@
       "Catch every sprout. Among those gates, choose the one with the fewest false alarms.",
       "recall",
       "Recall divides true positives by all actual positives. Requiring full recall can increase false positives.",
+      "ug",
     ],
     [
       "medicine",
@@ -44,6 +49,7 @@
       "Catch every sprout with the fewest empty seeds in the basket.",
       "recall",
       "Sensitivity is the share of actual positives detected. Here the actual outcome is whether a seed sprouted.",
+      "ug",
     ],
     [
       "medicine",
@@ -51,6 +57,7 @@
       "Keep every empty seed out. Catch as many sprouts as that allows.",
       "specific",
       "Specificity counts true negatives among actual negatives. Raising a threshold can trade sensitivity for specificity.",
+      "ug",
     ],
     [
       "medicine",
@@ -58,6 +65,7 @@
       "Send at least two seeds through. Make the biggest share of them sprouts.",
       "precision",
       "Positive predictive value asks what fraction of positive predictions are true. Changing the mix of seeds changes this fraction.",
+      "ug",
     ],
     [
       "vision",
@@ -65,6 +73,7 @@
       "Keep the most real sprouts while making no false detections.",
       "specific",
       "A detector threshold turns a continuous response into a yes or no decision.",
+      "hs",
     ],
     [
       "biology",
@@ -72,6 +81,7 @@
       "See how well the score predicts sprouting on a fresh tray.",
       "test",
       "A marker can predict an outcome without causing it. A separate sample checks how well the rule transfers.",
+      "7-12",
     ],
     [
       "writing",
@@ -79,12 +89,14 @@
       "Make the claim ‘most of my chosen seeds sprout’ as strong as possible. Choose at least two.",
       "precision",
       "Show the numerator and denominator together. Two sprouts out of two and two out of twelve support different claims.",
+      "7-12",
     ],
   ];
 
-  for (const [id, name, goal, kind, idea] of chapters) {
+  for (const [id, name, goal, kind, idea, tier] of chapters) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback, shuffle }) => {
         function tray() {
           return shuffle(

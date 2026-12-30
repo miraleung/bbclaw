@@ -14,6 +14,7 @@
       ["Small cup", "Big cup"],
       (x, y) => 3 + 2 * x + y,
       "Hold the water ration fixed while testing the effect of light on this model plant.",
+      "3-6",
     ],
     [
       "civil",
@@ -26,6 +27,7 @@
       ["Light", "Heavy"],
       (x, y) => 5 - 2 * x + 2 * y,
       "Changing the deck and load together would confound the comparison. A stiffer deck sags less for the same load.",
+      "7-12",
     ],
     [
       "physical",
@@ -38,6 +40,7 @@
       ["Rough", "Smooth"],
       (x, y) => 2 + 2 * x + 2 * y,
       "In this model a steeper ramp increases downhill acceleration. With the same ramp, reduced friction also increases distance.",
+      "7-12",
     ],
     [
       "physics",
@@ -50,6 +53,7 @@
       ["Low", "High"],
       (x, y) => 2 + 2 * x + 2 * y,
       "Test only the surface by keeping the angle fixed.",
+      "7-12",
     ],
     [
       "electricity",
@@ -62,6 +66,7 @@
       ["Four", "Eight"],
       (x, y) => (4 + 4 * y) / (2 + 2 * x),
       "In the simple resistor model, current equals voltage divided by resistance. Compare at the same supply voltage.",
+      "7-12",
     ],
     [
       "learning",
@@ -74,6 +79,7 @@
       ["Easy", "Mixed"],
       (x, y) => 4 + x * (1 + 2 * y) - 2 * y,
       "A meaningful comparison uses the same examples and score rule for both models.",
+      "hs",
     ],
     [
       "vision",
@@ -86,6 +92,7 @@
       ["Small", "Large"],
       (x, y) => 2 + 2 * x + y,
       "Keep the image size fixed while changing contrast.",
+      "7-12",
     ],
     [
       "graphics",
@@ -98,6 +105,7 @@
       ["Small", "Large"],
       (x, y) => (1 + 3 * x) * (1 + y),
       "For this toy renderer, multiplying by the number of samples increases work at a fixed image size.",
+      "hs",
     ],
     [
       "cad",
@@ -110,6 +118,7 @@
       ["Small", "Medium"],
       (x, y) => 3 + x - y,
       "The gap is hole size minus peg size. Keep the peg fixed to compare hole sizes.",
+      "3-6",
     ],
     [
       "medicine",
@@ -122,6 +131,7 @@
       ["Tray 1", "Tray 2"],
       (x, y) => 2 + x + 2 * y,
       "Use the same tray and known crack labels to evaluate both toy detectors. A bigger count on a different tray does not establish better detection.",
+      "7-12",
     ],
     [
       "statistics",
@@ -134,6 +144,7 @@
       ["Group 1", "Group 2"],
       (x, y) => 2 + 2 * x + 3 * y,
       "Within a group, B adds two in this model. Comparing different groups mixes the treatment effect with the group difference.",
+      "hs",
     ],
     [
       "algorithms",
@@ -146,6 +157,7 @@
       ["4 items", "8 items"],
       (x, y) => (x ? 3 + y : 4 + 4 * y),
       "These are worst-case checks for two simple searches on sorted input. Compare at the same input length.",
+      "hs",
     ],
     [
       "systems",
@@ -158,6 +170,7 @@
       ["Low", "High"],
       (x, y) => 3 + 4 * y - x,
       "Run both schedulers with the same arrival pattern. Mixing different loads changes waiting time on its own.",
+      "hs",
     ],
     [
       "distributed",
@@ -170,6 +183,7 @@
       ["Two", "Four"],
       (x, y) => (1 + x) * (2 + 2 * y),
       "In a sequential messaging model, total time is delay per message multiplied by message count.",
+      "7-12",
     ],
     [
       "internet",
@@ -182,6 +196,7 @@
       ["Two packets", "Four packets"],
       (x, y) => (2 + 2 * y) * (1 + x),
       "Here the packets go one at a time. Compare links using the same count.",
+      "7-12",
     ],
     [
       "backend",
@@ -194,6 +209,7 @@
       ["Small batch", "Large batch"],
       (x, y) => (4 + 4 * y) / (1 + x),
       "The warm cache model halves slow reads at fixed batch size. A cold cache starts with a different state.",
+      "hs",
     ],
     [
       "web",
@@ -206,6 +222,7 @@
       ["Small", "Large"],
       (x, y) => 2 + x + y,
       "Evaluate both styles on the same viewport to see how changing card width affects the row.",
+      "3-6",
     ],
     [
       "linux",
@@ -218,6 +235,7 @@
       ["Small file", "Large file"],
       (x, y) => (4 + 4 * y) / (1 + x),
       "A larger buffer reduces the number of reads for this file model. Both copies should handle the same number of bytes.",
+      "hs",
     ],
     [
       "terminals",
@@ -230,6 +248,7 @@
       ["Short", "Long"],
       (x, y) => (4 + 4 * y) / (1 + x),
       "Message length and link rate both affect transmission time. Hold length constant to compare rates.",
+      "7-12",
     ],
     [
       "computers",
@@ -242,6 +261,7 @@
       ["Few", "Many"],
       (x, y) => (4 + 4 * y) / (1 + x),
       "With the same instructions and cycles per instruction, doubling the clock frequency halves execution time.",
+      "hs",
     ],
     [
       "geometry_lab",
@@ -254,6 +274,7 @@
       ["One", "Two"],
       (x, y) => (2 + x) * (1 + y),
       "A rectangle’s area is width times height. An extra unit of width adds a strip as tall as the rectangle.",
+      "3-6",
     ],
     [
       "music_theory",
@@ -266,6 +287,7 @@
       ["Low", "High"],
       (x, y) => (1 + y) / (1 + x),
       "With fixed string density, frequency scales inversely with length and with the square root of tension. Here high tension is four times low tension.",
+      "hs",
     ],
   ];
 
@@ -324,9 +346,11 @@
     heldNames,
     measure,
     idea,
+    tier,
   ] of investigations) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }, round) => {
         const setting = [
           [0, round % 2],

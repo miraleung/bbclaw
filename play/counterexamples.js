@@ -12,6 +12,7 @@
       "Flew",
       "Only walked",
       "The notes include a bird that walked. Say “some birds flew” if the notes also show a flying bird.",
+      "7-12",
     ],
     [
       "law",
@@ -22,6 +23,7 @@
       "Carried",
       "Rolled",
       "Only wheeled toys fall under this rule. One rolled through the gate violates the condition.",
+      "7-12",
     ],
     [
       "boolean",
@@ -32,6 +34,7 @@
       "💡 Lit",
       "🌑 Dark",
       "An implication is false exactly when its condition holds and its conclusion fails.",
+      "hs",
     ],
     [
       "computation",
@@ -42,6 +45,7 @@
       "Even B count",
       "Odd B count",
       "BA is one witness. It belongs to the first language and lies outside the second.",
+      "ug",
     ],
     [
       "distributed",
@@ -52,6 +56,7 @@
       "New value",
       "Old value",
       "A stale read after completion rules out a linearizable history in this one-write example.",
+      "ug",
     ],
     [
       "backend",
@@ -62,6 +67,7 @@
       "🧾 Receipt",
       "Empty inbox",
       "One accepted order without a receipt breaks the stated postcondition.",
+      "hs",
     ],
     [
       "web",
@@ -72,6 +78,7 @@
       "Named",
       "Unnamed",
       "An interactive icon with no accessible name fails this check. A decorative image has a different role.",
+      "7-12",
     ],
     [
       "learning",
@@ -82,6 +89,7 @@
       "Called pear",
       "Called apple",
       "A missed real pear is a false negative. It lowers recall even if false alarms are rare.",
+      "hs",
     ],
     [
       "medicine",
@@ -92,6 +100,7 @@
       "🚩 Flagged",
       "No flag",
       "A cracked block without a flag is a missed positive. A single miss disproves perfect sensitivity on this tray.",
+      "hs",
     ],
     [
       "biology",
@@ -102,6 +111,7 @@
       "🌱 Sprouted",
       "Still a seed",
       "A watered seed that stayed dormant disproves this claim about the observations. The cause needs another experiment.",
+      "3-6",
     ],
     [
       "civil",
@@ -112,6 +122,7 @@
       "Straight",
       "Bent",
       "A bent bridge under the specified load defeats the claim. A lighter test asks a different question.",
+      "7-12",
     ],
     [
       "vision",
@@ -122,6 +133,7 @@
       "Inside mask",
       "Outside mask",
       "A leaf pixel outside the predicted mask is a false negative in the segmentation.",
+      "hs",
     ],
     [
       "internet",
@@ -132,6 +144,7 @@
       "Delivered",
       "Missing",
       "Acknowledgement alone proves delivery only when the protocol gives it that meaning.",
+      "hs",
     ],
     [
       "algorithms",
@@ -142,6 +155,7 @@
       "1, 2, 3",
       "1, 3, 2",
       "The adjacent pair 3, 2 is an inversion. An inversion in the output disproves sortedness.",
+      "7-12",
     ],
     [
       "systems",
@@ -152,6 +166,7 @@
       "Ran in time",
       "Still waiting",
       "A ready task waiting longer than the bound refutes the bound. A finite trace cannot establish starvation forever.",
+      "ug",
     ],
     [
       "electricity",
@@ -162,6 +177,7 @@
       "💡 Lit",
       "Dark",
       "A dark complete loop contradicts the prediction. Check assumptions about the components and connections.",
+      "3-6",
     ],
     [
       "geometry_lab",
@@ -172,6 +188,7 @@
       "Equal sides",
       "Unequal sides",
       "Unequal sides rule out a square. Equal sides alone do not establish four right angles.",
+      "3-6",
     ],
     [
       "music_theory",
@@ -182,6 +199,7 @@
       "4 semitones",
       "3 semitones",
       "A root-to-third distance of three semitones contradicts a major-triad label.",
+      "7-12",
     ],
     [
       "graphics",
@@ -192,6 +210,7 @@
       "Discarded",
       "Painted",
       "A farther fragment that gets painted is a counterexample to the specified depth test.",
+      "hs",
     ],
     [
       "cad",
@@ -202,6 +221,7 @@
       "In both",
       "Only in A",
       "An intersection contains only shared material. Keeping an A-only voxel violates the operation.",
+      "7-12",
     ],
     [
       "linux",
@@ -212,6 +232,7 @@
       "note.txt",
       "photo.png",
       "One printed PNG falsifies the extension guarantee. This checks path text, without inspecting file contents.",
+      "7-12",
     ],
     [
       "computers",
@@ -222,6 +243,7 @@
       "Returned 7",
       "Returned 2",
       "A different value from the same cell contradicts the memory model when no intervening write occurred.",
+      "hs",
     ],
     [
       "terminals",
@@ -232,6 +254,7 @@
       "Two holes",
       "Three holes",
       "An odd hole count violates even parity. Two flipped positions can preserve parity.",
+      "hs",
     ],
     [
       "physical",
@@ -242,6 +265,7 @@
       "Two squares",
       "One square",
       "A single one-second interval covering one square contradicts the stated constant speed.",
+      "7-12",
     ],
   ];
 
@@ -254,9 +278,11 @@
     passes,
     fails,
     why,
+    tier,
   ] of cases) {
     (Experiments[subject] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, feedback, solution, shuffle }) => {
         const records = shuffle([
           [inside, passes],

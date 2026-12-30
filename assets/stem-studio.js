@@ -177,10 +177,20 @@ window.StemStudio = (() => {
       ideaBody,
     ]);
 
+    const companion = B.companionCourse?.(config.id);
+    const companionChip = companion
+      ? E("a", {
+          class: "stem-companion-chip",
+          href: "../play/index.html?app=" + companion.app,
+          text: "More in " + companion.label + " ↗",
+        })
+      : null;
+
     const sidePanel = E("aside", { class: "stem-side-panel", "aria-label": "Controls and telemetry" }, [
       controls,
       readout,
       biggerIdea,
+      ...(companionChip ? [companionChip] : []),
     ]);
 
     const workspace = E("div", { class: "stem-workspace" }, [stageCard, sidePanel]);

@@ -17,29 +17,34 @@
       "Pull the diaphragm down",
       "Pull down and let air flow in.",
       "inhale",
+      "3-6",
     ],
     [
       "medicine",
       "Follow the air back out",
       "Let the chest get smaller and send air out.",
       "exhale",
+      "3-6",
     ],
     [
       "medicine",
       "Pressure before air moves",
       "Raise the pressure while the model airway is closed. Then open it.",
       "closed",
+      "7-12",
     ],
     [
       "physical",
       "Compare two airway widths",
       "Count how many model beats narrow and wide airways take.",
       "compare",
+      "7-12",
     ],
   ];
-  for (const [id, name, prompt, kind] of breathLessons) {
+  for (const [id, name, prompt, kind, tier] of breathLessons) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, solution, feedback }) => {
         const compare = kind === "compare",
           exhaling = kind === "exhale" || kind === "closed";
@@ -318,26 +323,31 @@
       "Filter small molecules",
       "Send small particles into the kidney tube. Keep proteins in the blood.",
       "filter",
+      "7-12",
     ],
     [
       "Recover useful molecules",
       "Return the sugar and some water after filtering.",
       "return",
+      "7-12",
     ],
     [
       "Compare urine concentration",
       "Keep the waste count the same. Leave less water in the urine tray.",
       "concentrate",
+      "hs",
     ],
     [
       "Follow the blood and tube routes",
       "Move small particles, return useful ones, and account for everything.",
       "all",
+      "hs",
     ],
   ];
-  for (const [name, prompt, kind] of kidneyLessons) {
+  for (const [name, prompt, kind, tier] of kidneyLessons) {
     (Experiments.medicine ||= []).push({
       name,
+      tier,
       play: ({ E, stage, solution, feedback }) => {
         const targetWater = kind === "concentrate" ? 3 : 2;
         const initial = [5, 2, 2, 1];

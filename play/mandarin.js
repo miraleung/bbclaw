@@ -236,9 +236,10 @@
       ],
     ],
   ];
-  for (const [name, prompt, icon, rounds] of lessons) {
+  for (const [idx, [name, prompt, icon, rounds]] of lessons.entries()) {
     (Experiments.mandarin ||= []).push({
       name,
+      tier: idx < 13 ? "3-6" : "7-12",
       play: ({ E, B, stage, solution, feedback, shuffle, onListen }, round) => {
         const [sentence, explanation] = rounds[round % rounds.length];
         const parts = sentence.split("｜");

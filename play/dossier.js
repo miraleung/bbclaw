@@ -25,6 +25,7 @@
         ],
       ],
       "Check which object the rule covers, then check what a witness actually saw. The statement and the gate sketch are distinct pieces of evidence.",
+      "hs",
     ],
     [
       "law",
@@ -38,6 +39,7 @@
         ["Look for wheels", ["Two", "Two", "None"]],
       ],
       "A decision about a toy with wheels can help only after comparing the facts that mattered under that rule.",
+      "hs",
     ],
     [
       "writing",
@@ -57,6 +59,7 @@
         ],
       ],
       "A date record can resolve when a measurement took place. A photo of seedlings alone does not establish the date.",
+      "7-12",
     ],
     [
       "writing",
@@ -79,6 +82,7 @@
         ],
       ],
       "An action can fit several interpretations. Quote or paraphrase a detail that supports the particular inference.",
+      "7-12",
     ],
     [
       "medicine",
@@ -91,6 +95,7 @@
         ["Check blue oxygen dots", ["Increase", "Stay", "Increase"]],
       ],
       "Movement and gas exchange are different functions. The observations distinguish which functions the model shows.",
+      "7-12",
     ],
     [
       "biology",
@@ -103,6 +108,7 @@
         ["Measure height of pot", ["Same", "Higher", "Higher"]],
       ],
       "A single height reading mixes the plant’s own growth with movement of the pot. Track both quantities.",
+      "3-6",
     ],
     [
       "vision",
@@ -115,6 +121,7 @@
         ["Top silhouette", ["Circle", "Circle", "Square"]],
       ],
       "A view loses depth. Comparing views can rule out shapes that share one silhouette in this model.",
+      "7-12",
     ],
     [
       "cad",
@@ -128,6 +135,7 @@
         ["Probe B only", ["Solid", "Empty", "Empty"]],
       ],
       "Union keeps either shape, intersection keeps their overlap, and difference removes the second shape from the first.",
+      "hs",
     ],
     [
       "computation",
@@ -142,6 +150,7 @@
         ["Send AA", ["Accept", "Accept", "Accept"]],
       ],
       "A distinguishing input gives different outputs for two candidate rules. Inputs that all rules agree on teach you nothing about which rule this is.",
+      "ug",
     ],
     [
       "learning",
@@ -155,6 +164,7 @@
         ["Big without stripes", ["No", "Yes", "No"]],
       ],
       "Examples near a disagreement distinguish models better than repeating examples all three classify alike.",
+      "hs",
     ],
     [
       "systems",
@@ -168,6 +178,7 @@
         ["Other task holds the spoon", ["No", "Yes", "No"]],
       ],
       "A completed job and a blocked job both stop running. A resource state can explain a specific blocked wait.",
+      "hs",
     ],
     [
       "physics",
@@ -183,12 +194,14 @@
         ["Direction of travel", ["Right", "Right", "Right"]],
       ],
       "Equal time intervals let you compare distance directly. The same direction does not tell you whether speed changes.",
+      "7-12",
     ],
   ];
 
-  for (const [id, name, emoji, prompt, hypotheses, probes, idea] of cases) {
+  for (const [id, name, emoji, prompt, hypotheses, probes, idea, tier] of cases) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }, round) => {
         const hidden = round % hypotheses.length;
         const findings = new Map();

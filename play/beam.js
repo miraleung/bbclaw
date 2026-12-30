@@ -8,41 +8,48 @@
       "Load the bridge",
       "Match the force on the right support.",
       "reaction",
+      "hs",
     ],
     [
       "physical",
       "Balance the playground beam",
       "Make the two supports carry equal loads.",
       "balance",
+      "3-6",
     ],
     [
       "algebra",
       "Solve the moment equation",
       "Find a missing distance from the right support force.",
       "missing",
+      "7-12",
     ],
     [
       "statistics",
       "Move the weighted mean",
       "Move the loads until their weighted mean reaches the flag.",
       "mean",
+      "hs",
     ],
     [
       "geometry_lab",
       "Centroid of point masses",
       "Place the center of mass at the violet flag.",
       "mean",
+      "hs",
     ],
     [
       "linear_algebra",
       "Two support measurements",
       "Fit both support readings using the two movable weights.",
       "reaction",
+      "ug",
     ],
   ];
-  for (const [id, name, prompt, mode] of chapters) {
+  for (const [id, name, prompt, mode, tier] of chapters) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, solution, feedback, shuffle }, round) => {
         const mass = [1, mode === "balance" ? 2 : 2 + (round % 2)];
         const layouts = [];

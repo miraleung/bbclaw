@@ -70,15 +70,16 @@
     return best;
   }
   const sets = [
-    ["geometry_lab", "Cut a polygon into triangles", "convex"],
-    ["geometry_lab", "Clip ears from a concave polygon", "concave"],
-    ["graphics", "Build a triangle mesh", "concave"],
-    ["cad", "Save length on mesh seams", "minimum"],
-    ["algorithms", "Optimize a triangulation", "minimum"],
+    ["geometry_lab", "Cut a polygon into triangles", "convex", "7-12"],
+    ["geometry_lab", "Clip ears from a concave polygon", "concave", "hs"],
+    ["graphics", "Build a triangle mesh", "concave", "hs"],
+    ["cad", "Save length on mesh seams", "minimum", "ug"],
+    ["algorithms", "Optimize a triangulation", "minimum", "ug"],
   ];
-  for (const [id, name, kind] of sets) {
+  for (const [id, name, kind, tier] of sets) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, solution, feedback }, round) => {
         const points = polygonSets[kind === "concave" ? 1 : round % 3];
         const initial = points.map((_, i) => i),

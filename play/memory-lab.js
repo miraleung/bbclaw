@@ -6,38 +6,44 @@
       "Cache shelf · oldest arrival",
       "fifo",
       "FIFO Rule: Evict the guest who loaded earliest (smallest Step #).",
+      "7-12",
     ],
     [
       "systems",
       "Page replacement · least recent",
       "lru",
       "LRU Rule: Evict the guest idle the longest (oldest Last used Step #).",
+      "ug",
     ],
     [
       "algorithms",
       "Look-ahead eviction",
       "future",
       "OPT Rule: Peek at the queue and evict whoever returns farthest in the future (or never).",
+      "ug",
     ],
     [
       "backend",
       "Cache popularity",
       "lfu",
       "LFU Rule: Evict the guest with the fewest uses (tie-break: loaded earliest).",
+      "ug",
     ],
     [
       "linux",
       "Second-chance clock",
       "clock",
       "Clock Rule: Sweep from 🕰️ Hand — ★ gets a 2nd chance (turns ○); first ○ is evicted.",
+      "ms",
     ],
   ];
 
   const usesLabel = (n) => (n === 1 ? "1 use" : n + " uses");
 
-  for (const [subject, name, policy, ruleText] of games) {
+  for (const [subject, name, policy, ruleText, tier] of games) {
     (Experiments[subject] ||= []).push({
       name,
+      tier,
       play: ({ B, stage, E, solution, feedback, shuffle }) => {
         const animals = shuffle(["🐰", "🦊", "🐼", "🐸", "🐨"]);
         const parade = [

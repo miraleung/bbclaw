@@ -14,6 +14,7 @@
       "🔶🔷🟢",
       ([a, b, c]) => plus(b, minus(c, a)),
       "Copy the orange-to-green side starting at blue.",
+      "7-12",
     ],
     [
       "vectors",
@@ -22,6 +23,7 @@
       "🟠🔵",
       ([a, b]) => minus(b, a),
       "Subtract the start coordinates from the finish coordinates.",
+      "7-12",
     ],
     [
       "graphics",
@@ -30,6 +32,7 @@
       "🐈🐈",
       ([a, b]) => mid(a, b),
       "Linear interpolation at halfway gives equal weight to both frames.",
+      "7-12",
     ],
     [
       "cad",
@@ -38,6 +41,7 @@
       "🔶🔵",
       ([a, b]) => minus(scale(2, b), a),
       "The center bisects the diagonal. Continue the same distance past blue.",
+      "7-12",
     ],
     [
       "learning",
@@ -46,6 +50,7 @@
       "🍎🍐",
       ([a, b]) => mid(a, b),
       "For two equal-weight samples, their mean minimizes the sum of squared distances.",
+      "hs",
     ],
     [
       "statistics",
@@ -54,6 +59,7 @@
       "🟠🔵",
       ([a, b]) => scale(0.25, plus(a, scale(3, b))),
       "Add one orange location and three blue locations, then divide by four.",
+      "hs",
     ],
     [
       "physical",
@@ -62,6 +68,7 @@
       "🟠🔵",
       ([a, b]) => scale(0.25, plus(a, scale(3, b))),
       "A center of mass is a weighted average. The heavier ball pulls the balance point closer.",
+      "hs",
     ],
     [
       "civil",
@@ -70,6 +77,7 @@
       "🧱🧱",
       ([a, b]) => mid(a, b),
       "Equal parallel loads have their resultant halfway between the load points, preserving total moment.",
+      "hs",
     ],
     [
       "vision",
@@ -78,6 +86,7 @@
       "🟠🔵",
       ([a, b]) => plus(b, minus(b, a)),
       "A constant-velocity prediction adds the latest displacement to the latest position.",
+      "7-12",
     ],
     [
       "linear_algebra",
@@ -86,6 +95,7 @@
       "🟠🔵",
       ([a, b]) => scale(0.25, plus(scale(3, a), b)),
       "Weights three quarters and one quarter sum to one. Translating both endpoints translates the result equally.",
+      "ug",
     ],
     [
       "complex_numbers",
@@ -94,6 +104,7 @@
       "⭐",
       ([a]) => [-a[1], a[0]],
       "Multiplication by i maps (x, y) to (−y, x).",
+      "hs",
     ],
     [
       "high_school_math",
@@ -102,11 +113,13 @@
       "⭐",
       ([a]) => [a[1], a[0]],
       "Reflection across this diagonal exchanges the two coordinates.",
+      "hs",
     ],
   ];
-  for (const [subject, name, prompt, icons, compute, why] of lessons) {
+  for (const [subject, name, prompt, icons, compute, why, tier] of lessons) {
     (Experiments[subject] ||= []).push({
       name,
+      tier,
       play: ({ stage, E, solution, feedback, shuffle }) => {
         const sites = [
           [-4, -4],

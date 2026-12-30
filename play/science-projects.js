@@ -19,6 +19,7 @@
       model: (side, setting, jitter) => 47 + 23 * side - 28 * setting + jitter,
       display: "ramp",
       scale: 80,
+      tier: "7-12",
     },
     {
       app: "biology",
@@ -40,12 +41,14 @@
         5 + 3 * side - 4 * setting + Math.sign(jitter),
       display: "garden",
       scale: 10,
+      tier: "3-6",
     },
   ];
 
   for (const project of projects) {
     (Experiments[project.app] ||= []).push({
       name: project.name,
+      tier: project.tier,
       play: ({ E, stage, feedback, solution, shuffle }) => {
         const setup = [0, 1];
         const evidence = [];

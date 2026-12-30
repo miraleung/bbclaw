@@ -69,18 +69,19 @@
   }
 
   const chapters = [
-    ["algorithms", "Send as much flow as possible", "flow"],
-    ["algorithms", "Undo part of a route", "reverse"],
-    ["algorithms", "Show why no more flow fits", "proof"],
-    ["algorithms", "Match helpers to jobs", "match"],
-    ["internet", "Find a link capacity limit", "proof"],
-    ["civil", "Share water across branches", "flow"],
-    ["combinatorics", "A matching and its certificate", "match"],
+    ["algorithms", "Send as much flow as possible", "flow", "ug"],
+    ["algorithms", "Undo part of a route", "reverse", "ug"],
+    ["algorithms", "Show why no more flow fits", "proof", "ms"],
+    ["algorithms", "Match helpers to jobs", "match", "ug"],
+    ["internet", "Find a link capacity limit", "proof", "ug"],
+    ["civil", "Share water across branches", "flow", "7-12"],
+    ["combinatorics", "A matching and its certificate", "match", "ug"],
   ];
 
-  for (const [subject, name, kind] of chapters) {
+  for (const [subject, name, kind, tier] of chapters) {
     (Experiments[subject] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, solution, feedback }, round) => {
         const matching = kind === "match",
           reroute = kind === "reverse" || matching;

@@ -61,7 +61,7 @@ async function checkStaticInvariants() {
   }
 
   const swRaw = fs.readFileSync("sw.js", "utf8");
-  assert.ok(swRaw.includes("baby-apps-v31"), "sw.js keeps baby-apps-v31 cache prefix");
+  assert.ok(swRaw.includes("baby-apps-v32"), "sw.js keeps baby-apps-v32 cache prefix");
   for (const required of [
     "./assets/stem-studio.js",
     "./assets/stem-studio.css",
@@ -175,14 +175,21 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
     });
 
     const totalCards = await page.locator(".app-card").count();
-    const expectedCards = 34 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
+    const expectedCards = 35 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
     assert.equal(totalCards, expectedCards, `home app-card count should equal ${expectedCards}`);
 
-    for (const app of [...NEW_APPS, { dir: "baby_programming", title: "Robot Workshop" }]) {
+    for (const app of [
+      ...NEW_APPS,
+      { dir: "baby_programming", title: "Robot Workshop" },
+    ]) {
       const card = page.locator(`.app-card[href="${app.dir}/index.html"]`);
       assert.equal(await card.count(), 1, `card present for ${app.dir}`);
       assert.ok(await card.isVisible(), `card visible for ${app.dir}`);
     }
+    const roboticsCard = page.locator('.app-card[href="baby_programming/index.html?mode=robotics"]');
+    assert.equal(await roboticsCard.count(), 1, "Robotics Engineering Lab Home card present");
+    assert.ok(await roboticsCard.isVisible(), "Robotics Engineering Lab Home card visible");
+    assert.match(await page.locator(".section-heading .tag").innerText(), /AGES 3 TO PhD/i);
 
     const searchBox = page.getByRole("searchbox", { name: "Find an app" });
     await searchBox.fill("quantum");
@@ -199,6 +206,12 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       ["self-driving", "baby_self_driving/index.html"],
       ["survival", "baby_survival/index.html"],
       ["robot", "baby_programming/index.html"],
+      ["robotics", "baby_programming/index.html?mode=robotics"],
+      ["high school", "baby_high_school_math/index.html"],
+      ["precalc", "baby_high_school_math/index.html"],
+      ["operating systems", "play/index.html?app=systems"],
+      ["machine learning", "play/index.html?app=learning"],
+      ["database", "play/index.html?app=backend"],
     ]) {
       await searchBox.fill(query);
       assert.ok(
@@ -223,9 +236,22 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
         `Coding filter shows ${dir}`,
       );
     }
-    await page.getByRole("button", { name: /All/ }).click();
+    assert.ok(await roboticsCard.isVisible(), "Coding filter shows Robotics Engineering Lab");
+    await page.getByRole("button", { name: "🌈 All", exact: true }).click();
     assert.equal(await page.locator(".app-card:visible").count(), expectedCards);
-    console.log("PASS home screen cards, search, category filters, and zero collisions");
+
+    // Home Level Filter Pills
+    const levelPills = page.locator(".home-level-filters .level-pill");
+    assert.equal(await levelPills.count(), 7, "Home displays 7 level filter pills");
+    await page.locator('.home-level-filters [data-level="phd"]').click();
+    assert.ok(await roboticsCard.isVisible(), "PhD filter includes Robotics Engineering Lab");
+    assert.ok(
+      await page.locator('.app-card[href="baby_rl/index.html"]:visible').isVisible(),
+      "PhD filter includes RL Buddy Lab",
+    );
+    await page.locator('.home-level-filters [data-level="all"]').click();
+    assert.equal(await page.locator(".app-card:visible").count(), expectedCards);
+    console.log("PASS home screen cards, search, category/level filters, and zero collisions");
 
     // 2. Robot Workshop Block Mode + Mode Switcher + New Templates
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -292,14 +318,17 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       await page.locator(".home-link").click();
       await page.waitForURL(/\/index\.html$/);
 
-      // Re-open app and check ✦ Games link
+      // Re-open app and verify games/chapters are immediately visible on screen (no hiding behind "✦ Games")
       await page.goto(base + subj.url);
       await page.waitForSelector(".stem-app");
-      assert.ok(await page.locator(".practice-link").isVisible(), `${subj.id}: .practice-link visible`);
-      await page.locator(".practice-link").click();
-      await page.waitForSelector(".game-board");
-      const boardText = await page.locator(".game-board").innerText();
-      assert.ok(!boardText.includes("Choose a game from the library."), `${subj.id}: live Games target`);
+      assert.equal(await page.locator(".practice-link").count(), 0, `${subj.id}: .practice-link removed`);
+      assert.equal(await page.locator(".stem-chapter-pill").count(), 12, `${subj.id}: 12 inline chapter pills visible on screen`);
+      if ((await page.locator(".stem-companion-chip").count()) > 0) {
+        await page.locator(".stem-companion-chip").click();
+        await page.waitForSelector(".game-board");
+        const boardText = await page.locator(".game-board").innerText();
+        assert.ok(!boardText.includes("Choose a game from the library."), `${subj.id}: live companion course`);
+      }
 
       // Re-open app for viewport & chapter audit
       await page.goto(base + subj.url);

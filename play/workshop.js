@@ -9,6 +9,7 @@
       "Compute (a+b) × (c+d), then store the result.",
       "➕ Left sum|➕ Right sum|✖️ Multiply:01|📦 Store:2",
       "Independent additions can run together. The product reads both results.",
+      "ug",
     ],
     [
       "internet",
@@ -16,6 +17,7 @@
       "Fetch the page and its two pictures.",
       "📄 Get page|🔍 Parse page:0|🌷 Get flower:1|🐈 Get cat:1|🖼️ Show gallery:23",
       "Parsing discovers the picture addresses. Independent requests can overlap.",
+      "hs",
     ],
     [
       "algorithms",
@@ -23,6 +25,7 @@
       "Build one sorted pile from four tiny piles.",
       "🟧 Merge A+B|🟪 Merge C+D|🃏 Merge halves:01|🔍 Check order:2",
       "The last merge needs both sorted halves. Independent subproblems give parallel merge sort its shape.",
+      "hs",
     ],
     [
       "distributed",
@@ -30,6 +33,7 @@
       "Publish a report that includes both updates.",
       "🦊 Fox edits|🦉 Owl edits|✉️ Send Fox:0|📨 Send Owl:1|📖 Join copies:23",
       "Concurrent edits need no order between them. The joined report causally follows both.",
+      "ug",
     ],
     [
       "learning",
@@ -37,6 +41,7 @@
       "Fit a model and evaluate it on unseen examples.",
       "🧺 Split data|🏋️ Train:0|🔒 Set test aside:0|🔍 Predict test:12|📊 Score:3",
       "The split precedes training. Test labels enter scoring after predictions have been made.",
+      "hs",
     ],
     [
       "computation",
@@ -44,6 +49,7 @@
       "Find the truth of (A AND B) OR (NOT C).",
       "🌿 Read A|🍀 Read B|🌱 Read C|🤝 AND:01|🔄 NOT:2|💡 OR:34",
       "An expression tree can be evaluated bottom up. Many legal evaluation orders give the same pure result.",
+      "hs",
     ],
     [
       "vision",
@@ -51,6 +57,7 @@
       "Combine horizontal and vertical brightness changes.",
       "🖼️ Read image|↔️ Horizontal change:0|↕️ Vertical change:0|📐 Edge strength:12|🔍 Mark edges:3",
       "Two gradient components come from the same image. Their combined magnitude measures local contrast.",
+      "hs",
     ],
     [
       "graphics",
@@ -58,6 +65,7 @@
       "Give each visible sample its color.",
       "📐 Project points|🎨 Prepare colors|🔺 Cover samples:0|🌈 Blend colors:12|🖼️ Paint:3",
       "Rasterization finds covered samples. Interpolation uses positions and vertex attributes.",
+      "hs",
     ],
     [
       "cad",
@@ -65,6 +73,7 @@
       "Make a plate with a round hole.",
       "▭ Sketch plate|⭕ Sketch cutter|🧱 Extrude plate:0|🥫 Extrude cutter:1|🕳️ Subtract:23",
       "A feature depends on its inputs. Subtracting the cutter uses both completed solids.",
+      "7-12",
     ],
     [
       "systems",
@@ -72,6 +81,7 @@
       "Run a reader while another job does arithmetic.",
       "📥 Request read|🧮 Compute|💾 Disk replies:0|⏰ Wake reader:2|📖 Use bytes:3",
       "A blocked reader cannot use pending bytes. Another runnable task can use a processor.",
+      "hs",
     ],
     [
       "civil",
@@ -79,6 +89,7 @@
       "Give two model beams the same test load.",
       "🌉 Build A|🌁 Build B|⚖️ Load A:0|⚖️ Load B:1|📏 Compare sag:23",
       "Equal spans and equal loads let deflection measurements answer a fair comparison.",
+      "7-12",
     ],
     [
       "electricity",
@@ -86,6 +97,7 @@
       "Find the total current in a parallel circuit.",
       "🔋 Read voltage|🟠 Read R1|🔵 Read R2|🧮 Find I1:01|🧮 Find I2:02|➕ Add currents:34",
       "Both resistors see the supply voltage. Branch currents add at the junction.",
+      "hs",
     ],
     [
       "web",
@@ -93,6 +105,7 @@
       "Turn markup and style into a picture.",
       "📄 Read markup|🎨 Read style|🌳 Build tree:0|🖌️ Match styles:12|📐 Layout:3|🖼️ Paint:4",
       "Layout needs the styled elements. Painting uses the sizes and positions supplied by layout.",
+      "7-12",
     ],
     [
       "backend",
@@ -100,6 +113,7 @@
       "Prepare one page from two separate services.",
       "📨 Request page|📚 Fetch books:0|🧸 Fetch toys:0|🧺 Join results:12|📤 Send page:3",
       "Fan-out starts independent requests. Fan-in waits for every result the response promises.",
+      "hs",
     ],
     [
       "linux",
@@ -107,6 +121,7 @@
       "Compile two source files and link one program.",
       "📄 Read file A|📃 Read file B|⚙️ Compile A:0|⚙️ Compile B:1|🔗 Link:23",
       "A build dependency graph permits parallel compilation. Linking consumes both object files.",
+      "hs",
     ],
     [
       "terminals",
@@ -114,6 +129,7 @@
       "Bring both piles into one printed report.",
       "🗃️ Read pile A|🗂️ Read pile B|🔢 Count A:0|🔢 Count B:1|➕ Add:23|🖨️ Print:4",
       "Each batch can be counted independently. The combined total depends on both partial counts.",
+      "7-12",
     ],
     [
       "geometry_lab",
@@ -121,6 +137,7 @@
       "Find a line equally far from two points.",
       "🔴 Mark A|🔵 Mark B|⭕ Equal arc at A:01|⭕ Equal arc at B:01|✏️ Join crossings:23",
       "Use the same radius, greater than half the distance AB. Both circle intersections are equally distant from A and B.",
+      "hs",
     ],
     [
       "writing",
@@ -128,6 +145,7 @@
       "Write a paragraph comparing two accounts.",
       "📘 Read A|📙 Read B|🔎 Evidence A:0|🔍 Evidence B:1|⚖️ Compare:23|✏️ Qualify claim:4",
       "A comparison needs evidence from each account. Differences in the evidence limit the conclusion.",
+      "7-12",
     ],
     [
       "music_theory",
@@ -135,6 +153,7 @@
       "Name a triad and its inversion from written pitches.",
       "🎼 Read pitches|🧱 Stack thirds:0|⬇️ Find bass:0|🌱 Identify root:1|🎹 Name inversion:23",
       "Stacking thirds identifies the root. The bass determines which chord member is lowest.",
+      "hs",
     ],
     [
       "biology",
@@ -142,6 +161,7 @@
       "Compare the growth of two seedlings over one week.",
       "🌱 Start A|🌱 Start B|📏 Measure A:0|📏 Measure B:1|📊 Compare gains:23",
       "Record both starting heights. Comparing changes over the same interval controls for initial size.",
+      "3-6",
     ],
     [
       "medicine",
@@ -149,6 +169,7 @@
       "Compare the toy detector to the reference labels.",
       "🧸 Gather toys|🔔 Run detector:0|🏷️ Read labels:0|🟢 Count hits:12|🟠 Count misses:12|📊 Find sensitivity:34",
       "Sensitivity is hits divided by hits plus misses. You need a reference label to count either.",
+      "hs",
     ],
     [
       "law",
@@ -156,6 +177,7 @@
       "Decide a case using the rule and the record.",
       "📜 Read rule|👀 Read facts|🔎 Find condition:0|📝 Find observation:1|⚖️ Apply condition:23",
       "Give a reason connecting a relevant observation to the condition in the rule.",
+      "7-12",
     ],
     [
       "physical",
@@ -163,6 +185,7 @@
       "Compare average speeds over measured trips.",
       "📏 Distance A|⏱️ Time A|📐 Distance B|⌛ Time B|🚗 Speed A:01|🚙 Speed B:23|⚖️ Compare:45",
       "Divide each distance by its own elapsed time before comparing speeds.",
+      "7-12",
     ],
     [
       "boolean",
@@ -170,12 +193,13 @@
       "Find the sum bit and carry bit for two inputs.",
       "🔴 Input A|🔵 Input B|💡 XOR sum:01|🟡 AND carry:01|🔢 Read result:23",
       "XOR gives the low bit. AND carries one into the next place when both inputs are one.",
+      "7-12",
     ],
   ];
 
   const shortName = (lbl) => lbl.replace(/^[^\s]+\s+/, "");
 
-  for (const [subject, name, goal, recipe, idea] of lessons) {
+  for (const [subject, name, goal, recipe, idea, tier] of lessons) {
     const jobs = recipe.split("|").map((token) => {
       const [label, deps = ""] = token.split(":");
       return { label, deps: [...deps].map(Number) };
@@ -201,6 +225,7 @@
 
     (Experiments[subject] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback, shuffle }) => {
         let mask = 0,
           ticks = 0,

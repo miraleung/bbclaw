@@ -974,7 +974,10 @@
   draw();
   B.status("Your project saves automatically on this device.");
   const initParams = new URLSearchParams(location.search);
-  if (initParams.get("mode") === "robotics" || initParams.has("chapter")) {
+  if (
+    String(initParams.get("mode") || "").toLowerCase() === "robotics" ||
+    initParams.has("chapter")
+  ) {
     switchMode("robotics");
   }
 })();

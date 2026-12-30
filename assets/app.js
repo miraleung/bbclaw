@@ -1096,34 +1096,32 @@ window.BabyApps = (() => {
     window.addEventListener("pageshow", () => {
       quickVoice.value = speechMode();
     });
-    const appId=location.pathname.match(/baby_([a-z_]+)\//)?.[1];
     header.insertBefore(quickVoice, header.lastChild);
-    if(appId){
-      const practiceAlias = {
-        music: "music_theory",
-        editor: "writing",
-        emoji: "alphabet",
-        pictogram: "mandarin",
-        translate: "mandarin",
-        camera: "hanzi",
-        reader: "writing",
-        circuits: "electricity",
-        electrical: "electricity",
-        mechanical: "physical",
-        civil: "civil",
-        cars: "physical",
-        self_driving: "vision",
-        survival: "biology",
-        rl: "learning",
-      };
-      const target = practiceAlias[appId];
-      const href = target
-        ? "../play/index.html?app=" + target
-        : "../play/index.html?practice=" + appId;
-      header.insertBefore(el("a",{class:"button practice-link",href,text:"✦ Games"}),header.lastChild);
-    }
     document.body.append(header, main, dialog);
     return { main, dialog };
+  }
+  const COMPANION_COURSES = {
+    music: { app: "music_theory", label: "Sound Shapes" },
+    editor: { app: "writing", label: "Story Workshop" },
+    emoji: { app: "alphabet", label: "Alphabet Friends" },
+    pictogram: { app: "mandarin", label: "中文词句" },
+    translate: { app: "mandarin", label: "中文词句" },
+    camera: { app: "hanzi", label: "汉字画室" },
+    reader: { app: "writing", label: "Story Workshop" },
+    circuits: { app: "electricity", label: "Circuit Garden" },
+    electrical: { app: "electricity", label: "Circuit Garden" },
+    mechanical: { app: "physical", label: "Physics Field Trips" },
+    civil: { app: "civil", label: "Bridge Builders" },
+    cars: { app: "physical", label: "Physics Field Trips" },
+    self_driving: { app: "vision", label: "Pixel Detective" },
+    survival: { app: "biology", label: "Living Garden" },
+    rl: { app: "learning", label: "Pattern School" },
+    geometry: { app: "geometry_lab", label: "Geometry Trails" },
+    robotics: { app: "algorithms", label: "Puzzle Paths" },
+    programming: { app: "algorithms", label: "Puzzle Paths" },
+  };
+  function companionCourse(appId) {
+    return COMPANION_COURSES[appId] || null;
   }
   function status(message) {
     const target = document.getElementById("status");
@@ -1818,6 +1816,7 @@ window.BabyApps = (() => {
     el,
     setTheme,
     shell,
+    companionCourse,
     languageSelect,
     chineseSetting,
     voiceLang,

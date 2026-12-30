@@ -39,14 +39,15 @@
     },
   ];
   const circulation = [
-    ["medicine", "A drop reaches the lungs", 1, 3],
-    ["medicine", "From the lungs to the body", 3, 0],
-    ["medicine", "Trace one circuit of blood", 0, 0],
-    ["biology", "Exchange oxygen at two stops", 2, 0],
+    ["medicine", "A drop reaches the lungs", 1, 3, "3-6"],
+    ["medicine", "From the lungs to the body", 3, 0, "3-6"],
+    ["medicine", "Trace one circuit of blood", 0, 0, "7-12"],
+    ["biology", "Exchange oxygen at two stops", 2, 0, "7-12"],
   ];
-  for (const [id, name, start, target] of circulation) {
+  for (const [id, name, start, target, tier] of circulation) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }) => {
         let at = start,
           traveled = 0;
@@ -220,29 +221,34 @@
       "Testimony and photos have to be heard for the first time in a federal civil case.",
       1,
       "A district court conducts the trial and applies the law to the facts.",
+      "7-12",
     ],
     [
       "Send the appeal to the right court",
       "After a federal district court trial, one side claims that the judge applied the wrong rule. Where does its ordinary appeal go?",
       2,
       "The court of appeals reviews the record and the legal arguments.",
+      "hs",
     ],
     [
       "Make a federal law",
       "A proposal would create a new national rule. Which of these institutions debates and votes on the bill?",
       0,
       "Congress considers and votes on federal bills. A bill typically must pass both chambers and be presented to the president.",
+      "7-12",
     ],
     [
       "Ask for review at the top",
       "Two federal appeals courts interpreted a federal rule differently. A party asks the highest federal court to review its case.",
       3,
       "The Supreme Court chooses whether to hear most cases that parties ask it to review.",
+      "hs",
     ],
   ];
-  for (const [name, prompt, target, idea] of matters) {
+  for (const [name, prompt, target, idea, tier] of matters) {
     (Experiments.law ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }) => {
         const flowSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         flowSvg.setAttribute("viewBox", "0 0 600 84");

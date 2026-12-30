@@ -11,6 +11,7 @@
         [1, 2, 0],
         [0, 10, 0],
       ],
+      "ug",
     ],
     [
       "systems",
@@ -22,6 +23,7 @@
         [0, 9, 0],
         [1, 9, 0],
       ],
+      "ug",
     ],
     [
       "systems",
@@ -34,6 +36,7 @@
         [1, 2, 0],
         [0, 0, 0],
       ],
+      "ug",
     ],
     [
       "systems",
@@ -44,6 +47,7 @@
         [1, 5, 0],
         [0, 1, 0],
       ],
+      "ug",
     ],
     [
       "systems",
@@ -54,6 +58,7 @@
         [0, 5, 0],
         [0, 2, 0],
       ],
+      "ms",
     ],
     [
       "linux",
@@ -64,15 +69,17 @@
         [1, 9, 0],
         [1, 4, 0],
       ],
+      "ms",
     ],
   ];
   const animals = ["🦊 Fox", "🦉 Owl"];
   const pageName = (process, page) => animals[process] + " " + page;
   const frameName = (i) => String.fromCharCode(65 + i);
 
-  for (const [id, name, mode, trace] of traceSets) {
+  for (const [id, name, mode, trace, tier] of traceSets) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }, round) => {
         let mapping,
           frames,

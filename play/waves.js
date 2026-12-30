@@ -13,6 +13,8 @@
       ["Empty", "Quarter full"],
       (x, a, b) => ((a + 1) * x) / 4 + b / 4,
       "Integrating a constant flow gives a straight line. The initial condition selects one member of the family of antiderivatives.",
+      false,
+      "hs",
     ],
     [
       "calculus",
@@ -24,6 +26,8 @@
       ["Stopped", "Moving"],
       (x, a, b) => ((a + 1) * x * x) / 4 + (b * x) / 3,
       "The area under v(t) = v₀ + at gives displacement v₀t + at²/2.",
+      false,
+      "hs",
     ],
     [
       "differentials",
@@ -35,6 +39,8 @@
       ["Half", "One"],
       (x, a, b) => ((b + 1) / 2) * x ** (a + 2),
       "These curves have zero value and slope at the origin. Their first nonzero power controls how quickly the linearization error shrinks.",
+      false,
+      "ug",
     ],
     [
       "multivariable",
@@ -46,6 +52,8 @@
       ["Wide", "Narrow"],
       (x, a, b) => ((b + 1) * (2 * x - 1) ** 2 + (a / 2) ** 2) / 3,
       "Holding one coordinate fixed in an elliptic paraboloid leaves a one-dimensional quadratic slice.",
+      false,
+      "ug",
     ],
     [
       "differential_equations",
@@ -57,6 +65,8 @@
       ["Low", "High"],
       (x, a, b) => b * 0.3 + (1 - b * 0.3) * Math.exp(-(a + 1) * 2 * x),
       "Newton cooling makes the rate proportional to the difference from the ambient temperature.",
+      false,
+      "hs",
     ],
     [
       "quantum",
@@ -68,6 +78,8 @@
       ["Full box", "First half"],
       (x, a, b) => Math.sin((Math.PI * (a + 1) * x) / (b + 1)) ** 2,
       "The graph shows relative probability density, the square of the standing-wave amplitude. Different modes have different internal nodes.",
+      false,
+      "ug",
     ],
     [
       "algebra",
@@ -79,6 +91,8 @@
       ["Gentle", "Steep"],
       (x, a, b) => ((b + 1) * Math.abs(x - (a + 1) / 4)) / 2,
       "Absolute value measures distance from the corner. Its two linear sides have equal and opposite slopes.",
+      false,
+      "7-12",
     ],
     [
       "fractions",
@@ -90,6 +104,8 @@
       ["Three", "Four", "Five"],
       (x, a, b) => ((a + 1) * x) / (b + 3),
       "The rise for one whole step is the numerator divided by the denominator. Equivalent fractions give the same slope.",
+      false,
+      "7-12",
     ],
     [
       "combinatorics",
@@ -101,6 +117,8 @@
       ["All heads", "At least one tail"],
       (x, a, b) => (b ? 1 - x ** (a + 1) : x ** (a + 1)),
       "Independent branches multiply. The complement of all heads is at least one tail; their probabilities sum to one.",
+      false,
+      "7-12",
     ],
 
     [
@@ -113,6 +131,8 @@
       ["Low", "Medium", "High"],
       (x, f, a) => ((a + 1) / 3) * Math.sin(tau * (f + 1) * x),
       "More cycles in the same distance mean a shorter wavelength. Raising the wave changes amplitude.",
+      false,
+      "7-12",
     ],
     [
       "music_theory",
@@ -126,6 +146,8 @@
         (Math.sin(tau * x) + ((a + 1) / 4) * Math.sin(tau * (f + 2) * x)) /
         1.75,
       "A harmonic adds oscillations at an integer multiple of the fundamental. Relative strengths change the waveform.",
+      false,
+      "hs",
     ],
     [
       "physical",
@@ -137,6 +159,8 @@
       ["Down", "Half up", "High"],
       (x, f, a) => [-1, 0.5, 1][a] * Math.sin(Math.PI * (f + 1) * x),
       "The endpoints are nodes. Mode n fits n half-wavelengths into the string.",
+      false,
+      "hs",
     ],
     [
       "music_theory",
@@ -148,6 +172,8 @@
       ["Low", "High"],
       (x, f, a) => ((a + 1) / 2) * Math.sin(Math.PI * (f + 1) * x),
       "One fixed-end mode has a node between each pair of loops and at each end.",
+      false,
+      "hs",
     ],
     [
       "quantum",
@@ -162,6 +188,8 @@
           ((a + 1) / 2) * Math.sin(tau * x + (p * Math.PI) / 2)) /
         2,
       "This graph adds signed real wave displacements. Interference can reinforce or cancel a wave.",
+      false,
+      "hs",
     ],
     [
       "graphics",
@@ -173,6 +201,8 @@
       ["None", "Quarter cycle", "Half cycle"],
       (x, f, p) => Math.cos(tau * ((f + 1) * x + p / 4)),
       "A sampled texture records values of a spatial signal. A phase shift translates the stripe pattern.",
+      false,
+      "ug",
     ],
     [
       "vision",
@@ -185,6 +215,7 @@
       (x, f, p) => Math.cos(tau * ((f + 1) * x + p / 4)),
       "Different continuous signals can agree at every sample. That ambiguity is aliasing.",
       true,
+      "ug",
     ],
     [
       "calculus",
@@ -196,6 +227,8 @@
       ["Down", "None", "Up"],
       (x, t, c) => ((t - 1) * x) / 2 + ((c - 1) * x * x) / 2,
       "In y = ax + bx² the slope at zero depends on a. Curvature away from zero also depends on b.",
+      false,
+      "hs",
     ],
     [
       "differentials",
@@ -207,6 +240,8 @@
       ["Down", "None", "Up"],
       (x, s, q) => (s * x) / 2 + ((q - 1) * x * x) / 2,
       "The linear term predicts a small step. The quadratic correction scales with the square of its length.",
+      false,
+      "ug",
     ],
     [
       "differential_equations",
@@ -218,6 +253,8 @@
       ["None", "Gentle", "Strong"],
       (x, f, d) => Math.exp(-d * 2 * x) * Math.sin(tau * (f + 1) * x),
       "An underdamped linear oscillator has a sinusoidal solution with an exponential envelope.",
+      false,
+      "ug",
     ],
     [
       "electricity",
@@ -229,6 +266,8 @@
       ["Half", "Full"],
       (x, t, v) => ((v + 1) / 2) * (1 - Math.exp(-x / [0.1, 0.25, 0.6][t])),
       "In a series RC step response, the time constant RC sets the charging speed and the source sets the final voltage.",
+      false,
+      "hs",
     ],
     [
       "civil",
@@ -240,6 +279,8 @@
       ["Small", "Medium", "Large"],
       (x, f, d) => Math.exp(-(d + 1) * x) * Math.cos(tau * (f + 1) * x),
       "A single vibration mode has a characteristic frequency and damping. A real bridge has many modes.",
+      false,
+      "ug",
     ],
     [
       "statistics",
@@ -252,6 +293,7 @@
       (x, s, h) => (s - 1) * (x - 0.5) + (h - 1) / 2,
       "Matching sample heights fits a parameterized model. Noise can prevent any line from fitting every observation.",
       true,
+      "hs",
     ],
     [
       "learning",
@@ -264,6 +306,7 @@
       (x, a, b) => ((a - 1) * x) / 2 + ((b - 1) * x * x) / 2,
       "One input can supply multiple features such as x and x². Their weights enter the prediction linearly.",
       true,
+      "hs",
     ],
   ];
   for (const [
@@ -277,9 +320,11 @@
     f,
     idea,
     sampled,
+    tier,
   ] of models) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback, shuffle }) => {
         const parameters = optionsA.flatMap((_, i) =>
           optionsB.map((_, j) => [i, j]),

@@ -69,6 +69,7 @@
       "Reach F using the least total road length.",
       "distance",
       "Dijkstra's algorithm repeatedly settles the nearest unreached town. Positive lengths make its distance final.",
+      "hs",
     ],
     [
       "algorithms",
@@ -76,6 +77,7 @@
       "Connect all six towns at the lowest total cost.",
       "tree",
       "A cheapest spanning tree connects every town with five links. An extra link makes a cycle and costs more.",
+      "hs",
     ],
     [
       "internet",
@@ -83,6 +85,7 @@
       "Carry the packet from A to F in the fewest hops.",
       "hops",
       "Breadth-first search visits towns in rings. Each new ring is one more hop from A.",
+      "7-12",
     ],
     [
       "internet",
@@ -90,6 +93,7 @@
       "Keep A connected to F even if any one road closes.",
       "safe",
       "Two edge-disjoint paths tolerate a single link failure. A bridge shared by both routes would break delivery.",
+      "hs",
     ],
     [
       "distributed",
@@ -97,6 +101,7 @@
       "Connect exactly four towns to the copy in A.",
       "four",
       "Only replicas in the same connected component can exchange updates until a link is restored.",
+      "7-12",
     ],
     [
       "distributed",
@@ -104,6 +109,7 @@
       "Survive one broken link for the least total cost.",
       "cheapSafe",
       "Test every single-link failure before comparing costs. A cheaper network can be less resilient.",
+      "ug",
     ],
     [
       "civil",
@@ -111,6 +117,7 @@
       "Build five roads so everyone can reach the park in A.",
       "span",
       "A connected network on six sites needs at least five links. This is a model of connectivity.",
+      "7-12",
     ],
     [
       "systems",
@@ -118,6 +125,7 @@
       "Build one connected network with just one loop.",
       "cycle",
       "For a connected undirected graph, links minus sites plus one counts independent cycles.",
+      "hs",
     ],
     [
       "backend",
@@ -125,6 +133,7 @@
       "Build a cheapest route from A to F without paying for unused links.",
       "distance",
       "End-to-end latency is the sum of the chosen hops in this simplified sequential model.",
+      "hs",
     ],
     [
       "geometry_lab",
@@ -132,6 +141,7 @@
       "Connect all 6 towns so every town has an even number of roads (return home tracing every road once).",
       "tour",
       "A connected graph admits a closed Euler tour when every vertex has even degree.",
+      "hs",
     ],
     [
       "electricity",
@@ -139,11 +149,13 @@
       "Close a path from the source at A to the lamp at F.",
       "conduct",
       "In this ideal switch model, any continuous path connects the two terminals.",
+      "3-6",
     ],
   ];
-  for (const [subject, name, prompt, kind, idea] of chapters) {
+  for (const [subject, name, prompt, kind, idea, tier] of chapters) {
     (Experiments[subject] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }) => {
         const weights = edges.map(() => 1 + Math.floor(Math.random() * 5));
         const showWeights = ["distance", "tree", "cheapSafe"].includes(kind);

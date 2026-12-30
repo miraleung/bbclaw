@@ -16,6 +16,7 @@
       "Make the lamp light only when all three switches are on.",
       (a, b, c) => a & b & c,
       "AND is associative. Testing the eight inputs covers every possible three-switch combination.",
+      "7-12",
     ],
     [
       "boolean",
@@ -23,6 +24,7 @@
       "Turn on the lamp for an odd number of green switches.",
       (a, b, c) => a ^ b ^ c,
       "XOR is addition modulo two. Two cascaded XOR gates report the parity of three inputs.",
+      "hs",
     ],
     [
       "computers",
@@ -30,6 +32,7 @@
       "Light the lamp when A and B match and C is on.",
       (a, b, c) => (1 - (a ^ b)) & c,
       "Comparing bits and enabling the result are separate operations. XNOR detects equality.",
+      "hs",
     ],
     [
       "computers",
@@ -37,6 +40,7 @@
       "Light the lamp if A is on or B and C disagree.",
       (a, b, c) => a | (b ^ c),
       "The second gate accepts a direct input and the first gate’s output. Logic flows through two stages.",
+      "hs",
     ],
     [
       "computation",
@@ -44,6 +48,7 @@
       "Accept when neither of the first two marks appears, and the third mark is present.",
       (a, b, c) => (1 - (a | b)) & c,
       "The three switches are features of a word. The circuit implements a Boolean membership test over these features.",
+      "hs",
     ],
     [
       "electricity",
@@ -51,6 +56,7 @@
       "Light the lamp when A and B are on, or C is off.",
       (a, b, c) => (a & b) | (1 - c),
       "NAND followed by NAND gives the desired OR of the inverted inputs.",
+      "hs",
     ],
     [
       "logic",
@@ -58,6 +64,7 @@
       "Light the lamp when A and B agree and C is off.",
       (a, b, c) => (1 - (a ^ b)) & (1 - c),
       "This combines XNOR and a negation. NOR can enforce two false inputs.",
+      "7-12",
     ],
     [
       "electricity",
@@ -65,6 +72,7 @@
       "Light the lamp if both A and B are on, or if C is on.",
       (a, b, c) => (a & b) | c,
       "Two series switches need both closed. A parallel branch creates another route.",
+      "7-12",
     ],
     [
       "terminals",
@@ -72,6 +80,7 @@
       "Light the lamp when the punched card has an even number of holes.",
       (a, b, c) => 1 - (a ^ b ^ c),
       "Even parity includes zero and two holes. It checks the row while leaving the data bits in place.",
+      "hs",
     ],
     [
       "vision",
@@ -79,6 +88,7 @@
       "Keep a picture tile only when the two masks agree and a window contains it.",
       (a, b, c) => (1 - (a ^ b)) & c,
       "Bitwise XOR marks mask disagreement. Equality plus a window test gives the final mask.",
+      "hs",
     ],
     [
       "web",
@@ -86,6 +96,7 @@
       "Highlight a tile when it matches both A and B, or matches C.",
       (a, b, c) => (a & b) | c,
       "Intersection represents matching both conditions. Union represents matching either branch.",
+      "7-12",
     ],
     [
       "backend",
@@ -93,6 +104,7 @@
       "Accept when at least one of A and B is true and C is true.",
       (a, b, c) => (a | b) & c,
       "A validation rule should give the correct result for every input, including empty or conflicting cases.",
+      "hs",
     ],
   ];
   const settings = Object.keys(gate);
@@ -104,7 +116,7 @@
     (i >> 1) & 1,
     i & 1,
   ]);
-  for (const [subject, name, prompt, target, idea] of missions) {
+  for (const [subject, name, prompt, target, idea, tier] of missions) {
     // A rare chapter may require a different wiring order. Search all three
     // choices of the wire that enters the second gate directly.
     const solutions = [2, 0, 1].flatMap((direct) =>
@@ -121,6 +133,7 @@
     if (!witness) throw Error("Unsolvable circuit " + name);
     (Experiments[subject] ||= []).push({
       name,
+      tier,
       play: ({ B, E, stage, solution, feedback }, round) => {
         const letters = ["A", "B", "C"];
         const config = { direct: witness.direct, parts: ["OR", "OR"] };

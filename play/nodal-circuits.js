@@ -44,14 +44,15 @@
       }
     };
   }
-  for (const [id, name, kind] of [
-    ["electricity", "Balance a resistor bridge", "bridge"],
-    ["electricity", "Match two node voltages", "volts"],
-    ["electricity", "Send current up the middle wire", "reverse"],
-    ["physical", "Conserve charge at a circuit junction", "conserve"],
+  for (const [id, name, kind, tier] of [
+    ["electricity", "Balance a resistor bridge", "bridge", "hs"],
+    ["electricity", "Match two node voltages", "volts", "ug"],
+    ["electricity", "Send current up the middle wire", "reverse", "ug"],
+    ["physical", "Conserve charge at a circuit junction", "conserve", "hs"],
   ]) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, solution, feedback }, round) => {
         const shown =
           kind === "conserve"
@@ -228,13 +229,14 @@
     });
   }
 
-  for (const [id, name, kind] of [
-    ["electricity", "Match a two-terminal circuit", "equivalent"],
-    ["electricity", "Find the load that gets the most power", "power"],
-    ["physical", "Measure two loads at one output", "equivalent"],
+  for (const [id, name, kind, tier] of [
+    ["electricity", "Match a two-terminal circuit", "equivalent", "ug"],
+    ["electricity", "Find the load that gets the most power", "power", "ug"],
+    ["physical", "Measure two loads at one output", "equivalent", "hs"],
   ]) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, feedback, solution }, round) => {
         const power = kind === "power",
           rth = [2, 4, 6][round % 3],

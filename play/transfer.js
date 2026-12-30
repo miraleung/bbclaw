@@ -6,6 +6,7 @@
     {
       id: "algorithms",
       name: "Path capacities and a cut",
+      tier: "hs",
       icon: "💧",
       names: ["Source", "Upper pipe", "Lower pipe", "Sink"],
       initial: [5, 0, 0, 0],
@@ -23,6 +24,7 @@
     {
       id: "internet",
       name: "Queue at a bottleneck",
+      tier: "hs",
       icon: "✉️",
       names: ["Sender", "Small router", "Spare route", "Receiver"],
       initial: [4, 0, 0, 0],
@@ -40,6 +42,7 @@
     {
       id: "distributed",
       name: "Credit for work in flight",
+      tier: "ug",
       icon: "🟡",
       names: ["Fox", "Outbox", "Owl", "Returned"],
       initial: [4, 0, 0, 0],
@@ -56,6 +59,7 @@
     {
       id: "systems",
       name: "Bounded buffer",
+      tier: "ug",
       icon: "🟣",
       names: ["Producer", "Queue", "Consumer", "Done"],
       initial: [4, 0, 0, 0],
@@ -72,6 +76,7 @@
     {
       id: "computers",
       name: "Stage a direct memory transfer",
+      tier: "hs",
       icon: "🟦",
       names: ["Device", "Buffer", "CPU inbox"],
       initial: [4, 0, 0],
@@ -87,6 +92,7 @@
     {
       id: "backend",
       name: "A staged order ledger",
+      tier: "ug",
       icon: "🎟️",
       names: ["New orders", "Reserved", "Committed", "Confirmed"],
       initial: [3, 0, 0, 0],
@@ -103,6 +109,7 @@
     {
       id: "linux",
       name: "Reference counting with open files",
+      tier: "ug",
       icon: "📄",
       names: [
         "Directory entries",
@@ -123,6 +130,7 @@
     {
       id: "civil",
       name: "Reservoir and spillway",
+      tier: "7-12",
       icon: "💧",
       names: ["Runoff", "Reservoir", "Spillway", "Basin"],
       initial: [6, 0, 0, 0],
@@ -140,6 +148,7 @@
     {
       id: "biology",
       name: "Trace matter through a plant",
+      tier: "7-12",
       icon: "🟢",
       names: [
         "Carbon in air",
@@ -161,6 +170,7 @@
     {
       id: "physical",
       name: "Account for energy after a drop",
+      tier: "7-12",
       icon: "🟠",
       names: ["Gravitational", "Motion", "Warm surface", "Spring"],
       initial: [6, 0, 0, 0],
@@ -178,6 +188,7 @@
     {
       id: "electricity",
       name: "Charge balance at a junction",
+      tier: "hs",
       icon: "🔵",
       names: ["Incoming", "Junction", "Upper wire", "Lower wire"],
       initial: [5, 0, 0, 0],
@@ -195,6 +206,7 @@
     {
       id: "statistics",
       name: "Stratified sampling trays",
+      tier: "hs",
       icon: "🔎",
       names: [
         "Blue sample pool",
@@ -215,6 +227,7 @@
     {
       id: "learning",
       name: "Partition data for model selection",
+      tier: "hs",
       icon: "🧩",
       names: ["Examples", "Train", "Validate", "Test"],
       initial: [8, 0, 0, 0],
@@ -232,6 +245,7 @@
     {
       id: "boolean",
       name: "Conservation in a Petri net",
+      tier: "ug",
       icon: "🔴",
       names: ["Ready", "Running", "Paused", "Done"],
       initial: [3, 0, 0, 0],
@@ -285,6 +299,7 @@
   for (const model of models) {
     (Experiments[model.id] ||= []).push({
       name: model.name,
+      tier: model.tier,
       play: ({ B, E, stage, solution, feedback }) => {
         const { names, edges, prompt, idea, icon, initial } = model;
         let counts = initial.slice(),

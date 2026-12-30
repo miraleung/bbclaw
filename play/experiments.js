@@ -1,8 +1,10 @@
 window.Experiments = (() => {
-  const bank = {};
+  const bank = (window.Experiments = window.Experiments || {});
   const rand = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
-  function register(id, name, play) {
-    (bank[id] ||= []).push({ name, play });
+  function register(id, name, tierOrPlay, maybePlay) {
+    const tier = typeof tierOrPlay === "string" ? tierOrPlay : undefined;
+    const play = typeof tierOrPlay === "function" ? tierOrPlay : maybePlay;
+    (bank[id] ||= []).push(tier ? { name, tier, play } : { name, play });
   }
   const { svg, shape: rawShape, handle, callout, drag } = LessonKit;
   function shape(parent, tag, attrs = {}, text) {
@@ -36,7 +38,7 @@ window.Experiments = (() => {
   }
 
   // ── 1. GEOMETRY (?practice=geometry) ──────────────────────────────────────
-  register("geometry", "Polygon angles", ({ E, B, stage, solution, feedback }, round) => {
+  register("geometry", "Polygon angles", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const n = 4 + (round % 3); // 4, 5, or 6 corners
     const needDiags = n - 3;
     const cx = 185,
@@ -309,7 +311,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("geometry", "Perimeter", ({ E, B, stage, solution, feedback }, round) => {
+  register("geometry", "Perimeter", "3-6", ({ E, B, stage, solution, feedback }, round) => {
     const sideLen = 2 + (round % 5);
     const n = 6,
       cx = 185,
@@ -483,7 +485,7 @@ window.Experiments = (() => {
   });
 
   // ── 2. MULTIVARIABLE (30 − x² − y²) ───────────────────────────────────────
-  register("multivariable", "Hill height", ({ E, B, stage, solution, feedback }, round) => {
+  register("multivariable", "Hill height", "ug", ({ E, B, stage, solution, feedback }, round) => {
     const a = 1 + (round % 3);
     const b = 1 + ((round >> 1) % 3);
     const targetH = 30 - a * a - b * b;
@@ -682,7 +684,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("multivariable", "Contour walk", ({ E, B, stage, solution, feedback }, round) => {
+  register("multivariable", "Contour walk", "ug", ({ E, B, stage, solution, feedback }, round) => {
     const r = 2 + (round % 2);
     const h0 = 30 - r * r;
     let hx = r,
@@ -808,7 +810,7 @@ window.Experiments = (() => {
   });
 
   // ── 3. MATH (Ten-Frame Join & Separate) ───────────────────────────────────
-  register("math", "Join", ({ E, B, stage, solution, feedback, shuffle }, round) => {
+  register("math", "Join", "3-6", ({ E, B, stage, solution, feedback, shuffle }, round) => {
     const a = 2 + (round % 4);
     const b = 1 + ((round >> 1) % 4);
     let placed = 0;
@@ -884,7 +886,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("math", "Separate", ({ E, B, stage, solution, feedback }, round) => {
+  register("math", "Separate", "3-6", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 4);
     const b = 1 + ((round >> 1) % 4);
     const total = a + b;
@@ -935,7 +937,7 @@ window.Experiments = (() => {
   });
 
   // ── 4. FRACTIONS ──────────────────────────────────────────────────────────
-  register("fractions", "Equal shares", ({ E, B, stage, solution, feedback, shuffle }, round) => {
+  register("fractions", "Equal shares", "3-6", ({ E, B, stage, solution, feedback, shuffle }, round) => {
     const pizzas = 2 + (round % 3); // 2..4
     const cuts = 2 + ((round >> 1) % 3); // 2..4 slices per pizza
     let currentCuts = 1;
@@ -1011,7 +1013,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("fractions", "Equivalent fractions", ({ E, B, stage, solution, feedback }, round) => {
+  register("fractions", "Equivalent fractions", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const num = 1 + (round % 3);
     const den = num + 1 + ((round >> 1) % 3);
     let split = false;
@@ -1091,7 +1093,7 @@ window.Experiments = (() => {
   });
 
   // ── 5. LONG DIVISION ──────────────────────────────────────────────────────
-  register("long_division", "Fair baskets", ({ E, B, stage, solution, feedback }, round) => {
+  register("long_division", "Fair baskets", "3-6", ({ E, B, stage, solution, feedback }, round) => {
     const perBasket = 2 + (round % 4);
     const baskets = 2 + ((round >> 1) % 3);
     const total = perBasket * baskets;
@@ -1138,7 +1140,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("long_division", "Remainders", ({ E, B, stage, solution, feedback }, round) => {
+  register("long_division", "Remainders", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const groupSize = 2 + (round % 3);
     const groups = 2 + ((round >> 1) % 3);
     const total = groupSize * groups + 1;
@@ -1210,7 +1212,7 @@ window.Experiments = (() => {
   });
 
   // ── 6. ALGEBRA (Pan Balance) ──────────────────────────────────────────────
-  register("algebra", "Mystery box", ({ E, B, stage, solution, feedback }, round) => {
+  register("algebra", "Mystery box", "3-6", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 4);
     const b = 1 + ((round >> 1) % 4);
     let leftExtra = b,
@@ -1272,7 +1274,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("algebra", "Equal boxes", ({ E, B, stage, solution, feedback, shuffle }, round) => {
+  register("algebra", "Equal boxes", "7-12", ({ E, B, stage, solution, feedback, shuffle }, round) => {
     const inside = 2 + (round % 4);
     const boxes = 2 + ((round >> 1) % 3);
     const total = inside * boxes;
@@ -1340,7 +1342,7 @@ window.Experiments = (() => {
   });
 
   // ── 7. VECTORS ────────────────────────────────────────────────────────────
-  register("vectors", "Tip to tail", ({ E, B, stage, solution, feedback }, round) => {
+  register("vectors", "Tip to tail", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 3);
     const b = 1 + ((round >> 1) % 3);
     let tx = 0.5,
@@ -1407,7 +1409,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("vectors", "Opposite arrows", ({ E, B, stage, solution, feedback }, round) => {
+  register("vectors", "Opposite arrows", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 3);
     const b = 1 + ((round >> 1) % 3);
     let leftArrows = 0;
@@ -1464,7 +1466,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("vectors", "Dot product", ({ E, B, stage, solution, feedback }, round) => {
+  register("vectors", "Dot product", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 3);
     const b = 1 + ((round >> 1) % 3);
     const targetDot = a * b;
@@ -1532,7 +1534,7 @@ window.Experiments = (() => {
   });
 
   // ── 8. STATISTICS (Mean / Median / Range) ─────────────────────────────────
-  register("statistics", "Mean", ({ E, B, stage, solution, feedback }, round) => {
+  register("statistics", "Mean", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 3);
     const b = 1 + ((round >> 1) % 3);
     const counts = [a, a + b, a + 2 * b];
@@ -1595,7 +1597,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("statistics", "Median", ({ E, B, stage, solution, feedback }, round) => {
+  register("statistics", "Median", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 4);
     const b = 1 + ((round >> 1) % 3);
     const order = [a + b, a + 2 * b, a];
@@ -1653,7 +1655,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("statistics", "Range", ({ E, B, stage, solution, feedback }, round) => {
+  register("statistics", "Range", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 4);
     const b = 1 + ((round >> 1) % 3);
     const maxVal = a + 2 * b;
@@ -1713,7 +1715,7 @@ window.Experiments = (() => {
   });
 
   // ── 9. HIGH SCHOOL MATH ───────────────────────────────────────────────────
-  register("high_school_math", "Linear rule", ({ E, B, stage, solution, feedback }, round) => {
+  register("high_school_math", "Linear rule", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 3);
     const b = 1 + ((round >> 1) % 3);
     const targetY = a * b + 1;
@@ -1782,7 +1784,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("high_school_math", "Square numbers", ({ E, B, stage, solution, feedback }, round) => {
+  register("high_school_math", "Square numbers", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 4);
     let side = 1,
       won = false;
@@ -1851,7 +1853,7 @@ window.Experiments = (() => {
   });
 
   // ── 10. CALCULUS ──────────────────────────────────────────────────────────
-  register("calculus", "Slope", ({ E, B, stage, solution, feedback }, round) => {
+  register("calculus", "Slope", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const targetSlope = 2 + (round % 3);
     let rise = 2,
       run = 2,
@@ -1899,7 +1901,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("calculus", "Area under a rate", ({ E, B, stage, solution, feedback }, round) => {
+  register("calculus", "Area under a rate", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const speed = 2 + (round % 4);
     const secs = 1 + ((round >> 1) % 4);
     let strips = 0;
@@ -1960,7 +1962,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("calculus", "Instantaneous speed", ({ E, B, stage, solution, feedback }, round) => {
+  register("calculus", "Instantaneous speed", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 3);
     let h = 1.4,
       won = false;
@@ -2029,7 +2031,7 @@ window.Experiments = (() => {
   });
 
   // ── 11. DIFFERENTIALS ─────────────────────────────────────────────────────
-  register("differentials", "Tiny prediction", ({ E, B, stage, solution, feedback }, round) => {
+  register("differentials", "Tiny prediction", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const slope = 2 + (round % 4);
     const stepGoal = 1 + ((round >> 1) % 3);
     const targetRise = slope * stepGoal;
@@ -2077,7 +2079,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("differentials", "Curve gap", ({ E, B, stage, solution, feedback }, round) => {
+  register("differentials", "Curve gap", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const stepGoal = 1 + (round % 3);
     const gapGoal = stepGoal * stepGoal;
     let h = 0.5,
@@ -2130,7 +2132,7 @@ window.Experiments = (() => {
   });
 
   // ── 12. DIFFERENTIAL EQUATIONS ────────────────────────────────────────────
-  register("differential_equations", "Euler step", ({ E, B, stage, solution, feedback }, round) => {
+  register("differential_equations", "Euler step", "ug", ({ E, B, stage, solution, feedback }, round) => {
     const startH = 2 + (round % 4);
     const rate = 1 + ((round >> 1) % 3);
     let stepped = false;
@@ -2185,7 +2187,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("differential_equations", "Multiplicative growth", ({ E, B, stage, solution, feedback }, round) => {
+  register("differential_equations", "Multiplicative growth", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const start = 2 + (round % 3);
     let stepNum = 0;
     const graph = makeBoardSvg("Doubling sprout pond", "0 0 600 195");
@@ -2238,7 +2240,7 @@ window.Experiments = (() => {
   });
 
   // ── 13. COMBINATORICS ─────────────────────────────────────────────────────
-  register("combinatorics", "Product rule", ({ E, B, stage, solution, feedback }, round) => {
+  register("combinatorics", "Product rule", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const tops = 2 + (round % 2); // 2..3
     const bottoms = 2 + ((round >> 1) % 2); // 2..3
     const total = tops * bottoms;
@@ -2288,7 +2290,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("combinatorics", "Choose a pair", ({ E, B, stage, solution, feedback }, round) => {
+  register("combinatorics", "Choose a pair", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const n = 3 + (round % 3); // 3..5 bears
     const totalPairs = (n * (n - 1)) / 2;
     const chords = new Set();
@@ -2365,7 +2367,7 @@ window.Experiments = (() => {
   });
 
   // ── 14. COMPLEX NUMBERS ───────────────────────────────────────────────────
-  register("complex_numbers", "Quarter turns", ({ E, B, stage, solution, feedback }, round) => {
+  register("complex_numbers", "Quarter turns", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const turnsGoal = 1 + (round % 3);
     let turns = 0;
     const labels = ["1", "i", "−1", "−i"];
@@ -2417,7 +2419,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("complex_numbers", "Magnitude squared", ({ E, B, stage, solution, feedback }, round) => {
+  register("complex_numbers", "Magnitude squared", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const a = 2 + (round % 3);
     const b = 1 + ((round >> 1) % 3);
     const mag2 = a * a + b * b;
@@ -2475,7 +2477,7 @@ window.Experiments = (() => {
   });
 
   // ── 15. QUANTUM ───────────────────────────────────────────────────────────
-  register("quantum", "Equal outcomes", ({ E, B, stage, solution, feedback }, round) => {
+  register("quantum", "Equal outcomes", "hs", ({ E, B, stage, solution, feedback }, round) => {
     const arms = 2 + (round % 3); // 2..4
     const perArm = 1 + ((round >> 1) % 3); // 1..3
     const total = arms * perArm;
@@ -2520,7 +2522,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("quantum", "Interference", ({ E, B, stage, solution, feedback, onCleanup }, round) => {
+  register("quantum", "Interference", "ug", ({ E, B, stage, solution, feedback, onCleanup }, round) => {
     const amp = 2 + (round % 3);
     let phaseDeg = 0,
       tAnim = 0,
@@ -2599,7 +2601,7 @@ window.Experiments = (() => {
   });
 
   // ── 16. PHYSICS ───────────────────────────────────────────────────────────
-  register("physics", "Constant speed", ({ E, B, stage, solution, feedback, onCleanup }, round) => {
+  register("physics", "Constant speed", "7-12", ({ E, B, stage, solution, feedback, onCleanup }, round) => {
     const speed = 2 + (round % 3);
     const goalTime = 1 + ((round >> 1) % 3);
     const goalDist = speed * goalTime;
@@ -2683,7 +2685,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("physics", "Net force", ({ E, B, stage, solution, feedback }, round) => {
+  register("physics", "Net force", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const netGoal = 2 + (round % 3);
     const leftPush = 1 + ((round >> 1) % 3);
     let rightPush = leftPush;
@@ -2735,7 +2737,7 @@ window.Experiments = (() => {
 
   // ── 17. LOGIC (AND / XOR with ["0 (Off)", "1 (On)"]) ─────────────────────
   for (const gateType of ["AND", "XOR"]) {
-    register("logic", gateType, ({ E, B, stage, solution, feedback }, round) => {
+    register("logic", gateType, gateType === "AND" ? "3-6" : "7-12", ({ E, B, stage, solution, feedback }, round) => {
       let swA = round % 2;
       let swB = (round >> 1) % 2;
       const evalGate = (x, y) => (gateType === "AND" ? x & y : x ^ y);
@@ -2825,7 +2827,7 @@ window.Experiments = (() => {
   }
 
   // ── 18. PROGRAMMING ───────────────────────────────────────────────────────
-  register("programming", "Loops", ({ E, B, stage, solution, feedback }, round) => {
+  register("programming", "Loops", "3-6", ({ E, B, stage, solution, feedback }, round) => {
     const repGoal = 2 + (round % 3);
     const stepGoal = 1 + ((round >> 1) % 3);
     const targetTile = repGoal * stepGoal;
@@ -2874,7 +2876,7 @@ window.Experiments = (() => {
     paint();
   });
 
-  register("programming", "Variables", ({ E, B, stage, solution, feedback }, round) => {
+  register("programming", "Variables", "7-12", ({ E, B, stage, solution, feedback }, round) => {
     const startVal = 2 + (round % 4);
     const addVal = 1 + ((round >> 1) % 4);
     const goalVal = startVal + addVal;
@@ -2913,16 +2915,15 @@ window.Experiments = (() => {
     paint();
   });
 
-  // ── 19. MUSIC / EDITOR / CAMERA / READER + PICTURE HUNT ───────────────────
-  for (const [id, source] of Object.entries({
-    music: "music_theory",
-    editor: "writing",
-    camera: "vision",
-    reader: "writing",
-  })) {
-    bank[id] = PlayCatalog[source].chapters.map((c) => ({
-      name: c.name,
-      play: ({ E, B, stage, choose, shuffle }, round) => {
+  // ── 19. FOLDED LIVE CATALOG LABS (music_theory, vision, writing, mandarin, alphabet) ──
+  for (const { target, source, prefix, mode, tier } of [
+    { target: "music_theory", source: "music_theory", prefix: "Ear check: ", mode: "music", tier: "3-6" },
+    { target: "vision", source: "vision", prefix: "Sensor grid: ", mode: "camera", tier: "7-12" },
+    { target: "writing", source: "writing", prefix: "Draft aloud: ", mode: "editor", tier: "3-6" },
+    { target: "writing", source: "writing", prefix: "Read aloud: ", mode: "reader", tier: "7-12" },
+  ]) {
+    for (const c of PlayCatalog[source].chapters) {
+      register(target, prefix + c.name, tier, ({ E, B, stage, choose, shuffle }, round) => {
         const missIdx = round % c.steps.length;
         const prompt =
           missIdx === 0
@@ -2933,7 +2934,7 @@ window.Experiments = (() => {
           { class: "path" },
           c.steps.map((s, j) => E("span", { text: j === missIdx ? "?" : s })),
         );
-        if (id === "music" && window.BabySynth) {
+        if (mode === "music" && window.BabySynth) {
           const freqs = [261.63, 329.63, 392.0];
           const playStrip = E("div", { class: "controls center" }, [
             E("button", {
@@ -2942,7 +2943,7 @@ window.Experiments = (() => {
             }),
           ]);
           stage.append(slotRow, playStrip);
-        } else if (id === "camera") {
+        } else if (mode === "camera") {
           const g = makeBoardSvg("4x4 camera pixel sensor", "0 0 600 120");
           for (let r = 0; r < 3; r++) {
             for (let col = 0; col < 4; col++) {
@@ -2966,17 +2967,21 @@ window.Experiments = (() => {
           missIdx === 0 ? true : j !== missIdx - 1,
         );
         choose(prompt, shuffle(choices), c.steps[missIdx], c.why);
-      },
-    }));
+      });
+    }
   }
 
-  for (const id of ["emoji", "translate", "pictogram", "editor", "reader"]) {
+  for (const [target, prefix] of [
+    ["mandarin", ""],
+    ["writing", "Picture word clues: "],
+    ["alphabet", "Picture letter hunt: "],
+  ]) {
     for (const [language, label, langTag] of [
       ["en", "English", "en-CA"],
       ["fr", "French", "fr-CA"],
       ["zh", "Chinese", "zh-CN"],
     ]) {
-      register(id, label + " picture hunt", ({ E, B, stage, choose, shuffle, onListen }) => {
+      register(target, prefix + label + " picture hunt", "3-6", ({ E, B, stage, choose, shuffle, onListen }) => {
         const distinct = [
           ...new Map(BabyVocabulary.words.map((w) => [w.emoji, w])).values(),
         ];
@@ -3008,26 +3013,26 @@ window.Experiments = (() => {
 
   // ── 20. LINEAR ALGEBRA (Interactive vector workbench + fixed buttons) ─────
   const linear = [
-    ["Vectors", "Walk across, then up"],
-    ["Matrix columns", "Move the red unit arrow"],
-    ["Matrix multiplication", "Stretch, then turn left"],
-    ["Order matters", "Turn left, then stretch"],
-    ["Determinant", "Stretch the unit square"],
-    ["Eigenvectors", "Find a line that stays put"],
-    ["Eigenvalues", "Stretch along a steady line"],
-    ["Rank", "Flatten a house onto the floor"],
-    ["Null space", "Find a walk that disappears"],
-    ["Inverse", "Undo a stretch"],
-    ["Projection", "Drop the dot onto the floor"],
-    ["Coordinates in a different basis", "Measure with bigger footsteps"],
-    ["Singular values", "Find the longest stretch"],
-    ["Power iteration", "Watch a direction settle"],
-    ["Least squares", "Find the closest point on the floor"],
-    ["Jordan shear", "Repeat a sideways slide"],
+    ["Vectors", "Walk across, then up", "7-12"],
+    ["Matrix columns", "Move the red unit arrow", "hs"],
+    ["Follow a matrix product", "Stretch, then turn left", "hs"],
+    ["Order matters", "Turn left, then stretch", "hs"],
+    ["Determinant", "Stretch the unit square", "ug"],
+    ["Eigenvectors", "Find a line that stays put", "ug"],
+    ["Eigenvalues", "Stretch along a steady line", "ug"],
+    ["Rank", "Flatten a house onto the floor", "ug"],
+    ["Null space", "Find a walk that disappears", "ug"],
+    ["Inverse", "Undo a stretch", "ug"],
+    ["Projection", "Drop the dot onto the floor", "ug"],
+    ["Coordinates in a different basis", "Measure with bigger footsteps", "ug"],
+    ["Singular values", "Find the longest stretch", "ms"],
+    ["Power iteration", "Watch a direction settle", "ms"],
+    ["Least squares", "Find the closest point on the floor", "ug"],
+    ["Jordan shear", "Repeat a sideways slide", "phd"],
   ];
 
-  linear.forEach(([name, action], index) =>
-    register("linear_algebra", name, ({ E, B, stage, choose }) => {
+  linear.forEach(([name, action, tier], index) =>
+    register("linear_algebra", name, tier, ({ E, B, stage, choose }) => {
       const a = rand(2, 3),
         b = rand(1, 2),
         x = b,

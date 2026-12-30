@@ -19,6 +19,15 @@ window.StudyPaths = {
       "Cache working set",
       "Cache shelf · oldest arrival",
     ],
+    [
+      "CPU architecture ladder (3–6 → PhD)",
+      "Input and output",
+      "Two’s complement negative numbers",
+      "Memory hierarchy: L1 to SSD latency gap",
+      "Amdahl’s Law: parallel speedup ceiling",
+      "Cache coherence (MESI protocol)",
+      "Spectre side-channel timing leak",
+    ],
   ],
   internet: [
     [
@@ -35,6 +44,15 @@ window.StudyPaths = {
       "Route cost",
       "Find a link capacity limit",
       "Diffie-Hellman secret paint mixing",
+    ],
+    [
+      "Internet engineering ladder (3–6 → PhD)",
+      "Packets",
+      "Hop count",
+      "DNS recursive resolution from root to IP",
+      "TCP bandwidth-delay product (pipe size)",
+      "QUIC & HTTP/3: zero head-of-line blocking",
+      "BBR congestion control: bottleneck probing",
     ],
   ],
   algorithms: [
@@ -67,6 +85,15 @@ window.StudyPaths = {
       "Dynamic programming: beat greedy coins",
       "Bloom filter: hash bit probes",
     ],
+    [
+      "Algorithmic mastery ladder (3–6 → PhD)",
+      "Sorting",
+      "Huffman tree: merge the lightest piles",
+      "Shortest delivery",
+      "Master Theorem: divide-and-conquer growth",
+      "Max-Flow Min-Cut & Ford-Fulkerson residual graph",
+      "Randomized skip lists & Treaps",
+    ],
   ],
   distributed: [
     [
@@ -96,6 +123,15 @@ window.StudyPaths = {
       "Vector clocks: spot concurrent events",
       "CRDT merge: converge without a boss",
       "Byzantine quorum: survive traitors",
+    ],
+    [
+      "Distributed systems ladder (3–6 → PhD)",
+      "Replication",
+      "Replica reachability",
+      "Place replicas in different rooms",
+      "CAP theorem: pick 2 during a network split",
+      "Chandy-Lamport consistent global snapshot",
+      "Byzantine Fault Tolerance (PBFT 3f+1)",
     ],
   ],
   learning: [
@@ -130,6 +166,15 @@ window.StudyPaths = {
       "Bandit machines: explore vs exploit",
       "Bellman backup: value from treasure",
     ],
+    [
+      "AI & ML mastery ladder (3–6 → PhD)",
+      "Labels",
+      "Train a tiny classifier",
+      "Fit a curved model",
+      "Regularization: stop neural net overfitting",
+      "Softmax temperature: sharpen attention",
+      "Diffusion models: denoising score matching",
+    ],
   ],
   computation: [
     [
@@ -146,6 +191,15 @@ window.StudyPaths = {
       "Stack matching",
       "Parenthesis machine",
       "Evaluate a syntax tree",
+    ],
+    [
+      "Theory of computation ladder (3–6 → PhD)",
+      "States",
+      "Parity machine",
+      "Test language membership by features",
+      "Shannon entropy: maximize coin surprise",
+      "3-SAT solver: satisfy all 3 Boolean clauses",
+      "Gödel’s First Incompleteness Theorem",
     ],
   ],
   vision: [
@@ -171,6 +225,15 @@ window.StudyPaths = {
       "Disambiguate an object from two views",
       "Sampling ambiguity",
       "Track a moving feature",
+    ],
+    [
+      "Computer vision ladder (3–6 → PhD)",
+      "Pixels",
+      "Grow a silhouette",
+      "Convolution kernel: detect the edge",
+      "Pinhole camera: focal length & depth",
+      "Epipolar stereo: find depth from disparity",
+      "NeRF & 3D Gaussian Splatting novel views",
     ],
   ],
   graphics: [
@@ -206,6 +269,15 @@ window.StudyPaths = {
       "Test the cost of supersampling",
       "Spend a frame budget",
     ],
+    [
+      "3D graphics ladder (3–6 → PhD)",
+      "Vertices",
+      "Sample the inside of a triangle",
+      "Test every draw order with a depth buffer",
+      "MVP matrix pipeline: 3D model to screen",
+      "BVH acceleration: ray-trace millions of triangles",
+      "Rendering equation: physically based light",
+    ],
   ],
   cad: [
     [
@@ -229,6 +301,15 @@ window.StudyPaths = {
       "Orthographic shadow",
       "Compare fit and clearance",
       "Save length on mesh seams",
+    ],
+    [
+      "CAD & computational geometry ladder (3–6 → PhD)",
+      "Extrusion",
+      "Hollow shell",
+      "Parametric constraint sketching",
+      "Euler-Poincaré solid validity: watertight mesh",
+      "Finite Element Analysis (FEA) stress check",
+      "Topology optimization: grow bionic lightweight parts",
     ],
   ],
   systems: [
@@ -263,6 +344,16 @@ window.StudyPaths = {
       "Page replacement · least recent",
       "Copy the page on its first write",
     ],
+    [
+      "Operating systems ladder (3–6 → PhD)",
+      "Scheduling",
+      "Break the deadlock cycle",
+      "Memory admission",
+      "Coffman deadlock: break one of 4 conditions",
+      "Little’s Law: queue latency & concurrency",
+      "Copy-on-Write (CoW) fork()",
+      "eBPF in-kernel safe bytecode verifier",
+    ],
   ],
   civil: [
     [
@@ -279,6 +370,15 @@ window.StudyPaths = {
       "Rain catchment map",
       "Reservoir and spillway",
       "Share water across branches",
+    ],
+    [
+      "Structural & civil ladder (3–6 → PhD)",
+      "Trusses",
+      "Balance a beam",
+      "Free-body diagram & static equilibrium",
+      "Beam bending stress: height beats width",
+      "Tuned mass damper against wind & quakes",
+      "Hydrologic watershed & flood-routing model",
     ],
   ],
   electricity: [
@@ -304,6 +404,16 @@ window.StudyPaths = {
       "Capacitor transient",
       "Combine two branches",
     ],
+    [
+      "Electrical engineering ladder (3–6 → PhD)",
+      "Closed loop",
+      "Parallel signal branches",
+      "Balance a resistor bridge",
+      "RC low-pass filter: time constant τ = RC",
+      "Maxwell’s 4 equations: build a light wave",
+      "Bode plot & feedback control stability",
+      "Kalman filter: fuse noisy sensors optimally",
+    ],
   ],
   web: [
     [
@@ -327,6 +437,15 @@ window.StudyPaths = {
       "Apply two style selectors",
       "Paint layers",
       "Fit assets into a page budget",
+    ],
+    [
+      "Web engineering ladder (3–6 → PhD)",
+      "HTML",
+      "Build a stacking order",
+      "CSS specificity, cascade & layout containment",
+      "Core Web Vitals: hit 60 fps frame budget",
+      "Virtual DOM diffing vs fine-grained signals",
+      "WebAssembly (WASM) sandboxed near-native execution",
     ],
   ],
   backend: [
@@ -352,6 +471,16 @@ window.StudyPaths = {
       "Cache popularity",
       "Measure cache benefit at a fixed load",
     ],
+    [
+      "Backend & databases ladder (3–6 → PhD)",
+      "Transactions",
+      "Service queues",
+      "Test an API contract",
+      "Database B-tree index: height & disk seeks",
+      "ACID database transaction guarantees",
+      "CQRS & event sourcing log",
+      "Distributed tracing & OpenTelemetry spans",
+    ],
   ],
   linux: [
     [
@@ -375,6 +504,15 @@ window.StudyPaths = {
       "Compare buffered copy sizes",
       "Second-chance clock",
     ],
+    [
+      "Linux kernel & systems ladder (3–6 → PhD)",
+      "Permissions",
+      "chmod bits: build Unix permissions",
+      "Unix pipes & stdout/stderr redirection",
+      "Unix nice value & CPU time share",
+      "Container isolation: Linux namespaces & cgroups",
+      "Kernel RCU (Read-Copy-Update) lock-free reads",
+    ],
   ],
   terminals: [
     [
@@ -391,6 +529,15 @@ window.StudyPaths = {
       "Echo",
       "Hold message length fixed",
       "Process two card batches",
+    ],
+    [
+      "Terminals & encoding ladder (3–6 → PhD)",
+      "Holes and bits",
+      "Card comparison",
+      "Baud rate & serial character throughput",
+      "Hamming(7,4): heal the flipped bit",
+      "Screen buffers & curses diff rendering",
+      "Unicode grapheme clusters & bidi shaping",
     ],
   ],
   geometry_lab: [
@@ -416,6 +563,15 @@ window.StudyPaths = {
       "Volume by layers",
       "Centroid of point masses",
       "Curvature",
+    ],
+    [
+      "Geometry & topology ladder (3–6 → PhD)",
+      "Angles",
+      "Euler’s formula: V − E + F = 2",
+      "Polygon interior angle sum & exterior turn",
+      "Hyperbolic Poincaré disk: infinitely many parallels",
+      "Curved globe triangle (> 180°)",
+      "Persistent homology: find shape in noisy dots",
     ],
   ],
   writing: [
@@ -444,6 +600,15 @@ window.StudyPaths = {
       "Choose a source that resolves a dispute",
       "Compose a paragraph",
     ],
+    [
+      "Rhetoric & research writing ladder (3–6 → PhD)",
+      "Claims",
+      "Spot the hidden logic flaw (syllogism)",
+      "Readability & sentence concision balance",
+      "Toulmin essay fortress: make claims unshakeable",
+      "Historiography & primary-source triangulation",
+      "Peer-review defense: answer Reviewer 2 rigorously",
+    ],
   ],
   music_theory: [
     [
@@ -461,6 +626,15 @@ window.StudyPaths = {
       "Triads",
       "Find a chord inversion",
       "Audit a major triad label",
+    ],
+    [
+      "Music theory & acoustics ladder (3–6 → PhD)",
+      "Pulse",
+      "Build a musical cadence (I → IV → V → I)",
+      "Build a C Major 7th chord (with live audio!)",
+      "Just intonation vs 12-TET frequency ratio",
+      "Jazz ii–V–I & tritone substitution",
+      "Neo-Riemannian Tonnetz (P, L, R transforms)",
     ],
   ],
   biology: [
@@ -480,6 +654,15 @@ window.StudyPaths = {
       "Test a marker",
       "Compare seedling growth",
       "Meadow population",
+    ],
+    [
+      "Biology & genomics ladder (3–6 → PhD)",
+      "Cells",
+      "DNA to mRNA codon translator",
+      "Hardy-Weinberg allele balance",
+      "Michaelis-Menten enzyme saturation (K_m)",
+      "Turing reaction-diffusion: leopard spots & zebra stripes",
+      "AlphaFold & protein folding energy funnel",
     ],
   ],
   medicine: [
@@ -516,6 +699,15 @@ window.StudyPaths = {
       "Predictive value",
       "Audit a toy screening claim",
     ],
+    [
+      "Medicine & physiology ladder (3–6 → PhD)",
+      "Breathing",
+      "Medicine half-life: stay in the green zone",
+      "Action potential: fire a nerve spike",
+      "Poiseuille’s Law: vessel radius r⁴ power",
+      "Acid-base physiology: Henderson-Hasselbalch",
+      "Causal DAGs & collider bias in epidemiology",
+    ],
   ],
   law: [
     [
@@ -533,6 +725,15 @@ window.StudyPaths = {
       "Review the record",
       "Send the appeal to the right court",
       "Ask for review at the top",
+    ],
+    [
+      "Law & jurisprudence ladder (3–6 → PhD)",
+      "Rules",
+      "Standards of proof: civil vs criminal",
+      "IRAC legal analysis: think like a lawyer",
+      "Hand Formula: negligence calculus (B < P·L)",
+      "Coase Theorem & property vs liability rules",
+      "Statutory interpretation: text, canon & purpose",
     ],
   ],
   physical: [
@@ -557,6 +758,16 @@ window.StudyPaths = {
       "Standing modes",
       "Measurement uncertainty",
     ],
+    [
+      "Physics ladder (3–6 → PhD)",
+      "Inertia",
+      "Wavelength",
+      "Doppler shift & cosmic redshift",
+      "Carnot heat engine: thermodynamic limit",
+      "Relativity light clock: time slows down",
+      "Conservation laws & Noether symmetries",
+      "General Relativity: spacetime curvature & orbits",
+    ],
   ],
   boolean: [
     [
@@ -574,6 +785,18 @@ window.StudyPaths = {
       "Horn rule",
       "Trace a family rule",
       "Resolution",
+    ],
+    [
+      "Logic & formal systems ladder (3–6 → PhD)",
+      "Bits",
+      "Ripple-carry binary adder",
+      "De Morgan’s Laws: flip AND/OR through NOT",
+      "Two’s complement 4-bit signed integer",
+      "Karnaugh Map (K-map) circuit minimization",
+      "Prolog unification: match parent(X, Y) rule",
+      "Lambda calculus β-reduction & Church numerals",
+      "Curry-Howard correspondence: proofs as programs",
+      "SMT solvers (DPLL(T) + theory lemmas)",
     ],
   ],
   math: [["Join and take away", "Join", "Separate"]],
@@ -700,7 +923,19 @@ window.StudyPaths = {
       "Make the ramp race fair",
     ],
   ],
-  logic: [["Switches and outputs", "AND", "XOR", "Draw the truth table"]],
+  logic: [
+    ["Switches and outputs", "AND", "XOR", "Draw the truth table"],
+    [
+      "Digital logic to proof assistants (3–6 → PhD)",
+      "AND",
+      "XOR",
+      "Two’s complement 4-bit signed integer",
+      "De Morgan’s Laws: flip AND/OR through NOT",
+      "Karnaugh Map (K-map) circuit minimization",
+      "Lambda calculus β-reduction & Church numerals",
+      "Curry-Howard correspondence: proofs as programs",
+    ],
+  ],
   programming: [["Inside a robot plan", "Variables", "Loops"]],
   geometry: [["Count edges and turns", "Perimeter", "Polygon angles"]],
   linear_algebra: [
@@ -719,6 +954,15 @@ window.StudyPaths = {
       "Eigenvector hunt",
       "Stretch compass",
       "Orthogonal projection",
+    ],
+    [
+      "Linear algebra ladder (7–12 → PhD)",
+      "Vectors",
+      "Matrix multiplication",
+      "Signed area studio",
+      "Eigenvector hunt",
+      "Singular values",
+      "Jordan shear",
     ],
   ],
   mandarin: [

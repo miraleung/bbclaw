@@ -6,6 +6,7 @@
     {
       id: "distributed",
       name: "Find the lost update",
+      tier: "ug",
       story:
         "Fox and Owl each want to add a berry. Make a schedule that loses one.",
       initial: { basket: 0, fox: null, owl: null },
@@ -30,6 +31,7 @@
     {
       id: "systems",
       name: "Test an atomic increment",
+      tier: "ug",
       story:
         "Each cook adds one plate in a single action. Schedule both cooks.",
       initial: { plate: 0 },
@@ -46,6 +48,7 @@
     {
       id: "computers",
       name: "Observe a shared word",
+      tier: "ug",
       story:
         "One worker writes red, then blue. Order the steps so the other worker sees red.",
       initial: { word: "White", seen: null },
@@ -66,6 +69,7 @@
     {
       id: "distributed",
       name: "Make a read stale after a write",
+      tier: "ug",
       story: "Make Owl read an old copy after Fox has finished a write.",
       initial: { primary: 0, copy: 0, read: null, when: null },
       actors: [
@@ -92,6 +96,7 @@
     {
       id: "internet",
       name: "Deliver a notice before its data",
+      tier: "hs",
       story: "Make the receiver see the bell while its shelf is still empty.",
       initial: { data: false, noticed: null },
       actors: [
@@ -111,6 +116,7 @@
     {
       id: "backend",
       name: "Stop duplicate work with one decision",
+      tier: "ug",
       story:
         "Handle two attempts for one ticket. Make sure it gets exactly one stamp.",
       initial: { stamps: 0 },
@@ -125,6 +131,7 @@
     {
       id: "web",
       name: "When old search results arrive late",
+      tier: "hs",
       story: "Show how the page can end up showing an old search.",
       initial: { visible: "Waiting", sent1: false, sent2: false },
       actors: [
@@ -175,6 +182,7 @@
   for (const model of models) {
     (Experiments[model.id] ||= []).push({
       name: model.name,
+      tier: model.tier,
       play: ({ E, stage, solution, feedback }) => {
         const labels = model.labels || ["Fox", "Owl"];
         const emojis = ["🦊", "🦉"];

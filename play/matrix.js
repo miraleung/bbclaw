@@ -598,23 +598,26 @@
     paint();
   }
   const chapters = [
-    { name: "Matrix multiplication", play: multiplication },
-    { name: "Signed area studio", play: area },
-    { name: "Eigenvector hunt", play: (api, r) => direction(api, r, "steady") },
-    { name: "Stretch compass", play: (api, r) => direction(api, r, "stretch") },
+    { name: "Matrix multiplication", tier: "hs", play: multiplication },
+    { name: "Signed area studio", tier: "ug", play: area },
+    { name: "Eigenvector hunt", tier: "ug", play: (api, r) => direction(api, r, "steady") },
+    { name: "Stretch compass", tier: "ug", play: (api, r) => direction(api, r, "stretch") },
     {
       name: "Find the kernel",
+      tier: "ug",
       play: (api, r) => vectorPuzzle(api, r, "kernel"),
     },
     {
       name: "Change of basis",
+      tier: "ug",
       play: (api, r) => vectorPuzzle(api, r, "basis"),
     },
-    { name: "Orthogonal projection", play: projection },
+    { name: "Orthogonal projection", tier: "ug", play: projection },
   ];
-  const old = Experiments.linear_algebra.find(
+  const list = (Experiments.linear_algebra ||= []);
+  const old = list.find(
     (c) => c.name === "Matrix multiplication",
   );
-  old.name = "Follow a matrix product";
-  Experiments.linear_algebra.unshift(...chapters);
+  if (old) old.name = "Follow a matrix product";
+  list.unshift(...chapters);
 })();

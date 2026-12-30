@@ -3,14 +3,15 @@
 (() => {
   const { svg, shape, drag } = LessonKit;
   const lessons = [
-    ["graphics", "Move a toy toward the camera", "near"],
-    ["graphics", "Keep the image size during a dolly zoom", "dolly"],
-    ["cad", "Compare parallel and perspective views", "parallel"],
-    ["vision", "Estimate distance from a known size", "distance"],
+    ["graphics", "Move a toy toward the camera", "near", "7-12"],
+    ["graphics", "Keep the image size during a dolly zoom", "dolly", "ug"],
+    ["cad", "Compare parallel and perspective views", "parallel", "hs"],
+    ["vision", "Estimate distance from a known size", "distance", "hs"],
   ];
-  for (const [id, name, mode] of lessons) {
+  for (const [id, name, mode, tier] of lessons) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, feedback, solution }, round) => {
         const orthographic = mode === "parallel",
           dolly = mode === "dolly";

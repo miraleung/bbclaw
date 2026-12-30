@@ -87,30 +87,35 @@
       "Choose the claim the clues support.",
       "claim",
       "falseClaim",
+      "3-6",
     ],
     [
       "Find the evidence",
       "Which clue belongs beside the claim?",
       "evidence",
       "falseEvidence",
+      "3-6",
     ],
     [
       "Build a warrant",
       "What connects the evidence to the claim?",
       "reason",
       "falseReason",
+      "7-12",
     ],
     [
       "Answer an objection",
       "Which response addresses the objection?",
       "reply",
       "falseReason",
+      "7-12",
     ],
     [
       "Narrow the conclusion",
       "What investigation would let us say more?",
       "scope",
       "falseEvidence",
+      "7-12",
     ],
   ];
 
@@ -168,9 +173,10 @@
     stage.append(E("h2", { text: title }), bridgeSvg, clues, note);
   }
 
-  for (const [name, prompt, field, wrong] of essays) {
+  for (const [name, prompt, field, wrong, tier] of essays) {
     (Experiments.writing ||= []).push({
       name,
+      tier,
       play: (api, r) => {
         const c = Object.values(cases)[r % 3];
         readingBoard(api, c.story, c.sources);
@@ -196,6 +202,7 @@
       "Yes, it was carried.",
       "No, because it has wheels on the frame.",
       "Apply the condition in the rule to the fact at the gate.",
+      "7-12",
     ],
     [
       "Distinguish a precedent",
@@ -209,6 +216,7 @@
       "Riding versus carrying.",
       "Whether it was last week or today.",
       "An earlier decision is more persuasive when the facts relevant to the rule match.",
+      "hs",
     ],
     [
       "Observation or inference",
@@ -222,6 +230,7 @@
       "The door was open when the visitor arrived.",
       "The fox opened the door.",
       "An observation describes what someone perceived. A conclusion about who opened the door needs additional evidence.",
+      "7-12",
     ],
     [
       "Independent witnesses",
@@ -235,6 +244,7 @@
       "One, Owl.",
       "Two, because there are two notes.",
       "Two reports can trace back to the same observation.",
+      "hs",
     ],
     [
       "Review the record",
@@ -252,6 +262,7 @@
       "The trial record and the claimed error.",
       "A fresh jury trial using the toy.",
       "An appeal reviews the earlier proceedings and decision.",
+      "hs",
     ],
     [
       "A rule with an exception",
@@ -269,11 +280,13 @@
       "The paired-puzzle exception.",
       "The ordinary one-toy limit by itself.",
       "Read the exception together with the general rule.",
+      "hs",
     ],
   ];
-  for (const [name, story, sources, prompt, yes, no, why] of legal) {
+  for (const [name, story, sources, prompt, yes, no, why, tier] of legal) {
     (Experiments.law ||= []).push({
       name,
+      tier,
       play: (api) => {
         readingBoard(api, story, sources);
         api.choose(prompt, [yes, no], yes, why);
@@ -283,6 +296,7 @@
 
   (Experiments.writing ||= []).push({
     name: "Compose a paragraph",
+    tier: "7-12",
     play: (api, r) => {
       const { E, B, stage, solution, feedback, shuffle } = api,
         c = Object.values(cases)[r % 3],

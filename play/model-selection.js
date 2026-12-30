@@ -55,15 +55,16 @@
     };
   }
   const games = [
-    ["learning", "A curve can fit too closely", "validate"],
-    ["learning", "Choose a ridge penalty", "ridge"],
-    ["learning", "Try each dot as a holdout", "folds"],
-    ["statistics", "Compare test and training error", "validate"],
-    ["statistics", "Leave-one-out cross-validation", "folds"],
+    ["learning", "A curve can fit too closely", "validate", "hs"],
+    ["learning", "Choose a ridge penalty", "ridge", "ug"],
+    ["learning", "Try each dot as a holdout", "folds", "ug"],
+    ["statistics", "Compare test and training error", "validate", "hs"],
+    ["statistics", "Leave-one-out cross-validation", "folds", "ug"],
   ];
-  for (const [id, name, kind] of games) {
+  for (const [id, name, kind, tier] of games) {
     (Experiments[id] ||= []).push({
       name,
+      tier,
       play: ({ E, stage, solution, feedback }, round) => {
         const { train, validate, test } = sampleData(round);
         const folds = kind === "folds",
