@@ -1,18 +1,18 @@
-/* Calculus · Change Playground — Derivatives, Integrals, Series & Analysis Workbench */
+/* Calculus · Change Playground — 68-Chapter Workbench (Ages 3–6 to PhD + Extra) */
 
 :root {
   --calc-ink: #19221f;
-  --calc-muted: #4e5c57;
+  --calc-muted: #4b5a55;
   --calc-ink-teal: #0f6e56;
   --calc-ink-blue: #0369a1;
-  --calc-ink-amber: #b45309;
+  --calc-ink-amber: #9a4406;
   --calc-ink-violet: #6d28d9;
   --calc-ink-crimson: #b91c1c;
   --calc-ink-green: #15803d;
   --calc-panel: #ffffff;
   --calc-panel-alt: #f4efe4;
-  --calc-line: #ddd4c2;
-  --calc-line-strong: #6b7280;
+  --calc-line: #d6cdbc;
+  --calc-line-strong: #64748b;
   --calc-mint-bg: #d4f3e5;
   --calc-mint-fg: #0a4634;
   --calc-sky-bg: #d9effd;
@@ -85,6 +85,7 @@
     radial-gradient(circle at 18% 15%, var(--calc-stage-a), var(--calc-stage-b));
   background-size: 28px 28px, 28px 28px, 100% 100%;
   border-radius: 22px;
+  position: relative;
 }
 
 .stem-app[data-stem-id="calculus"] .stem-side-panel {
@@ -106,8 +107,18 @@
   min-height: 44px;
   padding: 6px 8px;
   font-size: 13px;
+  line-height: 1.15;
   border-radius: 14px;
   white-space: normal;
+  text-align: center;
+}
+
+.calc-ctrl-row .stem-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
 }
 
 .calc-btn-mint {
@@ -142,6 +153,33 @@
   filter: brightness(1.06);
 }
 
+.calc-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.calc-canvas-wrap canvas,
+.calc-canvas-wrap svg.calc-overlay-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+}
+
+.calc-canvas-wrap svg.calc-overlay-svg {
+  pointer-events: none;
+}
+
+.calc-canvas-wrap svg.calc-overlay-svg .stem-handle {
+  pointer-events: auto;
+}
+
 @media (min-width: 700px) and (max-height: 650px) {
   .stem-app[data-stem-id="calculus"] .stem-side-panel {
     gap: 5px;
@@ -151,7 +189,7 @@
   .stem-app[data-stem-id="calculus"] .calc-ctrl-row .stem-chip {
     min-height: 44px;
     padding: 4px 6px;
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .stem-app[data-stem-id="calculus"] .stem-readout {
     padding: 5px 8px;

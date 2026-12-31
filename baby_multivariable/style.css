@@ -141,6 +141,10 @@
   stroke: var(--mv-svg-panel-stroke);
 }
 
+.stem-app[data-stem-id="multivariable"] .stem-stage canvas {
+  border-radius: 14px;
+}
+
 /* Tablet portrait (768x1024): ensure comfortable side-panel fit & zero overflow with biggerIdea closed & open */
 @media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
   .stem-app[data-stem-id="multivariable"] .stem-workspace {

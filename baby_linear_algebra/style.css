@@ -1,21 +1,28 @@
 :root {
-  --la-svg-ink: #19221f;
-  --la-svg-muted: #475569;
+  --la-svg-ink: #17211e;
+  --la-svg-muted: #425263;
   --la-svg-grid: #cbd5e1;
   --la-svg-panel: #ffffff;
   --la-svg-panel-stroke: #cbd5e1;
-  --la-svg-mint: #0f6e56;
-  --la-svg-mint-ink: #0a4634;
-  --la-svg-mint-fill: rgba(15, 110, 86, 0.22);
-  --la-svg-blue: #0369a1;
-  --la-svg-blue-fill: rgba(3, 105, 161, 0.22);
-  --la-svg-amber: #b45309;
-  --la-svg-amber-fill: rgba(180, 83, 9, 0.20);
-  --la-svg-violet: #6d28d9;
-  --la-svg-violet-fill: rgba(109, 40, 217, 0.16);
-  --la-svg-coral: #b91c1c;
-  --la-svg-coral-ink: #881337;
-  --la-svg-coral-fill: rgba(185, 28, 28, 0.16);
+  --la-svg-mint: #0a5c47;
+  --la-svg-mint-ink: #084737;
+  --la-svg-mint-fill: rgba(10, 92, 71, 0.2);
+  --la-svg-blue: #035c8f;
+  --la-svg-blue-ink: #074469;
+  --la-svg-blue-fill: rgba(3, 92, 143, 0.2);
+  --la-svg-amber: #9a4306;
+  --la-svg-amber-ink: #6e3004;
+  --la-svg-amber-fill: rgba(154, 67, 6, 0.2);
+  --la-svg-violet: #5b21b6;
+  --la-svg-violet-ink: #44168c;
+  --la-svg-violet-fill: rgba(91, 33, 182, 0.16);
+  --la-svg-coral: #b01818;
+  --la-svg-coral-ink: #7f1224;
+  --la-svg-coral-fill: rgba(176, 24, 24, 0.16);
+  --la-on-accent: #ffffff;
+  --la-on-mint: #ffffff;
+  --la-on-amber: #ffffff;
+  --la-on-violet: #ffffff;
 }
 
 :root[data-theme="dark"] {
@@ -25,20 +32,27 @@
   --la-svg-panel: #16202d;
   --la-svg-panel-stroke: #3e556b;
   --la-svg-mint: #6ee7b7;
-  --la-svg-mint-ink: #6ee7b7;
+  --la-svg-mint-ink: #a7f3d0;
   --la-svg-mint-fill: rgba(110, 231, 183, 0.24);
   --la-svg-blue: #7dd3fc;
+  --la-svg-blue-ink: #bae6fd;
   --la-svg-blue-fill: rgba(125, 211, 252, 0.22);
   --la-svg-amber: #fcd34d;
+  --la-svg-amber-ink: #fde68a;
   --la-svg-amber-fill: rgba(252, 211, 77, 0.22);
   --la-svg-violet: #ddd6fe;
-  --la-svg-violet-fill: rgba(221, 214, 254, 0.20);
+  --la-svg-violet-ink: #ede9fe;
+  --la-svg-violet-fill: rgba(221, 214, 254, 0.2);
   --la-svg-coral: #fda4af;
-  --la-svg-coral-ink: #fda4af;
-  --la-svg-coral-fill: rgba(253, 164, 175, 0.20);
+  --la-svg-coral-ink: #fecdd3;
+  --la-svg-coral-fill: rgba(253, 164, 175, 0.2);
+  --la-on-accent: #0c1714;
+  --la-on-mint: #06281e;
+  --la-on-amber: #291802;
+  --la-on-violet: #1b0f36;
 }
 
-/* Linear Algebra · Shape Machine — Matrices, Eigenvalues, SVD & Markov Workbench */
+/* Linear Algebra · Shape Machine — 68-chapter Matrix, Eigen, SVD & Manifold Workbench */
 
 .stem-app[data-stem-id="linear_algebra"] {
   --la-stage-a: #fbf8f1;
@@ -52,6 +66,8 @@
   --la-amber-ink: #662d04;
   --la-violet: #ede6fe;
   --la-violet-ink: #4c1d95;
+  --la-coral: #ffe4e6;
+  --la-coral-ink: #881337;
 }
 
 :root[data-theme="dark"] .stem-app[data-stem-id="linear_algebra"] {
@@ -66,6 +82,8 @@
   --la-amber-ink: #fde68a;
   --la-violet: #2b214a;
   --la-violet-ink: #ddd6fe;
+  --la-coral: #4c1d2a;
+  --la-coral-ink: #fecdd3;
 }
 
 .stem-app[data-stem-id="linear_algebra"] .stem-stage {
@@ -91,13 +109,15 @@
 
 .la-ctrl-row .stem-btn,
 .la-ctrl-row .stem-chip {
-  flex: 1 1 auto;
+  flex: 1 1 68px;
   min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
   font-size: 13px;
   border-radius: 14px;
   white-space: normal;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .la-btn-mint {
@@ -124,37 +144,121 @@
   border-color: color-mix(in srgb, var(--la-violet-ink) 24%, transparent);
 }
 
-@media (min-width: 700px) and (max-height: 650px) {
+.la-btn-coral {
+  background: var(--la-coral);
+  color: var(--la-coral-ink);
+  border-color: color-mix(in srgb, var(--la-coral-ink) 24%, transparent);
+}
+
+.la-svg-panel {
+  fill: var(--la-svg-panel);
+  stroke: var(--la-svg-panel-stroke);
+}
+
+.la-clickable {
+  cursor: pointer;
+}
+
+.la-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.la-canvas-wrap canvas,
+.la-canvas-wrap svg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.la-canvas-wrap svg {
+  position: relative;
+  z-index: 2;
+}
+
+/* Tablet portrait (768x1024) */
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="linear_algebra"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.04fr) minmax(0, 1fr);
+  }
   .stem-app[data-stem-id="linear_algebra"] .stem-side-panel {
-    gap: 4px;
-    padding: 6px 8px;
-  }
-  .stem-app[data-stem-id="linear_algebra"] .stem-controls,
-  .stem-app[data-stem-id="linear_algebra"] .la-ctrl-row {
-    gap: 4px;
-  }
-  .stem-app[data-stem-id="linear_algebra"] .la-ctrl-row .stem-btn,
-  .stem-app[data-stem-id="linear_algebra"] .la-ctrl-row .stem-chip {
-    min-height: 44px;
-    padding: 4px 6px;
-    font-size: 12px;
+    gap: 5px;
+    padding: 7px 9px;
   }
   .stem-app[data-stem-id="linear_algebra"] .stem-readout {
-    padding: 4px 8px;
-    gap: 2px;
-    font-size: 11.5px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 10px;
+    padding: 5px 8px;
+    font-size: 12px;
   }
   .stem-app[data-stem-id="linear_algebra"] .stem-bigger-idea {
-    padding: 2px 8px;
+    padding: 3px 8px;
   }
   .stem-app[data-stem-id="linear_algebra"] .stem-bigger-idea summary {
     min-height: 44px;
   }
   .stem-app[data-stem-id="linear_algebra"] .stem-bigger-idea-body {
-    max-height: 13dvh;
+    max-height: 11dvh;
+    overflow-y: auto;
   }
 }
 
+/* Compact landscape (800x600) */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="linear_algebra"] .stem-side-panel {
+    gap: 3px;
+    padding: 5px 7px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-controls,
+  .stem-app[data-stem-id="linear_algebra"] .stem-chip-group,
+  .stem-app[data-stem-id="linear_algebra"] .la-ctrl-row {
+    gap: 4px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-controls .stem-chip,
+  .stem-app[data-stem-id="linear_algebra"] .la-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="linear_algebra"] .la-ctrl-row .stem-chip {
+    flex: 1 1 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 5px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-readout {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 4px 8px;
+    gap: 2px;
+    font-size: 11px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-readout-row {
+    gap: 6px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-readout-label {
+    white-space: nowrap;
+    flex-shrink: 0;
+    max-width: none;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-readout-val {
+    white-space: normal;
+    font-size: 11px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-bigger-idea {
+    padding: 1px 8px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-bigger-idea summary {
+    min-height: 44px;
+  }
+  .stem-app[data-stem-id="linear_algebra"] .stem-bigger-idea-body {
+    max-height: 10dvh;
+    overflow-y: auto;
+  }
+}
+
+/* Phone (390x844) */
 @media (max-width: 640px) {
   .la-ctrl-row .stem-btn,
   .la-ctrl-row .stem-chip {

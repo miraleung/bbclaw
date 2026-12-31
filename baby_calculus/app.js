@@ -1,21 +1,109 @@
-/* Calculus · Change Playground — 12 interactive chapters from Ages 3–6 to PhD. */
+/* Calculus · Change Playground — 68 interactive chapters across 8 units (Ages 3–6 to PhD + Extra). */
 (() => {
   const S = window.StemStudio;
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const fmt = (v, d = 2) => {
-    const n = Math.abs(v) < 1e-9 ? 0 : v;
-    return n.toFixed(d);
-  };
+  const EC = window.StemEngines?.common;
+  const clamp = EC ? EC.clamp : (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = EC ? EC.lerp : (a, b, t) => a + (b - a) * t;
+  const safeDiv = EC
+    ? EC.safeDiv
+    : (n, d, fb = 0) => (!Number.isFinite(n) || !Number.isFinite(d) || d === 0 ? fb : n / d);
+  const fmt = EC
+    ? EC.fmt
+    : (v, d = 2) => {
+        if (!Number.isFinite(v)) return "0";
+        const n = Math.abs(v) < 1e-9 ? 0 : v;
+        return n.toFixed(d);
+      };
 
   function wrapCtx(ctx) {
+    if (ctx.__calcWrapped) return ctx;
+    ctx.__calcWrapped = true;
     const origShape = ctx.shape;
+    const origHandle = ctx.handle;
+    const origStatus = ctx.status;
+    let activeDrag = null;
+
     ctx.shape = (parent, tag, attrs, text) =>
       origShape(
         parent,
         tag,
-        tag === "text" ? { fill: "var(--ink)", ...(attrs || {}) } : attrs,
+        tag === "text" ? { fill: "var(--calc-ink)", ...(attrs || {}) } : attrs,
         text,
       );
+
+    ctx.status = (msg, tone = "") => {
+      const s = String(msg || "");
+      origStatus(s.length > 74 ? s.slice(0, 73) + "…" : s, tone);
+    };
+
+    if (typeof origHandle === "function") {
+      ctx.handle = (svgParent, x, y, opts = {}) => {
+        const idx = svgParent && svgParent.children ? svgParent.children.length : 0;
+        const key = `${opts.label || ""}|${opts.attrs?.["aria-label"] || ""}|${idx}`;
+        const g = origHandle(svgParent, x, y, opts);
+        if (g) {
+          g.__calcKey = key;
+          g.__calcOnDrag = opts.onDrag || null;
+          if (activeDrag && activeDrag.key === key && opts.onDrag) {
+            activeDrag.onDrag = opts.onDrag;
+            activeDrag.latestNode = g;
+          }
+        }
+        return g;
+      };
+
+      const onCaptureDown = (e) => {
+        const targetG = e.target && e.target.closest ? e.target.closest(".stem-handle") : null;
+        if (!targetG || !targetG.__calcKey || !targetG.__calcOnDrag) return;
+        activeDrag = {
+          pointerId: e.pointerId,
+          key: targetG.__calcKey,
+          onDrag: targetG.__calcOnDrag,
+          origNode: targetG,
+          latestNode: targetG,
+          svg: targetG.ownerSVGElement,
+        };
+      };
+
+      const toSvgPt = (svgRoot, e) => {
+        if (svgRoot && typeof svgRoot.getScreenCTM === "function") {
+          const ctm = svgRoot.getScreenCTM();
+          if (ctm) return new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+        }
+        return { x: e.clientX, y: e.clientY };
+      };
+
+      const onWinMove = (e) => {
+        if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+        if (activeDrag.origNode.isConnected) return;
+        const pt = toSvgPt(activeDrag.svg, e);
+        const h = activeDrag.onDrag;
+        const fn = typeof h === "function" ? h : h?.onMove;
+        fn?.(pt.x, pt.y, e);
+      };
+
+      const onWinUp = (e) => {
+        if (!activeDrag || e.pointerId !== activeDrag.pointerId) return;
+        if (!activeDrag.origNode.isConnected && activeDrag.onDrag && typeof activeDrag.onDrag !== "function") {
+          const pt = toSvgPt(activeDrag.svg, e);
+          activeDrag.onDrag.onEnd?.(pt.x, pt.y, e);
+        }
+        activeDrag = null;
+      };
+
+      ctx.stage.addEventListener("pointerdown", onCaptureDown, true);
+      window.addEventListener("pointermove", onWinMove);
+      window.addEventListener("pointerup", onWinUp);
+      window.addEventListener("pointercancel", onWinUp);
+      ctx.onCleanup(() => {
+        activeDrag = null;
+        ctx.stage.removeEventListener("pointerdown", onCaptureDown, true);
+        window.removeEventListener("pointermove", onWinMove);
+        window.removeEventListener("pointerup", onWinUp);
+        window.removeEventListener("pointercancel", onWinUp);
+      });
+    }
+
     return ctx;
   }
 
@@ -37,6 +125,10 @@
   }
 
   function addReadout(ctx, rows) {
+    if (EC && typeof EC.readout === "function") {
+      EC.readout(ctx, rows);
+      return;
+    }
     ctx.readout.replaceChildren(
       ...rows.map(([label, val, color]) => {
         const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
@@ -50,19 +142,68 @@
   }
 
   function ctrlRow(ctx, nodes) {
+    for (const n of nodes) {
+      if (n && n.tagName === "BUTTON") {
+        n.style.flex = "1 1 auto";
+        n.style.whiteSpace = "normal";
+        n.style.lineHeight = "1.15";
+      }
+    }
     const row = ctx.E("div", { class: "calc-ctrl-row" }, nodes);
     ctx.controls.append(row);
     return row;
   }
 
   function pathFromPoints(pts) {
-    if (!pts.length) return "";
+    if (!pts || !pts.length) return "";
     return pts
+      .filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))
       .map((p, i) => (i === 0 ? "M " : "L ") + p[0].toFixed(1) + " " + p[1].toFixed(1))
       .join(" ");
   }
 
-  // 1. 3-6: Toy Car Speedometer & Ramp
+  function callout(ctx, parent, x, y, text, opts = {}) {
+    if (EC && typeof EC.callout === "function") {
+      return EC.callout(ctx, parent, x, y, text, {
+        bg: "var(--calc-panel)",
+        color: "var(--calc-ink)",
+        stroke: "var(--calc-line-strong)",
+        ...opts,
+      });
+    }
+    return null;
+  }
+
+  function makeClip(ctx, svg, id, x = 44, y = 24, width = 552, height = 352, rx = 14) {
+    const defs = ctx.shape(svg, "defs", {});
+    const clip = ctx.shape(defs, "clipPath", { id });
+    ctx.shape(clip, "rect", { x, y, width, height, rx });
+    return `url(#${id})`;
+  }
+
+  function cssVar(ctx, name, fallback) {
+    const val = getComputedStyle(ctx.stage).getPropertyValue(name).trim();
+    return val || fallback;
+  }
+
+  window.CalcLab = {
+    clamp,
+    lerp,
+    safeDiv,
+    fmt,
+    wrapCtx,
+    moveHandle,
+    addReadout,
+    ctrlRow,
+    pathFromPoints,
+    callout,
+    makeClip,
+    cssVar,
+  };
+
+  // --- Unit 1 (Ages 3–6): Synchronous Initial Chapters for 0-fetch Instant Boot ---
+
+  // 1.1: Toy Car Speedometer & Ramp (Preserved Ch.0)
   function mountCarSpeedometer(ctx) {
     const svg = ctx.svg("Toy car climbing a curved distance ramp with live speedometer", "0 0 640 400");
     ctx.stage.append(svg);
@@ -72,15 +213,16 @@
     let rafId = 0;
     let lastTs = 0;
 
-    const toPx = (x) => 76 + x * 88; // t in [0, 4] -> [76, 428]
-    const toPy = (y) => 338 - y * 34; // s in [0, 8] -> [338, 66]
+    const toPx = (x) => 76 + x * 88;
+    const toPy = (y) => 338 - y * 34;
 
     const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const handleLayer = ctx.shape(svg, "g", {});
 
     const carHandle = ctx.handle(handleLayer, toPx(t), toPy((t * t) / 2), {
-      color: "#d97706",
+      color: "var(--calc-ink-amber)",
       r: 14,
+      hitR: 25,
       label: "t",
       pulse: true,
       attrs: { "aria-label": "Drag time t to drive the toy car" },
@@ -123,20 +265,18 @@
 
     function render() {
       plotLayer.replaceChildren();
-      // Left plot box
-      ctx.shape(plotLayer, "rect", { x: 64, y: 50, width: 376, height: 294, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line)" });
+      ctx.shape(plotLayer, "rect", { x: 56, y: 42, width: 388, height: 304, rx: 14, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
       for (let i = 0; i <= 4; i++) {
-        ctx.shape(plotLayer, "line", { x1: toPx(i), y1: 58, x2: toPx(i), y2: 338, stroke: "var(--line)", "stroke-width": 1 });
-        ctx.shape(plotLayer, "text", { x: toPx(i), y: 360, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800 }, `${i}s`);
+        ctx.shape(plotLayer, "line", { x1: toPx(i), y1: 54, x2: toPx(i), y2: 338, stroke: "var(--calc-line)", "stroke-width": 1 });
+        ctx.shape(plotLayer, "text", { x: toPx(i), y: 366, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--calc-ink)" }, `${i}s`);
       }
 
-      // Curve s(t) = t^2 / 2
       const pts = [];
       for (let i = 0; i <= 80; i++) {
         const tv = (i / 80) * 4;
         pts.push([toPx(tv), toPy((tv * tv) / 2)]);
       }
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "#0f6e56", "stroke-width": 4.5 });
+      ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "var(--calc-ink-teal)", "stroke-width": 4.5 });
 
       const s = (t * t) / 2;
       const v = t;
@@ -144,27 +284,26 @@
       const x2 = Math.min(4, t + 0.65);
       ctx.shape(plotLayer, "line", {
         x1: toPx(x1),
-        y1: clamp(toPy(s + v * (x1 - t)), 54, 342),
+        y1: clamp(toPy(s + v * (x1 - t)), 50, 340),
         x2: toPx(x2),
-        y2: clamp(toPy(s + v * (x2 - t)), 54, 342),
-        stroke: "#d97706",
+        y2: clamp(toPy(s + v * (x2 - t)), 50, 340),
+        stroke: "var(--calc-ink-amber)",
         "stroke-width": 5,
         "stroke-linecap": "round",
       });
 
       const cx = toPx(t);
       const cy = toPy(s);
-      ctx.shape(plotLayer, "text", { x: cx, y: clamp(cy - 18, 66, 330), "text-anchor": "middle", "font-size": 24 }, "🚗");
+      ctx.shape(plotLayer, "text", { x: cx, y: clamp(cy - 24, 66, 330), "text-anchor": "middle", "font-size": 22 }, "🚗");
 
-      // Speedometer dial on right [460..594]
-      const dx = 528;
-      const dy = 186;
+      const dx = 532;
+      const dy = 192;
       const dr = 64;
-      ctx.shape(plotLayer, "circle", { cx: dx, cy: dy, r: dr + 8, fill: "var(--surface-lowest)", stroke: "#0284c7", "stroke-width": 3 });
+      ctx.shape(plotLayer, "circle", { cx: dx, cy: dy, r: dr + 10, fill: "var(--calc-panel)", stroke: "var(--calc-ink-blue)", "stroke-width": 3 });
       ctx.shape(plotLayer, "path", {
         d: `M ${dx - dr + 8} ${dy + 16} A ${dr - 8} ${dr - 8} 0 1 1 ${dx + dr - 8} ${dy + 16}`,
         fill: "none",
-        stroke: "var(--line-strong)",
+        stroke: "var(--calc-line-strong)",
         "stroke-width": 8,
         "stroke-linecap": "round",
       });
@@ -174,13 +313,13 @@
         y1: dy,
         x2: dx + Math.cos(ang) * 44,
         y2: dy + Math.sin(ang) * 44,
-        stroke: "#dc2626",
+        stroke: "var(--calc-ink-crimson)",
         "stroke-width": 4.5,
         "stroke-linecap": "round",
       });
-      ctx.shape(plotLayer, "circle", { cx: dx, cy: dy, r: 7, fill: "#0284c7" });
-      ctx.shape(plotLayer, "text", { x: dx, y: dy + 42, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--cat-numbers)" }, `${fmt(v, 1)} m/s`);
-      ctx.shape(plotLayer, "text", { x: dx, y: dy - 84, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--muted)" }, "Speedometer");
+      ctx.shape(plotLayer, "circle", { cx: dx, cy: dy, r: 7, fill: "var(--calc-ink-blue)" });
+      ctx.shape(plotLayer, "text", { x: dx, y: dy + 42, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--calc-ink-blue)" }, `${fmt(v, 1)} m/s`);
+      ctx.shape(plotLayer, "text", { x: dx, y: dy - 86, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--calc-muted)" }, "Speedometer");
 
       moveHandle(carHandle, cx, cy);
 
@@ -193,8 +332,8 @@
       );
       addReadout(ctx, [
         ["Time t", `${fmt(t, 1)} s`],
-        ["Distance s(t) = t²/2", `${fmt(s, 2)} m`, "#0f6e56"],
-        ["Slope = Speed v(t)", `${fmt(v, 1)} m/s`, "#d97706"],
+        ["Distance s(t) = t²/2", `${fmt(s, 2)} m`, "var(--calc-ink-teal)"],
+        ["Slope = Speed v(t)", `${fmt(v, 1)} m/s`, "var(--calc-ink-amber)"],
       ]);
     }
 
@@ -219,7 +358,7 @@
     render();
   }
 
-  // 2. 3-6: Rain-Bucket Integrator (fill Riemann bars to measure distance)
+  // 1.2: Rain-Bucket Integrator (Preserved)
   function mountRainBuckets(ctx) {
     const svg = ctx.svg("Rain buckets measuring total distance under a speed curve", "0 0 640 400");
     ctx.stage.append(svg);
@@ -227,15 +366,16 @@
     let T = 4.0;
     let n = 6;
 
-    const toPx = (x) => 86 + x * 116; // t in [0, 4] -> [86, 550]
-    const toPy = (y) => 332 - y * 60; // v in [0, 4.5] -> [332, 62]
+    const toPx = (x) => 86 + x * 116;
+    const toPy = (y) => 332 - y * 60;
 
     const barLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const handleLayer = ctx.shape(svg, "g", {});
 
     const endHandle = ctx.handle(handleLayer, toPx(T), 332, {
-      color: "#0284c7",
+      color: "var(--calc-ink-blue)",
       r: 13,
+      hitR: 25,
       label: "T",
       pulse: true,
       attrs: { "aria-label": "Drag time horizon T" },
@@ -253,13 +393,13 @@
 
     function render() {
       barLayer.replaceChildren();
-      ctx.shape(barLayer, "rect", { x: 76, y: 52, width: 492, height: 286, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line)" });
+      ctx.shape(barLayer, "rect", { x: 64, y: 44, width: 512, height: 294, rx: 14, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
 
       const dt = T / n;
       let sum = 0;
       for (let i = 0; i < n; i++) {
         const tm = (i + 0.5) * dt;
-        const h = tm; // v(t) = t
+        const h = tm;
         sum += h * dt;
         const bx = toPx(i * dt);
         const bw = dt * 116;
@@ -270,21 +410,25 @@
           width: Math.max(4, bw - 2),
           height: 332 - by,
           rx: 4,
-          fill: "#93c5fd",
-          "fill-opacity": 0.78,
-          stroke: "#0284c7",
+          fill: "var(--calc-sky-bg)",
+          "fill-opacity": 0.85,
+          stroke: "var(--calc-ink-blue)",
           "stroke-width": 1.8,
         });
       }
 
-      // Speed line v(t) = t
-      ctx.shape(barLayer, "line", { x1: toPx(0), y1: toPy(0), x2: toPx(4), y2: toPy(4), stroke: "#0f6e56", "stroke-width": 4.5, "stroke-linecap": "round" });
-      ctx.shape(barLayer, "line", { x1: 86, y1: 332, x2: 556, y2: 332, stroke: "var(--ink)", "stroke-width": 2.2 });
+      ctx.shape(barLayer, "line", { x1: toPx(0), y1: toPy(0), x2: toPx(4), y2: toPy(4), stroke: "var(--calc-ink-teal)", "stroke-width": 4.5, "stroke-linecap": "round" });
+      ctx.shape(barLayer, "line", { x1: 86, y1: 332, x2: 556, y2: 332, stroke: "var(--calc-ink)", "stroke-width": 2.2 });
       for (let i = 0; i <= 4; i++) {
-        ctx.shape(barLayer, "text", { x: toPx(i), y: 356, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800 }, `${i}s`);
+        ctx.shape(barLayer, "text", { x: toPx(i), y: 368, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--calc-ink)" }, `${i}s`);
       }
 
-      ctx.shape(barLayer, "text", { x: 102, y: 78, "font-size": 15, "font-weight": 900, fill: "var(--cat-numbers)" }, `💧 ${n} Rain Buckets  ·  Width Δt = ${fmt(dt, 2)}s`);
+      callout(ctx, barLayer, 260, 74, `💧 ${n} Rain Buckets · Width Δt = ${fmt(dt, 2)}s`, {
+        bg: "var(--calc-sky-bg)",
+        color: "var(--calc-sky-fg)",
+        stroke: "var(--calc-ink-blue)",
+        fontSize: 13.5,
+      });
 
       moveHandle(endHandle, toPx(T), 332);
 
@@ -292,9 +436,9 @@
       ctx.status(`Add more buckets (${n}) to fill every corner under the speed ramp!`);
       addReadout(ctx, [
         ["Time Horizon T", `${fmt(T, 1)} s`],
-        ["Buckets (n)", String(n), "#0284c7"],
-        ["Bucket Total", fmt(sum, 2), "#0284c7"],
-        ["Exact Area T²/2", fmt(exact, 2), "#0f6e56"],
+        ["Buckets (n)", String(n), "var(--calc-ink-blue)"],
+        ["Bucket Total", fmt(sum, 2), "var(--calc-ink-blue)"],
+        ["Exact Area T²/2", fmt(exact, 2), "var(--calc-ink-teal)"],
       ]);
     }
 
@@ -318,137 +462,541 @@
     render();
   }
 
-  // 3. 7-12: Secant-to-Tangent Limit (h -> 0)
-  function mountSecantLimit(ctx) {
-    const svg = ctx.svg("Secant line snapping into tangent line as h shrinks to zero", "0 0 640 400");
+  // 1.3: Smooth Hills vs Pointy Corners
+  function mountSmoothVsPointy(ctx) {
+    const svg = ctx.svg("Smooth hill curve versus sharp pointy mountain peak", "0 0 640 400");
     ctx.stage.append(svg);
 
-    const t0 = 1.4;
-    let h = 1.4;
-    const f = (x) => 0.35 * x * x + 0.5;
-    const df = (x) => 0.7 * x;
+    let mode = "smooth"; // smooth | pointy
+    let x = 0.0;
 
-    const toPx = (x) => 90 + x * 130; // x in [0, 3.6]
-    const toPy = (y) => 334 - y * 48; // y in [0, 5.5]
+    const toPx = (xv) => 320 + xv * 84; // [-2.6, 2.6] -> [101, 539]
+    const toPy = (yv) => 326 - yv * 76;
 
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const fSmooth = (xv) => 2.5 - 0.36 * xv * xv;
+    const dfSmooth = (xv) => -0.72 * xv;
+
+    const fPointy = (xv) => 2.5 - 0.9 * Math.abs(xv);
+    const dfPointy = (xv) => (Math.abs(xv) < 0.08 ? NaN : xv < 0 ? 0.9 : -0.9);
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const hHandle = ctx.handle(handleLayer, toPx(t0 + h), toPy(f(t0 + h)), {
-      color: "#d97706",
-      r: 13,
-      label: "t+h",
+    const marbleHandle = ctx.handle(handleLayer, toPx(x), toPy(fSmooth(x)), {
+      color: "var(--calc-ink-amber)",
+      r: 14,
+      hitR: 25,
+      label: "●",
       pulse: true,
-      attrs: { "aria-label": "Slide second point t+h toward t" },
+      attrs: { "aria-label": "Slide marble across the hill or pointy peak" },
       onDrag: {
         onMove: (px) => {
-          let nextH = Math.round(((px - 90) / 130 - t0) * 20) / 20;
-          if (Math.abs(nextH) < 0.05) nextH = nextH >= 0 ? 0.05 : -0.05;
-          h = clamp(nextH, -1.1, 1.8);
-          ctx.sfx.tone(420 - Math.abs(h) * 100, 0.05);
-          render();
+          const next = clamp(Math.round(((px - 320) / 84) * 20) / 20, -2.2, 2.2);
+          if (next !== x) {
+            x = next;
+            if (mode === "pointy" && Math.abs(x) < 0.08) ctx.sfx.boing();
+            else ctx.sfx.tone(300 - Math.abs(x) * 45, 0.05);
+            render();
+          }
         },
       },
     });
 
     function render() {
-      plotLayer.replaceChildren();
-      ctx.shape(plotLayer, "rect", { x: 74, y: 48, width: 492, height: 294, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line)" });
+      drawLayer.replaceChildren();
+      ctx.shape(drawLayer, "rect", { x: 46, y: 38, width: 548, height: 320, rx: 16, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
+
+      const f = mode === "smooth" ? fSmooth : fPointy;
+      const df = mode === "smooth" ? dfSmooth : dfPointy;
 
       const pts = [];
-      for (let i = 0; i <= 80; i++) {
-        const xv = (i / 80) * 3.6;
-        pts.push([toPx(xv), clamp(toPy(f(xv)), 50, 340)]);
+      for (let i = 0; i <= 100; i++) {
+        const xv = -2.4 + (i / 100) * 4.8;
+        pts.push([toPx(xv), toPy(f(xv))]);
       }
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "#0f6e56", "stroke-width": 4.5 });
-
-      const y0 = f(t0);
-      const y1 = f(t0 + h);
-      const secant = (y1 - y0) / h;
-      const tangent = df(t0);
-
-      // True tangent line (dashed mint)
-      ctx.shape(plotLayer, "line", {
-        x1: toPx(0.2),
-        y1: clamp(toPy(y0 + tangent * (0.2 - t0)), 50, 340),
-        x2: toPx(3.4),
-        y2: clamp(toPy(y0 + tangent * (3.4 - t0)), 50, 340),
-        stroke: "#0f6e56",
-        "stroke-width": 2.5,
-        "stroke-dasharray": "6 5",
-        opacity: 0.7,
+      ctx.shape(drawLayer, "path", {
+        d: pathFromPoints(pts),
+        fill: "none",
+        stroke: mode === "smooth" ? "var(--calc-ink-teal)" : "var(--calc-ink-crimson)",
+        "stroke-width": 5,
+        "stroke-linejoin": mode === "smooth" ? "round" : "miter",
       });
 
-      // Live secant chord
-      ctx.shape(plotLayer, "line", {
-        x1: toPx(0.2),
-        y1: clamp(toPy(y0 + secant * (0.2 - t0)), 50, 340),
-        x2: toPx(3.4),
-        y2: clamp(toPy(y0 + secant * (3.4 - t0)), 50, 340),
-        stroke: "#d97706",
-        "stroke-width": 4,
-      });
+      const y = f(x);
+      const slope = df(x);
+      const atTip = mode === "pointy" && Math.abs(x) < 0.08;
 
-      ctx.shape(plotLayer, "circle", { cx: toPx(t0), cy: toPy(y0), r: 8, fill: "#0f6e56", stroke: "#fff", "stroke-width": 2 });
-      moveHandle(hHandle, toPx(t0 + h), clamp(toPy(y1), 50, 340));
+      if (atTip) {
+        // Show two conflicting left & right tangent arrows at the kink
+        ctx.shape(drawLayer, "line", { x1: toPx(-0.8), y1: toPy(fPointy(0) - 0.9 * 0.8), x2: toPx(0.35), y2: toPy(fPointy(0) + 0.9 * 0.35), stroke: "var(--calc-ink-blue)", "stroke-width": 3.5, "stroke-dasharray": "6 4" });
+        ctx.shape(drawLayer, "line", { x1: toPx(-0.35), y1: toPy(fPointy(0) + 0.9 * 0.35), x2: toPx(0.8), y2: toPy(fPointy(0) - 0.9 * 0.8), stroke: "var(--calc-ink-amber)", "stroke-width": 3.5, "stroke-dasharray": "6 4" });
+        callout(ctx, drawLayer, 320, 74, "⚡ Sharp Corner! Left slope +0.9 ≠ Right slope −0.9", {
+          bg: "var(--calc-rose-bg)",
+          color: "var(--calc-rose-fg)",
+          stroke: "var(--calc-ink-crimson)",
+          fontSize: 13,
+        });
+      } else {
+        const span = 0.7;
+        ctx.shape(drawLayer, "line", {
+          x1: toPx(x - span),
+          y1: clamp(toPy(y - slope * span), 48, 344),
+          x2: toPx(x + span),
+          y2: clamp(toPy(y + slope * span), 48, 344),
+          stroke: "var(--calc-ink-amber)",
+          "stroke-width": 4.5,
+          "stroke-linecap": "round",
+        });
+        callout(ctx, drawLayer, 320, 74, mode === "smooth" ? "✨ Smooth Hill: tangent tilts gently!" : "Straight roof side: constant slope", {
+          bg: mode === "smooth" ? "var(--calc-mint-bg)" : "var(--calc-amber-bg)",
+          color: mode === "smooth" ? "var(--calc-mint-fg)" : "var(--calc-amber-fg)",
+          stroke: mode === "smooth" ? "var(--calc-ink-teal)" : "var(--calc-ink-amber)",
+          fontSize: 13,
+        });
+      }
 
-      const close = Math.abs(h) <= 0.15;
+      // Slope zoom preview lens in bottom-right corner
+      const lx = 516;
+      const ly = 286;
+      ctx.shape(drawLayer, "circle", { cx: lx, cy: ly, r: 52, fill: "var(--calc-panel-alt)", stroke: "var(--calc-line-strong)", "stroke-width": 2.4 });
+      ctx.shape(drawLayer, "text", { x: lx, y: ly - 32, "text-anchor": "middle", "font-size": 10.5, "font-weight": 800, fill: "var(--calc-muted)" }, "Zoom Lens");
+      if (atTip) {
+        ctx.shape(drawLayer, "polyline", { points: `${lx - 32},${ly + 20} ${lx},${ly - 12} ${lx + 32},${ly + 20}`, fill: "none", stroke: "var(--calc-ink-crimson)", "stroke-width": 3.5 });
+      } else {
+        const dyL = clamp(-slope * 26, -26, 26);
+        ctx.shape(drawLayer, "line", { x1: lx - 30, y1: ly - dyL, x2: lx + 30, y2: ly + dyL, stroke: "var(--calc-ink-teal)", "stroke-width": 3.5, "stroke-linecap": "round" });
+      }
+
+      moveHandle(marbleHandle, toPx(x), toPy(y), atTip ? "var(--calc-ink-crimson)" : "var(--calc-ink-amber)");
+
       ctx.status(
-        close
-          ? `✨ At h = ${fmt(h, 2)}, the secant slope ${fmt(secant, 3)} locks onto tangent ${fmt(tangent, 3)}!`
-          : `Slide t+h toward the green dot so h → 0!`,
-        close ? "good" : "",
+        atTip
+          ? "Ouch! Sharp V-corner has two different slopes — no single tangent!"
+          : Math.abs(x) < 0.12 && mode === "smooth"
+            ? "Smooth peak! Right at the top, the hill levels flat (slope = 0)!"
+            : "Slide the marble across the crest to feel smooth vs pointy slopes!",
+        atTip ? "warn" : "good",
       );
       addReadout(ctx, [
-        ["Gap h", fmt(h, 2), "#d97706"],
-        ["Secant [f(t+h)−f(t)]/h", fmt(secant, 3), "#d97706"],
-        ["True Tangent f'(t)", fmt(tangent, 3), "#0f6e56"],
-        ["Slope Error", fmt(Math.abs(secant - tangent), 4), close ? "#15803d" : "#dc2626"],
+        ["Hill Shape", mode === "smooth" ? "Smooth Parabola" : "Pointy V-Roof"],
+        ["Position x", fmt(x, 2)],
+        ["Tangent Slope", atTip ? "Undefined (Kink!)" : fmt(slope, 2), atTip ? "var(--calc-ink-crimson)" : "var(--calc-ink-teal)"],
       ]);
     }
 
     ctrlRow(ctx, [
-      ctx.btn("h = 1.4", () => {
-        h = 1.4;
-        ctx.sfx.pop();
+      ctx.chipGroup(
+        [
+          { value: "smooth", label: "Smooth Hill" },
+          { value: "pointy", label: "Pointy Peak" },
+        ],
+        mode,
+        (v) => {
+          mode = v;
+          ctx.sfx.pop();
+          render();
+        },
+      ),
+      ctx.btn("Jump to Top (x=0)", () => {
+        x = 0;
+        if (mode === "pointy") ctx.sfx.boing();
+        else ctx.sfx.win();
         render();
       }, { className: "calc-btn-amber" }),
-      ctx.btn("h = 0.5", () => {
-        h = 0.5;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-sky" }),
-      ctx.btn("h = 0.05 (Limit!)", () => {
-        h = 0.05;
-        ctx.sfx.win();
-        render();
-      }, { primary: true }),
     ]);
 
     render();
   }
 
-  // 4. 7-12: Area Under a Changing Rate (s(t) = t^2 / 2)
-  function mountAreaChangingRate(ctx) {
-    const svg = ctx.svg("Shaded triangle area under speed rate v(t) = t", "0 0 640 400");
+  // 1.4: Shrinking Steps to Zero
+  function mountShrinkingStepsZero(ctx) {
+    const svg = ctx.svg("Frog hopping halfway each step toward the finish flag", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let T = 3.0;
-    const toPx = (x) => 86 + x * 116;
-    const toPy = (y) => 332 - y * 60;
+    let hops = 2;
+    let totalGoal = 8.0;
 
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const toPx = (x) => 76 + (x / 8.0) * 488;
+    const baseLineY = 266;
+
+    const sceneLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const tHandle = ctx.handle(handleLayer, toPx(T), toPy(T), {
-      color: "#0f6e56",
+    const goalHandle = ctx.handle(handleLayer, toPx(totalGoal), baseLineY + 52, {
+      color: "var(--calc-ink-teal)",
       r: 13,
-      label: "T",
-      pulse: true,
-      attrs: { "aria-label": "Drag time T along the speed line" },
+      hitR: 25,
+      label: "F",
+      attrs: { "aria-label": "Drag finish flag distance" },
       onDrag: {
         onMove: (px) => {
-          const next = clamp(Math.round(((px - 86) / 116) * 10) / 10, 0.2, 4.0);
+          const next = clamp(Math.round(((px - 76) / 488) * 8.0 * 2) / 2, 4.0, 8.0);
+          if (next !== totalGoal) {
+            totalGoal = next;
+            ctx.sfx.tone(240 + totalGoal * 30, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      sceneLayer.replaceChildren();
+      ctx.shape(sceneLayer, "rect", { x: 42, y: 40, width: 556, height: 320, rx: 16, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
+
+      // Pond line
+      ctx.shape(sceneLayer, "line", { x1: 76, y1: baseLineY, x2: 564, y2: baseLineY, stroke: "var(--calc-line-strong)", "stroke-width": 3, "stroke-linecap": "round" });
+
+      let pos = 0;
+      const colors = ["var(--calc-ink-teal)", "var(--calc-ink-blue)", "var(--calc-ink-violet)", "var(--calc-ink-amber)"];
+      for (let i = 0; i < hops; i++) {
+        const nextPos = pos + (totalGoal - pos) * 0.5;
+        const x1 = toPx(pos);
+        const x2 = toPx(nextPos);
+        const arcH = Math.max(14, (x2 - x1) * 0.42);
+        const midX = (x1 + x2) * 0.5;
+        const c = colors[i % colors.length];
+        ctx.shape(sceneLayer, "path", {
+          d: `M ${x1} ${baseLineY} Q ${midX} ${baseLineY - arcH * 1.4} ${x2} ${baseLineY}`,
+          fill: "none",
+          stroke: c,
+          "stroke-width": 3.5,
+          "stroke-linecap": "round",
+        });
+        ctx.shape(sceneLayer, "circle", { cx: x2, cy: baseLineY, r: 5, fill: c });
+        if (x2 - x1 > 34) {
+          ctx.shape(sceneLayer, "text", { x: midX, y: baseLineY - arcH * 0.85, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: c }, fmt(nextPos - pos, 2));
+        }
+        pos = nextPos;
+      }
+
+      const gap = totalGoal - pos;
+      // Finish flag
+      const fx = toPx(totalGoal);
+      ctx.shape(sceneLayer, "line", { x1: fx, y1: baseLineY, x2: fx, y2: baseLineY - 56, stroke: "var(--calc-ink)", "stroke-width": 3 });
+      ctx.shape(sceneLayer, "text", { x: fx + 8, y: baseLineY - 38, "font-size": 22 }, "🚩");
+
+      // Frog at current pos
+      ctx.shape(sceneLayer, "text", { x: toPx(pos), y: baseLineY - 12, "text-anchor": "middle", "font-size": 24 }, "🐸");
+
+      // Remaining tiny gap bracket
+      ctx.shape(sceneLayer, "line", { x1: toPx(pos), y1: baseLineY + 18, x2: fx, y2: baseLineY + 18, stroke: "var(--calc-ink-crimson)", "stroke-width": 3 });
+      callout(ctx, sceneLayer, 320, 76, `After ${hops} half-hops: gap left = ${fmt(gap, 4)} (shrinks toward 0!)`, {
+        bg: gap < 0.05 ? "var(--calc-mint-bg)" : "var(--calc-sky-bg)",
+        color: gap < 0.05 ? "var(--calc-mint-fg)" : "var(--calc-sky-fg)",
+        stroke: gap < 0.05 ? "var(--calc-ink-teal)" : "var(--calc-ink-blue)",
+        fontSize: 13,
+      });
+
+      moveHandle(goalHandle, fx, baseLineY + 52);
+
+      ctx.status(
+        gap < 0.05
+          ? `🐸 Tiny gap ${fmt(gap, 4)}! Cutting in half forever reaches the flag as a limit!`
+          : `Tap Halfway Hop to watch each step shrink closer to zero!`,
+        gap < 0.05 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Hops Taken", String(hops), "var(--calc-ink-blue)"],
+        ["Distance Hopped", fmt(pos, 4), "var(--calc-ink-teal)"],
+        ["Remaining Gap", fmt(gap, 4), gap < 0.05 ? "var(--calc-ink-green)" : "var(--calc-ink-crimson)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("🐸 +1 Halfway Hop", () => {
+        hops = clamp(hops + 1, 1, 12);
+        if (hops >= 8) ctx.sfx.win();
+        else ctx.sfx.chime();
+        render();
+      }, { primary: true }),
+      ctx.btn("↺ Reset (1 Hop)", () => {
+        hops = 1;
+        ctx.sfx.pop();
+        render();
+      }, { className: "calc-btn-sky" }),
+    ]);
+
+    render();
+  }
+
+  // 1.5: Balancing Area Blocks (Mean Height)
+  function mountBalancingAreaBlocks(ctx) {
+    const svg = ctx.svg("Balancing stacked blocks into equal-height average bars", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let heights = [2, 6, 4, 4]; // sum = 16, mean = 4
+    let leveled = false;
+
+    const colCenters = [150, 260, 370, 480];
+    const baseY = 330;
+    const unitH = 34;
+
+    const boardLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const colHandles = heights.map((h, idx) =>
+      ctx.handle(handleLayer, colCenters[idx], baseY - h * unitH, {
+        color: "var(--calc-ink-amber)",
+        r: 12,
+        hitR: 24,
+        label: String(idx + 1),
+        attrs: { "aria-label": `Drag height of stack ${idx + 1}` },
+        onDrag: {
+          onMove: (_px, py) => {
+            leveled = false;
+            const nextH = clamp(Math.round((baseY - py) / unitH), 1, 7);
+            if (nextH !== heights[idx]) {
+              heights[idx] = nextH;
+              ctx.sfx.tone(240 + nextH * 45, 0.05);
+              render();
+            }
+          },
+        },
+      }),
+    );
+
+    function render() {
+      boardLayer.replaceChildren();
+      ctx.shape(boardLayer, "rect", { x: 48, y: 42, width: 544, height: 318, rx: 16, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
+
+      const total = heights.reduce((a, b) => a + b, 0);
+      const mean = total / 4;
+      const meanY = baseY - mean * unitH;
+
+      // Dashed average line
+      ctx.shape(boardLayer, "line", { x1: 82, y1: meanY, x2: 558, y2: meanY, stroke: "var(--calc-ink-teal)", "stroke-width": 3, "stroke-dasharray": "7 5" });
+      callout(ctx, boardLayer, 502, clamp(meanY - 22, 68, 310), `Avg = ${fmt(mean, 2)}`, {
+        bg: "var(--calc-mint-bg)",
+        color: "var(--calc-mint-fg)",
+        stroke: "var(--calc-ink-teal)",
+        fontSize: 12.5,
+      });
+
+      const shown = leveled ? [mean, mean, mean, mean] : heights;
+      shown.forEach((val, idx) => {
+        const cx = colCenters[idx];
+        const whole = Math.floor(val);
+        const frac = val - whole;
+        for (let b = 0; b < whole; b++) {
+          ctx.shape(boardLayer, "rect", {
+            x: cx - 36,
+            y: baseY - (b + 1) * unitH + 2,
+            width: 72,
+            height: unitH - 4,
+            rx: 7,
+            fill: leveled ? "var(--calc-mint-bg)" : "var(--calc-sky-bg)",
+            stroke: leveled ? "var(--calc-ink-teal)" : "var(--calc-ink-blue)",
+            "stroke-width": 2,
+          });
+        }
+        if (frac > 0.05) {
+          const fh = frac * unitH;
+          ctx.shape(boardLayer, "rect", {
+            x: cx - 36,
+            y: baseY - val * unitH + 2,
+            width: 72,
+            height: Math.max(4, fh - 3),
+            rx: 5,
+            fill: "var(--calc-amber-bg)",
+            stroke: "var(--calc-ink-amber)",
+            "stroke-width": 1.8,
+          });
+        }
+        moveHandle(colHandles[idx], cx, baseY - heights[idx] * unitH);
+      });
+
+      ctx.shape(boardLayer, "line", { x1: 82, y1: baseY, x2: 558, y2: baseY, stroke: "var(--calc-ink)", "stroke-width": 2.2 });
+      callout(ctx, boardLayer, 240, 72, leveled ? "⚖️ All 4 stacks leveled — same total area!" : "Drag any stack top or tap Level Blocks!", {
+        bg: leveled ? "var(--calc-mint-bg)" : "var(--calc-amber-bg)",
+        color: leveled ? "var(--calc-mint-fg)" : "var(--calc-amber-fg)",
+        stroke: leveled ? "var(--calc-ink-teal)" : "var(--calc-ink-amber)",
+        fontSize: 13,
+      });
+
+      ctx.status(
+        leveled
+          ? `Balanced! 4 × ${fmt(mean, 2)} = ${total} total blocks — exact same area!`
+          : `Total area = ${total} blocks across 4 stacks → average height ${fmt(mean, 2)}!`,
+        leveled ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Stack Heights", heights.join(" · ")],
+        ["Total Area", `${total} blocks`, "var(--calc-ink-blue)"],
+        ["Level Height (Mean)", fmt(mean, 2), "var(--calc-ink-teal)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn(leveled ? "Show Uneven Stacks" : "⚖️ Level All Blocks!", () => {
+        leveled = !leveled;
+        if (leveled) ctx.sfx.win();
+        else ctx.sfx.pop();
+        render();
+      }, { primary: true }),
+      ctx.btn("🎲 New Stacks", () => {
+        leveled = false;
+        heights = heights.map(() => 1 + Math.floor(Math.random() * 6));
+        ctx.sfx.chime();
+        render();
+      }, { className: "calc-btn-sky" }),
+    ]);
+
+    render();
+  }
+
+  // 1.6: Zoom-In Straight Line (Local Linearity)
+  function mountZoomInStraightLine(ctx) {
+    const svg = ctx.svg("Magnifying lens zooming into a curve until it looks straight", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let x0 = 1.2;
+    let zoom = 1; // 1, 4, 16, 64
+
+    const f = (x) => 0.35 * x * x + 0.5 * Math.sin(1.4 * x) + 1.4;
+    const df = (x) => 0.7 * x + 0.7 * Math.cos(1.4 * x);
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    // Left overview [44..294], x in [-2, 3], y in [0, 5]
+    const toLx = (x) => 60 + ((x + 2) / 5) * 218;
+    const toLy = (y) => 332 - (y / 5) * 250;
+
+    const ptHandle = ctx.handle(handleLayer, toLx(x0), toLy(f(x0)), {
+      color: "var(--calc-ink-amber)",
+      r: 13,
+      hitR: 25,
+      label: "🔍",
+      pulse: true,
+      attrs: { "aria-label": "Drag magnifying spot along the curve" },
+      onDrag: {
+        onMove: (px) => {
+          const next = clamp(Math.round((((px - 60) / 218) * 5 - 2) * 10) / 10, -1.6, 2.4);
+          if (next !== x0) {
+            x0 = next;
+            ctx.sfx.tone(240 + (x0 + 2) * 55, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      // Left panel
+      ctx.shape(drawLayer, "rect", { x: 42, y: 40, width: 254, height: 318, rx: 16, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
+      ctx.shape(drawLayer, "text", { x: 169, y: 66, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--calc-ink)" }, "Rollercoaster Track");
+
+      const ptsL = [];
+      for (let i = 0; i <= 80; i++) {
+        const xv = -2 + (i / 80) * 5;
+        ptsL.push([toLx(xv), clamp(toLy(f(xv)), 74, 344)]);
+      }
+      ctx.shape(drawLayer, "path", { d: pathFromPoints(ptsL), fill: "none", stroke: "var(--calc-ink-teal)", "stroke-width": 4 });
+
+      const y0 = f(x0);
+      const slope = df(x0);
+      ctx.shape(drawLayer, "circle", { cx: toLx(x0), cy: toLy(y0), r: Math.max(8, 36 / Math.sqrt(zoom)), fill: "var(--calc-amber-bg)", "fill-opacity": 0.45, stroke: "var(--calc-ink-amber)", "stroke-width": 2.2 });
+
+      // Right magnifying glass panel [326..598]
+      const cxR = 462;
+      const cyR = 198;
+      const R = 128;
+      ctx.shape(drawLayer, "circle", { cx: cxR, cy: cyR, r: R + 8, fill: "var(--calc-panel)", stroke: "var(--calc-ink-blue)", "stroke-width": 4 });
+      const clipUrl = makeClip(ctx, svg, "zoom-lens-clip", cxR - R, cyR - R, R * 2, R * 2, R);
+      const lensGroup = ctx.shape(drawLayer, "g", { "clip-path": clipUrl });
+
+      // Zoom window half-width in data units
+      const halfSpan = 2.0 / zoom;
+      const pxPerUnit = R / halfSpan;
+      const ptsR = [];
+      for (let i = 0; i <= 80; i++) {
+        const dx = -halfSpan + (i / 80) * 2 * halfSpan;
+        const dy = f(x0 + dx) - y0;
+        ptsR.push([cxR + dx * pxPerUnit, cyR - dy * pxPerUnit]);
+      }
+      // Tangent line reference
+      ctx.shape(lensGroup, "line", {
+        x1: cxR - halfSpan * pxPerUnit,
+        y1: cyR + slope * halfSpan * pxPerUnit,
+        x2: cxR + halfSpan * pxPerUnit,
+        y2: cyR - slope * halfSpan * pxPerUnit,
+        stroke: "var(--calc-ink-amber)",
+        "stroke-width": 3,
+        "stroke-dasharray": "6 5",
+      });
+      ctx.shape(lensGroup, "path", { d: pathFromPoints(ptsR), fill: "none", stroke: "var(--calc-ink-teal)", "stroke-width": 4.5 });
+      ctx.shape(lensGroup, "circle", { cx: cxR, cy: cyR, r: 5.5, fill: "var(--calc-ink-amber)" });
+
+      // Measure bend error at edges of lens
+      const edgeErr = Math.abs(f(x0 + halfSpan) - (y0 + slope * halfSpan)) * zoom;
+      callout(ctx, drawLayer, cxR, 52, `Magnifier: ${zoom}× Zoom`, {
+        bg: zoom >= 16 ? "var(--calc-mint-bg)" : "var(--calc-sky-bg)",
+        color: zoom >= 16 ? "var(--calc-mint-fg)" : "var(--calc-sky-fg)",
+        stroke: zoom >= 16 ? "var(--calc-ink-teal)" : "var(--calc-ink-blue)",
+        fontSize: 13.5,
+      });
+
+      moveHandle(ptHandle, toLx(x0), toLy(y0));
+
+      ctx.status(
+        zoom >= 16
+          ? `🔍 At ${zoom}× zoom, the curve hugs its straight tangent line!`
+          : `Zoom in from 1× to 64× to watch the curved hill straighten out!`,
+        zoom >= 16 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Zoom Level", `${zoom}×`, "var(--calc-ink-blue)"],
+        ["Point x₀", fmt(x0, 1)],
+        ["Local Slope", fmt(slope, 2), "var(--calc-ink-teal)"],
+        ["Visible Curve Bend", edgeErr < 0.05 ? "Flat Straight!" : fmt(edgeErr, 2), edgeErr < 0.05 ? "var(--calc-ink-green)" : "var(--calc-ink-amber)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "1", label: "1×" },
+          { value: "4", label: "4×" },
+          { value: "16", label: "16×" },
+          { value: "64", label: "64× Straight!" },
+        ],
+        String(zoom),
+        (v) => {
+          zoom = Number(v);
+          if (zoom >= 16) ctx.sfx.win();
+          else ctx.sfx.chime();
+          render();
+        },
+      ),
+    ]);
+
+    render();
+  }
+
+  // 1.7: Race-Car Distance vs Speed
+  function mountRaceCarDistanceSpeed(ctx) {
+    const svg = ctx.svg("Two race cars comparing speed graphs and total distance traveled", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let T = 3.2;
+    let boost = 1.4; // green car slope factor
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const toPx = (t) => 82 + (t / 4.0) * 476;
+    const tHandle = ctx.handle(handleLayer, toPx(T), 240, {
+      color: "var(--calc-ink-amber)",
+      r: 13,
+      hitR: 25,
+      label: "t",
+      pulse: true,
+      attrs: { "aria-label": "Drag race timer t" },
+      onDrag: {
+        onMove: (px) => {
+          const next = clamp(Math.round(((px - 82) / 476) * 4.0 * 10) / 10, 0.4, 4.0);
           if (next !== T) {
             T = next;
             ctx.sfx.tone(240 + T * 70, 0.05);
@@ -459,1344 +1007,199 @@
     });
 
     function render() {
-      plotLayer.replaceChildren();
-      ctx.shape(plotLayer, "rect", { x: 76, y: 52, width: 492, height: 286, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line)" });
+      drawLayer.replaceChildren();
+      // Top speed graph [42..248]
+      ctx.shape(drawLayer, "rect", { x: 54, y: 36, width: 532, height: 204, rx: 14, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
+      const speedY = (v) => 222 - v * 28; // v in [0, 5.8]
 
-      // Shaded triangle under v(t) = t
-      ctx.shape(plotLayer, "polygon", {
-        points: `${toPx(0)},${toPy(0)} ${toPx(T)},${toPy(0)} ${toPx(T)},${toPy(T)}`,
-        fill: "var(--success-soft)",
-        "fill-opacity": 0.85,
-        stroke: "var(--accent)",
-        "stroke-width": 2,
+      // Blue steady speed v1 = 2.4
+      const v1 = 2.4;
+      const d1 = v1 * T;
+      // Green accelerating speed v2(t) = boost * t
+      const v2T = boost * T;
+      const d2 = 0.5 * boost * T * T;
+
+      // Shaded areas up to T
+      ctx.shape(drawLayer, "rect", {
+        x: toPx(0),
+        y: speedY(v1),
+        width: toPx(T) - toPx(0),
+        height: speedY(0) - speedY(v1),
+        fill: "var(--calc-sky-bg)",
+        "fill-opacity": 0.55,
+      });
+      ctx.shape(drawLayer, "polygon", {
+        points: `${toPx(0)},${speedY(0)} ${toPx(T)},${speedY(0)} ${toPx(T)},${speedY(v2T)}`,
+        fill: "var(--calc-mint-bg)",
+        "fill-opacity": 0.6,
       });
 
-      ctx.shape(plotLayer, "line", { x1: toPx(0), y1: toPy(0), x2: toPx(4), y2: toPy(4), stroke: "#0f6e56", "stroke-width": 4.5 });
-      ctx.shape(plotLayer, "line", { x1: 86, y1: 332, x2: 556, y2: 332, stroke: "var(--ink)", "stroke-width": 2 });
+      ctx.shape(drawLayer, "line", { x1: toPx(0), y1: speedY(v1), x2: toPx(4), y2: speedY(v1), stroke: "var(--calc-ink-blue)", "stroke-width": 3.5 });
+      ctx.shape(drawLayer, "line", { x1: toPx(0), y1: speedY(0), x2: toPx(4), y2: speedY(boost * 4), stroke: "var(--calc-ink-teal)", "stroke-width": 3.5 });
+      ctx.shape(drawLayer, "line", { x1: toPx(T), y1: 48, x2: toPx(T), y2: 230, stroke: "var(--calc-ink-amber)", "stroke-width": 2.2, "stroke-dasharray": "5 4" });
 
-      const area = 0.5 * T * T;
-      ctx.shape(plotLayer, "text", { x: toPx(T * 0.65), y: toPy(T * 0.24), "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--success-ink)" }, `½·${fmt(T, 1)}·${fmt(T, 1)} = ${fmt(area, 2)}`);
+      ctx.shape(drawLayer, "text", { x: 92, y: 60, "font-size": 12.5, "font-weight": 900, fill: "var(--calc-ink-blue)" }, `Steady Blue: v = ${fmt(v1, 1)}`);
+      ctx.shape(drawLayer, "text", { x: 92, y: 80, "font-size": 12.5, "font-weight": 900, fill: "var(--calc-ink-teal)" }, `Turbo Green: v = ${fmt(boost, 1)}·t`);
 
-      moveHandle(tHandle, toPx(T), toPy(T));
+      // Bottom race track [264..364]
+      ctx.shape(drawLayer, "rect", { x: 54, y: 262, width: 532, height: 100, rx: 14, fill: "var(--calc-panel-alt)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
+      const trackToX = (dist) => 86 + clamp(dist / 12.0, 0, 1) * 452;
 
-      ctx.status(`Area = ½ × base T × height T = ${fmt(area, 2)} — that's why ∫ t dt = t²/2!`);
-      addReadout(ctx, [
-        ["Base T", `${fmt(T, 1)} s`],
-        ["Top Speed v(T)", `${fmt(T, 1)} m/s`, "#0284c7"],
-        ["Triangle Area ∫₀ᵀ t dt", `${fmt(area, 2)} m`, "#0f6e56"],
-      ]);
-    }
+      ctx.shape(drawLayer, "line", { x1: 86, y1: 294, x2: 554, y2: 294, stroke: "var(--calc-line-strong)", "stroke-width": 2 });
+      ctx.shape(drawLayer, "line", { x1: 86, y1: 334, x2: 554, y2: 334, stroke: "var(--calc-line-strong)", "stroke-width": 2 });
 
-    ctrlRow(ctx, [
-      ctx.btn("T = 2.0", () => {
-        T = 2.0;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-sky" }),
-      ctx.btn("T = 3.0", () => {
-        T = 3.0;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-mint" }),
-      ctx.btn("T = 4.0", () => {
-        T = 4.0;
-        ctx.sfx.chime();
-        render();
-      }, { className: "calc-btn-amber" }),
-    ]);
+      ctx.shape(drawLayer, "text", { x: trackToX(d1), y: 298, "text-anchor": "middle", "font-size": 22 }, "🚙");
+      ctx.shape(drawLayer, "text", { x: trackToX(d2), y: 338, "text-anchor": "middle", "font-size": 22 }, "🏎️");
 
-    render();
-  }
-
-  // 5. HS: Chain Rule Nested Gears
-  function mountChainRuleGears(ctx) {
-    const svg = ctx.svg("Chain rule nested rotating gears multiplying rates", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let x = 1.0;
-    let gPrime = 2.0; // inner gear ratio du/dx
-    let fPrime = 1.5; // outer gear ratio df/du
-
-    const gearLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    function drawGear(cx, cy, r, angleRad, color, label) {
-      const teeth = 10;
-      const pts = [];
-      for (let i = 0; i < teeth * 2; i++) {
-        const a = angleRad + (i / (teeth * 2)) * Math.PI * 2;
-        const rad = i % 2 === 0 ? r + 9 : r - 5;
-        pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]);
-      }
-      ctx.shape(gearLayer, "polygon", { points: pts.map((p) => p.join(",")).join(" "), fill: color, "fill-opacity": 0.24, stroke: color, "stroke-width": 3 });
-      ctx.shape(gearLayer, "circle", { cx, cy, r: r * 0.42, fill: "var(--surface-lowest)", stroke: color, "stroke-width": 2.5 });
-      // Pointer spoke
-      ctx.shape(gearLayer, "line", { x1: cx, y1: cy, x2: cx + Math.cos(angleRad) * (r - 6), y2: cy + Math.sin(angleRad) * (r - 6), stroke: color, "stroke-width": 4, "stroke-linecap": "round" });
-      ctx.shape(gearLayer, "text", { x: cx, y: cy + r + 32, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: color }, label);
-    }
-
-    const xHandle = ctx.handle(handleLayer, 140 + Math.cos(x) * 58, 178 + Math.sin(x) * 58, {
-      color: "#0284c7",
-      r: 13,
-      label: "x",
-      pulse: true,
-      attrs: { "aria-label": "Spin input gear x" },
-      onDrag: {
-        onMove: (px, py) => {
-          x = Math.atan2(py - 178, px - 140);
-          ctx.sfx.tone(260 + ((x + Math.PI) / (2 * Math.PI)) * 180, 0.05);
-          render();
-        },
-      },
-    });
-
-    function render() {
-      gearLayer.replaceChildren();
-      const u = gPrime * x;
-      const y = fPrime * u;
-      const chainRate = fPrime * gPrime;
-
-      drawGear(140, 178, 56, x, "#0284c7", `Input x`);
-      drawGear(320, 178, 52, u, "#d97706", `u = g(x)  (×${fmt(gPrime, 1)})`);
-      drawGear(500, 178, 58, y, "#0f6e56", `f(u)  (×${fmt(fPrime, 1)})`);
-
-      ctx.shape(gearLayer, "text", { x: 230, y: 120, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--cat-words-ink)" }, `g' = ${fmt(gPrime, 1)}`);
-      ctx.shape(gearLayer, "text", { x: 410, y: 120, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--accent)" }, `f' = ${fmt(fPrime, 1)}`);
-      ctx.shape(gearLayer, "text", { x: 320, y: 338, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--violet)" }, `Total Gear Ratio df/dx = ${fmt(fPrime, 1)} × ${fmt(gPrime, 1)} = ${fmt(chainRate, 2)}`);
-
-      moveHandle(xHandle, 140 + Math.cos(x) * 58, 178 + Math.sin(x) * 58);
-
-      ctx.status(`Spin gear x: middle turns ${fmt(gPrime, 1)}× faster, output turns ${fmt(chainRate, 2)}× faster!`);
-      addReadout(ctx, [
-        ["Inner Rate g'(x)", `${fmt(gPrime, 1)}×`, "#d97706"],
-        ["Outer Rate f'(u)", `${fmt(fPrime, 1)}×`, "#0f6e56"],
-        ["Chain Product f'·g'", `${fmt(chainRate, 2)}×`, "#6d28d9"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("g' = 2, f' = 1.5", () => {
-        gPrime = 2.0;
-        fPrime = 1.5;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-sky" }),
-      ctx.btn("g' = 3, f' = 2", () => {
-        gPrime = 3.0;
-        fPrime = 2.0;
-        ctx.sfx.chime();
-        render();
-      }, { className: "calc-btn-amber" }),
-      ctx.btn("↺ Spin +30°", () => {
-        x += Math.PI / 6;
-        ctx.sfx.whoosh();
-        render();
-      }, { primary: true }),
-    ]);
-
-    render();
-  }
-
-  // 6. HS: Optimization Arena (Snell's Law Beach Rescue & Fenced Pen)
-  function mountOptimizationArena(ctx) {
-    const svg = ctx.svg("Optimization arena minimizing lifeguard rescue time", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let x = 2.2; // beach crossing point in [0, 6]
-    const vRun = 4.0;
-    const vSwim = 1.5;
-    const aDist = 2.5;
-    const bDist = 2.5;
-    const totalW = 6.0;
-
-    // Optimal x where x / (vRun sqrt(a^2+x^2)) = (6-x) / (vSwim sqrt(b^2+(6-x)^2))
-    function timeAt(xv) {
-      const d1 = Math.hypot(xv, aDist);
-      const d2 = Math.hypot(totalW - xv, bDist);
-      return d1 / vRun + d2 / vSwim;
-    }
-    function dTimeAt(xv) {
-      const d1 = Math.hypot(xv, aDist);
-      const d2 = Math.hypot(totalW - xv, bDist);
-      return xv / (vRun * d1) - (totalW - xv) / (vSwim * d2);
-    }
-
-    // Find numerical minimum
-    let optX = 0;
-    let minT = Infinity;
-    for (let k = 0; k <= 600; k++) {
-      const xv = (k / 600) * totalW;
-      const tv = timeAt(xv);
-      if (tv < minT) {
-        minT = tv;
-        optX = xv;
-      }
-    }
-
-    const toPx = (xv) => 86 + (xv / totalW) * 468;
-    const sceneLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const shoreY = 198;
-    const guardPt = [toPx(0), 76];
-    const swimmerPt = [toPx(totalW), 314];
-
-    const crossHandle = ctx.handle(handleLayer, toPx(x), shoreY, {
-      color: "#d97706",
-      r: 14,
-      label: "x",
-      pulse: true,
-      attrs: { "aria-label": "Drag shoreline crossing point x to minimize travel time" },
-      onDrag: {
-        onMove: (px) => {
-          const next = clamp(Math.round((((px - 86) / 468) * totalW) * 20) / 20, 0, totalW);
-          if (next !== x) {
-            x = next;
-            const nearOpt = Math.abs(x - optX) < 0.15;
-            if (nearOpt) ctx.sfx.win();
-            else ctx.sfx.tone(240 + Math.abs(dTimeAt(x)) * 220, 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      sceneLayer.replaceChildren();
-      // Sand & Ocean halves
-      ctx.shape(sceneLayer, "rect", { x: 56, y: 48, width: 528, height: 150, rx: 12, fill: "#fef3c7" });
-      ctx.shape(sceneLayer, "rect", { x: 56, y: shoreY, width: 528, height: 152, rx: 12, fill: "#bae6fd" });
-      ctx.shape(sceneLayer, "line", { x1: 56, y1: shoreY, x2: 584, y2: shoreY, stroke: "#0284c7", "stroke-width": 3.5 });
-
-      const cx = toPx(x);
-      // Optimal dashed guide
-      ctx.shape(sceneLayer, "circle", { cx: toPx(optX), cy: shoreY, r: 7, fill: "#15803d", opacity: 0.45 });
-
-      // Run path + Swim path
-      ctx.shape(sceneLayer, "line", { x1: guardPt[0], y1: guardPt[1], x2: cx, y2: shoreY, stroke: "#d97706", "stroke-width": 4.5 });
-      ctx.shape(sceneLayer, "line", { x1: cx, y1: shoreY, x2: swimmerPt[0], y2: swimmerPt[1], stroke: "#0284c7", "stroke-width": 4.5 });
-
-      ctx.shape(sceneLayer, "text", { x: guardPt[0], y: guardPt[1] - 12, "text-anchor": "middle", "font-size": 22 }, "🏃");
-      ctx.shape(sceneLayer, "text", { x: swimmerPt[0], y: swimmerPt[1] + 24, "text-anchor": "middle", "font-size": 22 }, "🛟");
-      ctx.shape(sceneLayer, "text", { x: 136, y: 74, "font-size": 13, "font-weight": 800, fill: "#92400e" }, `Sand Run (${vRun} m/s)`);
-      ctx.shape(sceneLayer, "text", { x: 136, y: 334, "font-size": 13, "font-weight": 800, fill: "#075985" }, `Ocean Swim (${vSwim} m/s)`);
-
-      moveHandle(crossHandle, cx, shoreY);
-
-      const T = timeAt(x);
-      const dT = dTimeAt(x);
-      const nearOpt = Math.abs(x - optX) < 0.15;
-
-      ctx.status(
-        nearOpt
-          ? `🏆 Fastest rescue! At x ≈ ${fmt(optX, 2)}, dT/dx = 0 (Snell's Law optimum)!`
-          : `Drag crossing x along the shore until dT/dx hits 0 — faster sand run beats straight line!`,
-        nearOpt ? "good" : "",
-      );
-      addReadout(ctx, [
-        ["Crossing x", `${fmt(x, 2)} m (best ${fmt(optX, 2)})`],
-        ["Total Time T(x)", `${fmt(T, 3)} s`, nearOpt ? "#15803d" : "#0284c7"],
-        ["Derivative dT/dx", fmt(dT, 3), nearOpt ? "#15803d" : "#d97706"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("Straight Line", () => {
-        x = 3.0;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-sky" }),
-      ctx.btn("✨ Snap Optimum (dT/dx=0)", () => {
-        x = Math.round(optX * 20) / 20;
-        ctx.sfx.win();
-        render();
-      }, { primary: true }),
-    ]);
-
-    render();
-  }
-
-  // 6b. HS: Compound Growth & Euler's e
-  function mountEulerCompoundE(ctx) {
-    const svg = ctx.svg("Compound interest jar converging to e and exponential tangent slope equal to height", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let nVal = "4"; // "1" | "2" | "4" | "12" | "52" | "365" | "inf"
-    let x = 1.0;
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    // Right plot [276..604], x in [-1.4, 1.6], y in [0, 5.2]
-    const toPx = (xv) => 296 + ((xv + 1.4) / 3.0) * 290;
-    const toPy = (yv) => 332 - (yv / 5.2) * 264;
-
-    const xHandle = ctx.handle(handleLayer, toPx(x), toPy(Math.exp(x)), {
-      color: "var(--calc-ink-amber)",
-      r: 13,
-      hitR: 24,
-      label: "x",
-      pulse: true,
-      attrs: { "aria-label": "Drag x along y = e^x" },
-      onDrag: {
-        onMove: (px) => {
-          const next = clamp(Math.round((((px - 296) / 290) * 3.0 - 1.4) * 10) / 10, -1.2, 1.5);
-          if (next !== x) {
-            x = next;
-            ctx.sfx.tone(220 + Math.exp(x) * 65, 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    function compoundAmount(nKey) {
-      if (nKey === "inf") return Math.E;
-      const n = Math.max(1, Number(nKey) || 1);
-      return Math.pow(1 + 1 / n, n);
-    }
-
-    function render() {
-      plotLayer.replaceChildren();
-
-      const amount = compoundAmount(nVal);
-      const isInf = nVal === "inf";
-      const nNum = isInf ? Infinity : Number(nVal);
-
-      // Left Card: 100% Growth Jar + Discrete Compounding Staircase [32..256, y: 36..362]
-      ctx.shape(plotLayer, "rect", { x: 32, y: 36, width: 224, height: 326, rx: 18, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.8 });
-      ctx.shape(plotLayer, "text", { x: 144, y: 62, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--calc-ink)" }, isInf ? "Continuous Growth (∞)" : `Compound n = ${nVal}× / yr`);
-
-      // Jar bar [x: 78..210, y base 322, max height 216 for y=3.0]
-      const jarX = 88;
-      const jarW = 112;
-      const jarBaseY = 322;
-      const jarHScale = 72; // 1 unit = 72px -> 3.0 = 216px -> top at 106
-      ctx.shape(plotLayer, "rect", { x: jarX, y: 102, width: jarW, height: 220, rx: 12, fill: "var(--calc-panel-alt)", stroke: "var(--calc-line-strong)", "stroke-width": 2 });
-
-      // e target dashed line
-      const eY = jarBaseY - Math.E * jarHScale;
-      ctx.shape(plotLayer, "line", { x1: jarX - 10, y1: eY, x2: jarX + jarW + 10, y2: eY, stroke: "var(--calc-ink-teal)", "stroke-width": 2.2, "stroke-dasharray": "5 4" });
-      ctx.shape(plotLayer, "text", { x: jarX + jarW + 14, y: eY + 4, "font-size": 11.5, "font-weight": 900, fill: "var(--calc-ink-teal)" }, "e");
-
-      // Principal $1.00 base
-      ctx.shape(plotLayer, "rect", { x: jarX + 4, y: jarBaseY - jarHScale, width: jarW - 8, height: jarHScale, rx: 6, fill: "var(--calc-sky-bg)", stroke: "var(--calc-ink-blue)", "stroke-width": 1.5 });
-      ctx.shape(plotLayer, "text", { x: jarX + jarW / 2, y: jarBaseY - jarHScale / 2 + 5, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--calc-sky-fg)" }, "Start: 1.00");
-
-      // Compounding steps stacked above 1.00
-      const stepsToDraw = isInf ? 24 : Math.min(24, nNum);
-      let prevV = 1.0;
-      for (let k = 1; k <= stepsToDraw; k++) {
-        const nextV = isInf ? Math.exp(k / stepsToDraw) : Math.pow(1 + 1 / nNum, (k / stepsToDraw) * nNum);
-        const yBot = jarBaseY - prevV * jarHScale;
-        const yTop = jarBaseY - nextV * jarHScale;
-        const segH = Math.max(1.5, yBot - yTop);
-        ctx.shape(plotLayer, "rect", {
-          x: jarX + 4,
-          y: yTop,
-          width: jarW - 8,
-          height: segH,
-          fill: isInf ? "var(--calc-mint-bg)" : k % 2 === 0 ? "var(--calc-mint-bg)" : "var(--calc-amber-bg)",
-          stroke: isInf ? "none" : "var(--calc-panel)",
-          "stroke-width": isInf ? 0 : 1,
-        });
-        prevV = nextV;
-      }
-      ctx.shape(plotLayer, "text", { x: 144, y: 88, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: isInf ? "var(--calc-ink-teal)" : "var(--calc-ink-blue)" }, `≈ ${amount.toFixed(5)}`);
-      ctx.shape(plotLayer, "text", { x: 144, y: 346, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--calc-muted)" }, isInf ? "e = 2.71828..." : `(1 + 1/${nVal})^${nVal}`);
-
-      // Right Card: y = e^x and live slope = height triangle [274..606, y: 36..362]
-      ctx.shape(plotLayer, "rect", { x: 274, y: 36, width: 332, height: 326, rx: 18, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.8 });
-      ctx.shape(plotLayer, "line", { x1: 292, y1: toPy(0), x2: 590, y2: toPy(0), stroke: "var(--calc-ink)", "stroke-width": 1.8 });
-      ctx.shape(plotLayer, "line", { x1: toPx(0), y1: 58, x2: toPx(0), y2: 340, stroke: "var(--calc-line-strong)", "stroke-width": 1.5 });
-      ctx.shape(plotLayer, "text", { x: 440, y: 62, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--calc-ink)" }, "y = eˣ : Slope = Height!");
-
-      // Discrete staircase vs e^x on [0, 1] when finite
-      if (!isInf && nNum <= 12) {
-        const stairPts = [];
-        for (let k = 0; k < nNum; k++) {
-          const xL = k / nNum;
-          const xR = (k + 1) / nNum;
-          const yStep = Math.pow(1 + 1 / nNum, k);
-          stairPts.push([toPx(xL), toPy(yStep)], [toPx(xR), toPy(yStep)]);
-        }
-        ctx.shape(plotLayer, "path", { d: pathFromPoints(stairPts), fill: "none", stroke: "var(--calc-ink-blue)", "stroke-width": 2.4 });
-      }
-
-      // Curve y = e^x
-      const pts = [];
-      for (let i = 0; i <= 80; i++) {
-        const xv = -1.35 + (i / 80) * 2.9;
-        const yv = Math.exp(xv);
-        if (yv <= 5.05) pts.push([toPx(xv), toPy(yv)]);
-      }
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "var(--calc-ink-teal)", "stroke-width": 4, "stroke-linecap": "round" });
-
-      // Marker at x=1 showing (1 + 1/n)^n approaching e
-      ctx.shape(plotLayer, "circle", { cx: toPx(1), cy: toPy(amount), r: 6, fill: "var(--calc-ink-blue)", stroke: "var(--calc-panel)", "stroke-width": 2 });
-
-      // Live tangent & height bar at x
-      const yx = Math.exp(x);
-      const px = toPx(x);
-      const py = toPy(yx);
-      ctx.shape(plotLayer, "line", { x1: px, y1: toPy(0), x2: px, y2: py, stroke: "var(--calc-ink-teal)", "stroke-width": 3, "stroke-dasharray": "4 3" });
-
-      // Tangent segment with slope yx
-      const dxSpan = 0.55;
-      const x1 = clamp(x - dxSpan, -1.35, 1.55);
-      const x2 = clamp(x + dxSpan, -1.35, 1.55);
-      ctx.shape(plotLayer, "line", {
-        x1: toPx(x1),
-        y1: clamp(toPy(yx + yx * (x1 - x)), 56, 336),
-        x2: toPx(x2),
-        y2: clamp(toPy(yx + yx * (x2 - x)), 56, 336),
-        stroke: "var(--calc-ink-amber)",
-        "stroke-width": 4,
-        "stroke-linecap": "round",
+      const lead = d2 > d1 + 0.05 ? "Turbo Green leads!" : d1 > d2 + 0.05 ? "Steady Blue leads!" : "Dead tie!";
+      callout(ctx, drawLayer, 468, 66, lead, {
+        bg: d2 >= d1 ? "var(--calc-mint-bg)" : "var(--calc-sky-bg)",
+        color: d2 >= d1 ? "var(--calc-mint-fg)" : "var(--calc-sky-fg)",
+        stroke: d2 >= d1 ? "var(--calc-ink-teal)" : "var(--calc-ink-blue)",
+        fontSize: 13,
       });
-      ctx.shape(plotLayer, "text", { x: 440, y: 350, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--calc-ink-amber)" }, `At x=${fmt(x, 1)}: height = ${fmt(yx, 3)}, slope = ${fmt(yx, 3)}`);
 
-      moveHandle(xHandle, px, clamp(py, 58, 330));
+      moveHandle(tHandle, toPx(T), 240);
 
-      ctx.status(
-        isInf
-          ? `Continuous compounding hits e ≈ 2.71828 — and on y = eˣ, height (${fmt(yx, 2)}) ALWAYS equals slope!`
-          : `At n = ${nVal}, (1 + 1/${nVal})^${nVal} = ${amount.toFixed(5)} climbing toward e ≈ 2.71828!`,
-        isInf ? "good" : "",
-      );
+      ctx.status(`Area under each speed curve equals how far that car raced! (${lead})`);
       addReadout(ctx, [
-        ["(1 + 1/n)ⁿ", `${amount.toFixed(5)}`, isInf ? "var(--calc-ink-teal)" : "var(--calc-ink-blue)"],
-        ["Height eˣ", fmt(yx, 3), "var(--calc-ink-teal)"],
-        ["Slope d/dx(eˣ)", fmt(yx, 3), "var(--calc-ink-amber)"],
+        ["Race Time t", `${fmt(T, 1)} s`],
+        ["Blue Distance", `${fmt(d1, 2)} m`, "var(--calc-ink-blue)"],
+        ["Green Distance", `${fmt(d2, 2)} m`, "var(--calc-ink-teal)"],
       ]);
     }
 
     ctrlRow(ctx, [
       ctx.chipGroup(
         [
-          { value: "1", label: "n=1" },
-          { value: "2", label: "2" },
-          { value: "4", label: "4" },
-          { value: "12", label: "12" },
-          { value: "52", label: "52" },
-          { value: "365", label: "365" },
-          { value: "inf", label: "∞ (e)" },
+          { value: "1.0", label: "Mild Turbo" },
+          { value: "1.4", label: "Medium Turbo" },
+          { value: "1.8", label: "Super Turbo" },
         ],
-        nVal,
+        String(boost),
         (v) => {
-          nVal = v;
-          if (v === "inf") ctx.sfx.win();
-          else ctx.sfx.chime();
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("x = 0 (slope 1)", () => {
-        x = 0;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-sky" }),
-      ctx.btn("x = 1 (slope e)", () => {
-        x = 1;
-        ctx.sfx.chime();
-        render();
-      }, { className: "calc-btn-mint" }),
-    ]);
-
-    render();
-  }
-
-  // 7. UG: Fundamental Theorem of Calculus (F(x) = ∫_0^x f(t) dt)
-  function mountFundamentalTheorem(ctx) {
-    const svg = ctx.svg("Fundamental Theorem of Calculus syncing area f(t) and slope F'(x)", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let x = 2.6;
-    let fnKey = "sine"; // sine | linear
-
-    const f = (t) => (fnKey === "sine" ? Math.sin(t) : t - 2.0);
-    const F = (t) => (fnKey === "sine" ? 1 - Math.cos(t) : 0.5 * t * t - 2.0 * t);
-
-    const toPx = (t) => 84 + (t / 6.0) * 484;
-    const topY = (y) => 118 - y * 44;
-    const botY = (y) => 294 - y * 24;
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const xHandle = ctx.handle(handleLayer, toPx(x), botY(F(x)), {
-      color: "#d97706",
-      r: 13,
-      label: "x",
-      pulse: true,
-      attrs: { "aria-label": "Drag upper bound x across [0, 6]" },
-      onDrag: {
-        onMove: (px) => {
-          const next = clamp(Math.round((((px - 84) / 484) * 6.0) * 10) / 10, 0.2, 5.8);
-          if (next !== x) {
-            x = next;
-            ctx.sfx.tone(260 + F(x) * 40, 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      plotLayer.replaceChildren();
-      // Top card: rate f(t), Bottom card: integral F(x)
-      ctx.shape(plotLayer, "rect", { x: 64, y: 40, width: 518, height: 152, rx: 12, fill: "var(--surface-lowest)", stroke: "var(--line)" });
-      ctx.shape(plotLayer, "rect", { x: 64, y: 204, width: 518, height: 154, rx: 12, fill: "var(--surface-lowest)", stroke: "var(--line)" });
-
-      ctx.shape(plotLayer, "line", { x1: 84, y1: topY(0), x2: 568, y2: topY(0), stroke: "var(--line-strong)", "stroke-width": 1.5 });
-      ctx.shape(plotLayer, "line", { x1: 84, y1: botY(0), x2: 568, y2: botY(0), stroke: "var(--line-strong)", "stroke-width": 1.5 });
-
-      // Shaded area polygon under f(t) from 0 to x
-      const areaPts = [[toPx(0), topY(0)]];
-      for (let i = 0; i <= 50; i++) {
-        const tv = (i / 50) * x;
-        areaPts.push([toPx(tv), clamp(topY(f(tv)), 46, 186)]);
-      }
-      areaPts.push([toPx(x), topY(0)]);
-      ctx.shape(plotLayer, "polygon", { points: areaPts.map((p) => p.join(",")).join(" "), fill: "#a7f3d0", "fill-opacity": 0.72 });
-
-      // Full f(t) and F(x) curves
-      const fPts = [];
-      const FPts = [];
-      for (let i = 0; i <= 80; i++) {
-        const tv = (i / 80) * 6.0;
-        fPts.push([toPx(tv), clamp(topY(f(tv)), 46, 186)]);
-        FPts.push([toPx(tv), clamp(botY(F(tv)), 210, 352)]);
-      }
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(fPts), fill: "none", stroke: "#0f6e56", "stroke-width": 3.5 });
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(FPts), fill: "none", stroke: "#0284c7", "stroke-width": 3.5 });
-
-      // Live tangent segment on F(x) with slope f(x)
-      const Fx = F(x);
-      const fx = f(x);
-      ctx.shape(plotLayer, "line", {
-        x1: toPx(Math.max(0.1, x - 0.5)),
-        y1: clamp(botY(Fx - fx * 0.5), 210, 352),
-        x2: toPx(Math.min(5.9, x + 0.5)),
-        y2: clamp(botY(Fx + fx * 0.5), 210, 352),
-        stroke: "#d97706",
-        "stroke-width": 4.5,
-      });
-
-      ctx.shape(plotLayer, "line", { x1: toPx(x), y1: 48, x2: toPx(x), y2: 350, stroke: "#d97706", "stroke-width": 1.8, "stroke-dasharray": "5 4" });
-      ctx.shape(plotLayer, "text", { x: 96, y: 64, "font-size": 13, "font-weight": 900, fill: "var(--accent)" }, `Rate f(t) = ${fnKey === "sine" ? "sin t" : "t − 2"}`);
-      ctx.shape(plotLayer, "text", { x: 96, y: 226, "font-size": 13, "font-weight": 900, fill: "var(--cat-numbers)" }, `Area Accumulator F(x) = ∫₀ˣ f(t) dt`);
-
-      moveHandle(xHandle, toPx(x), clamp(botY(Fx), 212, 348));
-
-      ctx.status(`FTC Sync: Height f(x) = ${fmt(fx, 2)} on top equals slope F'(x) = ${fmt(fx, 2)} below!`);
-      addReadout(ctx, [
-        ["Upper Bound x", fmt(x, 1)],
-        ["Height f(x)", fmt(fx, 3), "#0f6e56"],
-        ["Area F(x)", fmt(Fx, 3), "#0284c7"],
-        ["Slope F'(x)", fmt(fx, 3), "#d97706"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "sine", label: "sin t" },
-          { value: "linear", label: "t − 2" },
-        ],
-        fnKey,
-        (k) => {
-          fnKey = k;
-          render();
-        },
-      ),
-    ]);
-
-    render();
-  }
-
-  // 8. UG: Left / Midpoint / Trapezoid / Simpson Comparator
-  function mountQuadratureComparator(ctx) {
-    const svg = ctx.svg("Numerical integration quadrature rule comparison", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let rule = "trap"; // left | mid | trap | simpson
-    let n = 4;
-
-    const f = (x) => 0.45 * x * x + 0.6;
-    const exact = (0.45 / 3) * 64 + 0.6 * 4; // integral on [0, 4] = 12.0
-
-    const toPx = (x) => 86 + x * 116;
-    const toPy = (y) => 334 - y * 32;
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-
-    function approx() {
-      const h = 4.0 / n;
-      let sum = 0;
-      if (rule === "left") {
-        for (let i = 0; i < n; i++) sum += f(i * h) * h;
-      } else if (rule === "mid") {
-        for (let i = 0; i < n; i++) sum += f((i + 0.5) * h) * h;
-      } else if (rule === "trap") {
-        for (let i = 0; i < n; i++) sum += 0.5 * (f(i * h) + f((i + 1) * h)) * h;
-      } else {
-        // Composite Simpson (2 sub-panels per pair)
-        for (let i = 0; i < n; i += 2) {
-          const x0 = i * h;
-          const x1 = (i + 1) * h;
-          const x2 = (i + 2) * h;
-          sum += (h / 3) * (f(x0) + 4 * f(x1) + f(x2));
-        }
-      }
-      return sum;
-    }
-
-    function render() {
-      plotLayer.replaceChildren();
-      ctx.shape(plotLayer, "rect", { x: 76, y: 50, width: 492, height: 292, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line)" });
-
-      const h = 4.0 / n;
-      for (let i = 0; i < n; i++) {
-        const x0 = i * h;
-        const x1 = (i + 1) * h;
-        if (rule === "left" || rule === "mid") {
-          const sampleX = rule === "left" ? x0 : (x0 + x1) / 2;
-          const yv = f(sampleX);
-          ctx.shape(plotLayer, "rect", {
-            x: toPx(x0) + 1,
-            y: toPy(yv),
-            width: h * 116 - 2,
-            height: toPy(0) - toPy(yv),
-            fill: "#bae6fd",
-            "fill-opacity": 0.72,
-            stroke: "#0284c7",
-            "stroke-width": 1.8,
-          });
-        } else if (rule === "trap") {
-          ctx.shape(plotLayer, "polygon", {
-            points: `${toPx(x0)},${toPy(0)} ${toPx(x0)},${toPy(f(x0))} ${toPx(x1)},${toPy(f(x1))} ${toPx(x1)},${toPy(0)}`,
-            fill: "#fde68a",
-            "fill-opacity": 0.72,
-            stroke: "#d97706",
-            "stroke-width": 1.8,
-          });
-        }
-      }
-
-      if (rule === "simpson") {
-        // Parabolic panels match quadratic f(x) exactly!
-        const pts = [[toPx(0), toPy(0)]];
-        for (let i = 0; i <= 60; i++) {
-          const xv = (i / 60) * 4.0;
-          pts.push([toPx(xv), toPy(f(xv))]);
-        }
-        pts.push([toPx(4), toPy(0)]);
-        ctx.shape(plotLayer, "polygon", { points: pts.map((p) => p.join(",")).join(" "), fill: "#a7f3d0", "fill-opacity": 0.75, stroke: "#0f6e56", "stroke-width": 2 });
-      }
-
-      const curvePts = [];
-      for (let i = 0; i <= 80; i++) {
-        const xv = (i / 80) * 4.0;
-        curvePts.push([toPx(xv), toPy(f(xv))]);
-      }
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(curvePts), fill: "none", stroke: "#0f6e56", "stroke-width": 4 });
-      ctx.shape(plotLayer, "line", { x1: 86, y1: toPy(0), x2: 556, y2: toPy(0), stroke: "var(--ink)", "stroke-width": 2 });
-
-      const est = approx();
-      const err = Math.abs(est - exact);
-      if (err < 1e-6) ctx.sfx.win();
-
-      ctx.status(
-        err < 1e-6
-          ? `🎯 Simpson's Rule nails quadratic curves with ZERO error (12.0000)!`
-          : `${rule.toUpperCase()} with n=${n}: estimate ${fmt(est, 4)} vs exact 12.0000`,
-        err < 1e-6 ? "good" : "",
-      );
-      addReadout(ctx, [
-        ["Rule / Slices", `${rule.toUpperCase()} (n=${n})`, "#0284c7"],
-        ["Approx Area", fmt(est, 4)],
-        ["Exact ∫₀⁴ f(x)dx", fmt(exact, 4), "#0f6e56"],
-        ["Error |Est−Exact|", err < 1e-6 ? "0.0000" : fmt(err, 4), err < 1e-6 ? "#15803d" : "#dc2626"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "left", label: "Left" },
-          { value: "mid", label: "Midpoint" },
-          { value: "trap", label: "Trapezoid" },
-          { value: "simpson", label: "Simpson" },
-        ],
-        rule,
-        (r) => {
-          rule = r;
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "2", label: "n=2" },
-          { value: "4", label: "n=4" },
-          { value: "8", label: "n=8" },
-          { value: "16", label: "n=16" },
-        ],
-        String(n),
-        (v) => {
-          n = Number(v);
-          render();
-        },
-      ),
-    ]);
-
-    render();
-  }
-
-  // 8b. UG: Mean Value Theorem Hunter
-  function mountMeanValueTheoremCar(ctx) {
-    const svg = ctx.svg("Mean Value Theorem matching tangent slope f'(c) to secant slope", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let curveKey = "hill"; // hill | cubic | wave
-    let a = 0.8;
-    let b = 4.2;
-    let c = 1.8;
-
-    const curves = {
-      hill: {
-        name: "Arch Hill",
-        f: (x) => -0.36 * (x - 2.5) * (x - 2.5) + 3.6,
-        df: (x) => -0.72 * (x - 2.5),
-      },
-      cubic: {
-        name: "Cubic S-Bend",
-        f: (x) => 0.24 * Math.pow(x - 2.5, 3) - 0.65 * (x - 2.5) + 2.3,
-        df: (x) => 0.72 * Math.pow(x - 2.5, 2) - 0.65,
-      },
-      wave: {
-        name: "Sine Canyon",
-        f: (x) => 2.3 + 1.15 * Math.sin(1.25 * x),
-        df: (x) => 1.15 * 1.25 * Math.cos(1.25 * x),
-      },
-    };
-
-    const toPx = (x) => 68 + (x / 5.0) * 504;
-    const toPy = (y) => 332 - (y / 4.4) * 268;
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    function findExactMvtPoint() {
-      const sp = curves[curveKey];
-      const mSec = (sp.f(b) - sp.f(a)) / Math.max(0.1, b - a);
-      let bestC = (a + b) / 2;
-      let bestErr = Infinity;
-      const steps = 400;
-      for (let i = 1; i < steps; i++) {
-        const xc = a + (i / steps) * (b - a);
-        const err = Math.abs(sp.df(xc) - mSec);
-        if (err < bestErr) {
-          bestErr = err;
-          bestC = xc;
-        }
-      }
-      return clamp(bestC, a + 0.08, b - 0.08);
-    }
-
-    const aHandle = ctx.handle(handleLayer, toPx(a), toPy(curves[curveKey].f(a)), {
-      color: "var(--calc-ink-teal)",
-      r: 12,
-      hitR: 24,
-      label: "a",
-      attrs: { "aria-label": "Drag left endpoint a" },
-      onDrag: {
-        onMove: (px) => {
-          const nextA = clamp(Math.round(((px - 68) / 504) * 5.0 * 20) / 20, 0.3, b - 0.8);
-          if (nextA !== a) {
-            a = nextA;
-            c = clamp(c, a + 0.08, b - 0.08);
-            ctx.sfx.tone(240 + a * 35, 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    const bHandle = ctx.handle(handleLayer, toPx(b), toPy(curves[curveKey].f(b)), {
-      color: "var(--calc-ink-blue)",
-      r: 12,
-      hitR: 24,
-      label: "b",
-      attrs: { "aria-label": "Drag right endpoint b" },
-      onDrag: {
-        onMove: (px) => {
-          const nextB = clamp(Math.round(((px - 68) / 504) * 5.0 * 20) / 20, a + 0.8, 4.7);
-          if (nextB !== b) {
-            b = nextB;
-            c = clamp(c, a + 0.08, b - 0.08);
-            ctx.sfx.tone(240 + b * 35, 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    const cHandle = ctx.handle(handleLayer, toPx(c), toPy(curves[curveKey].f(c)), {
-      color: "var(--calc-ink-amber)",
-      r: 14,
-      hitR: 24,
-      label: "c",
-      pulse: true,
-      attrs: { "aria-label": "Drag tangent point c between a and b" },
-      onDrag: {
-        onMove: (px) => {
-          const nextC = clamp(Math.round(((px - 68) / 504) * 5.0 * 40) / 40, a + 0.08, b - 0.08);
-          if (nextC !== c) {
-            c = nextC;
-            const sp = curves[curveKey];
-            const mSec = (sp.f(b) - sp.f(a)) / Math.max(0.1, b - a);
-            if (Math.abs(sp.df(c) - mSec) <= 0.06) ctx.sfx.win();
-            else ctx.sfx.tone(320 - Math.min(180, Math.abs(sp.df(c) - mSec) * 80), 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      plotLayer.replaceChildren();
-      const sp = curves[curveKey];
-      ctx.shape(plotLayer, "rect", { x: 42, y: 38, width: 556, height: 320, rx: 18, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.8 });
-      ctx.shape(plotLayer, "line", { x1: 62, y1: toPy(0), x2: 580, y2: toPy(0), stroke: "var(--calc-line-strong)", "stroke-width": 1.6 });
-
-      // Shaded interval [a, b]
-      ctx.shape(plotLayer, "rect", { x: toPx(a), y: 52, width: Math.max(8, toPx(b) - toPx(a)), height: toPy(0) - 52, fill: "var(--calc-sky-bg)", opacity: 0.35 });
-
-      // Curve
-      const pts = [];
-      for (let i = 0; i <= 100; i++) {
-        const xv = (i / 100) * 5.0;
-        pts.push([toPx(xv), clamp(toPy(sp.f(xv)), 48, 344)]);
-      }
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "var(--calc-ink-teal)", "stroke-width": 4.2, "stroke-linecap": "round" });
-
-      const fa = sp.f(a);
-      const fb = sp.f(b);
-      const fc = sp.f(c);
-      const mSec = (fb - fa) / Math.max(0.1, b - a);
-      const mTan = sp.df(c);
-      const diff = Math.abs(mTan - mSec);
-      const parallel = diff <= 0.06;
-
-      // Secant chord (extended slightly)
-      ctx.shape(plotLayer, "line", {
-        x1: toPx(a),
-        y1: clamp(toPy(fa), 48, 344),
-        x2: toPx(b),
-        y2: clamp(toPy(fb), 48, 344),
-        stroke: "var(--calc-ink-blue)",
-        "stroke-width": 3.5,
-        "stroke-dasharray": "7 5",
-      });
-
-      // Tangent line at c
-      const tSpan = 0.85;
-      const tx1 = clamp(c - tSpan, 0.1, 4.9);
-      const tx2 = clamp(c + tSpan, 0.1, 4.9);
-      ctx.shape(plotLayer, "line", {
-        x1: toPx(tx1),
-        y1: clamp(toPy(fc + mTan * (tx1 - c)), 48, 344),
-        x2: toPx(tx2),
-        y2: clamp(toPy(fc + mTan * (tx2 - c)), 48, 344),
-        stroke: parallel ? "var(--calc-ink-green)" : "var(--calc-ink-amber)",
-        "stroke-width": 4.5,
-        "stroke-linecap": "round",
-      });
-
-      // Car icon riding at c
-      const cx = toPx(c);
-      const cy = clamp(toPy(fc), 54, 336);
-      ctx.shape(plotLayer, "text", { x: cx, y: clamp(cy - 18, 66, 320), "text-anchor": "middle", "font-size": 21 }, parallel ? "🌟" : "🚗");
-
-      // Top match meter pill inside SVG
-      ctx.shape(plotLayer, "rect", { x: 186, y: 48, width: 268, height: 30, rx: 14, fill: parallel ? "var(--calc-mint-bg)" : "var(--calc-amber-bg)", stroke: parallel ? "var(--calc-ink-green)" : "var(--calc-ink-amber)", "stroke-width": 1.6 });
-      ctx.shape(plotLayer, "text", { x: 320, y: 68, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: parallel ? "var(--calc-mint-fg)" : "var(--calc-amber-fg)" }, parallel ? "✨ PARALLEL LOCKED! f'(c) = Secant" : `Slope Gap |f'(c) − Secant| = ${fmt(diff, 2)}`);
-
-      moveHandle(aHandle, toPx(a), clamp(toPy(fa), 54, 336));
-      moveHandle(bHandle, toPx(b), clamp(toPy(fb), 54, 336));
-      moveHandle(cHandle, cx, cy, parallel ? "var(--calc-ink-green)" : "var(--calc-ink-amber)");
-
-      ctx.status(
-        parallel
-          ? `✨ MVT Match at c = ${fmt(c, 2)}: f'(c) = ${fmt(mTan, 2)}!`
-          : `Drag car c until tangent matches secant (${fmt(mSec, 2)})!`,
-        parallel ? "good" : "",
-      );
-      addReadout(ctx, [
-        ["Average Slope", fmt(mSec, 3), "var(--calc-ink-blue)"],
-        ["Tangent f'(c)", fmt(mTan, 3), parallel ? "var(--calc-ink-green)" : "var(--calc-ink-amber)"],
-        ["Point c ∈ (a,b)", `${fmt(c, 2)} in (${fmt(a, 1)}, ${fmt(b, 1)})`],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "hill", label: "Arch Hill" },
-          { value: "cubic", label: "Cubic S" },
-          { value: "wave", label: "Sine Wave" },
-        ],
-        curveKey,
-        (v) => {
-          curveKey = v;
-          ctx.sfx.pop();
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("🎯 Snap MVT Point c", () => {
-        c = findExactMvtPoint();
-        ctx.sfx.win();
-        render();
-      }, { className: "calc-btn-mint" }),
-      ctx.btn("⚖️ Rolle's Level (f(a)=f(b))", () => {
-        curveKey = "hill";
-        a = 1.0;
-        b = 4.0;
-        c = 1.6;
-        ctx.sfx.chime();
-        render();
-      }, { className: "calc-btn-sky" }),
-    ]);
-
-    render();
-  }
-
-  // 9. MS: Integration by Parts Rectangle Swap (∫ u dv = uv - ∫ v du)
-  function mountIntegrationByParts(ctx) {
-    const svg = ctx.svg("Integration by parts rectangle area swap u dv and v du", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let b = 3.2; // parameter t in [1, 4]
-    const uFn = (t) => t;
-    const vFn = (t) => 0.35 * t * t;
-
-    const ox = 112;
-    const oy = 326;
-    const ux = 96; // u in [0, 4.5]
-    const vy = 42; // v in [0, 6]
-
-    const boxLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const ptHandle = ctx.handle(handleLayer, ox + uFn(b) * ux, oy - vFn(b) * vy, {
-      color: "#d97706",
-      r: 13,
-      label: "●",
-      pulse: true,
-      attrs: { "aria-label": "Drag corner (u, v) along the curve" },
-      onDrag: {
-        onMove: (px) => {
-          const next = clamp(Math.round(((px - ox) / ux) * 10) / 10, 1.2, 4.0);
-          if (next !== b) {
-            b = next;
-            ctx.sfx.tone(240 + b * 60, 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      boxLayer.replaceChildren();
-      const uEnd = uFn(b);
-      const vEnd = vFn(b);
-
-      // u dv region (below curve, mint)
-      const belowPts = [[ox, oy]];
-      for (let i = 0; i <= 50; i++) {
-        const t = (i / 50) * b;
-        belowPts.push([ox + uFn(t) * ux, oy - vFn(t) * vy]);
-      }
-      belowPts.push([ox + uEnd * ux, oy]);
-      ctx.shape(boxLayer, "polygon", { points: belowPts.map((p) => p.join(",")).join(" "), fill: "var(--success-soft)", "fill-opacity": 0.85, stroke: "var(--accent)", "stroke-width": 2 });
-
-      // v du region (above curve inside uv rectangle, sky)
-      const abovePts = [[ox, oy], [ox, oy - vEnd * vy], [ox + uEnd * ux, oy - vEnd * vy]];
-      for (let i = 50; i >= 0; i--) {
-        const t = (i / 50) * b;
-        abovePts.push([ox + uFn(t) * ux, oy - vFn(t) * vy]);
-      }
-      ctx.shape(boxLayer, "polygon", { points: abovePts.map((p) => p.join(",")).join(" "), fill: "var(--sky-soft)", "fill-opacity": 0.85, stroke: "var(--cat-numbers)", "stroke-width": 2 });
-
-      // Rectangle outline u*v
-      ctx.shape(boxLayer, "rect", {
-        x: ox,
-        y: oy - vEnd * vy,
-        width: uEnd * ux,
-        height: vEnd * vy,
-        fill: "none",
-        stroke: "var(--ink)",
-        "stroke-width": 2.5,
-      });
-
-      ctx.shape(boxLayer, "text", { x: ox + uEnd * ux * 0.65, y: oy - vEnd * vy * 0.2, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--success-ink)" }, "∫ v du");
-      ctx.shape(boxLayer, "text", { x: ox + uEnd * ux * 0.35, y: oy - vEnd * vy * 0.68, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--cat-numbers-ink)" }, "∫ u dv");
-
-      moveHandle(ptHandle, ox + uEnd * ux, oy - vEnd * vy);
-      ctx.shape(
-        boxLayer,
-        "text",
-        {
-          x: ox + uEnd * ux - 28,
-          y: oy - vEnd * vy + Math.min(22, Math.max(14, vEnd * vy - 6)),
-          "text-anchor": "end",
-          "font-size": 12,
-          "font-weight": 800,
-          fill: "var(--cat-numbers-ink)",
-        },
-        "(u,v)",
-      );
-
-      const uvArea = uEnd * vEnd;
-      // v = 0.35 u^2 => int v du = 0.35/3 * u^3, int u dv = 0.7/3 * u^3
-      const intVdu = (0.35 / 3) * uEnd ** 3;
-      const intUdv = uvArea - intVdu;
-
-      ctx.status(`Rectangle u·v (${fmt(uvArea, 2)}) splits cleanly into ∫ u dv + ∫ v du!`);
-      addReadout(ctx, [
-        ["Box Area u·v", fmt(uvArea, 3)],
-        ["Blue ∫ u dv", fmt(intUdv, 3), "#0284c7"],
-        ["Green ∫ v du", fmt(intVdu, 3), "#0f6e56"],
-        ["Sum Check", fmt(intUdv + intVdu, 3)],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("Small Box (u=2)", () => {
-        b = 2.0;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-sky" }),
-      ctx.btn("Wide Box (u=3.8)", () => {
-        b = 3.8;
-        ctx.sfx.chime();
-        render();
-      }, { className: "calc-btn-mint" }),
-    ]);
-
-    render();
-  }
-
-  // 10. MS: Infinite Series & Convergence Tests
-  function mountInfiniteSeries(ctx) {
-    const svg = ctx.svg("Partial sums of harmonic, p-series, and alternating series", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let mode = "p2"; // harmonic | p2 | alt
-    let N = 12;
-
-    const specs = {
-      harmonic: { label: "Σ 1/n (Diverges → ∞)", term: (n) => 1 / n, limit: null, yMax: 4.0 },
-      p2: { label: "Σ 1/n² (Converges → π²/6 ≈ 1.645)", term: (n) => 1 / (n * n), limit: (Math.PI * Math.PI) / 6, yMax: 2.2 },
-      alt: { label: "Σ (−1)ⁿ⁻¹/n (Converges → ln 2 ≈ 0.693)", term: (n) => (n % 2 === 1 ? 1 : -1) / n, limit: Math.log(2), yMax: 1.4 },
-    };
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const toPx = (k) => 84 + ((k - 1) / 23) * 484; // k in 1..24
-
-    const nHandle = ctx.handle(handleLayer, toPx(N), 344, {
-      color: "#0284c7",
-      r: 12,
-      label: "N",
-      pulse: true,
-      attrs: { "aria-label": "Drag number of summed terms N" },
-      onDrag: {
-        onMove: (px) => {
-          const next = clamp(Math.round(((px - 84) / 484) * 23) + 1, 1, 24);
-          if (next !== N) {
-            N = next;
-            ctx.sfx.tone(240 + N * 14, 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      plotLayer.replaceChildren();
-      const s = specs[mode];
-      const toPy = (y) => 316 - (y / s.yMax) * 240;
-
-      ctx.shape(plotLayer, "rect", { x: 64, y: 46, width: 518, height: 282, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line)" });
-      ctx.shape(plotLayer, "line", { x1: 84, y1: 316, x2: 568, y2: 316, stroke: "var(--ink)", "stroke-width": 1.8 });
-
-      if (s.limit !== null) {
-        const ly = toPy(s.limit);
-        ctx.shape(plotLayer, "line", { x1: 84, y1: ly, x2: 568, y2: ly, stroke: "#0f6e56", "stroke-width": 2.5, "stroke-dasharray": "7 5" });
-        ctx.shape(plotLayer, "text", { x: 560, y: ly - 8, "text-anchor": "end", "font-size": 12.5, "font-weight": 900, fill: "var(--accent)" }, `Limit ≈ ${fmt(s.limit, 3)}`);
-      }
-
-      let sum = 0;
-      const pts = [];
-      for (let k = 1; k <= N; k++) {
-        const a = s.term(k);
-        sum += a;
-        const px = toPx(k);
-        const py = clamp(toPy(sum), 54, 316);
-        pts.push([px, py]);
-        ctx.shape(plotLayer, "rect", {
-          x: px - 7,
-          y: py,
-          width: 14,
-          height: Math.max(2, 316 - py),
-          rx: 3,
-          fill: mode === "harmonic" ? "#fecaca" : "#bae6fd",
-          stroke: mode === "harmonic" ? "#dc2626" : "#0284c7",
-          "stroke-width": 1.4,
-        });
-      }
-      if (pts.length > 1) {
-        ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "#d97706", "stroke-width": 3 });
-      }
-
-      ctx.shape(plotLayer, "line", { x1: 84, y1: 344, x2: 568, y2: 344, stroke: "var(--line-strong)", "stroke-width": 4, "stroke-linecap": "round" });
-      ctx.shape(plotLayer, "text", { x: 88, y: 70, "font-size": 14, "font-weight": 900, fill: mode === "harmonic" ? "var(--warn-ink)" : "var(--accent)" }, s.label);
-
-      moveHandle(nHandle, toPx(N), 344);
-
-      ctx.status(
-        mode === "harmonic"
-          ? `Harmonic Σ 1/n keeps climbing slowly forever — even though 1/n → 0!`
-          : `Partial sum S_${N} = ${fmt(sum, 4)} settles toward ${fmt(s.limit, 4)}!`,
-      );
-      addReadout(ctx, [
-        ["Terms N", `${N} / 24`],
-        ["Last Term aₙ", fmt(s.term(N), 4)],
-        ["Partial Sum Sₙ", fmt(sum, 4), mode === "harmonic" ? "#dc2626" : "#0284c7"],
-        ["Limit", s.limit === null ? "+∞ (Diverges)" : fmt(s.limit, 4), "#0f6e56"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "harmonic", label: "Σ 1/n" },
-          { value: "p2", label: "Σ 1/n²" },
-          { value: "alt", label: "Σ (−1)ⁿ⁻¹/n" },
-        ],
-        mode,
-        (m) => {
-          mode = m;
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("+ 4 Terms", () => {
-        N = Math.min(24, N + 4);
-        ctx.sfx.chime();
-        render();
-      }, { className: "calc-btn-mint" }),
-      ctx.btn("Reset N=4", () => {
-        N = 4;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-sky" }),
-    ]);
-
-    render();
-  }
-
-  // 10b. MS: Disk & Washer Solids of Revolution
-  function mountDiskWasherRevolution(ctx) {
-    const svg = ctx.svg("3D isometric disk and washer solids of revolution", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let mode = "disk"; // disk | washer
-    let N = 8;
-    let probeX = 1.65;
-
-    // Outer radius R(x) and inner radius r(x) on [0, 3], strictly R(x) > r(x) >= 0
-    const Rfn = (x) => 0.72 + 0.42 * x;
-    const rfn = (x) => (mode === "washer" ? 0.34 + 0.18 * x : 0);
-
-    const solidLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    // Axis along x in [0, 3]: tilted slightly for 3D depth
-    const ox = 112;
-    const oy = 232;
-    const xPx = 136; // 3 units -> 408px
-    const yTilt = -12; // slight upward perspective
-    const rScale = 52; // 1 radius unit -> 52px vertical semi-axis
-    const ellipX = 0.34; // foreshortening ratio for horizontal radius of ellipse
-
-    const axisPt = (x) => [ox + x * xPx, oy + x * yTilt];
-
-    const xHandle = ctx.handle(handleLayer, ...axisPt(probeX), {
-      color: "var(--calc-ink-amber)",
-      r: 13,
-      hitR: 24,
-      label: "x",
-      pulse: true,
-      attrs: { "aria-label": "Drag slice position x along the axis of revolution" },
-      onDrag: {
-        onMove: (px) => {
-          const next = clamp(Math.round(((px - ox) / xPx) * 20) / 20, 0.1, 2.9);
-          if (next !== probeX) {
-            probeX = next;
-            ctx.sfx.tone(220 + probeX * 70, 0.05);
-            render();
-          }
-        },
-      },
-    });
-
-    function exactVolume() {
-      // Exact integral of pi*(R(x)^2 - r(x)^2) on [0, 3] via fine Simpson
-      const steps = 120;
-      const h = 3.0 / steps;
-      let sum = 0;
-      for (let i = 0; i <= steps; i++) {
-        const xv = i * h;
-        const w = i === 0 || i === steps ? 1 : i % 2 === 1 ? 4 : 2;
-        const val = Math.PI * (Math.pow(Rfn(xv), 2) - Math.pow(rfn(xv), 2));
-        sum += w * val;
-      }
-      return (h / 3) * sum;
-    }
-
-    function render() {
-      solidLayer.replaceChildren();
-
-      ctx.shape(solidLayer, "rect", { x: 32, y: 34, width: 576, height: 330, rx: 18, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.8 });
-
-      // Central revolution axis line
-      const [ax0, ay0] = axisPt(-0.2);
-      const [ax1, ay1] = axisPt(3.2);
-      ctx.shape(solidLayer, "line", { x1: ax0, y1: ay0, x2: ax1, y2: ay1, stroke: "var(--calc-line-strong)", "stroke-width": 2, "stroke-dasharray": "6 4" });
-
-      const dx = 3.0 / N;
-      const activeIdx = clamp(Math.floor(probeX / dx), 0, N - 1);
-      let riemannVol = 0;
-
-      for (let i = 0; i < N; i++) {
-        const xLeft = i * dx;
-        const xMid = (i + 0.5) * dx;
-        const xRight = (i + 1) * dx;
-        const R = Rfn(xMid);
-        const r = rfn(xMid);
-        riemannVol += Math.PI * Math.max(0, R * R - r * r) * dx;
-
-        const isSel = i === activeIdx;
-        const [cxL, cyL] = axisPt(xLeft);
-        const [cxR, cyR] = axisPt(xRight);
-        const ry = Math.max(4, R * rScale);
-        const rx = Math.max(2, ry * ellipX);
-
-        const bodyFill = isSel ? "var(--calc-amber-bg)" : i % 2 === 0 ? "var(--calc-sky-bg)" : "var(--calc-mint-bg)";
-        const rimStroke = isSel ? "var(--calc-ink-amber)" : "var(--calc-ink-blue)";
-
-        // Cylinder side shell connecting left & right ellipse top/bottom tangents
-        ctx.shape(solidLayer, "polygon", {
-          points: `${cxL},${cyL - ry} ${cxR},${cyR - ry} ${cxR},${cyR + ry} ${cxL},${cyL + ry}`,
-          fill: bodyFill,
-          "fill-opacity": isSel ? 0.92 : 0.65,
-          stroke: rimStroke,
-          "stroke-width": isSel ? 2 : 1.1,
-        });
-
-        // Front cap ellipse at xRight
-        ctx.shape(solidLayer, "ellipse", {
-          cx: cxR,
-          cy: cyR,
-          rx,
-          ry,
-          fill: isSel ? "var(--calc-amber-bg)" : "var(--calc-sky-bg)",
-          "fill-opacity": isSel ? 0.95 : 0.72,
-          stroke: rimStroke,
-          "stroke-width": isSel ? 2.4 : 1.3,
-        });
-
-        // Inner hole ellipse in Washer mode
-        if (mode === "washer" && r > 0.02) {
-          const iry = Math.max(2, r * rScale);
-          const irx = Math.max(1.5, iry * ellipX);
-          ctx.shape(solidLayer, "ellipse", {
-            cx: cxR,
-            cy: cyR,
-            rx: irx,
-            ry: iry,
-            fill: "var(--calc-panel)",
-            stroke: isSel ? "var(--calc-ink-crimson)" : "var(--calc-ink-violet)",
-            "stroke-width": isSel ? 2 : 1.2,
-          });
-        }
-      }
-
-      // Highlight R and r radius indicators on active slice
-      const midSel = (activeIdx + 0.5) * dx;
-      const Rsel = Rfn(midSel);
-      const rsel = rfn(midSel);
-      const [sx, sy] = axisPt((activeIdx + 1) * dx);
-      ctx.shape(solidLayer, "line", { x1: sx, y1: sy, x2: sx, y2: sy - Rsel * rScale, stroke: "var(--calc-ink-teal)", "stroke-width": 3 });
-      ctx.shape(solidLayer, "text", { x: sx + 8, y: sy - Rsel * rScale * 0.65, "font-size": 12.5, "font-weight": 900, fill: "var(--calc-ink-teal)" }, `R=${fmt(Rsel, 2)}`);
-      if (mode === "washer") {
-        ctx.shape(solidLayer, "line", { x1: sx - 5, y1: sy, x2: sx - 5, y2: sy - rsel * rScale, stroke: "var(--calc-ink-crimson)", "stroke-width": 2.8 });
-        ctx.shape(solidLayer, "text", { x: sx - 44, y: sy - rsel * rScale * 0.55, "font-size": 12, "font-weight": 900, fill: "var(--calc-ink-crimson)" }, `r=${fmt(rsel, 2)}`);
-      }
-
-      const sliceVol = Math.PI * Math.max(0, Rsel * Rsel - rsel * rsel) * dx;
-      const exactVol = exactVolume();
-      ctx.shape(solidLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--calc-ink)" }, mode === "disk" ? `Disk Method: Σ π·R(x)² Δx  (${N} slices)` : `Washer Method: Σ π·(R(x)² − r(x)²) Δx  (${N} slices)`);
-
-      moveHandle(xHandle, ...axisPt(probeX));
-
-      ctx.status(
-        mode === "disk"
-          ? `${N} solid disks sum to ${fmt(riemannVol, 2)} (exact cone frustum ${fmt(exactVol, 2)})!`
-          : `${N} hollow washers subtract πr² out of each slice → sum ${fmt(riemannVol, 2)} (exact ${fmt(exactVol, 2)})!`,
-      );
-      addReadout(ctx, [
-        ["Active Slice ΔV", fmt(sliceVol, 3), "var(--calc-ink-amber)"],
-        [`Sum (${N} slices)`, fmt(riemannVol, 3), "var(--calc-ink-blue)"],
-        ["Exact ∫ π(R²−r²)dx", fmt(exactVol, 3), "var(--calc-ink-teal)"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "disk", label: "Disk (y=0)" },
-          { value: "washer", label: "Washer (Hole)" },
-        ],
-        mode,
-        (v) => {
-          mode = v;
+          boost = Number(v);
           ctx.sfx.whoosh();
           render();
         },
       ),
     ]);
+
+    render();
+  }
+
+  // 1.8: Fair Slice Trapezoid Strips
+  function mountFairSliceTrapezoids(ctx) {
+    const svg = ctx.svg("Comparing flat rectangle strips and slanted trapezoid strips under a hill", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let shapeMode = "trap"; // rect | trap
+    let n = 4;
+
+    const f = (x) => 0.32 * x * x + 0.8;
+    const exact = (0.32 / 3) * 64 + 0.8 * 4; // integral on [0,4] = 10.0267
+
+    const toPx = (x) => 86 + x * 116;
+    const toPy = (y) => 334 - y * 42;
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const nHandle = ctx.handle(handleLayer, 86 + ((n - 2) / 10) * 464, 360, {
+      color: "var(--calc-ink-teal)",
+      r: 12,
+      hitR: 24,
+      label: "n",
+      pulse: true,
+      attrs: { "aria-label": "Drag strip count n" },
+      onDrag: {
+        onMove: (px) => {
+          const next = clamp(Math.round(((px - 86) / 464) * 10) + 2, 2, 12);
+          if (next !== n) {
+            n = next;
+            ctx.sfx.tone(240 + n * 22, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      ctx.shape(drawLayer, "rect", { x: 58, y: 42, width: 524, height: 298, rx: 14, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.6 });
+
+      const dx = 4.0 / n;
+      let approx = 0;
+      for (let i = 0; i < n; i++) {
+        const x0 = i * dx;
+        const x1 = (i + 1) * dx;
+        const y0 = f(x0);
+        const y1 = f(x1);
+        if (shapeMode === "rect") {
+          approx += y0 * dx;
+          ctx.shape(drawLayer, "rect", {
+            x: toPx(x0) + 1,
+            y: toPy(y0),
+            width: dx * 116 - 2,
+            height: toPy(0) - toPy(y0),
+            fill: "var(--calc-sky-bg)",
+            "fill-opacity": 0.8,
+            stroke: "var(--calc-ink-blue)",
+            "stroke-width": 1.8,
+          });
+        } else {
+          approx += 0.5 * (y0 + y1) * dx;
+          ctx.shape(drawLayer, "polygon", {
+            points: `${toPx(x0) + 1},${toPy(0)} ${toPx(x0) + 1},${toPy(y0)} ${toPx(x1) - 1},${toPy(y1)} ${toPx(x1) - 1},${toPy(0)}`,
+            fill: "var(--calc-mint-bg)",
+            "fill-opacity": 0.85,
+            stroke: "var(--calc-ink-teal)",
+            "stroke-width": 1.8,
+          });
+        }
+      }
+
+      const pts = [];
+      for (let i = 0; i <= 80; i++) {
+        const xv = (i / 80) * 4.0;
+        pts.push([toPx(xv), toPy(f(xv))]);
+      }
+      ctx.shape(drawLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "var(--calc-ink-amber)", "stroke-width": 4 });
+      ctx.shape(drawLayer, "line", { x1: 86, y1: toPy(0), x2: 556, y2: toPy(0), stroke: "var(--calc-ink)", "stroke-width": 2 });
+      ctx.shape(drawLayer, "line", { x1: 86, y1: 360, x2: 550, y2: 360, stroke: "var(--calc-line-strong)", "stroke-width": 4, "stroke-linecap": "round" });
+
+      const err = Math.abs(approx - exact);
+      callout(ctx, drawLayer, 265, 74, shapeMode === "trap" ? `Slanted Roofs (${n} strips): tiny gap ${fmt(err, 3)}` : `Flat Steps (${n} strips): missing gap ${fmt(err, 3)}`, {
+        bg: shapeMode === "trap" ? "var(--calc-mint-bg)" : "var(--calc-amber-bg)",
+        color: shapeMode === "trap" ? "var(--calc-mint-fg)" : "var(--calc-amber-fg)",
+        stroke: shapeMode === "trap" ? "var(--calc-ink-teal)" : "var(--calc-ink-amber)",
+        fontSize: 13,
+      });
+
+      moveHandle(nHandle, 86 + ((n - 2) / 10) * 464, 360);
+
+      ctx.status(
+        shapeMode === "trap"
+          ? `Slanted trapezoid tops hug the hill — error drops to ${fmt(err, 3)}!`
+          : `Flat step strips leave triangle corners empty — try Trapezoids!`,
+      );
+      addReadout(ctx, [
+        ["Strip Roof", shapeMode === "trap" ? "Slanted Trapezoid" : "Flat Rectangle"],
+        ["Strips (n)", String(n)],
+        ["Strip Sum", fmt(approx, 3), "var(--calc-ink-teal)"],
+        ["Gap Error", fmt(err, 3), err < 0.15 ? "var(--calc-ink-green)" : "var(--calc-ink-amber)"],
+      ]);
+    }
+
     ctrlRow(ctx, [
       ctx.chipGroup(
         [
-          { value: "4", label: "4 Slices" },
-          { value: "8", label: "8" },
-          { value: "16", label: "16" },
-          { value: "32", label: "32" },
+          { value: "rect", label: "Flat Steps" },
+          { value: "trap", label: "Slanted Trapezoids" },
         ],
-        String(N),
+        shapeMode,
         (v) => {
-          N = Number(v);
+          shapeMode = v;
           ctx.sfx.chime();
           render();
         },
@@ -1806,606 +1209,339 @@
     render();
   }
 
-  // 11. PhD: Riemann vs Lebesgue Horizontal Slicing
-  function mountRiemannVsLebesgue(ctx) {
-    const svg = ctx.svg("Riemann vertical slicing versus Lebesgue horizontal measure slicing", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let mode = "lebesgue"; // riemann | lebesgue
-    let probeY = 1.6;
-
-    // Two-hump smooth function on [0, 4]
-    const f = (x) => 1.5 + 1.1 * Math.sin(x * 1.6) + 0.4 * Math.cos(x * 3.1);
-    const toPx = (x) => 84 + (x / 4.0) * 476;
-    const toPy = (y) => 332 - (y / 3.4) * 260;
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const yHandle = ctx.handle(handleLayer, 84, toPy(probeY), {
-      color: "#6d28d9",
-      r: 13,
-      label: "",
-      pulse: true,
-      attrs: { "aria-label": "Drag horizontal slice height y" },
-      onDrag: {
-        onMove: (_, py) => {
-          const next = clamp(Math.round(((332 - py) / 260) * 3.4 * 10) / 10, 0.2, 3.0);
-          if (next !== probeY) {
-            probeY = next;
-            ctx.sfx.tone(260 + probeY * 90, 0.05);
-            render();
-          }
-        },
+  const initialChapters = [
+    {
+      id: "car-speedometer",
+      tier: "3-6",
+      icon: "🚗",
+      title: "Toy Car Speedometer",
+      prompt: "Drag the toy car along the hill — watch the slope and speedometer climb together!",
+      speech: {
+        en: "Drive the car up the curved road and watch the speedometer climb as the hill gets steeper!",
+        fr: "Fais grimper la voiture sur la pente et regarde le compteur accélérer quand la colline devient raide !",
+        zh: "沿着弯曲的斜坡开动小汽车，山坡越陡，速度表指针转得越快！",
+        yue: "沿住彎曲嘅斜坡推郁架車仔，山坡越斜，速度錶就會跳得越快！",
       },
-    });
-
-    function render() {
-      plotLayer.replaceChildren();
-      ctx.shape(plotLayer, "rect", { x: 74, y: 50, width: 496, height: 288, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line)" });
-
-      // Samples for both slices and level set measure
-      const samples = 240;
-      let riemannSum = 0;
-      if (mode === "riemann") {
-        const n = 10;
-        const dx = 4.0 / n;
-        for (let i = 0; i < n; i++) {
-          const ym = f((i + 0.5) * dx);
-          riemannSum += ym * dx;
-          ctx.shape(plotLayer, "rect", {
-            x: toPx(i * dx) + 1,
-            y: toPy(ym),
-            width: (dx / 4.0) * 476 - 2,
-            height: 332 - toPy(ym),
-            fill: "#bae6fd",
-            "fill-opacity": 0.72,
-            stroke: "#0284c7",
-            "stroke-width": 1.6,
-          });
-        }
-      } else {
-        // Horizontal Lebesgue strips
-        const levels = 10;
-        const dy = 3.1 / levels;
-        for (let k = 0; k < levels; k++) {
-          const yLow = k * dy;
-          const yMid = (k + 0.5) * dy;
-          // Find intervals where f(x) >= yMid
-          let inRun = false;
-          let runStart = 0;
-          for (let i = 0; i <= samples; i++) {
-            const x = (i / samples) * 4.0;
-            const above = i < samples && f(x) >= yMid;
-            if (above && !inRun) {
-              inRun = true;
-              runStart = x;
-            } else if (!above && inRun) {
-              inRun = false;
-              ctx.shape(plotLayer, "rect", {
-                x: toPx(runStart),
-                y: toPy(yLow + dy),
-                width: Math.max(2, toPx(x) - toPx(runStart)),
-                height: (dy / 3.4) * 260 - 1,
-                fill: "#ddd6fe",
-                "fill-opacity": 0.78,
-                stroke: "#6d28d9",
-                "stroke-width": 1.2,
-              });
-            }
-          }
-        }
-      }
-
-      // Compute exact integral & level set measure mu({f > probeY})
-      let exactInt = 0;
-      let levelMeasure = 0;
-      const step = 4.0 / samples;
-      for (let i = 0; i < samples; i++) {
-        const yv = f((i + 0.5) * step);
-        exactInt += yv * step;
-        if (yv > probeY) levelMeasure += step;
-      }
-
-      // Curve
-      const pts = [];
-      for (let i = 0; i <= 100; i++) {
-        const xv = (i / 100) * 4.0;
-        pts.push([toPx(xv), toPy(f(xv))]);
-      }
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "#0f6e56", "stroke-width": 4 });
-
-      // Probe level line at y = probeY
-      const pyProbe = toPy(probeY);
-      ctx.shape(plotLayer, "line", { x1: 84, y1: pyProbe, x2: 560, y2: pyProbe, stroke: "#6d28d9", "stroke-width": 2.5, "stroke-dasharray": "6 4" });
-      ctx.shape(plotLayer, "text", { x: 54, y: pyProbe + 4, "text-anchor": "end", "font-size": 12.5, "font-weight": 900, fill: "var(--violet)" }, "y");
-      ctx.shape(plotLayer, "rect", { x: 356, y: 58, width: 204, height: 28, rx: 10, fill: "var(--surface)", stroke: "#6d28d9", "stroke-width": 1.6 });
-      ctx.shape(plotLayer, "text", { x: 458, y: 76, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--violet)" }, `μ({f > ${fmt(probeY, 1)}}) = ${fmt(levelMeasure, 2)}`);
-
-      moveHandle(yHandle, 84, pyProbe);
-
-      ctx.status(
-        mode === "lebesgue"
-          ? `Lebesgue slices horizontally by y — measuring {x : f(x) > y}!`
-          : `Riemann slices vertically along x (sum ≈ ${fmt(riemannSum, 2)}).`,
-      );
-      addReadout(ctx, [
-        ["Slicing Style", mode === "lebesgue" ? "Lebesgue (dy)" : "Riemann (dx)", "#6d28d9"],
-        ["Probe Level y", fmt(probeY, 1)],
-        ["Measure μ({f > y})", fmt(levelMeasure, 2), "#6d28d9"],
-        ["Integral ∫ f", fmt(exactInt, 2), "#0f6e56"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "riemann", label: "Riemann (dx)" },
-          { value: "lebesgue", label: "Lebesgue (dy)" },
-        ],
-        mode,
-        (m) => {
-          mode = m;
-          render();
-        },
-      ),
-    ]);
-
-    render();
-  }
-
-  // 12. PhD: Euler-Lagrange Brachistochrone / Variational Path
-  function mountEulerLagrange(ctx) {
-    const svg = ctx.svg("Variational calculus brachistochrone curve minimizing gravity descent time", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    // Start (0, 3.0) -> End (4.0, 0.0), drag midpoint control (xm, ym)
-    let xm = 1.6;
-    let ym = 1.2;
-
-    const toPx = (x) => 92 + x * 116;
-    const toPy = (y) => 332 - y * 86;
-
-    // Straight line baseline time from (0,3) to (4,0): L=5, avg speed -> 2*5 / sqrt(2*9.8*3)
-    const g = 9.8;
-    function pathPoints(mx, my) {
-      const pts = [];
-      for (let i = 0; i <= 40; i++) {
-        const s = i / 40;
-        const x = (1 - s) ** 2 * 0 + 2 * (1 - s) * s * mx + s ** 2 * 4.0;
-        const y = (1 - s) ** 2 * 3.0 + 2 * (1 - s) * s * my + s ** 2 * 0.0;
-        pts.push([x, clamp(y, 0.0, 3.0)]);
-      }
-      return pts;
-    }
-
-    function descentTime(pts) {
-      let totalT = 0;
-      for (let i = 0; i < pts.length - 1; i++) {
-        const [x1, y1] = pts[i];
-        const [x2, y2] = pts[i + 1];
-        const ds = Math.hypot(x2 - x1, y2 - y1);
-        const drop1 = Math.max(0.01, 3.0 - y1);
-        const drop2 = Math.max(0.01, 3.0 - y2);
-        const vAvg = 0.5 * (Math.sqrt(2 * g * drop1) + Math.sqrt(2 * g * drop2));
-        totalT += ds / Math.max(0.25, vAvg);
-      }
-      return totalT;
-    }
-
-    const straightPts = pathPoints(2.0, 1.5);
-    const straightTime = descentTime(straightPts);
-    // Approximate cycloid control point
-    const cycloPts = pathPoints(1.15, 0.45);
-    const cycloTime = descentTime(cycloPts);
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const midHandle = ctx.handle(handleLayer, toPx(xm), toPy(ym), {
-      color: "#d97706",
-      r: 14,
-      label: "✦",
-      pulse: true,
-      attrs: { "aria-label": "Drag path bend handle to minimize descent time" },
-      onDrag: {
-        onMove: (px, py) => {
-          xm = clamp(Math.round(((px - 92) / 116) * 20) / 20, 0.6, 3.2);
-          ym = clamp(Math.round(((332 - py) / 86) * 20) / 20, 0.25, 2.6);
-          const T = descentTime(pathPoints(xm, ym));
-          ctx.sfx.tone(520 - T * 180, 0.05);
-          render();
-        },
+      biggerIdea: {
+        summary: "On a distance-versus-time graph s(t) = t²/2, how steep the curve tilts at any instant is the car's exact speed v(t) = t.",
+        formula: "ds/dt = v(t) = t",
+        note: "Flat curve means parked (0 m/s); steep curve means zooming fast!",
       },
-    });
+      mount: (ctx) => mountCarSpeedometer(wrapCtx(ctx)),
+    },
+    {
+      id: "rain-bucket-integrator",
+      tier: "3-6",
+      icon: "💧",
+      title: "Rain-Bucket Integrator",
+      prompt: "Add rain buckets under the speed line and drag T to measure total distance!",
+      speech: {
+        en: "Stack narrow rain buckets under the speed ramp to add up the total distance traveled!",
+        fr: "Empile des seaux de pluie sous la courbe de vitesse pour mesurer toute la distance parcourue !",
+        zh: "在速度曲线下面摆满小雨桶，把每一小段路程加起来就是总距离！",
+        yue: "喺速度曲線下面放滿細雨桶，將每一小段路程加埋一齊就係總距離！",
+      },
+      biggerIdea: {
+        summary: "Distance equals speed × time. When speed changes steadily, slicing time into many thin buckets and summing their areas recovers exact distance.",
+        formula: "Distance ≈ Σ v(tᵢ) Δt",
+        note: "Try switching from 2 buckets to 16 buckets and watch the corners fill in cleanly.",
+      },
+      mount: (ctx) => mountRainBuckets(wrapCtx(ctx)),
+    },
+    {
+      id: "smooth-vs-pointy",
+      tier: "3-6",
+      icon: "⛰️",
+      title: "Smooth vs Pointy Corners",
+      prompt: "Slide the marble over a smooth hill and a pointy roof — spot where the tangent breaks!",
+      speech: {
+        en: "Roll the marble across a rounded hill and a sharp corner to feel why smooth curves have one clear slope!",
+        fr: "Fais rouler la bille sur une colline douce et un sommet pointu pour voir où la pente casse !",
+        zh: "让弹珠滑过圆润山坡和尖锐折角，感受为什么光滑曲线处处都有唯一切线！",
+        yue: "推郁粒波仔經過圓滑山坡同尖角屋頂，感受下點解平滑曲線處處都有單一切線！",
+      },
+      biggerIdea: {
+        summary: "A smooth hill bends gradually, so left and right slopes agree everywhere. At a sharp corner, the slope jumps suddenly and the zoom lens never turns flat.",
+        formula: "Differentiable ⇔ lim_{h→0⁻} = lim_{h→0⁺}",
+        note: "Try jumping to x = 0 in both modes and compare the zoom lens!",
+      },
+      mount: (ctx) => mountSmoothVsPointy(wrapCtx(ctx)),
+    },
+    {
+      id: "shrinking-steps-zero",
+      tier: "3-6",
+      icon: "🐸",
+      title: "Shrinking Steps to Zero",
+      prompt: "Tap Halfway Hop to watch the frog cut the remaining distance in half toward zero!",
+      speech: {
+        en: "Hop halfway to the flag again and again and watch the leftover gap shrink toward zero!",
+        fr: "Saute à mi-chemin vers le drapeau encore et encore pour voir l'écart tendre vers zéro !",
+        zh: "每次向小旗跳剩下路程的一半，看看剩下的空隙怎样越来越小、趋近于零！",
+        yue: "每次向旗仔跳剩低路程嘅一半，睇下剩低嘅空隙點樣越縮越細、逼近零！",
+      },
+      biggerIdea: {
+        summary: "Even though each hop shrinks by half, adding all the hops together approaches the full flag distance F — the leftover gap shrinks smaller than any speck!",
+        formula: "F·(½ + ¼ + ⅛ + …) = F,   gap = F / 2ⁿ → 0",
+        note: "Drag the finish flag F or keep hopping past 8 steps!",
+      },
+      mount: (ctx) => mountShrinkingStepsZero(wrapCtx(ctx)),
+    },
+    {
+      id: "balancing-area-blocks",
+      tier: "3-6",
+      icon: "⚖️",
+      title: "Balancing Area Blocks",
+      prompt: "Drag stack tops up or down, then tap Level All Blocks to find the average height!",
+      speech: {
+        en: "Move the block stacks up and down, then flatten them to see the average height keep the exact same area!",
+        fr: "Fais varier les piles de blocs puis aplatis-les pour découvrir la hauteur moyenne à aire égale !",
+        zh: "上下拖动方块柱的高度，再一键拉平，体会总面积不变的平均高度！",
+        yue: "上下拖動積木柱高度，再撳掣拉平，睇下總面積不變嘅平均高度！",
+      },
+      biggerIdea: {
+        summary: "Leveling tall and short stacks to one flat height without adding or losing blocks reveals the Mean Value of an integral.",
+        formula: "Average Height = (1 / (b−a)) ∫_a^b f(x) dx",
+        note: "No matter how bumpy the skyline, one fair average bar holds the same block count!",
+      },
+      mount: (ctx) => mountBalancingAreaBlocks(wrapCtx(ctx)),
+    },
+    {
+      id: "zoom-in-straight-line",
+      tier: "3-6",
+      icon: "🔍",
+      title: "Zoom-In Straight Line",
+      prompt: "Slide the magnifying spot along the rollercoaster and zoom 64× until the curve looks flat!",
+      speech: {
+        en: "Aim the magnifying glass at any spot on the curve and zoom in until it looks just like a straight line!",
+        fr: "Zoome sur n'importe quel point de la courbe jusqu'à ce qu'elle paraisse toute droite !",
+        zh: "把放大镜移到曲线上并放大到64倍，你会发现弯曲的轨道变得像直线一样平直！",
+        yue: "將放大鏡移到曲線上並放大到64倍，彎曲嘅軌道就會變得好似直線咁平直！",
+      },
+      biggerIdea: {
+        summary: "Every smooth curve looks straight if you zoom in closely enough. That local straight line IS the tangent line, and its steepness IS the derivative!",
+        formula: "f(x₀ + Δx) ≈ f(x₀) + f'(x₀) Δx",
+        note: "This idea—local linearity—is the secret heart of differential calculus.",
+      },
+      mount: (ctx) => mountZoomInStraightLine(wrapCtx(ctx)),
+    },
+    {
+      id: "race-car-distance-speed",
+      tier: "3-6",
+      icon: "🏎️",
+      title: "Race-Car Distance vs Speed",
+      prompt: "Drag race timer t and change turbo boost — watch speed area turn into track distance!",
+      speech: {
+        en: "Compare the steady blue car against the accelerating green racer as area under speed turns into distance!",
+        fr: "Compare la voiture bleue constante et la verte qui accélère : l'aire sous la vitesse donne la distance !",
+        zh: "对比匀速蓝车和加速绿车，速度曲线下的阴影面积就是跑道上开出的距离！",
+        yue: "對比勻速藍車同加速綠車，速度線下面嘅陰影面積就係賽道上行出嘅距離！",
+      },
+      biggerIdea: {
+        summary: "Starting slow does not mean losing forever! As the green car's speed triangle grows taller than the blue car's rectangle, its total area catches up and passes.",
+        formula: "Distance = ∫₀ᵗ v(τ) dτ",
+        note: "Watch the exact moment when the green triangle area beats the blue rectangle!",
+      },
+      mount: (ctx) => mountRaceCarDistanceSpeed(wrapCtx(ctx)),
+    },
+    {
+      id: "fair-slice-trapezoids",
+      tier: "3-6",
+      icon: "📐",
+      title: "Fair Slice Trapezoids",
+      prompt: "Switch flat steps to slanted trapezoid strips and drag n to hug the smooth curve!",
+      speech: {
+        en: "Tilt the tops of your paper strips into trapezoids so they hug the curve with almost zero empty gaps!",
+        fr: "Incline le sommet des bandes en trapèzes pour épouser la courbe sans laisser de trous !",
+        zh: "把平顶矩形条换成斜顶梯形条，看看它怎样紧贴曲线、大大减少误差！",
+        yue: "將平頂長方形條換成斜頂梯形條，睇下佢點樣緊貼曲線、大幅減少誤差！",
+      },
+      biggerIdea: {
+        summary: "Flat rectangles miss triangular wedges under a tilted curve. Slanting each strip top connects both corners cleanly, cutting area error dramatically!",
+        formula: "Trapezoid = ½(y_left + y_right) · Δx",
+        note: "Drag n from 2 to 12 strips and compare the gap error readout.",
+      },
+      mount: (ctx) => mountFairSliceTrapezoids(wrapCtx(ctx)),
+    },
+  ];
 
-    function render() {
-      plotLayer.replaceChildren();
-      ctx.shape(plotLayer, "rect", { x: 76, y: 50, width: 492, height: 292, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line)" });
+  window.CalcUnit1Chapters = initialChapters;
 
-      // Straight ramp reference
-      ctx.shape(plotLayer, "line", { x1: toPx(0), y1: toPy(3), x2: toPx(4), y2: toPy(0), stroke: "#94a3b8", "stroke-width": 2.5, "stroke-dasharray": "6 5" });
-      // Cycloid reference
-      ctx.shape(plotLayer, "path", {
-        d: pathFromPoints(cycloPts.map(([x, y]) => [toPx(x), toPy(y)])),
-        fill: "none",
-        stroke: "#0f6e56",
-        "stroke-width": 2.5,
-        "stroke-dasharray": "4 4",
-        opacity: 0.7,
-      });
+  const units = [
+    {
+      id: "u1-early-rates",
+      level: "3-6",
+      course: "Early Motion, Shapes & Area",
+      title: "Unit 1 · Hills, Buckets & Zoom Lines",
+      shortTitle: "Unit 1 · Early Play",
+      icon: "🌱",
+      script: "units/u1-early-rates.js",
+      chapters: initialChapters.map((c) => ({
+        id: c.id,
+        tier: c.tier,
+        title: c.title,
+        icon: c.icon,
+        prompt: c.prompt,
+        formula: c.biggerIdea.formula,
+      })),
+    },
+    {
+      id: "u2-change-and-area",
+      level: "7-12",
+      course: "Rates, Tangents & Accumulation",
+      title: "Unit 2 · Limits, FTC, Exponentials & Boxes",
+      shortTitle: "Unit 2 · Change & Area",
+      icon: "📈",
+      script: "units/u2-change-and-area.js",
+      chapters: [
+        { id: "secant-tangent-limit", tier: "7-12", title: "Secant-to-Tangent Limit", icon: "🎯", prompt: "Slide t + h right onto t — watch the secant line snap into the tangent as h → 0!", formula: "f'(t) = lim_{h→0} [f(t+h)−f(t)]/h" },
+        { id: "area-changing-rate", tier: "7-12", title: "Riemann Staircase & Area", icon: "📐", prompt: "Drag time T along v(t) = t and toggle Riemann staircase rectangles vs exact triangle!", formula: "∫₀ᵀ t dt = T² / 2" },
+        { id: "ftc-live", tier: "7-12", title: "Fundamental Theorem Mirror", icon: "🔗", prompt: "Drag x — watch height f(x) above equal tangent slope F'(x) below!", formula: "d/dx ∫₀ˣ f(t) dt = f(x)" },
+        { id: "mean-value-theorem-car", tier: "7-12", title: "Local Peaks, Valleys & MVT", icon: "🚗", prompt: "Drive car c to match average secant slope or switch to Peaks & Valleys f'(x) = 0!", formula: "f'(c) = [f(b)−f(a)]/(b−a)" },
+        { id: "related-rates-shadow-tank", tier: "7-12", title: "Related Rates: Shadow & Tank", icon: "💡", prompt: "Drag the walker past the lamppost or raise water in a cone to watch linked rates race!", formula: "dh/dt = (dV/dt) / (π r(h)²)" },
+        { id: "velocity-accel-position", tier: "7-12", title: "Position, Velocity & Accel Trio", icon: "🎢", prompt: "Drag time t across three stacked graphs x(t), v(t), a(t) to sync height, slope, and bend!", formula: "v = dx/dt,   a = dv/dt = d²x/dt²" },
+        { id: "euler-compound-e", tier: "7-12", title: "Exponential eˣ Self-Slope", icon: "🌱", prompt: "Step compounding periods n → ∞ on the 100% growth jar and drag x on y = eˣ!", formula: "e = lim (1+1/n)ⁿ,  (eˣ)' = eˣ" },
+        { id: "trapezoid-vs-rectangle-error", tier: "7-12", title: "Trapezoid vs Rectangle Error", icon: "📊", prompt: "Compare Left, Right, Midpoint, and Trapezoid errors as strip count n doubles!", formula: "E_trap = O(1/n²) vs E_left = O(1/n)" },
+        { id: "optimization-arena", tier: "7-12", title: "Optimization: Box & Rescue", icon: "📦", prompt: "Cut corners to maximize 3D box volume or steer Snell's beach rescue until derivative = 0!", formula: "dV/dx = 0  or  dT/dx = 0" },
+      ],
+    },
+    {
+      id: "u3-hs-calculus",
+      level: "hs",
+      course: "Single-Variable Calculus",
+      title: "Unit 3 · Rules, L'Hôpital, Taylor & Logistic",
+      shortTitle: "Unit 3 · HS Calculus",
+      icon: "⚙️",
+      script: "units/u3-hs-calculus.js",
+      chapters: [
+        { id: "epsilon-delta-squeeze", tier: "hs", title: "ε–δ Limit Squeeze", icon: "🔬", prompt: "Drag ε height and δ width to trap every curve point inside the target box!", formula: "∀ε>0 ∃δ>0: |x−a|<δ ⇒ |f(x)−L|<ε" },
+        { id: "chain-rule-gears", tier: "hs", title: "Power, Product & Chain Rules", icon: "⚙️", prompt: "Spin nested chain gears, expand product-rule rectangles u·v, or slice power squares!", formula: "(fg)' = f'g + fg',  (f∘g)' = f'(g)g'" },
+        { id: "lhopital-zero-over-zero", tier: "hs", title: "L'Hôpital Race to 0/0", icon: "🏁", prompt: "Slide x → a near a 0/0 hole to watch f(x)/g(x) converge to tangent ratio f'(a)/g'(a)!", formula: "lim f(x)/g(x) = lim f'(x)/g'(x)" },
+        { id: "u-substitution-warp", tier: "hs", title: "u-Substitution Area Warp", icon: "🌀", prompt: "Drag integration bounds [a, b] and watch curved warp u = g(x) preserve exact shaded area!", formula: "∫_a^b f(g(x))g'(x)dx = ∫_{g(a)}^{g(b)} f(u)du" },
+        { id: "integration-by-parts", tier: "hs", title: "Integration by Parts Split", icon: "🧩", prompt: "Drag (u, v) along the curve — split rectangle u·v into ∫ u dv and ∫ v du!", formula: "∫ u dv = u·v − ∫ v du" },
+        { id: "taylor-polynomial-hug", tier: "hs", title: "Taylor Polynomial Hug", icon: "〰️", prompt: "Step degree n = 0..7 and drag center x₀ to watch polynomials hug sin, cos, and eˣ!", formula: "Pₙ(x) = Σ f⁽ᵏ⁾(x₀)(x−x₀)ᵏ / k!" },
+        { id: "improper-integral-tails", tier: "hs", title: "Improper Tails ∫₁^∞ x⁻ᵖ dx", icon: "🌊", prompt: "Drag exponent p across p = 1 and push cutoff R → ∞ to separate finite vs infinite tails!", formula: "∫₁^∞ x⁻ᵖ dx converges ⇔ p > 1" },
+        { id: "disk-washer-revolution", tier: "hs", title: "Arc Length & Solids of Rev", icon: "🥣", prompt: "Spin 3D disks and washers or switch to Arc Length & Surface of Revolution strips!", formula: "V = ∫ π(R²−r²)dx,  L = ∫ √(1+y'²)dx" },
+        { id: "logistic-carrying-capacity", tier: "hs", title: "Logistic Carrying Capacity", icon: "🌿", prompt: "Drag starting population P₀ and cap K to watch growth peak right at inflection K/2!", formula: "dP/dt = rP(1 − P/K)" },
+      ],
+    },
+    {
+      id: "u4-ug-analysis",
+      level: "ug",
+      course: "Undergraduate Real & Fourier Analysis",
+      title: "Unit 4 · Darboux, Uniform, Gamma & Lebesgue",
+      shortTitle: "Unit 4 · UG Analysis",
+      icon: "🎓",
+      script: "units/u4-ug-analysis.js",
+      chapters: [
+        { id: "riemann-vs-darboux", tier: "ug", title: "Riemann vs Darboux Sums", icon: "📏", prompt: "Drag partition count n to squeeze Upper Darboux U(f,P) down onto Lower L(f,P)!", formula: "U(f,P) − L(f,P) → 0" },
+        { id: "uniform-vs-pointwise", tier: "ug", title: "Uniform vs Pointwise Limits", icon: "🎯", prompt: "Step n upward and drag the ε-tube to see xⁿ fail uniform convergence near x = 1!", formula: "sup_x |fₙ(x) − f(x)| → 0" },
+        { id: "sequences-cauchy-criterion", tier: "ug", title: "Sequences & Cauchy Tail", icon: "🔭", prompt: "Drag threshold N and tolerance ε to verify every tail pair |aₘ − aₙ| < ε!", formula: "∀ε>0 ∃N: m,n≥N ⇒ |aₘ−aₙ|<ε" },
+        { id: "power-series-radius", tier: "ug", title: "Power Series Radius R", icon: "⭕", prompt: "Drag probe x inside and past (−R, R) to test root convergence on Σ cₙ xⁿ!", formula: "R = 1 / lim sup |cₙ|^{1/n}" },
+        { id: "infinite-series", tier: "ug", title: "Alternating, p- & Ratio Tests", icon: "♾️", prompt: "Add terms up to N = 24 — contrast divergent Σ 1/n with convergent Σ 1/n² and alternating Σ (−1)ⁿ⁻¹/n!", formula: "Σ 1/n=∞,  Σ 1/n²=π²/6,  Σ (−1)ⁿ⁻¹/n=ln2" },
+        { id: "gamma-factorial-bridge", tier: "ug", title: "Gamma Function Γ(s) Bridge", icon: "🌉", prompt: "Drag s continuously across (0.3, 4.5] to weave a smooth curve through (n − 1)! factorials!", formula: "Γ(s) = ∫₀^∞ t^{s−1} e⁻ᵗ dt,  Γ(n)=(n−1)!" },
+        { id: "fourier-gibbs-phenomenon", tier: "ug", title: "Fourier Gibbs Phenomenon", icon: "🎹", prompt: "Step harmonics N = 1..35 on a square wave and zoom the jump to spot the 9% Gibbs horn!", formula: "lim Sₙ(π/N) ≈ 1.0895 (9% overshoot)" },
+        { id: "riemann-vs-lebesgue", tier: "ug", title: "Lebesgue Slice Integration", icon: "📊", prompt: "Toggle vertical dx vs horizontal dy slicing and drag y to measure {x : f(x) > y}!", formula: "∫ f dμ = ∫₀^∞ μ({x : f(x) > y}) dy" },
+        { id: "quadrature-comparator", tier: "ug", title: "Simpson & Gauss Quadrature", icon: "📐", prompt: "Compare Left, Midpoint, Trapezoid, Simpson, and Gauss-Legendre nodes on curved integrals!", formula: "S = (h/3)[f₀+4f₁+f₂],  G₂ = f(−1/√3)+f(1/√3)" },
+      ],
+    },
+    {
+      id: "u5-ms-real-functional",
+      level: "ms",
+      course: "Graduate Measure, Fourier & Sobolev",
+      title: "Unit 5 · Cantor, DCT, Hölder & Sobolev",
+      shortTitle: "Unit 5 · MS Measure",
+      icon: "⚙️",
+      script: "units/u5-ms-real-functional.js",
+      chapters: [
+        { id: "cantor-staircase-measure", tier: "ms", title: "Cantor Staircase & Measure 0", icon: "📶", prompt: "Step middle-third removals k = 0..6 and drag x — watch flat plateaus eat measure 1!", formula: "μ(Cantor) = 0,  c'(x) = 0 a.e.,  c(1)−c(0)=1" },
+        { id: "dct-vs-fatou", tier: "ms", title: "DCT vs Fatou Counterexamples", icon: "⚖️", prompt: "Step n on an escaping unit-area spike vs a dominated bell to test ∫ lim fₙ vs lim ∫ fₙ!", formula: "∫ lim inf fₙ ≤ lim inf ∫ fₙ" },
+        { id: "lp-duality-holder", tier: "ms", title: "Lᵖ Duality & Hölder", icon: "🔗", prompt: "Drag conjugate exponent p ∈ (1.1, 8] so 1/p + 1/q = 1 and test ‖fg‖₁ ≤ ‖f‖ₚ‖g‖_q!", formula: "‖fg‖₁ ≤ ‖f‖ₚ ‖g‖_q  (1/p+1/q=1)" },
+        { id: "laplace-steepest-descent", tier: "ms", title: "Laplace Steepest Descent", icon: "⛰️", prompt: "Crank parameter λ upward to watch ∫ e^{−λφ(x)} collapse onto a sharp Gaussian peak!", formula: "∫ e^{−λφ}dx ~ e^{−λφ(x₀)}√(2π/(λφ''(x₀)))" },
+        { id: "fourier-plancherel-energy", tier: "ms", title: "Fourier Plancherel Energy", icon: "🌊", prompt: "Drag pulse width σ in x-space — watch dual f̂(ξ) stretch while total L² energy stays locked!", formula: "∫ |f(x)|² dx = ∫ |f̂(ξ)|² dξ" },
+        { id: "convolution-mollifiers", tier: "ms", title: "Convolution Mollifiers", icon: "🧈", prompt: "Drag mollifier radius ε across a jagged jump to watch (f * η_ε)(x) smooth corners to C^∞!", formula: "(f * η_ε)(x) = ∫ f(x−y) η_ε(y) dy" },
+        { id: "sobolev-weak-derivatives", tier: "ms", title: "Sobolev Weak Derivatives", icon: "🧪", prompt: "Drag test bump φ across a tent kink vs a jump cliff to verify −∫ u φ' = ∫ v φ!", formula: "‖u‖_{H¹}² = ‖u‖_{L²}² + ‖u'‖_{L²}²" },
+        { id: "euler-lagrange-path", tier: "ms", title: "Euler-Lagrange Variations", icon: "🎢", prompt: "Drag the path bend to beat the straight ramp — discover the fastest gravity descent curve!", formula: "d/dx (∂L/∂y') − ∂L/∂y = 0" },
+      ],
+    },
+    {
+      id: "u6-ms-phd-operators",
+      level: "ms",
+      course: "Operators, Distributions & Harmonic Analysis",
+      title: "Unit 6 · Banach, Compact Ops & Singular Integrals",
+      shortTitle: "Unit 6 · Operators",
+      icon: "🕸️",
+      script: "units/u6-ms-phd-operators.js",
+      chapters: [
+        { id: "banach-schauder-fixed-point", tier: "ms", title: "Banach & Schauder Fixed Point", icon: "🌀", prompt: "Drag seed x₀ and tune contraction factor k < 1 to watch cobwebs lock onto x*!", formula: "d(Tx,Ty) ≤ k·d(x,y),  k < 1 ⇒ ∃! x*" },
+        { id: "spectral-compact-operators", tier: "ms", title: "Compact Operator Spectrum", icon: "🎻", prompt: "Tune kernel smoothness and inspect eigenvalues λₙ → 0 clustering strictly at zero!", formula: "Tf = Σ λₙ ⟨f, eₙ⟩ eₙ,  λₙ → 0" },
+        { id: "distributions-tempered-duals", tier: "ms", title: "Distributions & Tempered Duals", icon: "⚡", prompt: "Shrink δ_ε width toward 0 and drag test peak x₀ to evaluate ⟨δ', φ⟩ = −φ'(0)!", formula: "⟨T', φ⟩ = −⟨T, φ'⟩,  ℱ(δ) = 1" },
+        { id: "stationary-phase-integrals", tier: "ms", title: "Stationary Phase Oscillations", icon: "〰️", prompt: "Crank frequency ω high on ∫ e^{iωφ(x)}dx — rapid waves cancel except where φ'(x₀) = 0!", formula: "∫ e^{iωφ}dx ~ √(2π/(ω|φ''(x₀)|))e^{iωφ±iπ/4}" },
+        { id: "coarea-geometric-perimeter", tier: "phd", title: "Coarea Formula & Perimeter", icon: "🗺️", prompt: "Drag level contour t and eccentricity to verify ∫ ℋ¹({u=t}) dt = ∫ |∇u| dx!", formula: "∫ |∇u| dx = ∫_ℝ ℋ^{n−1}({u=t}) dt" },
+        { id: "hardy-littlewood-maximal", tier: "phd", title: "Hardy-Littlewood Maximal Op", icon: "📡", prompt: "Drag ball center x and radius r over sharp spikes to find the supremum average (Mf)(x)!", formula: "(Mf)(x) = sup_{r>0} (1/2r) ∫_{x−r}^{x+r} |f| dy" },
+        { id: "paley-wiener-bandlimited", tier: "phd", title: "Paley-Wiener Bandlimited", icon: "📻", prompt: "Drag frequency bandwidth Ω and inspect the analytic sinc-envelope tails in space!", formula: "supp(f̂) ⊂ [−Ω, Ω] ⇒ f entire exp type Ω" },
+        { id: "calderon-zygmund-singular", tier: "phd", title: "Calderón-Zygmund Hilbert PV", icon: "☯️", prompt: "Shrink cutoff ε → 0 around the 1/t singularity to watch odd sides cancel into a finite PV!", formula: "Hf(x) = p.v. (1/π) ∫ f(x−t)/t dt" },
+      ],
+    },
+    {
+      id: "u7-phd-frontiers",
+      level: "phd",
+      course: "Doctoral Stochastic, Transport & PDE",
+      title: "Unit 7 · Itô, Transport, Fractional & Nash-Kuiper",
+      shortTitle: "Unit 7 · PhD Frontiers",
+      icon: "🔬",
+      script: "units/u7-phd-frontiers.js",
+      chapters: [
+        { id: "stochastic-ito-stratonovich", tier: "phd", title: "Itô vs Stratonovich Calculus", icon: "🎲", prompt: "Draw noisy Brownian paths on canvas and drag volatility σ to spot the −½σ²t Itô drift gap!", formula: "dX = σX dW ⇒ X_t = X₀ exp(σW_t − ½σ²t)" },
+        { id: "malliavin-pathwise-variation", tier: "phd", title: "Malliavin Pathwise Variation", icon: "🌿", prompt: "Shift a Brownian path along smooth direction h on canvas to measure Malliavin D_h F!", formula: "D_h F(W) = d/dε F(W + ε∫h) |_{ε=0}" },
+        { id: "gamma-convergence-phase", tier: "phd", title: "Γ-Convergence & Phase Walls", icon: "🧱", prompt: "Shrink transition width ε → 0 to watch smooth phase walls crystallize into sharp jumps!", formula: "F_ε(u) = ∫(ε|u'|² + W(u)/ε)dx → c₀·#J(u)" },
+        { id: "optimal-transport-kantorovich", tier: "phd", title: "Optimal Transport & Duality", icon: "🚚", prompt: "Drag supply pile weights and toggle L¹ vs W₂ cost to match Monge couplings & potentials!", formula: "inf ∫ c(x,y) dπ = sup (∫ φ dμ + ∫ ψ dν)" },
+        { id: "fractional-laplacian-nonlocal", tier: "phd", title: "Nonlocal Fractional (−Δ)ˢ", icon: "🕸️", prompt: "Drag fractional order s ∈ (0.15, 1.0] to morph local diffusion into heavy-tailed Lévy jumps!", formula: "(−Δ)ˢ u(x) = c_{n,s} p.v. ∫ (u(x)−u(y))/|x−y|^{n+2s} dy" },
+        { id: "pseudodiff-symbol-calculus", tier: "phd", title: "Pseudo-Differential Symbols", icon: "🌌", prompt: "Drag phase-space point (x, ξ) and order m to inspect microlocal symbol p(x,ξ) cones!", formula: "(Op(p)u)(x) = (2π)⁻ⁿ ∫ e^{ix·ξ} p(x,ξ) û(ξ) dξ" },
+        { id: "carleson-hunt-fourier", tier: "phd", title: "Carleson-Hunt Maximal Sum", icon: "📈", prompt: "Drag x across step & chirp signals to test maximal Fourier envelope S*f(x) = sup_N |S_N f(x)|!", formula: "‖S* f‖_{L²} ≤ C ‖f‖_{L²} ⇒ S_N f → f a.e." },
+        { id: "h-principle-nash-kuiper", tier: "phd", title: "Nash-Kuiper Wrinkling", icon: "〰️", prompt: "Add isometric corrugation waves k = 1..5 to shrink a loop's radius without changing arc length!", formula: "Isometric C¹ immersion into tiny ball via corrugations" },
+      ],
+    },
+    {
+      id: "u8-extra-calculus",
+      level: "hs",
+      isExtra: true,
+      course: "Extra Material · Physics, Economics & Challenge Labs",
+      title: "Unit 8 · Rockets, MRI, Gini, Bridges & Orbits",
+      shortTitle: "Unit 8 · Extra",
+      icon: "🌟",
+      script: "units/u8-extra-calculus.js",
+      chapters: [
+        { id: "extra-rocket-tsiolkovsky", tier: "3-6", isExtra: true, title: "Rocket Variable-Mass Flight", icon: "🚀", prompt: "Drag fuel ratio m₀/m_f and exhaust speed v_e — launch to see why lighter tanks boost Δv!", formula: "Δv = v_e ∫ dm/m = v_e ln(m₀/m_f)" },
+        { id: "extra-brachistochrone-race", tier: "7-12", isExtra: true, title: "Brachistochrone Cycloid Race", icon: "🛷", prompt: "Drop 4 beads down Line, Circle, Parabola & Cycloid — drag target x to test the fastest slide!", formula: "T[y] = ∫ √((1+y'²)/(2gy)) dx" },
+        { id: "extra-mri-gibbs-ringing", tier: "hs", isExtra: true, title: "MRI k-Space Gibbs Ringing", icon: "🧠", prompt: "Drag k-space cutoff K and toggle Hanning filter to calm edge ringing on a brain scan slice!", formula: "f_K(x) = (f * 2K sinc(2Kx))(x)" },
+        { id: "extra-mp3-mdct-windows", tier: "hs", isExtra: true, title: "Audio MP3 MDCT Windows", icon: "🎧", prompt: "Slide overlapping Hann windows across a tone to kill boundary clicks and spectral leakage!", formula: "w²(n) + w²(n + N/2) = 1 (Princen-Bradley)" },
+        { id: "extra-epidemic-sir-auc", tier: "ug", isExtra: true, title: "Epidemic Area-Under-Curve", icon: "🦠", prompt: "Drag contact rate β and recovery γ to connect peak curves to total ∫ I(t) dt epidemic size!", formula: "1 − s_∞ = 1 − exp(−R₀(1 − s_∞))" },
+        { id: "extra-weierstrass-monster", tier: "ms", isExtra: true, title: "Challenge: Weierstrass Wave", icon: "⚡", prompt: "Zoom into a continuous curve with zero smooth tangents anywhere — tune a and b past ab > 1!", formula: "W(x) = Σ aⁿ cos(bⁿ π x),  ab > 1" },
+        { id: "extra-gini-lorenz-integral", tier: "ug", isExtra: true, title: "Economics Gini & Lorenz", icon: "📊", prompt: "Drag Lorenz curve handles on [0,1]² to measure wealth inequality area G = 2∫(x − L(x)) dx!", formula: "G = 2 ∫₀¹ (x − L(x)) dx ∈ [0, 1]" },
+        { id: "extra-bridge-catenary-arc", tier: "ms", isExtra: true, title: "Bridge Arch & Cable Tension", icon: "🌉", prompt: "Switch hanging Catenary cosh vs loaded Parabola and drag sag a to measure arc length!", formula: "s = ∫ √(1 + y'²) dx,  T = H √(1 + y'²)" },
+        { id: "extra-orbital-hohmann-dv", tier: "phd", isExtra: true, title: "Orbital Hohmann Transfer Δv", icon: "🛰️", prompt: "Drag target orbit ratio r₂/r₁ and transfer phase ν to integrate both engine burns Δv₁ + Δv₂!", formula: "Δv₁ = √(μ/r₁)(√(2r₂/(r₁+r₂)) − 1)" },
+      ],
+    },
+  ];
 
-      const curPts = pathPoints(xm, ym);
-      const curT = descentTime(curPts);
-      const beatStraight = curT < straightTime - 0.02;
+  const hadChapterParam = new URLSearchParams(location.search).has("chapter");
+  const initialUrl = location.pathname + location.search + location.hash;
 
-      ctx.shape(plotLayer, "path", {
-        d: pathFromPoints(curPts.map(([x, y]) => [toPx(x), toPy(y)])),
-        fill: "none",
-        stroke: beatStraight ? "#0f6e56" : "#dc2626",
-        "stroke-width": 5,
-        "stroke-linecap": "round",
-      });
-
-      ctx.shape(plotLayer, "circle", { cx: toPx(0), cy: toPy(3), r: 7, fill: "#0284c7" });
-      ctx.shape(plotLayer, "circle", { cx: toPx(4), cy: toPy(0), r: 7, fill: "#15803d" });
-
-      moveHandle(midHandle, toPx(xm), toPy(ym));
-      const bendY = toPy(ym);
-      ctx.shape(
-        plotLayer,
-        "text",
-        {
-          x: toPx(xm),
-          y: bendY > 290 ? bendY - 30 : bendY + 34,
-          "text-anchor": "middle",
-          "font-size": 12,
-          "font-weight": 800,
-          fill: "#b45309",
-        },
-        "bend",
-      );
-
-      ctx.status(
-        beatStraight
-          ? `⚡ Steep early dip wins! Curve beats line (${fmt(curT, 2)}s < ${fmt(straightTime, 2)}s)!`
-          : `Drag gold bend down-left — steep drop beats straight!`,
-        beatStraight ? "good" : "",
-      );
-      addReadout(ctx, [
-        ["Your Path Time", `${fmt(curT, 3)} s`, beatStraight ? "#15803d" : "#dc2626"],
-        ["Straight Line", `${fmt(straightTime, 3)} s`],
-        ["Cycloid Target", `${fmt(cycloTime, 3)} s`, "#0f6e56"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("Straight Line", () => {
-        xm = 2.0;
-        ym = 1.5;
-        ctx.sfx.pop();
-        render();
-      }, { className: "calc-btn-sky" }),
-      ctx.btn("⚡ Cycloid Curve", () => {
-        xm = 1.15;
-        ym = 0.45;
-        ctx.sfx.win();
-        render();
-      }, { primary: true }),
-    ]);
-
-    render();
-  }
-
-  StemStudio.create({
+  S.create({
     id: "calculus",
     title: "Calculus · Change Playground",
     icon: "🎢",
-    subtitle: "From toy car speeds to Fundamental Theorem, series, and variational paths.",
-    help: "Drag curves, fill rain buckets, spin nested chain-rule gears, and reshape a brachistochrone curve!",
-    chapters: [
-      {
-        id: "car-speedometer",
-        tier: "3-6",
-        icon: "🚗",
-        title: "Toy Car Speedometer",
-        prompt: "Drag the toy car along the hill — watch the slope and speedometer climb together!",
-        speech: {
-          en: "Drive the car up the curved road and watch the speedometer climb as the hill gets steeper!",
-          fr: "Fais grimper la voiture sur la pente et regarde le compteur accélérer quand la colline devient raide !",
-          zh: "沿着弯曲的斜坡开动小汽车，山坡越陡，速度表指针转得越快！",
-          yue: "沿住彎曲嘅斜坡推郁架車仔，山坡越斜，速度錶就會跳得越快！",
-        },
-        biggerIdea: {
-          summary:
-            "On a distance-versus-time graph s(t) = t²/2, how steep the curve tilts at any instant is the car's exact speed v(t) = t.",
-          formula: "ds/dt = v(t) = t",
-          note: "Flat curve means parked (0 m/s); steep curve means zooming fast!",
-        },
-        mount: (ctx) => mountCarSpeedometer(wrapCtx(ctx)),
-      },
-      {
-        id: "rain-bucket-integrator",
-        tier: "3-6",
-        icon: "💧",
-        title: "Rain-Bucket Integrator",
-        prompt: "Add rain buckets under the speed line and drag T to measure total distance!",
-        speech: {
-          en: "Stack narrow rain buckets under the speed ramp to add up the total distance traveled!",
-          fr: "Empile des seaux de pluie sous la courbe de vitesse pour mesurer toute la distance parcourue !",
-          zh: "在速度曲线下面摆满小雨桶，把每一小段路程加起来就是总距离！",
-          yue: "喺速度曲線下面放滿細雨桶，將每一小段路程加埋一齊就係總距離！",
-        },
-        biggerIdea: {
-          summary:
-            "Distance equals speed × time. When speed changes steadily, slicing time into many thin buckets and summing their areas recovers exact distance.",
-          formula: "Distance ≈ Σ v(tᵢ) Δt",
-          note: "Try switching from 2 buckets to 16 buckets and watch the corners fill in cleanly.",
-        },
-        mount: (ctx) => mountRainBuckets(wrapCtx(ctx)),
-      },
-      {
-        id: "secant-tangent-limit",
-        tier: "7-12",
-        icon: "🎯",
-        title: "Secant-to-Tangent Limit",
-        prompt: "Slide t + h right onto t — watch the secant line snap into the tangent as h → 0!",
-        speech: {
-          en: "Slide the second point closer until h shrinks to zero and the secant becomes a true tangent!",
-          fr: "Rapproche le second point jusqu'à ce que h tende vers zéro et que la sécante devienne tangente !",
-          zh: "把第二个点慢慢推近，当间隔 h 趋近于零时，割线就变成了切线！",
-          yue: "將第二點慢慢推埋嚟，當距離 h 趨近零嘅時候，割線就會變成切線！",
-        },
-        biggerIdea: {
-          summary:
-            "Average speed over [t, t+h] is the secant slope [f(t+h) − f(t)]/h. Taking the limit as h → 0 defines the instantaneous derivative f'(t).",
-          formula: "f'(t) = lim_{h→0} [f(t + h) − f(t)] / h",
-          note: "Notice you can approach from either h > 0 or h < 0!",
-        },
-        mount: (ctx) => mountSecantLimit(wrapCtx(ctx)),
-      },
-      {
-        id: "area-changing-rate",
-        tier: "7-12",
-        icon: "📐",
-        title: "Area Under a Changing Rate",
-        prompt: "Drag time T along v(t) = t — see why triangular area equals T²/2!",
-        speech: {
-          en: "Pull the time handle across and watch the shaded speed triangle grow into half of T squared!",
-          fr: "Déplace le curseur du temps et regarde l'aire du triangle de vitesse grandir comme T²/2 !",
-          zh: "拖动时间 T，速度曲线下的三角形面积正好等于二分之一 T 的平方！",
-          yue: "拉動時間 T，速度線下面個三角形面積啱啱等於一半 T 平方！",
-        },
-        biggerIdea: {
-          summary:
-            "Because the triangle has base T and height T, its shaded area is ½·T·T = T²/2 — giving the antiderivative of t directly from geometry!",
-          formula: "∫₀ᵀ t dt = T² / 2",
-          note: "Differentiating T²/2 gives T right back!",
-        },
-        mount: (ctx) => mountAreaChangingRate(wrapCtx(ctx)),
-      },
-      {
-        id: "chain-rule-gears",
-        tier: "hs",
-        icon: "⚙️",
-        title: "Chain Rule Nested Gears",
-        prompt: "Spin input gear x — watch inner rate g'(x) and outer rate f'(u) multiply!",
-        speech: {
-          en: "Turn the first gear and watch how nested gear ratios multiply through the chain rule!",
-          fr: "Fais tourner le premier engrenage et regarde les rapports de vitesse se multiplier par la règle en chaîne !",
-          zh: "转动第一个齿轮，嵌套齿轮的转速比相乘，这就是微积分的链式法则！",
-          yue: "轉動第一個齒輪，嵌套齒輪嘅轉速比例相乘，呢個就係微積分嘅鏈式法則！",
-        },
-        biggerIdea: {
-          summary:
-            "When u = g(x) drives y = f(u), a tiny nudge dx changes u by g'(x)dx, which in turn changes y by f'(u)·g'(x)dx.",
-          formula: "(f ∘ g)'(x) = f'(g(x)) · g'(x)",
-          note: "Try doubling either gear ratio and watch the total output speed double instantly.",
-        },
-        mount: (ctx) => mountChainRuleGears(wrapCtx(ctx)),
-      },
-      {
-        id: "optimization-arena",
-        tier: "hs",
-        icon: "🛟",
-        title: "Optimization Arena (Snell's Law)",
-        prompt: "Drag shoreline crossing x to rescue the swimmer fastest — watch dT/dx reach 0!",
-        speech: {
-          en: "Find the quickest path across fast sand and slow water by balancing the crossing angle!",
-          fr: "Trouve le trajet le plus rapide entre le sable rapide et l'eau lente en annulant la dérivée !",
-          zh: "拖动海滩入水点，在跑得快的沙滩和游得慢的海水之间找到耗时最短的最佳路线！",
-          yue: "拖動沙灘落水點，喺跑得快嘅沙灘同游得慢嘅海水之間搵出最快救人路線！",
-        },
-        biggerIdea: {
-          summary:
-            "Running farther on fast sand saves more time than cutting straight into slow water — up to the exact point where dT/dx = 0, which reproduces Snell's Law of refraction!",
-          formula: "sin θ₁ / v₁ = sin θ₂ / v₂   (dT/dx = 0)",
-          note: "Light rays bend at glass and water surfaces for the exact same time-minimizing reason!",
-        },
-        mount: (ctx) => mountOptimizationArena(wrapCtx(ctx)),
-      },
-      {
-        id: "euler-compound-e",
-        tier: "hs",
-        icon: "🌱",
-        title: "Compound Growth & Euler's e",
-        prompt: "Step compounding periods n → ∞ on the 100% growth jar and drag x on y = eˣ!",
-        speech: {
-          en: "Compound your growth faster and faster until it settles at Euler's number e, where height always equals slope!",
-          fr: "Compose la croissance de plus en plus souvent jusqu'à découvrir le nombre e d'Euler, où la pente égale la hauteur !",
-          zh: "把复利次数不断调细，见证增长率趋近欧拉常数 e，而且曲线高度永远等于斜率！",
-          yue: "將複利次數越分越細，睇住增長逼近歐拉常數 e，而且曲線高度永遠等於斜率！",
-        },
-        biggerIdea: {
-          summary:
-            "Doubling your money once a year gives 2, but splitting that 100% interest into smaller and smaller moments climbs smoothly toward e ≈ 2.71828 — the unique base whose curve grows at its own height.",
-          formula: "e = lim_{n→∞} (1 + 1/n)ⁿ ≈ 2.71828,   d/dx (eˣ) = eˣ",
-          note: "Drag x along y = eˣ to check that the amber tangent slope always matches the teal height!",
-        },
-        mount: (ctx) => mountEulerCompoundE(wrapCtx(ctx)),
-      },
-      {
-        id: "ftc-live",
-        tier: "ug",
-        icon: "🔗",
-        title: "Fundamental Theorem of Calculus",
-        prompt: "Drag x — watch height f(x) above equal tangent slope F'(x) below!",
-        speech: {
-          en: "Watch area accumulation and differentiation undo each other in real time!",
-          fr: "Observe l'aire cumulée et la dérivée s'inverser exactement en temps réel !",
-          zh: "同时观察上方积分面积和下方函数斜率，见证微积分基本定理把它们连成一体！",
-          yue: "同時睇住上面積分面積同下面函數斜率，見證微積分基本定理點樣將兩者連埋一齊！",
-        },
-        biggerIdea: {
-          summary:
-            "The rate at which accumulated area F(x) = ∫₀ˣ f(t)dt grows at x equals the height f(x) of the new slice being added: F'(x) = f(x).",
-          formula: "d/dx ∫₀ˣ f(t) dt = f(x)",
-          note: "Notice where f(t) dips negative: area cancels and F(x) slopes downward!",
-        },
-        mount: (ctx) => mountFundamentalTheorem(wrapCtx(ctx)),
-      },
-      {
-        id: "quadrature-comparator",
-        tier: "ug",
-        icon: "📏",
-        title: "Quadrature Comparator",
-        prompt: "Compare Left, Midpoint, Trapezoid, and Simpson rules on a curved integral!",
-        speech: {
-          en: "Compare rectangles, trapezoids, and parabolas to see why Simpson's rule hits quadratic areas exactly!",
-          fr: "Compare rectangles, trapèzes et paraboles pour voir pourquoi la méthode de Simpson est exacte ici !",
-          zh: "比较左端点、中点、梯形和辛普森抛物线求积法，看高精度数值积分如何消除误差！",
-          yue: "比較左端點、中點、梯形同辛普森法，睇下高階數值積分點樣消滅誤差！",
-        },
-        biggerIdea: {
-          summary:
-            "Left sums converge as O(1/n); Midpoint and Trapezoid reach O(1/n²); Simpson fits quadratics across triples and reaches O(1/n⁴) — exact for every parabola!",
-          formula: "S = (h/3)[f(x₀) + 4f(x₁) + f(x₂)]",
-          note: "Switch to Simpson even at n = 2 and inspect the zero-error readout!",
-        },
-        mount: (ctx) => mountQuadratureComparator(wrapCtx(ctx)),
-      },
-      {
-        id: "mean-value-theorem-car",
-        tier: "ug",
-        icon: "🚗",
-        title: "Mean Value Theorem Hunter",
-        prompt: "Drive car c along the road between a and b until its tangent matches the average secant slope!",
-        speech: {
-          en: "Slide the car along the smooth hill until its speedometer slope runs perfectly parallel to the secant line!",
-          fr: "Déplace la voiture sur la courbe jusqu'à ce que sa tangente soit parallèle à la sécante !",
-          zh: "在端点之间移动小汽车，找到瞬间斜率恰好等于平均斜率的中值点！",
-          yue: "喺兩個端點之間推郁架車仔，搵出瞬時斜率啱啱等於平均斜率嘅中值點！",
-        },
-        biggerIdea: {
-          summary:
-            "If you drive smoothly from a to b with some average speed, at least one moment c in between MUST have your exact speedometer reading equal to that average speed.",
-          formula: "∃ c ∈ (a, b) :  f'(c) = [f(b) − f(a)] / (b − a)",
-          note: "Try Rolle's Level on the Arch Hill: when f(a) = f(b), the car finds a flat peak where f'(c) = 0!",
-        },
-        mount: (ctx) => mountMeanValueTheoremCar(wrapCtx(ctx)),
-      },
-      {
-        id: "integration-by-parts",
-        tier: "ms",
-        icon: "🧩",
-        title: "Integration by Parts Swap",
-        prompt: "Drag (u, v) along the curve — split rectangle u·v into ∫ u dv and ∫ v du!",
-        speech: {
-          en: "Split a rectangle cleanly along a curve to see why integration by parts trades one integral for an easier one!",
-          fr: "Partage le rectangle le long d'une courbe pour voir l'intégration par parties échanger deux aires !",
-          zh: "沿曲线把矩形分成蓝绿两块，一眼看懂分部积分公式其实就是面积拼图！",
-          yue: "沿住曲線將長方形分成藍綠兩塊，一眼睇明分部積分其實係面積拼圖！",
-        },
-        biggerIdea: {
-          summary:
-            "Tracing a smooth path (u(t), v(t)) from (0,0) divides the bounding rectangle of area u·v into two complementary regions: ∫ u dv and ∫ v du.",
-          formula: "∫ u dv = u·v − ∫ v du",
-          note: "This geometric area identity needs zero memorization once you see the rectangle!",
-        },
-        mount: (ctx) => mountIntegrationByParts(wrapCtx(ctx)),
-      },
-      {
-        id: "infinite-series",
-        tier: "ms",
-        icon: "♾️",
-        title: "Infinite Series & Convergence",
-        prompt: "Add terms up to N = 24 — contrast divergent Σ 1/n with convergent Σ 1/n² and alternating Σ (−1)ⁿ⁻¹/n!",
-        speech: {
-          en: "Watch the harmonic series climb forever while the p-series and alternating series settle smoothly to a limit!",
-          fr: "Regarde la série harmonique diverger pendant que la série 1/n² et la série alternée convergent !",
-          zh: "对比发散的调和级数与收敛的平方倒数级数、交错级数，看无穷项如何决定总和命运！",
-          yue: "對比發散嘅調和級數同收斂嘅平方倒數級數、交錯級數，睇下無窮項點樣決定總和！",
-        },
-        biggerIdea: {
-          summary:
-            "Terms shrinking to zero (aₙ → 0) is necessary for convergence, but NOT sufficient: Σ 1/n diverges logarithmically, while Σ 1/n² converges to π²/6 and alternating Σ (−1)ⁿ⁻¹/n converges to ln 2.",
-          formula: "Σ 1/n = ∞,   Σ 1/n² = π²/6,   Σ (−1)ⁿ⁻¹/n = ln 2",
-          note: "Notice how alternating terms bounce above and below ln 2 in tightening brackets!",
-        },
-        mount: (ctx) => mountInfiniteSeries(wrapCtx(ctx)),
-      },
-      {
-        id: "disk-washer-revolution",
-        tier: "ms",
-        icon: "🥣",
-        title: "Disk & Washer Solids of Revolution",
-        prompt: "Spin a curve into 3D disks or hollow washers — drag x to inspect a slice and add more slices!",
-        speech: {
-          en: "Spin the curves around the axis to build 3D disks and hollow washers, then sum every slice's volume!",
-          fr: "Fais tourner les courbes autour de l'axe pour empiler des disques ou des rondelles et calculer le volume !",
-          zh: "把曲线绕轴旋转成三维圆盘和空心垫圈，累加切片体积逼近旋转体体积！",
-          yue: "將曲線圍住軸心轉出立體圓盤同空心墊圈，將每一片體積加埋逼近旋轉體體積！",
-        },
-        biggerIdea: {
-          summary:
-            "Spinning a curve around an axis turns every thin vertical strip into a flat coin (a disk) or a ring with a hole (a washer). Adding up π(R² − r²)Δx slices gives the full 3D volume!",
-          formula: "V = ∫₀³ π (R(x)² − r(x)²) dx",
-          note: "Increase N from 4 to 32 slices to watch the stepped stack smooth out toward the exact integral!",
-        },
-        mount: (ctx) => mountDiskWasherRevolution(wrapCtx(ctx)),
-      },
-      {
-        id: "riemann-vs-lebesgue",
-        tier: "phd",
-        icon: "📊",
-        title: "Riemann vs Lebesgue Slicing",
-        prompt: "Toggle vertical dx vs horizontal dy slicing and drag y to measure {x : f(x) > y}!",
-        speech: {
-          en: "Flip between vertical domain slices and horizontal level-set slices in Lebesgue integration!",
-          fr: "Bascule entre le découpage vertical de Riemann et les tranches horizontales de Lebesgue !",
-          zh: "在黎曼竖直切分和勒贝格水平值域分层之间切换，测量水平集的测度长度！",
-          yue: "喺黎曼豎直切分同勒貝格水平分層之間切換，量度水平集嘅測度長度！",
-        },
-        biggerIdea: {
-          summary:
-            "Riemann partitions the x-domain; Lebesgue partitions the y-range and integrates level-set measures ∫₀^∞ μ({x : f(x) > y}) dy — unlocking integration over arbitrary measure spaces.",
-          formula: "∫ f dμ = ∫₀^∞ μ({x : f(x) > y}) dy",
-          note: "Notice how high y-slices break into two disjoint intervals across the double hump!",
-        },
-        mount: (ctx) => mountRiemannVsLebesgue(wrapCtx(ctx)),
-      },
-      {
-        id: "euler-lagrange-path",
-        tier: "phd",
-        icon: "🎢",
-        title: "Euler-Lagrange Brachistochrone",
-        prompt: "Drag the path bend to beat the straight ramp — discover the fastest gravity descent curve!",
-        speech: {
-          en: "Bend the slide downward early to build speed fast and beat the straight line in the brachistochrone race!",
-          fr: "Courbe la glissière vers le bas au départ pour gagner de la vitesse et battre la ligne droite !",
-          zh: "把滑道起点弯得更陡峭，让小球提前加速，在最速降线竞赛中击败直线坡道！",
-          yue: "將滑梯起點彎得更斜，等波仔提早加速，喺最速降線比賽入面贏過直線！",
-        },
-        biggerIdea: {
-          summary:
-            "Minimizing descent time T[y] = ∫ √(1 + y'²) / √(2g(y₀ − y)) dx via the Euler-Lagrange equation yields an inverted cycloid — NOT a straight line!",
-          formula: "d/dx (∂L/∂y') − ∂L/∂y = 0  ⇒  Cycloid",
-          note: "This variational principle launched classical mechanics and optimal control!",
-        },
-        mount: (ctx) => mountEulerLagrange(wrapCtx(ctx)),
-      },
-    ],
+    subtitle: "68 interactive chapters across 8 units — from toy car slopes to PhD analysis & orbital burns.",
+    help: "Drag curves, buckets, gears, and phase handles right on the stage, and explore 8 units from Ages 3–6 to PhD!",
+    units,
+    initialChapters,
   });
+
+  if (!hadChapterParam) {
+    try {
+      history.replaceState(history.state, "", initialUrl);
+    } catch {}
+  }
 
   document.title = "Calculus · Change Playground · Baby Apps";
 })();
