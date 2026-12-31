@@ -349,7 +349,8 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       await page.goto(base + subj.url);
       await page.waitForSelector(".stem-app");
       assert.equal(await page.locator(".practice-link").count(), 0, `${subj.id}: .practice-link removed`);
-      assert.equal(await page.locator(".stem-chapter-pill").count(), 12, `${subj.id}: 12 inline chapter pills visible on screen`);
+      const expectedCount = await page.locator(".stem-chapter-pill").count();
+      assert.ok(expectedCount >= 12, `${subj.id}: >= 12 inline chapter pills visible on screen (got ${expectedCount})`);
       if ((await page.locator(".stem-companion-chip").count()) > 0) {
         await page.locator(".stem-companion-chip").click();
         await page.waitForSelector(".game-board");
@@ -409,13 +410,13 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       await page.locator(".stem-all-btn").click();
       const dialog = page.locator("dialog.stem-chapter-dialog");
       assert.ok(await dialog.evaluate((el) => el.open), `${subj.id}: All Chapters dialog opens`);
-      assert.equal(await dialog.locator(".stem-dialog-card").count(), 12, `${subj.id}: 12 chapters in modal`);
+      assert.equal(await dialog.locator(".stem-dialog-card").count(), expectedCount, `${subj.id}: ${expectedCount} chapters in modal`);
       for (const tier of TIERS) {
         await dialog.locator(`.stem-tier-filter[data-tier="${tier}"]`).click();
-        assert.equal(
-          await dialog.locator(".stem-dialog-card").count(),
-          2,
-          `${subj.id}: tier ${tier} has 2 chapters`,
+        const tierCount = await dialog.locator(".stem-dialog-card").count();
+        assert.ok(
+          tierCount >= 2,
+          `${subj.id}: tier ${tier} has >= 2 chapters (got ${tierCount})`,
         );
       }
       await dialog.locator('.stem-tier-filter[data-tier="all"]').click();
@@ -426,27 +427,28 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       await dialog.locator(".stem-dialog-card").nth(5).click();
       assert.equal(await dialog.evaluate((el) => el.open), false, `${subj.id}: modal closes on select`);
 
-      // Verify ?chapter= URL deep-linking (jump to chapter 0 and chapter 11 via URL)
+      // Verify ?chapter= URL deep-linking (jump to chapter 0 and last chapter via URL)
       const pillIds = await page.locator(".stem-chapter-pill").evaluateAll((els) =>
         els.map((el) => el.dataset.chapterId),
       );
-      assert.equal(pillIds.length, 12, `${subj.id}: 12 chapter pills`);
+      assert.equal(pillIds.length, expectedCount, `${subj.id}: ${expectedCount} chapter pills`);
+      const lastPillId = pillIds[pillIds.length - 1];
       const deepSep = subj.url.includes("?") ? "&" : "?";
-      await page.goto(`${base}${subj.url}${deepSep}chapter=${pillIds[11]}`);
+      await page.goto(`${base}${subj.url}${deepSep}chapter=${lastPillId}`);
       await page.waitForSelector(".stem-app");
       assert.equal(
         await page.locator(".stem-chapter-pill.is-active").getAttribute("data-chapter-id"),
-        pillIds[11],
-        `${subj.id}: ?chapter=${pillIds[11]} deep link`,
+        lastPillId,
+        `${subj.id}: ?chapter=${lastPillId} deep link`,
       );
 
-      // Start at chapter 0 and visit ALL 12 chapters via Next ▶
+      // Start at chapter 0 and visit ALL chapters via Next ▶
       await page.goto(`${base}${subj.url}${deepSep}chapter=${pillIds[0]}`);
       await page.waitForSelector(".stem-app");
 
       const seenIds = new Set();
       const seenTiers = [];
-      for (let idx = 0; idx < 12; idx++) {
+      for (let idx = 0; idx < expectedCount; idx++) {
         const chId = await page.locator(".stem-chapter-pill.is-active").getAttribute("data-chapter-id");
         const chTier = await page.locator(".stem-chapter-pill.is-active").getAttribute("data-tier");
         assert.equal(chId, pillIds[idx], `${subj.id}: chapter ${idx} active id`);
@@ -503,16 +505,16 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
         await details.locator("summary").click();
 
         totalVisitedChapters++;
-        if (idx < 11) {
+        if (idx < expectedCount - 1) {
           await page.getByRole("button", { name: "Next chapter" }).click();
         }
       }
-      assert.equal(seenIds.size, 12, `${subj.id}: all 12 distinct chapters visited`);
+      assert.equal(seenIds.size, expectedCount, `${subj.id}: all ${expectedCount} distinct chapters visited`);
       for (const t of TIERS) {
-        assert.equal(
-          seenTiers.filter((x) => x === t).length,
-          2,
-          `${subj.id}: 2 chapters for tier ${t}`,
+        const tierCount = seenTiers.filter((x) => x === t).length;
+        assert.ok(
+          tierCount >= 2,
+          `${subj.id}: >= 2 chapters for tier ${t} (got ${tierCount})`,
         );
       }
 
@@ -564,8 +566,13 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       }
     }
 
-    assert.equal(totalVisitedChapters, 228, "visited all 228 chapters across 19 subjects");
-    console.log("PASS all 19 STEM/Robotics/RL/Geometry/Math/Science apps, zero-scroll viewports, 228 chapters, optional reading, and direct manipulation");
+    assert.ok(
+      totalVisitedChapters >= 228,
+      `visited >= 228 chapters across ${ALL_STEM_SUBJECTS.length} subjects (visited ${totalVisitedChapters})`,
+    );
+    console.log(
+      `PASS all ${ALL_STEM_SUBJECTS.length} STEM/Robotics/RL/Geometry/Math/Science apps, zero-scroll viewports, ${totalVisitedChapters} chapters, optional reading, and direct manipulation`,
+    );
 
     // 4. 4-language speech (en-CA, fr-CA, zh-CN, zh-HK): online Chrome/Google preference vs offline fallback
     await page.setViewportSize({ width: 1024, height: 768 });

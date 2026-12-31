@@ -1,4 +1,4 @@
-/* Shape Studio · Geometry Lab — 12 interactive chapters from Ages 3–6 to PhD. */
+/* Shape Studio · Geometry Lab — 19 interactive chapters from Ages 3–6 to PhD. */
 (() => {
   const S = window.StemStudio;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -2324,6 +2324,1815 @@
     render();
   }
 
+  // 13. 3-6: Rolling Wheel C = πd
+  function mountPiRollingWheel(ctx) {
+    const svg = ctx.svg("Roll a wheel along a ruler to unroll its circumference C = πd", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const wheelLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    const xStart = 84;
+    const yRuler = 276;
+    const pxPerUnit = 46;
+
+    let d = 2;
+    let turns = 0;
+    let animId = 0;
+    let wonOnce = false;
+    let grabOffsetPx = 0;
+    let lastTickStep = 0;
+
+    function stopAnim() {
+      if (animId) cancelAnimationFrame(animId);
+      animId = 0;
+    }
+    ctx.onCleanup(stopAnim);
+
+    const maxTurns = () => (d === 3 ? 1.07 : 1.15);
+
+    function playRollTick() {
+      const step = Math.floor(turns * 12);
+      if (step !== lastTickStep) {
+        lastTickStep = step;
+        ctx.sfx.pop();
+      }
+    }
+
+    const wheelHandle = ctx.handle(handlesLayer, xStart, yRuler - (d * pxPerUnit) / 2, {
+      color: "var(--geo-svg-red)",
+      r: 13,
+      hitR: 28,
+      label: "⇄",
+      pulse: true,
+      attrs: { "aria-label": "Roll wheel along ruler" },
+      onDrag: (px) => {
+        stopAnim();
+        const circPx = Math.PI * d * pxPerUnit;
+        turns = clamp((px - xStart) / circPx, 0, maxTurns());
+        playRollTick();
+        render();
+      },
+    });
+
+    ctx.drag(wheelLayer, {
+      onStart: (px) => {
+        stopAnim();
+        const circPx = Math.PI * d * pxPerUnit;
+        grabOffsetPx = px - (xStart + turns * circPx);
+      },
+      onMove: (px) => {
+        stopAnim();
+        const circPx = Math.PI * d * pxPerUnit;
+        turns = clamp((px - grabOffsetPx - xStart) / circPx, 0, maxTurns());
+        playRollTick();
+        render();
+      },
+    });
+
+    function arcPath(cx, cy, r, a0, a1) {
+      const span = a1 - a0;
+      if (span <= 0.001) return "";
+      if (span >= Math.PI * 2 - 0.001) {
+        return `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.01} ${cy - r}`;
+      }
+      const x0 = cx + r * Math.cos(a0);
+      const y0 = cy + r * Math.sin(a0);
+      const x1 = cx + r * Math.cos(a1);
+      const y1 = cy + r * Math.sin(a1);
+      const large = span > Math.PI ? 1 : 0;
+      return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+    }
+
+    function render() {
+      drawLayer.replaceChildren();
+      wheelLayer.replaceChildren();
+
+      const diamPx = d * pxPerUnit;
+      const R = diamPx / 2;
+      const circPx = Math.PI * diamPx;
+      const distPx = turns * circPx;
+      const wheelX = xStart + distPx;
+      const cy = yRuler - R;
+      const theta = distPx / R;
+
+      // Ground band & ruler
+      ctx.shape(drawLayer, "rect", {
+        x: 24,
+        y: yRuler,
+        width: 592,
+        height: 92,
+        rx: 14,
+        fill: "var(--surface-low)",
+        stroke: "var(--line)",
+      });
+      ctx.shape(drawLayer, "line", {
+        x1: xStart - 16,
+        y1: yRuler,
+        x2: 596,
+        y2: yRuler,
+        stroke: "var(--ink)",
+        "stroke-width": 3,
+      });
+
+      // Unit ticks (0..10)
+      const maxUnits = Math.floor((580 - xStart) / pxPerUnit);
+      for (let u = 0; u <= maxUnits; u++) {
+        const tx = xStart + u * pxPerUnit;
+        ctx.shape(drawLayer, "line", {
+          x1: tx,
+          y1: yRuler,
+          x2: tx,
+          y2: yRuler + 9,
+          stroke: "var(--muted)",
+          "stroke-width": 1.6,
+        });
+        ctx.shape(
+          drawLayer,
+          "text",
+          {
+            x: tx,
+            y: yRuler + 22,
+            "text-anchor": "middle",
+            "font-size": 11,
+            "font-weight": 700,
+            fill: "var(--muted)",
+          },
+          String(u),
+        );
+      }
+
+      // Diameter ticks (1d, 2d, 3d)
+      for (let k = 1; k <= 3; k++) {
+        const dxTick = xStart + k * diamPx;
+        if (dxTick > 590) break;
+        ctx.shape(drawLayer, "line", {
+          x1: dxTick,
+          y1: yRuler - 6,
+          x2: dxTick,
+          y2: yRuler + 32,
+          stroke: "var(--geo-svg-blue)",
+          "stroke-width": 2,
+          "stroke-dasharray": "4 3",
+        });
+        ctx.shape(
+          drawLayer,
+          "text",
+          {
+            x: dxTick,
+            y: yRuler + 46,
+            "text-anchor": "middle",
+            "font-size": 12.5,
+            "font-weight": 800,
+            fill: "var(--geo-svg-blue)",
+          },
+          `${k}d`,
+        );
+      }
+
+      // πd target marker
+      const piTickX = xStart + circPx;
+      ctx.shape(drawLayer, "line", {
+        x1: piTickX,
+        y1: yRuler - 10,
+        x2: piTickX,
+        y2: yRuler + 64,
+        stroke: "var(--geo-svg-green)",
+        "stroke-width": 2,
+        "stroke-dasharray": "3 3",
+        opacity: turns >= 0.85 ? 0.95 : 0.45,
+      });
+      ctx.shape(
+        drawLayer,
+        "text",
+        {
+          x: piTickX,
+          y: yRuler + 78,
+          "text-anchor": "middle",
+          "font-size": 12.5,
+          "font-weight": 800,
+          fill: "var(--geo-svg-green)",
+        },
+        `πd ≈ ${(Math.PI * d).toFixed(2)}`,
+      );
+
+      // Unrolled colored rim ribbon on ruler
+      const firstTurnPx = Math.min(distPx, circPx);
+      if (firstTurnPx > 0.5) {
+        ctx.shape(drawLayer, "line", {
+          x1: xStart,
+          y1: yRuler,
+          x2: xStart + firstTurnPx,
+          y2: yRuler,
+          stroke: "var(--geo-svg-red)",
+          "stroke-width": 7,
+          "stroke-linecap": "round",
+        });
+      }
+      if (distPx > circPx + 0.5) {
+        ctx.shape(drawLayer, "line", {
+          x1: xStart + circPx,
+          y1: yRuler,
+          x2: wheelX,
+          y2: yRuler,
+          stroke: "var(--geo-svg-green)",
+          "stroke-width": 7,
+          "stroke-linecap": "round",
+        });
+      }
+
+      // Start paint dot at 0
+      ctx.shape(drawLayer, "circle", { cx: xStart, cy: yRuler, r: 5.5, fill: "var(--geo-svg-red)" });
+
+      // Wheel body & spokes
+      ctx.shape(wheelLayer, "circle", {
+        cx: wheelX,
+        cy,
+        r: R,
+        fill: "var(--geo-svg-wheel-fill)",
+        "fill-opacity": 0.9,
+        stroke: "var(--geo-svg-rim-muted)",
+        "stroke-width": 6,
+      });
+
+      // Remaining unrolled red paint on rim: anchored from rotating start dot clockwise to ground contact
+      const remainFrac = clamp(1 - turns, 0, 1);
+      if (remainFrac > 0.005) {
+        const startAng = Math.PI / 2 + theta;
+        const endAng = Math.PI / 2 + Math.PI * 2;
+        ctx.shape(wheelLayer, "path", {
+          d: arcPath(wheelX, cy, R, startAng, endAng),
+          fill: "none",
+          stroke: "var(--geo-svg-red)",
+          "stroke-width": 6.5,
+          "stroke-linecap": "round",
+        });
+      }
+
+      // Spokes
+      for (let i = 0; i < 6; i++) {
+        const ang = theta + (i * Math.PI) / 3;
+        ctx.shape(wheelLayer, "line", {
+          x1: wheelX,
+          y1: cy,
+          x2: wheelX + (R - 4) * Math.cos(ang),
+          y2: cy + (R - 4) * Math.sin(ang),
+          stroke: "var(--geo-svg-spoke)",
+          "stroke-width": 2,
+        });
+      }
+
+      // Diameter chord inside wheel
+      ctx.shape(wheelLayer, "line", {
+        x1: wheelX - R + 3,
+        y1: cy,
+        x2: wheelX + R - 3,
+        y2: cy,
+        stroke: "var(--geo-svg-blue)",
+        "stroke-width": 2.4,
+        "stroke-dasharray": "4 3",
+      });
+      ctx.shape(
+        wheelLayer,
+        "text",
+        {
+          x: wheelX,
+          y: cy - R - 12,
+          "text-anchor": "middle",
+          "font-size": 13,
+          "font-weight": 800,
+          fill: "var(--geo-svg-blue)",
+        },
+        `d = ${d}`,
+      );
+
+      // Rotating rim paint dot (starts at bottom = π/2)
+      const dotAng = Math.PI / 2 + theta;
+      ctx.shape(wheelLayer, "circle", {
+        cx: wheelX + R * Math.cos(dotAng),
+        cy: cy + R * Math.sin(dotAng),
+        r: 6.5,
+        fill: "#fbbf24",
+        stroke: "var(--geo-svg-red)",
+        "stroke-width": 2.5,
+      });
+
+      moveHandle(wheelHandle, wheelX, cy);
+
+      const distUnits = distPx / pxPerUnit;
+      const ratio = distUnits / d;
+      const atOneTurn = Math.abs(turns - 1) < 0.018;
+      if (atOneTurn && !wonOnce) {
+        wonOnce = true;
+        ctx.sfx.win();
+      } else if (!atOneTurn) {
+        wonOnce = false;
+      }
+
+      ctx.status(
+        atOneTurn
+          ? `🌟 Full turn! The wheel rolled ${ratio.toFixed(4)} diameters — right at π = 3.14159…!`
+          : turns > 0.02
+            ? `Rolled ${ratio.toFixed(2)} diameters (${distUnits.toFixed(2)} units) — aim for 1 full turn!`
+            : "Drag the wheel hub ⇄ to unroll its red ribbon onto the ruler!",
+        atOneTurn ? "good" : "",
+      );
+
+      addReadout(ctx, [
+        ["Diameter (d)", `${d} u`],
+        ["Rolled Distance", `${distUnits.toFixed(2)} u`],
+        ["Distance / d", `${ratio.toFixed(4)} d`, atOneTurn ? "var(--success)" : undefined],
+        ["Full Circumference", `πd ≈ ${(Math.PI * d).toFixed(3)} u`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: 1, label: "d = 1" },
+          { value: 2, label: "d = 2" },
+          { value: 3, label: "d = 3" },
+        ],
+        d,
+        (v) => {
+          stopAnim();
+          d = Number(v);
+          turns = clamp(turns, 0, maxTurns());
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("▶ Roll 1 Turn", () => {
+        stopAnim();
+        turns = 0;
+        const t0 = performance.now();
+        const step = (now) => {
+          turns = clamp((now - t0) / 1800, 0, 1);
+          render();
+          if (turns < 1) animId = requestAnimationFrame(step);
+          else {
+            animId = 0;
+            ctx.sfx.win();
+          }
+        };
+        animId = requestAnimationFrame(step);
+      }, { className: "geo-btn-mint" }),
+      ctx.btn("↺ Reset", () => {
+        stopAnim();
+        turns = 0;
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 14. 3-6: Triangle Area by Shearing (½bh)
+  function mountTriangleShearArea(ctx) {
+    const svg = ctx.svg("Shear a triangle's peak along a parallel track while area ½bh stays locked", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    const xA = 156;
+    const yBase = 294;
+    const unitPx = 28;
+    const xHeightRail = 74;
+
+    let b = 6;
+    let h = 5;
+    let lean = 2.5;
+    let showTwin = true;
+    let showGrid = true;
+    let lastLeanTick = Math.round(lean * 2);
+
+    const hPeak = ctx.handle(handlesLayer, 226, 154, {
+      color: "var(--geo-svg-amber)",
+      r: 13,
+      label: "C",
+      pulse: true,
+      attrs: { "aria-label": "Shear top peak C horizontally" },
+      onDrag: (px) => {
+        lean = clamp((px - xA) / unitPx, -2.5, 13.5);
+        const tick = Math.round(lean * 2);
+        if (tick !== lastLeanTick) {
+          lastLeanTick = tick;
+          ctx.sfx.pop();
+        }
+        render();
+      },
+    });
+    const hBase = ctx.handle(handlesLayer, xA + b * unitPx, yBase, {
+      color: "var(--geo-svg-green)",
+      r: 11,
+      label: "b",
+      attrs: { "aria-label": "Drag base width b" },
+      onDrag: (px) => {
+        b = clamp(Math.round(((px - xA) / unitPx) * 2) / 2, 2, 10);
+        render();
+      },
+    });
+    const hHeight = ctx.handle(handlesLayer, xHeightRail, yBase - h * unitPx, {
+      color: "var(--geo-svg-blue)",
+      r: 11,
+      label: "h",
+      attrs: { "aria-label": "Drag triangle height h" },
+      onDrag: (_, py) => {
+        h = clamp(Math.round(((yBase - py) / unitPx) * 2) / 2, 2, 7);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      const ySky = yBase - h * unitPx;
+      const Ax = xA;
+      const Bx = xA + b * unitPx;
+      const Cx = clamp(xA + lean * unitPx, 88, 578);
+
+      // Unit area grid
+      if (showGrid) {
+        const gLeft = 98;
+        const gRight = 586;
+        const gTop = 70;
+        for (let gx = gLeft; gx <= gRight; gx += unitPx) {
+          ctx.shape(drawLayer, "line", {
+            x1: gx,
+            y1: gTop,
+            x2: gx,
+            y2: yBase,
+            stroke: "var(--geo-svg-green)",
+            "stroke-width": 1,
+            opacity: 0.16,
+          });
+        }
+        for (let gy = yBase; gy >= gTop; gy -= unitPx) {
+          ctx.shape(drawLayer, "line", {
+            x1: gLeft,
+            y1: gy,
+            x2: gRight,
+            y2: gy,
+            stroke: "var(--geo-svg-green)",
+            "stroke-width": 1,
+            opacity: 0.16,
+          });
+        }
+      }
+
+      // Vertical height rail
+      ctx.shape(drawLayer, "line", {
+        x1: xHeightRail,
+        y1: yBase - 7 * unitPx,
+        x2: xHeightRail,
+        y2: yBase,
+        stroke: "var(--geo-svg-blue)",
+        "stroke-width": 3,
+        "stroke-linecap": "round",
+        opacity: 0.48,
+      });
+
+      // Parallel sky track
+      ctx.shape(drawLayer, "line", {
+        x1: xHeightRail,
+        y1: ySky,
+        x2: 594,
+        y2: ySky,
+        stroke: "var(--geo-svg-amber)",
+        "stroke-width": 2.4,
+        "stroke-dasharray": "7 5",
+      });
+      ctx.shape(
+        drawLayer,
+        "text",
+        {
+          x: 590,
+          y: ySky - 10,
+          "text-anchor": "end",
+          "font-size": 12,
+          "font-weight": 800,
+          fill: "var(--geo-svg-amber)",
+        },
+        `Parallel Sky Track (h = ${h.toFixed(1)})`,
+      );
+
+      // Ground baseline
+      ctx.shape(drawLayer, "line", {
+        x1: 74,
+        y1: yBase,
+        x2: 594,
+        y2: yBase,
+        stroke: "var(--ink)",
+        "stroke-width": 2.5,
+      });
+
+      // Twin triangle forming a parallelogram of area b*h
+      if (showTwin) {
+        const placeRight = Cx + b * unitPx <= 604;
+        const twinPts = placeRight
+          ? `${Bx},${yBase} ${Cx},${ySky} ${Cx + b * unitPx},${ySky}`
+          : `${Ax},${yBase} ${Cx},${ySky} ${Cx - b * unitPx},${ySky}`;
+        ctx.shape(drawLayer, "polygon", {
+          points: twinPts,
+          fill: "var(--geo-svg-amber-fill)",
+          "fill-opacity": 0.72,
+          stroke: "var(--geo-svg-amber)",
+          "stroke-width": 2.2,
+          "stroke-dasharray": "5 4",
+        });
+      }
+
+      // Main triangle
+      ctx.shape(drawLayer, "polygon", {
+        points: `${Ax},${yBase} ${Bx},${yBase} ${Cx},${ySky}`,
+        fill: "var(--geo-svg-green-poly)",
+        "fill-opacity": 0.78,
+        stroke: "var(--geo-svg-green)",
+        "stroke-width": 3.5,
+        "stroke-linejoin": "round",
+      });
+
+      // Perpendicular altitude dashed line + right-angle square
+      ctx.shape(drawLayer, "line", {
+        x1: Cx,
+        y1: ySky,
+        x2: Cx,
+        y2: yBase,
+        stroke: "var(--geo-svg-blue)",
+        "stroke-width": 2.5,
+        "stroke-dasharray": "4 3",
+      });
+      ctx.shape(drawLayer, "rect", {
+        x: Cx,
+        y: yBase - 10,
+        width: 10,
+        height: 10,
+        fill: "none",
+        stroke: "var(--geo-svg-blue)",
+        "stroke-width": 2,
+      });
+
+      // Labels A, B, base
+      ctx.shape(drawLayer, "circle", { cx: Ax, cy: yBase, r: 5, fill: "var(--geo-svg-green)" });
+      ctx.shape(drawLayer, "text", { x: Ax - 10, y: yBase + 20, "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" }, "A");
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: (Ax + Bx) / 2, y: yBase + 22, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--geo-svg-green)" },
+        `base b = ${b.toFixed(1)}`,
+      );
+
+      // Area lock gauge bar at bottom
+      const area = 0.5 * b * h;
+      const maxArea = 35;
+      const barW = clamp((area / maxArea) * 340, 20, 340);
+      ctx.shape(drawLayer, "rect", { x: 156, y: 340, width: 340, height: 22, rx: 11, fill: "var(--surface-low)", stroke: "var(--line)" });
+      ctx.shape(drawLayer, "rect", { x: 156, y: 340, width: barW, height: 22, rx: 11, fill: "var(--geo-svg-green)" });
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: 146, y: 355, "text-anchor": "end", "font-size": 12, "font-weight": 800, fill: "var(--ink)" },
+        "Locked Area",
+      );
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: 506, y: 355, "font-size": 12.5, "font-weight": 800, fill: "var(--geo-svg-green)" },
+        `${area.toFixed(2)} sq u`,
+      );
+
+      moveHandle(hPeak, Cx, ySky);
+      moveHandle(hBase, Bx, yBase);
+      moveHandle(hHeight, xHeightRail, ySky);
+
+      ctx.status(`Slide C anywhere along the sky track — Area stays locked at ½(${b.toFixed(1)})(${h.toFixed(1)}) = ${area.toFixed(2)}!`, "good");
+      addReadout(ctx, [
+        ["Base (b)", `${b.toFixed(1)} u`],
+        ["Height (h)", `${h.toFixed(1)} u`],
+        ["Peak Lean", `${((Cx - Ax) / unitPx).toFixed(1)} u`],
+        ["Area = ½·b·h", `${area.toFixed(2)} sq u`, "var(--success)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("👯 Twin", (e) => {
+        showTwin = !showTwin;
+        e.currentTarget.setAttribute("aria-pressed", String(showTwin));
+        ctx.sfx.pop();
+        render();
+      }, { pressed: showTwin, className: "geo-btn-amber" }),
+      ctx.btn("▦ Grid", (e) => {
+        showGrid = !showGrid;
+        e.currentTarget.setAttribute("aria-pressed", String(showGrid));
+        ctx.sfx.pop();
+        render();
+      }, { pressed: showGrid, className: "geo-btn-mint" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("↺ Center Peak", () => {
+        lean = b / 2;
+        ctx.sfx.whoosh();
+        render();
+      }),
+      ctx.btn("Lean Far", () => {
+        lean = b + 3.5;
+        ctx.sfx.pop();
+        render();
+      }, { className: "geo-btn-sky" }),
+    ]);
+
+    render();
+  }
+
+  // 15. 7-12: Pizza-Wedge Area A = πr²
+  function mountPiPizzaWedges(ctx) {
+    const svg = ctx.svg("Unfold pizza wedges into an interlocking rectangle of width πr and height r", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let N = 12;
+    let unfold = 0;
+    let animId = 0;
+    const R = 88;
+    const cx = 320;
+    const cy = 178;
+
+    function stopAnim() {
+      if (animId) cancelAnimationFrame(animId);
+      animId = 0;
+    }
+    ctx.onCleanup(stopAnim);
+
+    const hUnfold = ctx.handle(handlesLayer, 130, 362, {
+      color: "#d97706",
+      r: 13,
+      label: "⇄",
+      pulse: true,
+      attrs: { "aria-label": "Unfold pizza wedges into rectangle" },
+      onDrag: (px) => {
+        stopAnim();
+        unfold = clamp((px - 130) / 380, 0, 1);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      const dTheta = (2 * Math.PI) / N;
+      const halfAngle = dTheta / 2;
+      const xEdge = R * Math.cos(halfAngle);
+      const yEdge = R * Math.sin(halfAngle);
+      const wChord = 2 * yEdge;
+      const H = xEdge;
+      const halfN = N / 2;
+      const totalSpan = (halfN + 0.5) * wChord;
+      const startX = cx - totalSpan / 2;
+
+      const wedgeD = `M 0 0 L ${xEdge.toFixed(2)} ${(-yEdge).toFixed(2)} A ${R} ${R} 0 0 1 ${xEdge.toFixed(2)} ${yEdge.toFixed(2)} Z`;
+      const crustD = `M ${xEdge.toFixed(2)} ${(-yEdge).toFixed(2)} A ${R} ${R} 0 0 1 ${xEdge.toFixed(2)} ${yEdge.toFixed(2)}`;
+
+      for (let k = 0; k < N; k++) {
+        const a0 = -Math.PI / 2 + (k + 0.5) * dTheta;
+        const isEven = k % 2 === 0;
+        const j = Math.floor(k / 2);
+        const a1 = isEven ? -Math.PI / 2 : Math.PI / 2;
+        const tx1 = isEven ? startX + (j + 0.5) * wChord : startX + (j + 1) * wChord;
+        const ty1 = isEven ? cy + H / 2 : cy - H / 2;
+
+        const da = ((a1 - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        const angDeg = ((a0 + da * unfold) * 180) / Math.PI;
+        const tx = cx + (tx1 - cx) * unfold;
+        const ty = cy + (ty1 - cy) * unfold;
+
+        const g = ctx.shape(drawLayer, "g", {
+          transform: `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) rotate(${angDeg.toFixed(2)})`,
+        });
+        ctx.shape(g, "path", {
+          d: wedgeD,
+          fill: isEven ? "var(--geo-svg-pizza-a)" : "var(--geo-svg-pizza-b)",
+          stroke: "var(--geo-svg-pizza-crust)",
+          "stroke-width": N >= 24 ? 1.1 : 1.7,
+          "stroke-linejoin": "round",
+        });
+        ctx.shape(g, "path", {
+          d: crustD,
+          fill: "none",
+          stroke: "var(--geo-svg-amber)",
+          "stroke-width": 4.2,
+          "stroke-linecap": "round",
+        });
+      }
+
+      // Bounding rectangle guide when nearly unfolded
+      if (unfold > 0.78) {
+        const rectW = halfN * wChord;
+        const alpha = clamp((unfold - 0.78) / 0.22, 0, 1);
+        ctx.shape(drawLayer, "rect", {
+          x: startX + 0.25 * wChord,
+          y: cy - H / 2,
+          width: rectW,
+          height: H,
+          fill: "none",
+          stroke: "var(--geo-svg-green)",
+          "stroke-width": 2.4,
+          "stroke-dasharray": "6 4",
+          opacity: alpha,
+        });
+        ctx.shape(
+          drawLayer,
+          "text",
+          {
+            x: cx,
+            y: cy - H / 2 - 18,
+            "text-anchor": "middle",
+            "font-size": 14,
+            "font-weight": 800,
+            fill: "var(--geo-svg-green)",
+            opacity: alpha,
+          },
+          `Width ≈ πr (${(halfN * 2 * Math.sin(Math.PI / N)).toFixed(3)} r)`,
+        );
+        ctx.shape(
+          drawLayer,
+          "text",
+          {
+            x: Math.min(596, startX + totalSpan + 16),
+            y: cy + 5,
+            "text-anchor": "start",
+            "font-size": 14,
+            "font-weight": 800,
+            fill: "var(--geo-svg-blue)",
+            opacity: alpha,
+          },
+          "h ≈ r",
+        );
+      }
+
+      // Unfold track
+      ctx.shape(drawLayer, "line", { x1: 130, y1: 362, x2: 510, y2: 362, stroke: "var(--line-strong)", "stroke-width": 6, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "line", { x1: 130, y1: 362, x2: 130 + unfold * 380, y2: 362, stroke: "var(--geo-svg-amber)", "stroke-width": 6, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "text", { x: 116, y: 366, "text-anchor": "end", "font-size": 12, "font-weight": 800, fill: "var(--muted)" }, "Circle");
+      ctx.shape(drawLayer, "text", { x: 524, y: 366, "font-size": 12, "font-weight": 800, fill: "var(--geo-svg-green)" }, "πr × r");
+      moveHandle(hUnfold, 130 + unfold * 380, 362);
+
+      const polyAreaOverR2 = 0.5 * N * Math.sin((2 * Math.PI) / N);
+      const widthOverR = N * Math.sin(Math.PI / N);
+      const heightOverR = Math.cos(Math.PI / N);
+
+      ctx.status(
+        unfold > 0.95
+          ? `🌟 ${N} wedges interlock into a (${widthOverR.toFixed(3)}r) × (${heightOverR.toFixed(3)}r) shape → Area → πr²!`
+          : "Drag ⇄ to split and interlock the pizza wedges into a near-rectangle!",
+        unfold > 0.95 ? "good" : "",
+      );
+
+      addReadout(ctx, [
+        ["Wedges (N)", String(N)],
+        ["Width (≈ πr)", `${widthOverR.toFixed(4)} r`],
+        ["Height (≈ r)", `${heightOverR.toFixed(4)} r`],
+        ["Area (→ πr²)", `${polyAreaOverR2.toFixed(4)} r²`, N >= 24 ? "var(--success)" : undefined],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [4, 8, 12, 16, 24, 32].map((nVal) => ({ value: nVal, label: `${nVal}` })),
+        N,
+        (v) => {
+          N = Number(v);
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("▶ Unfold", () => {
+        stopAnim();
+        unfold = 0;
+        const t0 = performance.now();
+        const step = (now) => {
+          unfold = clamp((now - t0) / 1400, 0, 1);
+          render();
+          if (unfold < 1) animId = requestAnimationFrame(step);
+          else {
+            animId = 0;
+            ctx.sfx.win();
+          }
+        };
+        animId = requestAnimationFrame(step);
+      }, { className: "geo-btn-amber" }),
+      ctx.btn("↺ Circle", () => {
+        stopAnim();
+        unfold = 0;
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 16. 7-12: Similar Triangles & Shadow Height
+  function mountSimilarTrianglesShadow(ctx) {
+    const svg = ctx.svg("Match shadow ratios of a redwood tree and a hiker using similar triangles", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    const yG = 324;
+    const xTree = 154;
+    const pxPerM = 13;
+
+    let treeH = 14;
+    let hikerH = 2.0;
+    let sunDeg = 42;
+    let hikerX = 382;
+    let mysteryH = false;
+
+    const hSun = ctx.handle(handlesLayer, 90, 90, {
+      color: "#d97706",
+      r: 14,
+      label: "☀",
+      pulse: true,
+      attrs: { "aria-label": "Drag sun angle" },
+      onDrag: (px, py) => {
+        const yTop = yG - treeH * pxPerM;
+        const dx = Math.max(12, xTree - px);
+        const dy = Math.max(8, yTop - py);
+        sunDeg = clamp((Math.atan2(dy, dx) * 180) / Math.PI, 28, 68);
+        render();
+      },
+    });
+
+    const hHiker = ctx.handle(handlesLayer, hikerX, yG - hikerH * pxPerM, {
+      color: "#0284c7",
+      r: 12,
+      label: "🥾",
+      attrs: { "aria-label": "Drag hiker along the ground" },
+      onDrag: (px) => {
+        hikerX = clamp(px, 210, 515);
+        render();
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      const rad = (sunDeg * Math.PI) / 180;
+      const tanA = Math.max(0.45, Math.tan(rad));
+      const treePx = treeH * pxPerM;
+      const hikerPx = hikerH * pxPerM;
+      const yTreeTop = yG - treePx;
+      const yHikerTop = yG - hikerPx;
+
+      const sTreeM = treeH / tanA;
+      const sHikerM = hikerH / tanA;
+      const xTreeTip = xTree + sTreeM * pxPerM;
+      const xHikerTip = hikerX + sHikerM * pxPerM;
+
+      // Ground
+      ctx.shape(drawLayer, "rect", { x: 24, y: yG, width: 592, height: 52, rx: 12, fill: "var(--surface-low)", stroke: "var(--line)" });
+      ctx.shape(drawLayer, "line", { x1: 24, y1: yG, x2: 616, y2: yG, stroke: "var(--ink)", "stroke-width": 2.5 });
+
+      // Big right triangle (Tree + Shadow)
+      ctx.shape(drawLayer, "polygon", {
+        points: `${xTree},${yG} ${xTree},${yTreeTop} ${xTreeTip.toFixed(1)},${yG}`,
+        fill: "var(--geo-svg-green-fill)",
+        "fill-opacity": 0.65,
+        stroke: "var(--geo-svg-green)",
+        "stroke-width": 2.2,
+      });
+
+      // Small right triangle (Hiker + Shadow)
+      ctx.shape(drawLayer, "polygon", {
+        points: `${hikerX},${yG} ${hikerX},${yHikerTop} ${xHikerTip.toFixed(1)},${yG}`,
+        fill: "var(--geo-svg-blue-fill)",
+        "fill-opacity": 0.78,
+        stroke: "var(--geo-svg-blue)",
+        "stroke-width": 2.2,
+      });
+
+      // Sun rays
+      const sunX = clamp(xTree - 74 * Math.cos(rad), 44, xTree - 20);
+      const sunY = clamp(yTreeTop - 74 * Math.sin(rad), 38, yTreeTop - 16);
+      ctx.shape(drawLayer, "line", {
+        x1: sunX,
+        y1: sunY,
+        x2: xTreeTip,
+        y2: yG,
+        stroke: "var(--geo-svg-amber)",
+        "stroke-width": 2.2,
+        "stroke-dasharray": "6 4",
+      });
+      ctx.shape(drawLayer, "line", {
+        x1: hikerX - 48 * Math.cos(rad),
+        y1: yHikerTop - 48 * Math.sin(rad),
+        x2: xHikerTip,
+        y2: yG,
+        stroke: "var(--geo-svg-amber)",
+        "stroke-width": 2,
+        "stroke-dasharray": "5 4",
+      });
+
+      // Redwood tree graphic
+      ctx.shape(drawLayer, "rect", { x: xTree - 7, y: yTreeTop + 28, width: 14, height: treePx - 28, rx: 4, fill: "var(--geo-svg-trunk)" });
+      ctx.shape(drawLayer, "polygon", {
+        points: `${xTree},${yTreeTop} ${xTree - 34},${yTreeTop + 72} ${xTree + 34},${yTreeTop + 72}`,
+        fill: "var(--geo-svg-foliage-a)",
+      });
+      ctx.shape(drawLayer, "polygon", {
+        points: `${xTree},${yTreeTop + 42} ${xTree - 42},${yTreeTop + 114} ${xTree + 42},${yTreeTop + 114}`,
+        fill: "var(--geo-svg-foliage-b)",
+      });
+
+      // Hiker figure
+      ctx.shape(drawLayer, "line", { x1: hikerX, y1: yG, x2: hikerX, y2: yHikerTop + 8, stroke: "var(--geo-svg-blue)", "stroke-width": 5, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "circle", { cx: hikerX, cy: yHikerTop + 5, r: 6, fill: "var(--geo-svg-blue)" });
+
+      // Shadows along ground
+      ctx.shape(drawLayer, "line", { x1: xTree, y1: yG + 4, x2: xTreeTip, y2: yG + 4, stroke: "var(--geo-svg-green)", "stroke-width": 5, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "line", { x1: hikerX, y1: yG + 10, x2: xHikerTip, y2: yG + 10, stroke: "var(--geo-svg-blue)", "stroke-width": 5, "stroke-linecap": "round" });
+
+      // Matching angle arcs at both shadow tips
+      ctx.shape(drawLayer, "path", {
+        d: `M ${(xTreeTip - 24).toFixed(1)} ${yG} A 24 24 0 0 1 ${(xTreeTip - 24 * Math.cos(rad)).toFixed(1)} ${(yG - 24 * Math.sin(rad)).toFixed(1)}`,
+        fill: "none",
+        stroke: "var(--geo-svg-amber)",
+        "stroke-width": 2.4,
+      });
+      ctx.shape(drawLayer, "path", {
+        d: `M ${(xHikerTip - 18).toFixed(1)} ${yG} A 18 18 0 0 1 ${(xHikerTip - 18 * Math.cos(rad)).toFixed(1)} ${(yG - 18 * Math.sin(rad)).toFixed(1)}`,
+        fill: "none",
+        stroke: "var(--geo-svg-amber)",
+        "stroke-width": 2.4,
+      });
+
+      // Dimension labels
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: xTree - 16, y: (yG + yTreeTop) / 2, "text-anchor": "end", "font-size": 13, "font-weight": 800, fill: "var(--geo-svg-green)" },
+        mysteryH ? "H = ?" : `H = ${treeH}m`,
+      );
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: (xTree + xTreeTip) / 2, y: yG + 24, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--geo-svg-green)" },
+        `S = ${sTreeM.toFixed(1)}m`,
+      );
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: hikerX + 12, y: yHikerTop - 6, "font-size": 12, "font-weight": 800, fill: "var(--geo-svg-blue)" },
+        `h = ${hikerH.toFixed(1)}m`,
+      );
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: (hikerX + xHikerTip) / 2, y: yG + 38, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--geo-svg-blue)" },
+        `s = ${sHikerM.toFixed(2)}m`,
+      );
+
+      moveHandle(hSun, sunX, sunY);
+      moveHandle(hHiker, hikerX, yHikerTop - 16);
+
+      ctx.status(
+        `Matching sun angle θ = ${sunDeg.toFixed(0)}° locks H/S = h/s = ${tanA.toFixed(2)} everywhere!`,
+        "good",
+      );
+
+      addReadout(ctx, [
+        ["Hiker (h / s)", `${hikerH.toFixed(1)} / ${sHikerM.toFixed(2)} = ${tanA.toFixed(2)}`],
+        ["Tree Shadow S", `${sTreeM.toFixed(2)} m`],
+        ["Scale (S / s)", `${(sTreeM / sHikerM).toFixed(2)}×`],
+        ["Tree Height H", mysteryH ? "? (h·S/s)" : `${treeH.toFixed(1)} m`, "var(--success)"],
+      ]);
+    }
+
+    let mysteryBtn = null;
+    const treeChips = ctx.chipGroup(
+      [10, 14, 16].map((hVal) => ({ value: hVal, label: `H ${hVal}m` })),
+      treeH,
+      (v) => {
+        treeH = Number(v);
+        if (mysteryH) {
+          mysteryH = false;
+          if (mysteryBtn) {
+            mysteryBtn.setAttribute("aria-pressed", "false");
+            mysteryBtn.textContent = "❓ Mystery H";
+          }
+        }
+        render();
+      },
+    );
+    ctrlRow(ctx, [treeChips]);
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [1.5, 2.0, 2.5].map((hVal) => ({ value: hVal, label: `h ${hVal}m` })),
+        hikerH,
+        (v) => {
+          hikerH = Number(v);
+          render();
+        },
+      ),
+    ]);
+    mysteryBtn = ctx.btn("❓ Mystery H", (e) => {
+      mysteryH = !mysteryH;
+      e.currentTarget.setAttribute("aria-pressed", String(mysteryH));
+      e.currentTarget.textContent = mysteryH ? "👁 Reveal H" : "❓ Mystery H";
+      treeChips.setValue(mysteryH ? "__hidden__" : treeH);
+      ctx.sfx.pop();
+      render();
+    }, { pressed: mysteryH, className: "geo-btn-amber" });
+    ctrlRow(ctx, [mysteryBtn]);
+
+    render();
+  }
+
+  // 17. HS: Archimedes Polygon Squeeze
+  function mountArchimedesPiSqueeze(ctx) {
+    const svg = ctx.svg("Archimedes inscribed and circumscribed polygons pinching π", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const defs = ctx.shape(svg, "defs", {});
+    const lensClip = ctx.shape(defs, "clipPath", { id: "arch-lens-clip" });
+    ctx.shape(lensClip, "circle", { cx: 496, cy: 142, r: 88 });
+
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    const sideCounts = [6, 12, 24, 48, 96];
+    let n = 6;
+    let showLens = true;
+    let lensAngle = -Math.PI / 4;
+
+    const cxCircle = () => (showLens ? 202 : 320);
+    const cyCircle = () => (showLens ? 198 : 178);
+    const R = 136;
+
+    const hLens = ctx.handle(handlesLayer, 298, 102, {
+      color: "#6d28d9",
+      r: 12,
+      label: "🔍",
+      pulse: true,
+      attrs: { "aria-label": "Move rim zoom lens around circle" },
+      onDrag: (px, py) => {
+        lensAngle = Math.atan2(py - cyCircle(), px - cxCircle());
+        render();
+      },
+    });
+
+    function polyPoints(sides, rad, cx, cy, offset = 0) {
+      return Array.from({ length: sides }, (_, i) => {
+        const a = offset + (i * 2 * Math.PI) / sides;
+        return `${(cx + rad * Math.cos(a)).toFixed(2)},${(cy + rad * Math.sin(a)).toFixed(2)}`;
+      }).join(" ");
+    }
+
+    function render() {
+      drawLayer.replaceChildren();
+      const cx = cxCircle();
+      const cy = cyCircle();
+      const rOut = R / Math.cos(Math.PI / n);
+      const pIn = n * Math.sin(Math.PI / n);
+      const pOut = n * Math.tan(Math.PI / n);
+
+      // Circumscribed polygon (amber)
+      ctx.shape(drawLayer, "polygon", {
+        points: polyPoints(n, rOut, cx, cy, Math.PI / n),
+        fill: "var(--geo-svg-amber-fill)",
+        "fill-opacity": 0.52,
+        stroke: "var(--geo-svg-amber)",
+        "stroke-width": 2.4,
+      });
+
+      // Unit-diameter circle (sky)
+      ctx.shape(drawLayer, "circle", {
+        cx,
+        cy,
+        r: R,
+        fill: "var(--geo-svg-blue-fill)",
+        "fill-opacity": 0.45,
+        stroke: "var(--geo-svg-blue)",
+        "stroke-width": 3,
+      });
+
+      // Inscribed polygon (mint)
+      ctx.shape(drawLayer, "polygon", {
+        points: polyPoints(n, R, cx, cy, 0),
+        fill: "var(--geo-svg-green-fill)",
+        "fill-opacity": 0.68,
+        stroke: "var(--geo-svg-green)",
+        "stroke-width": 2.4,
+      });
+
+      // Diameter line d = 1
+      ctx.shape(drawLayer, "line", {
+        x1: cx - R,
+        y1: cy,
+        x2: cx + R,
+        y2: cy,
+        stroke: "var(--ink)",
+        "stroke-width": 1.6,
+        "stroke-dasharray": "5 4",
+      });
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: cx, y: cy - 8, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" },
+        "d = 1",
+      );
+
+      // Rim focus handle
+      const hx = cx + R * Math.cos(lensAngle);
+      const hy = cy + R * Math.sin(lensAngle);
+      moveHandle(hLens, hx, hy);
+      hLens.style.display = showLens ? "" : "none";
+
+      if (showLens) {
+        const lx = 496;
+        const ly = 142;
+        const lr = 88;
+        ctx.shape(drawLayer, "line", { x1: hx, y1: hy, x2: lx - lr + 14, y2: ly - 24, stroke: "var(--geo-svg-violet)", "stroke-width": 1.5, "stroke-dasharray": "4 4", opacity: 0.65 });
+        ctx.shape(drawLayer, "line", { x1: hx, y1: hy, x2: lx - lr + 14, y2: ly + 24, stroke: "var(--geo-svg-violet)", "stroke-width": 1.5, "stroke-dasharray": "4 4", opacity: 0.65 });
+
+        ctx.shape(drawLayer, "circle", { cx: lx, cy: ly, r: lr, fill: "var(--surface-lowest)", stroke: "var(--geo-svg-violet)", "stroke-width": 3 });
+        const lensG = ctx.shape(drawLayer, "g", { "clip-path": "url(#arch-lens-clip)" });
+        const zoom = n <= 6 ? 2.8 : n <= 12 ? 5.2 : n <= 24 ? 11 : n <= 48 ? 24 : 52;
+        const tX = lx - hx * zoom;
+        const tY = ly - hy * zoom;
+        const zoomed = ctx.shape(lensG, "g", { transform: `translate(${tX.toFixed(1)} ${tY.toFixed(1)}) scale(${zoom})` });
+        ctx.shape(zoomed, "polygon", {
+          points: polyPoints(n, rOut, cx, cy, Math.PI / n),
+          fill: "var(--geo-svg-amber-fill)",
+          "fill-opacity": 0.52,
+          stroke: "var(--geo-svg-amber)",
+          "stroke-width": 3 / zoom,
+        });
+        ctx.shape(zoomed, "circle", {
+          cx,
+          cy,
+          r: R,
+          fill: "none",
+          stroke: "var(--geo-svg-blue)",
+          "stroke-width": 3.2 / zoom,
+        });
+        ctx.shape(zoomed, "polygon", {
+          points: polyPoints(n, R, cx, cy, 0),
+          fill: "var(--geo-svg-green-fill)",
+          "fill-opacity": 0.6,
+          stroke: "var(--geo-svg-green)",
+          "stroke-width": 3 / zoom,
+        });
+        ctx.shape(
+          drawLayer,
+          "text",
+          { x: lx, y: ly + lr + 20, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--geo-svg-violet)" },
+          `Rim Zoom (${zoom.toFixed(0)}×)`,
+        );
+      }
+
+      // Pinch number line (3.00 to 3.50)
+      const px0 = showLens ? 388 : 130;
+      const pw = showLens ? 216 : 380;
+      const py = showLens ? 318 : 356;
+      const mapVal = (v) => px0 + clamp((v - 2.98) / 0.52, 0, 1) * pw;
+
+      ctx.shape(drawLayer, "line", { x1: px0, y1: py, x2: px0 + pw, y2: py, stroke: "var(--line-strong)", "stroke-width": 4, "stroke-linecap": "round" });
+      const xPi = mapVal(Math.PI);
+      const xIn = mapVal(pIn);
+      const xOut = mapVal(pOut);
+      ctx.shape(drawLayer, "line", { x1: xIn, y1: py, x2: xOut, y2: py, stroke: "var(--geo-svg-violet)", "stroke-width": 7, "stroke-linecap": "round", opacity: 0.4 });
+      ctx.shape(drawLayer, "line", { x1: xPi, y1: py - 16, x2: xPi, y2: py + 16, stroke: "var(--geo-svg-blue)", "stroke-width": 2.4, "stroke-dasharray": "3 2" });
+      ctx.shape(drawLayer, "circle", { cx: xIn, cy: py, r: 6.5, fill: "var(--geo-svg-green)" });
+      ctx.shape(drawLayer, "circle", { cx: xOut, cy: py, r: 6.5, fill: "var(--geo-svg-amber)" });
+      ctx.shape(drawLayer, "text", { x: xPi, y: py - 21, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--geo-svg-blue)" }, "π");
+      ctx.shape(drawLayer, "text", { x: px0, y: py + 24, "font-size": 11.5, "font-weight": 800, fill: "var(--geo-svg-green)" }, `${pIn.toFixed(4)}`);
+      ctx.shape(drawLayer, "text", { x: px0 + pw, y: py + 24, "text-anchor": "end", "font-size": 11.5, "font-weight": 800, fill: "var(--geo-svg-amber)" }, `${pOut.toFixed(4)}`);
+
+      ctx.status(
+        n === 96
+          ? `🌟 Archimedes' 96-gon pinch: ${pIn.toFixed(4)} < π < ${pOut.toFixed(4)} (gap ${(pOut - pIn).toFixed(4)})!`
+          : `At n = ${n}, polygons trap π between ${pIn.toFixed(4)} and ${pOut.toFixed(4)}.`,
+        n === 96 ? "good" : "",
+      );
+
+      addReadout(ctx, [
+        ["Polygon Sides (n)", `${n}-gon`],
+        ["Inscribed (n·sin π/n)", pIn.toFixed(5), "var(--success)"],
+        ["Circumscribed (n·tan π/n)", pOut.toFixed(5)],
+        ["Pinch Width", (pOut - pIn).toFixed(5)],
+      ]);
+    }
+
+    const sideChips = ctx.chipGroup(
+      sideCounts.map((s) => ({ value: s, label: `${s}` })),
+      n,
+      (v) => {
+        n = Number(v);
+        render();
+      },
+    );
+    ctrlRow(ctx, [sideChips]);
+    ctrlRow(ctx, [
+      ctx.btn("÷2 Halve", () => {
+        const i = sideCounts.indexOf(n);
+        if (i > 0) {
+          n = sideCounts[i - 1];
+          sideChips.setValue(n);
+          ctx.sfx.pop();
+          render();
+        }
+      }, { className: "geo-btn-sky" }),
+      ctx.btn("×2 Double", () => {
+        const i = sideCounts.indexOf(n);
+        if (i < sideCounts.length - 1) {
+          n = sideCounts[i + 1];
+          sideChips.setValue(n);
+          ctx.sfx[n === 96 ? "win" : "pop"]();
+          render();
+        }
+      }, { className: "geo-btn-mint" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("🔍 Rim Zoom Lens", (e) => {
+        showLens = !showLens;
+        e.currentTarget.setAttribute("aria-pressed", String(showLens));
+        ctx.sfx.pop();
+        render();
+      }, { pressed: showLens, className: "geo-btn-violet" }),
+    ]);
+
+    render();
+  }
+
+  // 18. UG: Triangle Centers & Euler Line
+  function mountTriangleCentersEuler(ctx) {
+    const svg = ctx.svg("Triangle centers I, O, G, H and the Euler line", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const defs = ctx.shape(svg, "defs", {});
+    const stageClip = ctx.shape(defs, "clipPath", { id: "tri-euler-clip" });
+    ctx.shape(stageClip, "rect", { x: 8, y: 8, width: 624, height: 384, rx: 12 });
+
+    const drawLayer = ctx.shape(svg, "g", { "clip-path": "url(#tri-euler-clip)" });
+    const overlayLayer = ctx.shape(svg, "g", {});
+    const handlesLayer = ctx.shape(svg, "g", {});
+
+    let A = [164, 304];
+    let B = [488, 304];
+    let C = [264, 92];
+
+    let showI = true;
+    let showO = true;
+    let showG = true;
+    let showH = true;
+    let showEuler = true;
+
+    const hVerts = [A, B, C].map((pt, i) =>
+      ctx.handle(handlesLayer, pt[0], pt[1], {
+        color: "#0f6e56",
+        r: 12,
+        label: ["A", "B", "C"][i],
+        pulse: i === 2,
+        attrs: { "aria-label": `Vertex ${["A", "B", "C"][i]}` },
+        onDrag: (px, py) => {
+          const clamped = [clamp(px, 44, 596), clamp(py, 40, 360)];
+          if (i === 0) A = clamped;
+          else if (i === 1) B = clamped;
+          else C = clamped;
+          render();
+        },
+      }),
+    );
+
+    const inBounds = ([x, y]) =>
+      Number.isFinite(x) && Number.isFinite(y) && x >= 18 && x <= 622 && y >= 18 && y <= 382;
+
+    function drawCenterMarkers(parent, items) {
+      const candidates = [
+        [14, -12],
+        [-16, -12],
+        [14, 18],
+        [-16, 18],
+        [0, -18],
+        [0, 22],
+        [20, 4],
+        [-20, 4],
+      ];
+      const placed = [];
+      for (const { pt, color } of items) {
+        ctx.shape(parent, "circle", {
+          cx: pt[0],
+          cy: pt[1],
+          r: 6.5,
+          fill: color,
+          stroke: "var(--surface-lowest)",
+          "stroke-width": 2,
+        });
+      }
+      for (const { pt, color, label } of items) {
+        let bestPos = [clamp(pt[0] + 14, 22, 616), clamp(pt[1] - 12, 22, 384)];
+        let bestScore = -1;
+        for (const [dx, dy] of candidates) {
+          const lx = clamp(pt[0] + dx, 22, 616);
+          const ly = clamp(pt[1] + dy, 22, 384);
+          let minDist = Infinity;
+          for (const prev of placed) {
+            minDist = Math.min(minDist, Math.hypot(lx - prev[0], ly - prev[1]));
+          }
+          for (const v of [A, B, C]) {
+            minDist = Math.min(minDist, Math.hypot(lx - v[0], ly - v[1]) * 0.85);
+          }
+          if (minDist >= 24) {
+            bestPos = [lx, ly];
+            bestScore = minDist;
+            break;
+          }
+          if (minDist > bestScore) {
+            bestScore = minDist;
+            bestPos = [lx, ly];
+          }
+        }
+        placed.push(bestPos);
+        ctx.shape(
+          parent,
+          "text",
+          {
+            x: bestPos[0],
+            y: bestPos[1],
+            "text-anchor": "middle",
+            "font-size": 13,
+            "font-weight": 800,
+            fill: color,
+          },
+          label,
+        );
+      }
+    }
+
+    function render() {
+      drawLayer.replaceChildren();
+      overlayLayer.replaceChildren();
+
+      const a = Math.hypot(B[0] - C[0], B[1] - C[1]);
+      const b = Math.hypot(A[0] - C[0], A[1] - C[1]);
+      const c = Math.hypot(A[0] - B[0], A[1] - B[1]);
+      const perim = a + b + c;
+
+      const det2 = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+      const area = Math.abs(det2) / 2;
+      const EPS_AREA = 140;
+      const collinear = area < EPS_AREA || perim < 1;
+
+      ctx.shape(drawLayer, "polygon", {
+        points: `${A[0]},${A[1]} ${B[0]},${B[1]} ${C[0]},${C[1]}`,
+        fill: collinear ? "var(--geo-svg-collinear-fill)" : "var(--geo-svg-cream-fill)",
+        "fill-opacity": 0.72,
+        stroke: "var(--geo-svg-green)",
+        "stroke-width": 3,
+        "stroke-linejoin": "round",
+      });
+
+      const G = [(A[0] + B[0] + C[0]) / 3, (A[1] + B[1] + C[1]) / 3];
+
+      let I = null;
+      let rIn = 0;
+      let O = null;
+      let R = Infinity;
+      let H = null;
+      const visibleCenters = [];
+
+      if (!collinear) {
+        I = [
+          (a * A[0] + b * B[0] + c * C[0]) / perim,
+          (a * A[1] + b * B[1] + c * C[1]) / perim,
+        ];
+        rIn = (2 * area) / perim;
+
+        const D = 2 * (A[0] * (B[1] - C[1]) + B[0] * (C[1] - A[1]) + C[0] * (A[1] - B[1]));
+        const a2 = A[0] * A[0] + A[1] * A[1];
+        const b2 = B[0] * B[0] + B[1] * B[1];
+        const c2 = C[0] * C[0] + C[1] * C[1];
+        const Ox = (a2 * (B[1] - C[1]) + b2 * (C[1] - A[1]) + c2 * (A[1] - B[1])) / D;
+        const Oy = (a2 * (C[0] - B[0]) + b2 * (A[0] - C[0]) + c2 * (B[0] - A[0])) / D;
+        O = [Ox, Oy];
+        R = Math.hypot(Ox - A[0], Oy - A[1]);
+        H = [A[0] + B[0] + C[0] - 2 * Ox, A[1] + B[1] + C[1] - 2 * Oy];
+
+        if (showO && Number.isFinite(R) && R < 3500) {
+          ctx.shape(drawLayer, "circle", {
+            cx: Ox,
+            cy: Oy,
+            r: R,
+            fill: "none",
+            stroke: "var(--geo-svg-blue)",
+            "stroke-width": 2,
+            "stroke-dasharray": "6 4",
+            opacity: 0.72,
+          });
+        }
+        if (showI && Number.isFinite(rIn) && rIn > 1) {
+          ctx.shape(drawLayer, "circle", {
+            cx: I[0],
+            cy: I[1],
+            r: rIn,
+            fill: "var(--geo-svg-green-fill)",
+            "fill-opacity": 0.45,
+            stroke: "var(--geo-svg-green)",
+            "stroke-width": 2,
+          });
+        }
+        if (showG) {
+          const mBC = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2];
+          const mAC = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2];
+          const mAB = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+          for (const [v, m] of [[A, mBC], [B, mAC], [C, mAB]]) {
+            ctx.shape(drawLayer, "line", { x1: v[0], y1: v[1], x2: m[0], y2: m[1], stroke: "var(--geo-svg-amber)", "stroke-width": 1.6, "stroke-dasharray": "4 4", opacity: 0.7 });
+          }
+        }
+        if (showH) {
+          const foot = (P, P1, P2) => {
+            const dx = P2[0] - P1[0];
+            const dy = P2[1] - P1[1];
+            const len2 = dx * dx + dy * dy || 1;
+            const u = ((P[0] - P1[0]) * dx + (P[1] - P1[1]) * dy) / len2;
+            return [P1[0] + u * dx, P1[1] + u * dy];
+          };
+          for (const [v, p1, p2] of [[A, B, C], [B, A, C], [C, A, B]]) {
+            const f = foot(v, p1, p2);
+            ctx.shape(drawLayer, "line", { x1: v[0], y1: v[1], x2: f[0], y2: f[1], stroke: "var(--geo-svg-violet)", "stroke-width": 1.6, "stroke-dasharray": "3 3", opacity: 0.68 });
+          }
+        }
+
+        const distOH = Math.hypot(H[0] - O[0], H[1] - O[1]);
+        if (showEuler && distOH > 1.5 && Number.isFinite(distOH)) {
+          const ux = (H[0] - O[0]) / distOH;
+          const uy = (H[1] - O[1]) / distOH;
+          ctx.shape(drawLayer, "line", {
+            x1: O[0] - ux * 900,
+            y1: O[1] - uy * 900,
+            x2: O[0] + ux * 900,
+            y2: O[1] + uy * 900,
+            stroke: "#dc5434",
+            "stroke-width": 3,
+            opacity: 0.85,
+          });
+        }
+
+        if (showO && inBounds(O)) visibleCenters.push({ pt: O, color: "var(--geo-svg-blue)", label: "O" });
+        if (showI && inBounds(I)) visibleCenters.push({ pt: I, color: "var(--geo-svg-green)", label: "I" });
+        if (showH && inBounds(H)) visibleCenters.push({ pt: H, color: "var(--geo-svg-violet)", label: "H" });
+      }
+
+      if (showG && inBounds(G)) visibleCenters.push({ pt: G, color: "var(--geo-svg-amber)", label: "G" });
+      drawCenterMarkers(overlayLayer, visibleCenters);
+
+      moveHandle(hVerts[0], A[0], A[1]);
+      moveHandle(hVerts[1], B[0], B[1]);
+      moveHandle(hVerts[2], C[0], C[1]);
+
+      if (collinear) {
+        ctx.status("⚠️ Collinear vertices (area ≈ 0) — O and H fly to ∞! Drag a corner off the line.", "warn");
+        addReadout(ctx, [
+          ["Triangle Area", `${area.toFixed(0)} px² (Flat)`],
+          ["Circumradius R", "∞ (Collinear)"],
+          ["Euler Ratio HG:GO", "Undefined (Collinear)"],
+        ]);
+      } else {
+        const og = Math.hypot(G[0] - O[0], G[1] - O[1]);
+        const gh = Math.hypot(H[0] - G[0], H[1] - G[1]);
+        const isEqui = og < 1.2;
+        ctx.status(
+          isEqui
+            ? "🌟 Equilateral symmetry: O = G = H = I all meet at one point!"
+            : "Notice O, G, and H always line up on the coral Euler line with HG = 2·GO!",
+          "good",
+        );
+        addReadout(ctx, [
+          ["Inradius / Circumradius", `${rIn.toFixed(1)} / ${R.toFixed(1)}`],
+          ["Euler Ratio HG : GO", isEqui ? "0 : 0 (Coincident)" : `${(gh / og).toFixed(2)} : 1`],
+          ["Off-screen Centers", `${!inBounds(O) || !inBounds(H) ? "Clipped cleanly" : "All in view"}`],
+        ]);
+      }
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("I Incircle", (e) => {
+        showI = !showI;
+        e.currentTarget.setAttribute("aria-pressed", String(showI));
+        ctx.sfx.pop();
+        render();
+      }, { pressed: showI, className: "geo-btn-mint" }),
+      ctx.btn("O Circum", (e) => {
+        showO = !showO;
+        e.currentTarget.setAttribute("aria-pressed", String(showO));
+        ctx.sfx.pop();
+        render();
+      }, { pressed: showO, className: "geo-btn-sky" }),
+      ctx.btn("G Centroid", (e) => {
+        showG = !showG;
+        e.currentTarget.setAttribute("aria-pressed", String(showG));
+        ctx.sfx.pop();
+        render();
+      }, { pressed: showG, className: "geo-btn-amber" }),
+      ctx.btn("H Ortho", (e) => {
+        showH = !showH;
+        e.currentTarget.setAttribute("aria-pressed", String(showH));
+        ctx.sfx.pop();
+        render();
+      }, { pressed: showH, className: "geo-btn-violet" }),
+      ctx.btn("Euler Line", (e) => {
+        showEuler = !showEuler;
+        e.currentTarget.setAttribute("aria-pressed", String(showEuler));
+        ctx.sfx.pop();
+        render();
+      }, { pressed: showEuler }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("Acute", () => {
+        A = [164, 304];
+        B = [488, 304];
+        C = [264, 92];
+        ctx.sfx.pop();
+        render();
+      }),
+      ctx.btn("Right", () => {
+        A = [170, 304];
+        B = [470, 304];
+        C = [170, 108];
+        ctx.sfx.pop();
+        render();
+      }),
+      ctx.btn("Obtuse", () => {
+        A = [210, 304];
+        B = [490, 304];
+        C = [125, 134];
+        ctx.sfx.pop();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 19. MS: Monte Carlo π Dartboard
+  function mountMonteCarloPi(ctx) {
+    const svg = ctx.svg("Toss darts at a unit square and quarter circle to estimate π", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const bx = 42;
+    const by = 44;
+    const bSize = 258;
+    const pxPlot = 342;
+    const pyPlot = 44;
+    const pwPlot = 264;
+    const phPlot = 258;
+    const MAX_DOTS = 300;
+    const MAX_HIST = 160;
+
+    let total = 0;
+    let inside = 0;
+    let dots = [];
+    let history = [];
+    let lastSprayTs = 0;
+
+    const boardLayer = ctx.shape(svg, "g", {});
+    const dotsLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const chartLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const hitRect = ctx.shape(svg, "rect", {
+      x: bx,
+      y: by,
+      width: bSize,
+      height: bSize,
+      fill: "transparent",
+      style: "cursor: crosshair",
+    });
+
+    function recordHistory() {
+      const est = (4 * inside) / total;
+      history.push([total, est]);
+      if (history.length > MAX_HIST) {
+        const compacted = [];
+        for (let i = 0; i < history.length; i += 2) compacted.push(history[i]);
+        if (compacted[compacted.length - 1] !== history[history.length - 1]) {
+          compacted.push(history[history.length - 1]);
+        }
+        history = compacted;
+      }
+    }
+
+    function tossOne(u, v, skipHistory = false) {
+      const isIn = u * u + v * v <= 1;
+      total++;
+      if (isIn) inside++;
+      dots.push({ u, v, isIn });
+      if (dots.length > MAX_DOTS) dots.shift();
+      if (!skipHistory && (total <= 120 || total % Math.max(1, Math.floor(total / 120)) === 0)) {
+        recordHistory();
+      }
+    }
+
+    function tossMany(count) {
+      const step = count > 20 ? Math.max(1, Math.floor(count / 25)) : 1;
+      for (let i = 0; i < count; i++) {
+        const skipHistory = count > 20 && i % step !== 0 && i !== count - 1;
+        tossOne(Math.random(), Math.random(), skipHistory);
+      }
+      recordHistory();
+      ctx.sfx[count >= 100 ? "chime" : "pop"]();
+      render();
+    }
+
+    function tossAtPointer(px, py) {
+      const u = clamp((px - bx) / bSize, 0, 1);
+      const v = clamp((by + bSize - py) / bSize, 0, 1);
+      tossOne(u, v);
+      render();
+    }
+
+    ctx.drag(hitRect, {
+      onStart: (px, py) => {
+        ctx.sfx.pop();
+        tossAtPointer(px, py);
+      },
+      onMove: (px, py) => {
+        const now = performance.now();
+        if (now - lastSprayTs < 24) return;
+        lastSprayTs = now;
+        tossAtPointer(px, py);
+      },
+    });
+
+    function render() {
+      boardLayer.replaceChildren();
+      dotsLayer.replaceChildren();
+      chartLayer.replaceChildren();
+
+      // Unit square & quarter circle
+      ctx.shape(boardLayer, "rect", {
+        x: bx,
+        y: by,
+        width: bSize,
+        height: bSize,
+        rx: 6,
+        fill: "var(--geo-svg-square-fill)",
+        stroke: "var(--ink)",
+        "stroke-width": 2.4,
+      });
+      ctx.shape(boardLayer, "path", {
+        d: `M ${bx} ${by + bSize} L ${bx} ${by} A ${bSize} ${bSize} 0 0 1 ${bx + bSize} ${by + bSize} Z`,
+        fill: "var(--geo-svg-green-fill)",
+        "fill-opacity": 0.75,
+        stroke: "var(--geo-svg-green)",
+        "stroke-width": 2.5,
+      });
+      ctx.shape(
+        boardLayer,
+        "text",
+        { x: bx + bSize / 2, y: by - 12, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" },
+        "Tap or drag here to toss darts!",
+      );
+      ctx.shape(
+        boardLayer,
+        "text",
+        { x: bx + 12, y: by + bSize - 12, "font-size": 12, "font-weight": 800, fill: "var(--geo-svg-green)" },
+        "r = 1  (Area = π/4)",
+      );
+
+      // Capped visual dart dots
+      for (const d of dots) {
+        ctx.shape(dotsLayer, "circle", {
+          cx: (bx + d.u * bSize).toFixed(1),
+          cy: (by + bSize - d.v * bSize).toFixed(1),
+          r: 2.8,
+          fill: d.isIn ? "var(--geo-svg-green)" : "var(--geo-svg-red)",
+          opacity: 0.86,
+        });
+      }
+
+      // Convergence chart on right
+      ctx.shape(chartLayer, "rect", {
+        x: pxPlot,
+        y: pyPlot,
+        width: pwPlot,
+        height: phPlot,
+        rx: 12,
+        fill: "var(--surface-low)",
+        stroke: "var(--line)",
+      });
+      ctx.shape(
+        chartLayer,
+        "text",
+        { x: pxPlot + pwPlot / 2, y: pyPlot - 12, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" },
+        "Convergence of 4·N_in / N → π",
+      );
+
+      const yMin = 2.0;
+      const yMax = 4.2;
+      const mapY = (val) => pyPlot + phPlot - (clamp(val, yMin, yMax) - yMin) / (yMax - yMin) * phPlot;
+      const yPi = mapY(Math.PI);
+
+      ctx.shape(chartLayer, "line", {
+        x1: pxPlot + 8,
+        y1: yPi,
+        x2: pxPlot + pwPlot - 8,
+        y2: yPi,
+        stroke: "var(--geo-svg-blue)",
+        "stroke-width": 2,
+        "stroke-dasharray": "5 4",
+      });
+      ctx.shape(
+        chartLayer,
+        "text",
+        { x: pxPlot + pwPlot - 12, y: yPi - 7, "text-anchor": "end", "font-size": 11.5, "font-weight": 800, fill: "var(--geo-svg-blue)" },
+        "π ≈ 3.14159",
+      );
+
+      if (history.length >= 2) {
+        const maxN = Math.max(1, total);
+        const ptsStr = history
+          .map(([nVal, est]) => {
+            const x = pxPlot + 10 + (nVal / maxN) * (pwPlot - 20);
+            const y = mapY(est);
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+          })
+          .join(" ");
+        ctx.shape(chartLayer, "polyline", {
+          points: ptsStr,
+          fill: "none",
+          stroke: "var(--geo-svg-violet)",
+          "stroke-width": 2.4,
+          "stroke-linejoin": "round",
+        });
+      }
+
+      // Bottom area-ratio gauge
+      const estPi = total > 0 ? (4 * inside) / total : null;
+      const err = estPi !== null ? Math.abs(estPi - Math.PI) : null;
+      ctx.shape(chartLayer, "rect", { x: 42, y: 332, width: 564, height: 34, rx: 12, fill: "var(--surface-low)", stroke: "var(--line)" });
+      if (total > 0) {
+        const hitFrac = inside / total;
+        ctx.shape(chartLayer, "rect", {
+          x: 42,
+          y: 332,
+          width: clamp(hitFrac * 564, 6, 564),
+          height: 34,
+          rx: 12,
+          fill: "var(--geo-svg-green-fill)",
+          "fill-opacity": 0.72,
+        });
+        const targetX = 42 + (Math.PI / 4) * 564;
+        ctx.shape(chartLayer, "line", { x1: targetX, y1: 326, x2: targetX, y2: 372, stroke: "var(--geo-svg-blue)", "stroke-width": 2.5 });
+      }
+      ctx.shape(
+        chartLayer,
+        "text",
+        { x: 324, y: 354, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" },
+        total > 0
+          ? `Hit Fraction: ${(inside / total).toFixed(4)}  (Exact Quarter Circle π/4 ≈ 0.7854)`
+          : "Toss darts to compare inside-circle hits to π / 4 ≈ 0.7854",
+      );
+
+      ctx.status(
+        total === 0
+          ? "Tap the square or press +10 / +100 to start tossing darts!"
+          : `After ${total.toLocaleString()} darts: π̂ = ${estPi.toFixed(5)} (error ${err.toFixed(5)})`,
+        err !== null && err < 0.05 && total >= 100 ? "good" : "",
+      );
+
+      addReadout(ctx, [
+        ["Inside / Total", `${inside.toLocaleString()} / ${total.toLocaleString()}`],
+        ["Estimate 4·N_in/N", estPi !== null ? estPi.toFixed(5) : "—", err !== null && err < 0.05 ? "var(--success)" : undefined],
+        ["Error |π̂ − π|", err !== null ? err.toFixed(5) : "—"],
+        ["DOM Dot Pool", `${dots.length} / ${MAX_DOTS} cap`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("🎯 +1", () => tossMany(1), { className: "geo-btn-mint" }),
+      ctx.btn("+10", () => tossMany(10), { className: "geo-btn-sky" }),
+      ctx.btn("+100", () => tossMany(100), { className: "geo-btn-amber" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("+1,000 Darts", () => tossMany(1000), { className: "geo-btn-violet" }),
+      ctx.btn("↺ Clear", () => {
+        total = 0;
+        inside = 0;
+        dots = [];
+        history = [];
+        ctx.sfx.whoosh();
+        render();
+      }, { variant: "danger" }),
+    ]);
+
+    render();
+  }
+
   S.create({
     id: "geometry",
     icon: "🔷",
@@ -2352,6 +4161,46 @@
         mount: (ctx) => mountShapeBuilder(wrapCtx(ctx)),
       },
       {
+        id: "pi-rolling-wheel",
+        tier: "3-6",
+        icon: "⭕",
+        title: "Rolling Wheel C = πd",
+        prompt: "Roll the red-rimmed wheel along the ruler until its whole circle unrolls flat!",
+        speech: {
+          en: "Roll the wheel forward to unroll its red ribbon and discover pi!",
+          fr: "Fais rouler la roue pour dérouler son ruban rouge et découvrir pi !",
+          zh: "向前滚动车轮，把红彩带铺平在尺子上，看看它比三个直径多出多少！",
+          yue: "向前轆個車輪，將紅絲帶攤平喺把尺上面，睇下佢比三個直徑多出幾多！",
+        },
+        biggerIdea: {
+          summary:
+            "Every round wheel carries a secret number along its rim. When you roll any wheel one full turn without slipping, its colored edge stretches out past three full widths (3d) and lands at 3.14159… diameters!",
+          formula: "C = π · d   ⇒   C / d = π ≈ 3.14159…",
+          note: "Switch between d = 1, 2, and 3 — the ratio C / d stays the exact same π!",
+        },
+        mount: (ctx) => mountPiRollingWheel(wrapCtx(ctx)),
+      },
+      {
+        id: "triangle-shear-area",
+        tier: "3-6",
+        icon: "🔺",
+        title: "Triangle Area by Shearing (½bh)",
+        prompt: "Slide the top corner C along the sky track — watch the area lock steady!",
+        speech: {
+          en: "Slide the triangle's peak sideways along the sky track — its area never changes!",
+          fr: "Fais glisser le sommet le long du ciel : son aire reste exactement la même !",
+          zh: "沿着平行轨道左右拉动三角形的顶点，无论它怎么倾斜，面积永远不变！",
+          yue: "沿住平行軌道左右拉動三角形嘅頂點，無論佢點斜，面積永遠唔變！",
+        },
+        biggerIdea: {
+          summary:
+            "Imagine slicing a triangle into thin paper strips and sliding them gently sideways. Leaning the peak along a parallel track never stretches the base or changes the height, so half-of-base-times-height stays locked!",
+          formula: "Area = ½ · b · h  (invariant under parallel shear)",
+          note: "Toggle Twin Parallelogram to see two matching triangles tile a full b × h parallelogram.",
+        },
+        mount: (ctx) => mountTriangleShearArea(wrapCtx(ctx)),
+      },
+      {
         id: "symmetry-mirror",
         tier: "3-6",
         icon: "🦋",
@@ -2370,6 +4219,46 @@
           note: "Switch between 1, 2, 4, and 6 mirrors and pick fresh colors.",
         },
         mount: (ctx) => mountSymmetryMirror(wrapCtx(ctx)),
+      },
+      {
+        id: "pi-pizza-wedges",
+        tier: "7-12",
+        icon: "🍕",
+        title: "Pizza-Wedge Area A = πr²",
+        prompt: "Slice the pizza finer and drag ⇄ to interlock the wedges into a πr × r rectangle!",
+        speech: {
+          en: "Cut the pizza into finer slices and unfold them into a neat rectangle of width pi r and height r!",
+          fr: "Coupe la pizza en tranches plus fines et déplie-les en rectangle de largeur pi r et hauteur r !",
+          zh: "把披萨切成更多小块，再交错拼成宽为 πr、高为 r 的长方形！",
+          yue: "將薄餅切成更多細塊，再交錯砌成闊度係 πr、高度係 r 嘅長方形！",
+        },
+        biggerIdea: {
+          summary:
+            "Half the pizza's crusty edge forms the top of the row (πr) and the other half forms the bottom (πr), while each slice reaches r tall. As you slice finer and finer, the bumpy crusts flatten into an exact πr by r rectangle!",
+          formula: "Area = (½ · 2πr) × r = πr²",
+          note: "Compare N = 4 chunky wedges against N = 32 slender wedges.",
+        },
+        mount: (ctx) => mountPiPizzaWedges(wrapCtx(ctx)),
+      },
+      {
+        id: "similar-triangles-shadow",
+        tier: "7-12",
+        icon: "🌳",
+        title: "Similar Triangles & Shadow Height",
+        prompt: "Move the sun and walk the hiker — match both shadow triangles to measure the redwood!",
+        speech: {
+          en: "Compare the hiker's shadow with the giant redwood's shadow to measure the tall tree without climbing!",
+          fr: "Compare l'ombre du randonneur et celle du séquoia pour mesurer l'arbre sans grimper !",
+          zh: "拖动太阳和徒步者，利用相似三角形的影子比例算出参天红杉的高度！",
+          yue: "拉動太陽同遠足者，用相似三角形嘅影子比例計出紅杉樹嘅高度！",
+        },
+        biggerIdea: {
+          summary:
+            "Because the distant sun shines parallel rays at the exact same angle θ, both the tall tree and the hiker cast right triangles with identical angles. Knowing your own height and both shadows unlocks the tallest tree on Earth!",
+          formula: "H / S = h / s = tan θ   ⇒   H = h · (S / s)",
+          note: "Try Mystery H mode and compute H = h · S / s before revealing the answer!",
+        },
+        mount: (ctx) => mountSimilarTrianglesShadow(wrapCtx(ctx)),
       },
       {
         id: "polygon-diagonals",
@@ -2412,6 +4301,26 @@
         mount: (ctx) => mountPythagorasShear(wrapCtx(ctx)),
       },
       {
+        id: "archimedes-pi-squeeze",
+        tier: "hs",
+        icon: "📐",
+        title: "Archimedes Polygon Squeeze",
+        prompt: "Double the polygon sides up to 96 and zoom the rim to pinch π from both sides!",
+        speech: {
+          en: "Double the inner and outer polygon sides to squeeze pi into a tiny gap!",
+          fr: "Double les côtés des polygones inscrit et circonscrit pour coincer pi dans un minuscule intervalle !",
+          zh: "把圆内接和外切多边形的边数不断翻倍到九十六边形，从两侧夹逼出圆周率！",
+          yue: "將圓內接同外切多邊形嘅邊數翻倍到九十六邊形，由兩邊夾逼出圓周率！",
+        },
+        biggerIdea: {
+          summary:
+            "Archimedes trapped the circle between an inner polygon that falls just short and an outer polygon that reaches just past. Doubling from 6 to 96 sides squeezed π into 3 10/71 < π < 3 1/7 using pure geometry!",
+          formula: "n · sin(π/n) < π < n · tan(π/n)   (n = 96 ⇒ 3.1410 < π < 3.1427)",
+          note: "Drag the 🔍 handle around the rim to inspect the microscopic sliver at 96 sides.",
+        },
+        mount: (ctx) => mountArchimedesPiSqueeze(wrapCtx(ctx)),
+      },
+      {
         id: "compass-straightedge",
         tier: "hs",
         icon: "🧭",
@@ -2452,6 +4361,26 @@
         mount: (ctx) => mountThalesSsa(wrapCtx(ctx)),
       },
       {
+        id: "triangle-centers-euler",
+        tier: "ug",
+        icon: "🧭",
+        title: "Triangle Centers & Euler Line",
+        prompt: "Pull corners A, B, C and watch O, G, and H march together along the Euler line!",
+        speech: {
+          en: "Drag any corner of the triangle and watch the circumcenter, centroid, and orthocenter stay on one straight line!",
+          fr: "Déplace les sommets et observe le centre circonscrit, le centroïde et l'orthocentre rester alignés sur la droite d'Euler !",
+          zh: "拖动三角形的三个顶点，看看外心、重心和垂心如何永远共线在欧拉线上！",
+          yue: "拉動三角形嘅三個頂點，睇下外心、重心同垂心點樣永遠排喺同一條歐拉線上面！",
+        },
+        biggerIdea: {
+          summary:
+            "A triangle hides four distinct centers: the incenter I balances edges, the centroid G balances area, the circumcenter O reaches every corner equally, and the orthocenter H meets the altitudes. Amazingly, O, G, and H always share one straight line!",
+          formula: "H − G = 2(G − O)   ⇒   HG : GO = 2 : 1",
+          note: "Try dragging vertices onto a straight line — watch O and H race toward infinity safely guarded!",
+        },
+        mount: (ctx) => mountTriangleCentersEuler(wrapCtx(ctx)),
+      },
+      {
         id: "poincare-disk",
         tier: "ug",
         icon: "🌀",
@@ -2490,6 +4419,26 @@
           note: "Drag the orange eye O or blue tilt handle ∠ and compare the readout.",
         },
         mount: (ctx) => mountProjectiveCrossRatio(wrapCtx(ctx)),
+      },
+      {
+        id: "monte-carlo-pi",
+        tier: "ms",
+        icon: "🎯",
+        title: "Monte Carlo π Dartboard",
+        prompt: "Toss random darts at the square and watch random hits converge toward π!",
+        speech: {
+          en: "Toss random darts into the unit square and watch the hit fraction climb steadily toward pi!",
+          fr: "Lance des fléchettes au hasard dans le carré unité et regarde le rapport converger vers pi !",
+          zh: "向正方形和四分之一圆内随机投掷飞镖，观察命中比例如何逐渐收敛到圆周率！",
+          yue: "向正方形同四分之一圓入面隨機掟飛鏢，睇下命中比例點樣慢慢收斂去圓周率！",
+        },
+        biggerIdea: {
+          summary:
+            "Even pure randomness can measure π! Since a quarter-circle of radius 1 fills π/4 of a 1×1 square, four times the fraction of darts landing inside the arc steadily converges toward π at rate O(1/√N).",
+          formula: "P(X² + Y² ≤ 1) = π / 4   ⇒   π ≈ 4 · (N_in / N)",
+          note: "Toss 1,000+ darts — exact counters track every hit while the visual dot pool stays capped for speed.",
+        },
+        mount: (ctx) => mountMonteCarloPi(wrapCtx(ctx)),
       },
       {
         id: "spherical-gauss-bonnet",

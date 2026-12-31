@@ -12,6 +12,17 @@
   --hsm-amber-ink: #662d04;
   --hsm-violet: #ede6fe;
   --hsm-violet-ink: #4c1d95;
+  --hsm-svg-green: #0f6e56;
+  --hsm-svg-green-strong: #166534;
+  --hsm-svg-sky: #0369a1;
+  --hsm-svg-violet: #6d28d9;
+  --hsm-svg-amber: #92400e;
+  --hsm-svg-coral: #b91c1c;
+  --hsm-svg-crimson: #b91c1c;
+  --hsm-svg-slate: #475569;
+  --hsm-svg-orbit-fill: #0369a1;
+  --hsm-svg-sector-far: #d97706;
+  --hsm-svg-sector-near: #6d28d9;
 }
 
 :root[data-theme="dark"] .stem-app[data-stem-id="high_school_math"] {
@@ -26,6 +37,17 @@
   --hsm-amber-ink: #fde68a;
   --hsm-violet: #2b214a;
   --hsm-violet-ink: #ddd6fe;
+  --hsm-svg-green: #4ad9a4;
+  --hsm-svg-green-strong: #4ade80;
+  --hsm-svg-sky: #38bdf8;
+  --hsm-svg-violet: #c4b5fd;
+  --hsm-svg-amber: #fbbf24;
+  --hsm-svg-coral: #fb923c;
+  --hsm-svg-crimson: #f87171;
+  --hsm-svg-slate: #94a3b8;
+  --hsm-svg-orbit-fill: #38bdf8;
+  --hsm-svg-sector-far: #fbbf24;
+  --hsm-svg-sector-near: #a78bfa;
 }
 
 .stem-app[data-stem-id="high_school_math"] .stem-stage {
@@ -51,13 +73,14 @@
 
 .hsm-ctrl-row .stem-btn,
 .hsm-ctrl-row .stem-chip {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
   font-size: 13px;
   border-radius: 14px;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
 }
 
 .hsm-btn-mint {

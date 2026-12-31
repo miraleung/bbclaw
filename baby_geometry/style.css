@@ -12,6 +12,27 @@
   --geo-amber-ink: #662d04;
   --geo-violet: #ede6fe;
   --geo-violet-ink: #4c1d95;
+  --geo-svg-green: #0a5c47;
+  --geo-svg-blue: #0369a1;
+  --geo-svg-amber: #9a4504;
+  --geo-svg-violet: #5b21b6;
+  --geo-svg-red: #be123c;
+  --geo-svg-green-fill: #d4f3e5;
+  --geo-svg-green-poly: #8ed4bc;
+  --geo-svg-blue-fill: #d9effd;
+  --geo-svg-amber-fill: #fde9c6;
+  --geo-svg-cream-fill: #f4efe4;
+  --geo-svg-wheel-fill: #fff8eb;
+  --geo-svg-pizza-a: #fde68a;
+  --geo-svg-pizza-b: #fca5a5;
+  --geo-svg-pizza-crust: #c2410c;
+  --geo-svg-trunk: #92400e;
+  --geo-svg-foliage-a: #0f6e56;
+  --geo-svg-foliage-b: #15803d;
+  --geo-svg-square-fill: rgba(254, 243, 199, 0.52);
+  --geo-svg-collinear-fill: #fee2e2;
+  --geo-svg-rim-muted: #cbd5e1;
+  --geo-svg-spoke: #64748b;
 }
 
 :root[data-theme="dark"] .stem-app[data-stem-id="geometry"] {
@@ -26,6 +47,27 @@
   --geo-amber-ink: #fde68a;
   --geo-violet: #2b214a;
   --geo-violet-ink: #ddd6fe;
+  --geo-svg-green: #34d399;
+  --geo-svg-blue: #38bdf8;
+  --geo-svg-amber: #fbbf24;
+  --geo-svg-violet: #c4b5fd;
+  --geo-svg-red: #fb7185;
+  --geo-svg-green-fill: rgba(16, 185, 129, 0.22);
+  --geo-svg-green-poly: rgba(16, 185, 129, 0.36);
+  --geo-svg-blue-fill: rgba(56, 189, 248, 0.20);
+  --geo-svg-amber-fill: rgba(251, 191, 36, 0.20);
+  --geo-svg-cream-fill: rgba(30, 44, 58, 0.88);
+  --geo-svg-wheel-fill: #1c2c38;
+  --geo-svg-pizza-a: #926815;
+  --geo-svg-pizza-b: #8e3a36;
+  --geo-svg-pizza-crust: #fb923c;
+  --geo-svg-trunk: #b45309;
+  --geo-svg-foliage-a: #10b981;
+  --geo-svg-foliage-b: #059669;
+  --geo-svg-square-fill: rgba(251, 191, 36, 0.14);
+  --geo-svg-collinear-fill: rgba(244, 63, 94, 0.22);
+  --geo-svg-rim-muted: #475569;
+  --geo-svg-spoke: #94a3b8;
 }
 
 .stem-app[data-stem-id="geometry"] .stem-stage {
@@ -67,13 +109,19 @@
 
 .geo-ctrl-row .stem-btn,
 .geo-ctrl-row .stem-chip {
-  flex: 1 1 0;
+  flex: 1 1 68px;
   min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
   font-size: 13px;
   border-radius: 14px;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.geo-ctrl-row .stem-chip-group .stem-chip {
+  flex: 1 1 48px;
 }
 
 .geo-btn-mint {
@@ -111,19 +159,28 @@
 
 @media (min-width: 700px) and (max-height: 650px) {
   .stem-app[data-stem-id="geometry"] .stem-side-panel {
-    gap: 5px;
-    padding: 7px 9px;
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .stem-app[data-stem-id="geometry"] .stem-controls {
+    gap: 4px;
+  }
+  .stem-app[data-stem-id="geometry"] .geo-ctrl-row {
+    gap: 4px;
   }
   .stem-app[data-stem-id="geometry"] .geo-ctrl-row .stem-btn,
   .stem-app[data-stem-id="geometry"] .geo-ctrl-row .stem-chip {
     min-height: 44px;
-    padding: 4px 7px;
+    padding: 4px 6px;
     font-size: 12.5px;
   }
   .stem-app[data-stem-id="geometry"] .stem-readout {
-    padding: 5px 8px;
-    gap: 3px;
+    padding: 4px 8px;
+    gap: 2px;
     font-size: 12px;
+  }
+  .stem-app[data-stem-id="geometry"] .stem-bigger-idea {
+    padding: 2px 8px;
   }
   .stem-app[data-stem-id="geometry"] .stem-bigger-idea-body {
     max-height: 14dvh;
