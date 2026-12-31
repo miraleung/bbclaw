@@ -18,9 +18,22 @@ const UNLOCK_SHELL = [
   "./assets/vendor/pinyin-pro.js",
 ];
 
+const ENGINE_MODULES = [
+  "./assets/engines/common.js",
+  "./assets/engines/graph-workbench.js",
+  "./assets/engines/geometry-workbench.js",
+  "./assets/engines/circuit-signal-engine.js",
+  "./assets/engines/algo-graph-engine.js",
+  "./assets/engines/ode-field-engine.js",
+  "./assets/engines/prob-inference-engine.js",
+];
+const UNIT_PACKS = [];
+
 /* Complete lightweight app shell (~3.0 MB total) for all 34 apps, /play/ courses, reader, and OCR loader. */
 const CORE = [
   ...UNLOCK_SHELL,
+  ...ENGINE_MODULES,
+  ...UNIT_PACKS,
   "./play/experiments.js",
   "./play/matrix.js",
   "./play/cs-engines.js",
@@ -484,7 +497,7 @@ async function cacheOne(cache, url, { bypassHttpCache = false } = {}) {
 async function cacheBatch(
   cache,
   urls,
-  batchSize = 20,
+  batchSize = 28,
   { bypassHttpCache = false, existingSet = null, abortOnZeroSlice = false } = {},
 ) {
   const todo = existingSet
@@ -610,7 +623,7 @@ function warmOfflineData({ notify = false } = {}) {
         const missingCore = CORE.filter((u) => !appSet.has(toAbs(u)));
         let aborted = false;
         if (missingCore.length) {
-          const coreRes = await cacheBatch(appCache, missingCore, 16, {
+          const coreRes = await cacheBatch(appCache, missingCore, 28, {
             bypassHttpCache: true,
             existingSet: appSet,
             abortOnZeroSlice: true,
@@ -669,14 +682,14 @@ self.addEventListener("install", (event) => {
           throw new Error("Critical offline shell failed to cache: " + critical);
         }
       }
-      await cacheBatch(cache, CORE.slice(UNLOCK_SHELL.length), 20, {
+      await cacheBatch(cache, CORE.slice(UNLOCK_SHELL.length), 28, {
         bypassHttpCache: true,
       });
       // One quick retry pass for any transient blip during install.
       const existing = new Set((await cache.keys()).map((r) => r.url));
       const missing = CORE.filter((u) => !existing.has(toAbs(u)));
       if (missing.length) {
-        await cacheBatch(cache, missing, 12, {
+        await cacheBatch(cache, missing, 28, {
           bypassHttpCache: true,
           existingSet: existing,
         });
