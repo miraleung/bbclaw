@@ -93,7 +93,7 @@ async function checkStaticInvariants() {
   }
 
   const swRaw = fs.readFileSync("sw.js", "utf8");
-  assert.ok(swRaw.includes("baby-apps-v36"), "sw.js keeps baby-apps-v36 cache prefix");
+  assert.ok(swRaw.includes("baby-apps-v37"), "sw.js keeps baby-apps-v37 cache prefix");
   for (const required of [
     "./assets/stem-studio.js",
     "./assets/stem-studio.css",

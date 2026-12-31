@@ -43,12 +43,17 @@ window.StemStudio = (() => {
     return node;
   }
 
+  function isCantoneseTag(tag) {
+    return /^(?:yue|zhy|zh-(?:yue|(?:han[st]-)?(?:hk|mo)))(?:-|$)/.test(tag);
+  }
+
   function langCodeMatches(activeLang, pillLang) {
     const active = String(activeLang || "").replaceAll("_", "-").toLowerCase();
     const target = String(pillLang || "").toLowerCase();
     if (!active) return false;
-    if (target === "zh-hk") return active === "zh-hk" || active.startsWith("yue");
-    if (target === "zh-cn") return active.startsWith("zh") && active !== "zh-hk" && !active.startsWith("yue");
+    if (target === "zh-hk") return isCantoneseTag(active);
+    if (target === "zh-cn")
+      return /^(?:zh|cmn)(?:-|$)/.test(active) && !isCantoneseTag(active);
     return active.split("-")[0] === target.split("-")[0];
   }
 

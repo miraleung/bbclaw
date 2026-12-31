@@ -753,24 +753,6 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       });
     });
     await edgePage.goto(base + "/baby_emoji/index.html");
-    await edgePage.getByRole("button", { name: "Settings and help" }).click();
-    await edgePage.locator(".voice-picker-box summary").click();
-    const mobilePickerFit = await edgePage.evaluate(() => {
-      const dlg = document.querySelector(".settings-dialog");
-      const btn = document.querySelector("#voicePref_yue").nextElementSibling;
-      return {
-        scrollW: dlg.scrollWidth,
-        clientW: dlg.clientWidth,
-        btnRight: btn.getBoundingClientRect().right,
-        dlgRight: dlg.getBoundingClientRect().right,
-      };
-    });
-    assert.ok(
-      mobilePickerFit.scrollW <= mobilePickerFit.clientW + 2 &&
-        mobilePickerFit.btnRight <= mobilePickerFit.dlgRight + 2,
-      `Mobile 390px expanded voice picker fits without overflow: ${JSON.stringify(mobilePickerFit)}`,
-    );
-    await edgePage.getByRole("button", { name: "Close settings" }).click();
 
     const edgeChecks = await edgePage.evaluate(async () => {
       const onlineDesc = Object.getOwnPropertyDescriptor(Navigator.prototype, "onLine");
@@ -876,7 +858,26 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     assert.equal(edgeChecks.gloss1, "果子", "unclosed Cyrillic/Hokkien gloss stripped");
     assert.equal(edgeChecks.gloss2, "复线铁路 複綫鐵路 鉄路", "inline tone-marked pinyin stripped");
 
-    // (6) Story Shelf syncs voiceWarn when global #voicePref_zh changes
+    await edgePage.getByRole("button", { name: "Settings and help" }).click();
+    await edgePage.locator(".voice-picker-box summary").click();
+    const mobilePickerFit = await edgePage.evaluate(() => {
+      const dlg = document.querySelector(".settings-dialog");
+      const btn = document.querySelector("#voicePref_yue").nextElementSibling;
+      return {
+        scrollW: dlg.scrollWidth,
+        clientW: dlg.clientWidth,
+        btnRight: btn.getBoundingClientRect().right,
+        dlgRight: dlg.getBoundingClientRect().right,
+      };
+    });
+    assert.ok(
+      mobilePickerFit.scrollW <= mobilePickerFit.clientW + 2 &&
+        mobilePickerFit.btnRight <= mobilePickerFit.dlgRight + 2,
+      `Mobile 390px expanded voice picker fits without overflow: ${JSON.stringify(mobilePickerFit)}`,
+    );
+    await edgePage.getByRole("button", { name: "Close settings" }).click();
+
+    // (6) Story Shelf syncs voiceWarn on babyvoiceprefchanged and refuses robotic downgrade when natural voice exists
     await edgePage.goto(base + "/baby_reader/index.html");
     const readerPrefSync = await edgePage.evaluate(() => {
       window.testVoices = [
@@ -888,12 +889,19 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       document.getElementById("displayLanguage").dispatchEvent(new Event("change"));
       const before = document.querySelector("#readerVoice + p")?.textContent || "";
       BabyApps.setVoicePreference("zh-CN", "espeak-cmn");
-      const after = document.querySelector("#readerVoice + p")?.textContent || "";
+      const withNaturalAfter = document.querySelector("#readerVoice + p")?.textContent || "";
+      const chosenWithNatural = BabyApps.chooseVoice("zh-CN")?.voiceURI;
+      window.testVoices = [
+        { lang: "cmn", name: "Chinese (Mandarin)", voiceURI: "espeak-cmn", localService: true },
+      ];
       BabyApps.setVoicePreference("zh-CN", "");
-      return { before, after };
+      const after = document.querySelector("#readerVoice + p")?.textContent || "";
+      return { before, withNaturalAfter, chosenWithNatural, after };
     });
     assert.equal(readerPrefSync.before, "", "no warning with natural Tingting");
-    assert.match(readerPrefSync.after, /robotic/i, "Story Shelf updates narrator warning when global voicePref changes");
+    assert.equal(readerPrefSync.withNaturalAfter, "", "refuses robotic voicePref downgrade when natural voice exists");
+    assert.equal(readerPrefSync.chosenWithNatural, "tingting");
+    assert.match(readerPrefSync.after, /robotic/i, "Story Shelf updates narrator warning on babyvoiceprefchanged");
 
     await edgePage.close();
     await delayedPage.close();
@@ -1319,6 +1327,348 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     assert.ok(packsMatch, "getDataPacks() found in sw.js");
     const packKeys = [...packsMatch[1].matchAll(/key:\s*"([^"]+)"/g)].map((m) => m[1]);
     assert.equal(packKeys[0], "audio", `sw.js audio pack must be 1st priority (got ${JSON.stringify(packKeys)})`);
+
+    // 5g. Firefox (Ubuntu 18.04) Speech Forensic Fix regressions:
+    //     (1) ID3v2.3 header prepended before raw 0xFF MPEG-2 slices in decodeAudioData & HTMLAudioElement Blob fallback
+    //     (2) urn:moz-tts:speechd: eSpeak bypass closure (flags speechd variants, allows Piper & li-mu)
+    //     (3) Bounded AudioContext.resume() timeout (< 1000ms) without wedging subsequent speak()
+    //     (4) Bundled "狮子" plays cleanly (true, source: "audio") when window.speechSynthesis is undefined
+    //     (5) Settings 🔊 Test in Auto mode with eSpeak-only tests bundled "你好" without synth & shows Built-in warm voice (665 words)
+    //     (6) StemStudio & PictureApp sync: recognize zhy / zh-Hans-HK as Cantonese (zh-HK / yue)
+
+    // (1) ID3v2.3 header prepending in decodeAudioData() and HTMLAudioElement Blob fallback
+    const ffId3Page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    ffId3Page.on("pageerror", (e) => errors.push(e.message));
+    await ffId3Page.addInitScript(() => {
+      window.__decodeCalls = [];
+      window.__createdBlobs = [];
+      window.__rejectDecode = false;
+      const origDecode = AudioContext.prototype.decodeAudioData;
+      AudioContext.prototype.decodeAudioData = function (buf) {
+        const bytes = new Uint8Array(buf);
+        window.__decodeCalls.push({
+          byteLength: buf.byteLength,
+          head: [...bytes.slice(0, 12)],
+        });
+        if (window.__rejectDecode) {
+          return Promise.reject(new DOMException("Unable to decode audio data", "EncodingError"));
+        }
+        return origDecode.call(this, buf);
+      };
+      const origCreateObjectURL = URL.createObjectURL;
+      URL.createObjectURL = function (obj) {
+        if (obj instanceof Blob) window.__createdBlobs.push(obj);
+        return origCreateObjectURL.call(URL, obj);
+      };
+      const RealAudio = window.Audio;
+      window.Audio = class extends RealAudio {
+        play() {
+          queueMicrotask(() => this.onended?.());
+          return Promise.resolve();
+        }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        value: { getVoices: () => [], addEventListener() {}, removeEventListener() {}, cancel() {}, speak() {} },
+      });
+    });
+    await ffId3Page.goto(base + "/baby_emoji/index.html");
+    const id3Res = await ffId3Page.evaluate(async () => {
+      const manifest = await (await fetch("../assets/audio/zh-words.json")).json();
+      const lionOk = await BabyApps.speak("狮子", "zh-CN");
+      const decodeCall = window.__decodeCalls[0] || null;
+
+      window.__rejectDecode = true;
+      window.__createdBlobs.length = 0;
+      const nihaoOk = await BabyApps.speak("你好", "zh-CN");
+      const blob = window.__createdBlobs[0] || null;
+      const blobHead = blob ? [...new Uint8Array(await blob.slice(0, 12).arrayBuffer())] : [];
+      return {
+        lionOk,
+        lionSpanLen: manifest["狮子"]?.[1],
+        decodeCall,
+        nihaoOk,
+        nihaoSpanLen: manifest["你好"]?.[1],
+        blobType: blob?.type,
+        blobSize: blob?.size,
+        blobHead,
+      };
+    });
+    const expectedId3 = [0x49, 0x44, 0x33, 0x03, 0, 0, 0, 0, 0, 0];
+    assert.equal(id3Res.lionOk, true, "bundled 狮子 plays via AudioContext after ID3v2.3 prepending");
+    assert.ok(id3Res.decodeCall, "decodeAudioData called");
+    assert.deepEqual(
+      id3Res.decodeCall.head.slice(0, 11),
+      [...expectedId3, 0xff],
+      "decodeAudioData receives ID3v2.3 header prepended to raw 0xFF MPEG-2 slice",
+    );
+    assert.equal(
+      id3Res.decodeCall.byteLength,
+      id3Res.lionSpanLen + 10,
+      "decodeAudioData slice length equals raw span + 10-byte ID3v2.3 header",
+    );
+    assert.equal(id3Res.nihaoOk, true, "HTMLAudioElement Blob fallback succeeds when decodeAudioData rejects");
+    assert.equal(id3Res.blobType, "audio/mpeg");
+    assert.deepEqual(
+      id3Res.blobHead.slice(0, 11),
+      [...expectedId3, 0xff],
+      "HTMLAudioElement Blob fallback receives ID3v2.3 header prepended to raw 0xFF MPEG-2 slice",
+    );
+    assert.equal(
+      id3Res.blobSize,
+      id3Res.nihaoSpanLen + 10,
+      "HTMLAudioElement Blob size equals raw span + 10-byte ID3v2.3 header",
+    );
+    await ffId3Page.close();
+
+    // (2) urn:moz-tts:speechd: eSpeak bypass closure (flags speechd eSpeak variants, allows Piper & li-mu)
+    await page.goto(base + "/baby_emoji/index.html");
+    const speechdRes = await page.evaluate(async () => {
+      const savedVoices = window.testVoices;
+      const flaggedCases = [
+        { label: "Chinese, Mandarin (zh-CMN)", voice: { lang: "zh-CMN", name: "Chinese, Mandarin", voiceURI: "urn:moz-tts:speechd:Chinese%2C%20Mandarin?zh-CMN", localService: true } },
+        { label: "Chinese, Cantonese (yue-HANT)", voice: { lang: "yue-HANT", name: "Chinese, Cantonese", voiceURI: "urn:moz-tts:speechd:Chinese%2C%20Cantonese?yue-HANT", localService: true } },
+        { label: "default (zh-CMN)", voice: { lang: "zh-CMN", name: "default", voiceURI: "urn:moz-tts:speechd:default?zh-CMN", localService: true } },
+        { label: "cmn-LATN", voice: { lang: "cmn-LATN", name: "default", voiceURI: "urn:moz-tts:speechd:default?cmn-LATN", localService: true } },
+        { label: "bare Chinese (zh-ZH)", voice: { lang: "zh-ZH", name: "Chinese", voiceURI: "urn:moz-tts:speechd:Chinese?zh-ZH", localService: true } },
+        { label: "zh-YUE-HK", voice: { lang: "zh-YUE-HK", name: "zh-YUE-HK", voiceURI: "urn:moz-tts:speechd:zh-YUE-HK?zh-YUE-HK", localService: true } },
+      ];
+      const piperVoice = { lang: "zh-CN", name: "Piper zh_CN-huayan-medium", voiceURI: "urn:moz-tts:speechd:piper-huayan?zh-CN", localService: true };
+      const limuVoice = { lang: "zh-CN", name: "li-mu", voiceURI: "urn:moz-tts:speechd:li-mu?zh-CN", localService: true };
+
+      const flagged = flaggedCases.map((c) => ({
+        label: c.label,
+        low: BabyApps.isLowQualityVoice(c.voice),
+      }));
+      const piperLow = BabyApps.isLowQualityVoice(piperVoice);
+      const limuLow = BabyApps.isLowQualityVoice(limuVoice);
+
+      window.testVoices = [...flaggedCases.map((c) => c.voice), piperVoice];
+      const pickWithPiper = BabyApps.chooseVoice("zh-CN")?.voiceURI;
+      window.testVoices = [...flaggedCases.map((c) => c.voice), limuVoice];
+      const pickWithLimu = BabyApps.chooseVoice("zh-CN")?.voiceURI;
+
+      window.testVoices = flaggedCases.map((c) => c.voice);
+      window.spoken.length = 0;
+      const espeakOnlySentOk = await BabyApps.speak("今天天气非常晴朗", "zh-CN");
+      const espeakOnlySpokenCount = window.spoken.length;
+
+      window.testVoices = savedVoices;
+      return {
+        flagged,
+        piperLow,
+        limuLow,
+        pickWithPiper,
+        pickWithLimu,
+        espeakOnlySentOk,
+        espeakOnlySpokenCount,
+      };
+    });
+    for (const item of speechdRes.flagged) {
+      assert.equal(item.low, true, `urn:moz-tts:speechd eSpeak variant flagged low quality: ${item.label}`);
+    }
+    assert.equal(speechdRes.piperLow, false, "Piper speechd voice allowed (not low quality)");
+    assert.equal(speechdRes.limuLow, false, "li-mu speechd voice allowed (not low quality)");
+    assert.equal(speechdRes.pickWithPiper, "urn:moz-tts:speechd:piper-huayan?zh-CN");
+    assert.equal(speechdRes.pickWithLimu, "urn:moz-tts:speechd:li-mu?zh-CN");
+    assert.equal(speechdRes.espeakOnlySentOk, false, "speechd eSpeak-only skips unbundled Mandarin sentence");
+    assert.equal(speechdRes.espeakOnlySpokenCount, 0, "speechd eSpeak-only never calls synth.speak");
+
+    // (3) Bounded AudioContext.resume() timeout without deadlock
+    const ffResumePage = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    ffResumePage.on("pageerror", (e) => errors.push(e.message));
+    await ffResumePage.addInitScript(() => {
+      class HangingAudioContext {
+        constructor() {
+          this.state = "suspended";
+          this.destination = {};
+        }
+        resume() {
+          return new Promise(() => {});
+        }
+        decodeAudioData() {
+          return Promise.reject(new Error("suspended"));
+        }
+      }
+      window.AudioContext = HangingAudioContext;
+      window.webkitAudioContext = HangingAudioContext;
+      const RealAudio = window.Audio;
+      window.Audio = class extends RealAudio {
+        play() {
+          queueMicrotask(() => this.onended?.());
+          return Promise.resolve();
+        }
+      };
+      window.SpeechSynthesisUtterance = class {
+        constructor(t) { this.text = t; }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        value: {
+          getVoices: () => [{ lang: "en-CA", name: "Samantha", voiceURI: "samantha", localService: true }],
+          addEventListener() {},
+          removeEventListener() {},
+          cancel() {},
+          speak(u) { queueMicrotask(() => u.onend?.()); },
+        },
+      });
+    });
+    await ffResumePage.goto(base + "/baby_emoji/index.html");
+    const resumeRes = await ffResumePage.evaluate(async () => {
+      const t0 = performance.now();
+      const firstOk = await BabyApps.speak("你好", "zh-CN");
+      const firstMs = performance.now() - t0;
+
+      const t1 = performance.now();
+      const secondOk = await BabyApps.speak("Hello", "en-CA");
+      const secondMs = performance.now() - t1;
+
+      const t2 = performance.now();
+      const thirdOk = await BabyApps.speak("狮子", "zh-CN");
+      const thirdMs = performance.now() - t2;
+
+      return { firstOk, firstMs, secondOk, secondMs, thirdOk, thirdMs };
+    });
+    assert.ok(resumeRes.firstMs < 1000, `hung AudioContext.resume() bounded < 1000ms (got ${resumeRes.firstMs}ms)`);
+    assert.equal(resumeRes.firstOk, true, "bundled 你好 recovers cleanly via fallback when resume() hangs");
+    assert.equal(resumeRes.secondOk, true, "subsequent English speak() not wedged");
+    assert.ok(resumeRes.secondMs < 1000, `subsequent speak() prompt (got ${resumeRes.secondMs}ms)`);
+    assert.equal(resumeRes.thirdOk, true, "subsequent bundled speak() not wedged");
+    assert.ok(resumeRes.thirdMs < 1000, `subsequent bundled speak() prompt (got ${resumeRes.thirdMs}ms)`);
+    await ffResumePage.close();
+
+    // (4) Bundled playback without window.speechSynthesis
+    const ffNoSynthPage = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    ffNoSynthPage.on("pageerror", (e) => errors.push(e.message));
+    await ffNoSynthPage.addInitScript(() => {
+      Object.defineProperty(window, "speechSynthesis", { value: undefined, configurable: true });
+      Object.defineProperty(window, "SpeechSynthesisUtterance", { value: undefined, configurable: true });
+      window.__noSynthActive = [];
+      document.addEventListener("babyspeechactive", (e) => {
+        if (e.detail) window.__noSynthActive.push(e.detail);
+      });
+    });
+    await ffNoSynthPage.goto(base + "/baby_emoji/index.html");
+    const noSynthRes = await ffNoSynthPage.evaluate(async () => {
+      const lionOk = await BabyApps.speak("狮子", "zh-CN");
+      const enOk = await BabyApps.speak("lion", "en-CA");
+      return {
+        lionOk,
+        enOk,
+        active: window.__noSynthActive.slice(),
+      };
+    });
+    assert.equal(noSynthRes.lionOk, true, "bundled 狮子 returns true when window.speechSynthesis is undefined");
+    assert.ok(
+      noSynthRes.active.some((e) => e.source === "audio" && e.text === "狮子" && e.lang === "zh-CN"),
+      "bundled 狮子 emits babyspeechactive source: 'audio' without speechSynthesis",
+    );
+    assert.equal(noSynthRes.enOk, false, "non-bundled speech returns false cleanly without speechSynthesis");
+    await ffNoSynthPage.close();
+
+    // (5) Settings 🔊 Test in Auto mode with eSpeak-only
+    const ffSettingsPage = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+    ffSettingsPage.on("pageerror", (e) => errors.push(e.message));
+    await ffSettingsPage.addInitScript(() => {
+      window.__espeakVoices = [
+        { lang: "zh-CMN", name: "Chinese, Mandarin", voiceURI: "urn:moz-tts:speechd:Chinese%2C%20Mandarin?zh-CMN", localService: true },
+        { lang: "yue-HANT", name: "Chinese, Cantonese", voiceURI: "urn:moz-tts:speechd:Chinese%2C%20Cantonese?yue-HANT", localService: true },
+      ];
+      window.__spoken = [];
+      window.__active = [];
+      window.__liveStatuses = [];
+      document.addEventListener("babyspeechactive", (e) => {
+        if (e.detail) window.__active.push(e.detail);
+        queueMicrotask(() => {
+          const el = document.querySelector(".settings-dialog .voice-live-status");
+          if (el && !el.hidden && el.textContent.trim()) {
+            window.__liveStatuses.push(el.textContent.trim());
+          }
+        });
+      });
+      window.SpeechSynthesisUtterance = class {
+        constructor(t) { this.text = t; }
+      };
+      Object.defineProperty(window, "speechSynthesis", {
+        value: {
+          getVoices: () => window.__espeakVoices,
+          addEventListener() {},
+          removeEventListener() {},
+          cancel() {},
+          speak(u) {
+            window.__spoken.push({ text: u.text, lang: u.lang, voice: u.voice?.voiceURI });
+            queueMicrotask(() => u.onend?.());
+          },
+        },
+      });
+    });
+    await ffSettingsPage.goto(base + "/baby_emoji/index.html");
+    await ffSettingsPage.getByRole("button", { name: "Settings and help" }).click();
+    await ffSettingsPage.locator(".voice-picker-box summary").click();
+    const activeSummary = await ffSettingsPage.locator(".settings-dialog #speechMode + p").textContent();
+    const activeMatch = activeSummary?.match(/Active[^:]*:([\s\S]*)/i);
+    assert.ok(activeMatch, `Settings Active readout present (got: ${activeSummary})`);
+    assert.match(activeMatch[1], /Built-in warm voice \(665 words\)/, "Settings Active displays Built-in warm voice (665 words)");
+    assert.doesNotMatch(activeMatch[1], /Chinese, Mandarin|Chinese, Cantonese/, "Settings Active never displays eSpeak as active voice");
+
+    await ffSettingsPage.getByRole("button", { name: "Test Mandarin 普通话 voice" }).click();
+    await ffSettingsPage.waitForFunction(() => window.__active.length >= 1, null, { timeout: 5000 });
+    const settingsTestRes = await ffSettingsPage.evaluate(() => ({
+      spoken: window.__spoken.slice(),
+      active: window.__active.slice(),
+      liveStatuses: window.__liveStatuses.slice(),
+    }));
+    assert.equal(settingsTestRes.spoken.length, 0, "Settings 🔊 Test in Auto mode with eSpeak-only never calls eSpeak synth.speak");
+    assert.ok(
+      settingsTestRes.active.some((e) => e.source === "audio" && e.text === "你好" && e.lang === "zh-CN"),
+      "Settings 🔊 Test in Auto mode with eSpeak-only tests bundled 你好",
+    );
+    assert.ok(
+      settingsTestRes.liveStatuses.some((s) => /Built-in warm voice/i.test(s)),
+      `Settings displays live speech status inside dialog (got ${JSON.stringify(settingsTestRes.liveStatuses)})`,
+    );
+    await ffSettingsPage.close();
+
+    // (6) StemStudio & PictureApp sync checks: recognize zhy / zh-Hans-HK as Cantonese (zh-HK / yue)
+    await page.goto(base + "/baby_emoji/index.html");
+    await page.waitForSelector(".lang-pill");
+    const pictureSync = await page.evaluate(() => {
+      const results = [];
+      for (const lang of ["zhy", "zh-Hans-HK"]) {
+        document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: { lang, text: "獅子", source: "synth" } }));
+        results.push({
+          lang,
+          yueSpeaking: document.querySelector('.lang-pill[data-lang-code="yue"]').classList.contains("speaking"),
+          yueCurrent: document.querySelector('.lang-pill[data-lang-code="yue"]').getAttribute("aria-current"),
+          zhSpeaking: document.querySelector('.lang-pill[data-lang-code="zh"]').classList.contains("speaking"),
+        });
+      }
+      document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: null }));
+      return results;
+    });
+    for (const r of pictureSync) {
+      assert.equal(r.yueSpeaking, true, `PictureApp highlights yue pill for ${r.lang}`);
+      assert.equal(r.yueCurrent, "true", `PictureApp sets aria-current=true on yue pill for ${r.lang}`);
+      assert.equal(r.zhSpeaking, false, `PictureApp does not highlight zh pill for ${r.lang}`);
+    }
+
+    await page.goto(base + "/baby_geometry/index.html");
+    await page.waitForSelector(".stem-lang-pill");
+    const stemSync = await page.evaluate(() => {
+      const results = [];
+      for (const lang of ["zhy", "zh-Hans-HK"]) {
+        document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: { lang, text: "測試", source: "synth" } }));
+        results.push({
+          lang,
+          yueSpeaking: document.querySelector('.stem-lang-pill[data-lang="zh-HK"]').classList.contains("speaking"),
+          zhSpeaking: document.querySelector('.stem-lang-pill[data-lang="zh-CN"]').classList.contains("speaking"),
+        });
+      }
+      document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: null }));
+      return results;
+    });
+    for (const r of stemSync) {
+      assert.equal(r.yueSpeaking, true, `StemStudio highlights zh-HK pill for ${r.lang}`);
+      assert.equal(r.zhSpeaking, false, `StemStudio does not highlight zh-CN pill for ${r.lang}`);
+    }
 
     // 6. Story Shelf has Aesop, Chinese Fables, Monkey King, Curious Milo, and STEM stories
     await page.goto(base + "/baby_reader/index.html");
