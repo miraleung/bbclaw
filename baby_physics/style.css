@@ -14,6 +14,28 @@
   --phys-violet-ink: #4c1d95;
   --phys-coral: #fee2e2;
   --phys-coral-ink: #881337;
+
+  /* WCAG AA SVG & Readout palette (Light mode) */
+  --phys-svg-ink: #0f172a;
+  --phys-svg-muted: #475569;
+  --phys-svg-panel: #ffffff;
+  --phys-svg-panel-alt: #f8fafc;
+  --phys-svg-panel-stroke: #cbd5e1;
+  --phys-svg-grid: rgba(15, 23, 42, 0.11);
+  --phys-svg-axis: #334155;
+  --phys-svg-blue: #0369a1;
+  --phys-svg-green: #0f6e56;
+  --phys-svg-amber: #b45309;
+  --phys-svg-violet: #6d28d9;
+  --phys-svg-coral: #be123c;
+  --phys-svg-gold: #a16207;
+  --phys-svg-teal: #0f766e;
+  --phys-svg-on-accent: #ffffff;
+  --phys-svg-blue-soft: rgba(3, 105, 161, 0.15);
+  --phys-svg-green-soft: rgba(15, 110, 86, 0.15);
+  --phys-svg-amber-soft: rgba(180, 83, 9, 0.16);
+  --phys-svg-violet-soft: rgba(109, 40, 217, 0.15);
+  --phys-svg-coral-soft: rgba(190, 18, 60, 0.15);
 }
 
 :root[data-theme="dark"] .stem-app[data-stem-id="physics"] {
@@ -30,6 +52,28 @@
   --phys-violet-ink: #ddd6fe;
   --phys-coral: #3f1822;
   --phys-coral-ink: #fecdd3;
+
+  /* WCAG AA SVG & Readout palette (Dark mode) */
+  --phys-svg-ink: #f1f5f9;
+  --phys-svg-muted: #94a3b8;
+  --phys-svg-panel: #0f172a;
+  --phys-svg-panel-alt: #1e293b;
+  --phys-svg-panel-stroke: #334155;
+  --phys-svg-grid: rgba(148, 163, 184, 0.15);
+  --phys-svg-axis: #cbd5e1;
+  --phys-svg-blue: #38bdf8;
+  --phys-svg-green: #34d399;
+  --phys-svg-amber: #fbbf24;
+  --phys-svg-violet: #c4b5fd;
+  --phys-svg-coral: #fb7185;
+  --phys-svg-gold: #facc15;
+  --phys-svg-teal: #2dd4bf;
+  --phys-svg-on-accent: #0f172a;
+  --phys-svg-blue-soft: rgba(56, 189, 248, 0.18);
+  --phys-svg-green-soft: rgba(52, 211, 153, 0.18);
+  --phys-svg-amber-soft: rgba(251, 191, 36, 0.18);
+  --phys-svg-violet-soft: rgba(196, 181, 253, 0.18);
+  --phys-svg-coral-soft: rgba(251, 113, 133, 0.18);
 }
 
 .stem-app[data-stem-id="physics"] .stem-stage {
@@ -61,7 +105,8 @@
   padding: 6px 8px;
   font-size: 13px;
   border-radius: 14px;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.15;
 }
 
 .phys-btn-mint {
@@ -100,8 +145,30 @@
 
 .phys-svg-btn:focus-visible rect,
 .phys-svg-btn:focus-visible circle {
-  stroke: #d97706;
+  stroke: var(--phys-svg-amber);
   stroke-width: 3.5;
+}
+
+.phys-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.phys-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 18px;
+}
+
+.phys-canvas-wrap svg.stem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 @media (min-width: 700px) and (max-height: 650px) {

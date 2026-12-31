@@ -1,28 +1,42 @@
-/* Quantum Physics · Quantum Garden — 12 interactive chapters from Ages 3–6 to PhD. */
+/* Quantum Physics · Quantum Garden — 68 interactive chapters across 8 units from Ages 3–6 to PhD + Extra Material. */
 (() => {
   const S = window.StemStudio;
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const E = window.StemEngines || {};
+  const C = E.common || {};
+
+  const clamp = (v, lo, hi) => {
+    const min = Math.min(lo, hi);
+    const max = Math.max(lo, hi);
+    return !Number.isFinite(v) ? min : Math.max(min, Math.min(max, v));
+  };
+  const lerp = (a, b, t) => (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(t) ? (Number.isFinite(a) ? a : 0) : a + (b - a) * t);
+  const safeDiv = (n, d, fb = 0) => (!Number.isFinite(n) || !Number.isFinite(d) || Math.abs(d) < 1e-12 ? fb : n / d);
   const fmt = (v, d = 2) => {
-    if (!Number.isFinite(v)) return "0.00";
+    if (!Number.isFinite(v)) return (0).toFixed(d);
     const n = Math.abs(v) < 1e-9 ? 0 : v;
     return n.toFixed(d);
   };
   const fmtSigned = (v, d = 2) => {
-    if (!Number.isFinite(v)) return "+0.00";
+    if (!Number.isFinite(v)) return "+" + (0).toFixed(d);
     const n = Math.abs(v) < 1e-9 ? 0 : v;
     return (n < 0 ? "−" : "+") + Math.abs(n).toFixed(d);
   };
   const fmtComplex = (re, im, d = 2) => {
-    const r = Math.abs(re) < 1e-9 ? 0 : re;
-    const i = Math.abs(im) < 1e-9 ? 0 : im;
+    const r = !Number.isFinite(re) || Math.abs(re) < 1e-9 ? 0 : re;
+    const i = !Number.isFinite(im) || Math.abs(im) < 1e-9 ? 0 : im;
     return `${fmt(r, d)} ${i < 0 ? "−" : "+"} ${fmt(Math.abs(i), d)}i`;
   };
+
   const mag2 = (z) => z[0] * z[0] + z[1] * z[1];
+  const cAbs = (z) => Math.hypot(z[0], z[1]);
+  const cArg = (z) => Math.atan2(z[1], z[0]);
   const cAdd = (a, b) => [a[0] + b[0], a[1] + b[1]];
   const cSub = (a, b) => [a[0] - b[0], a[1] - b[1]];
   const cMul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const cConj = (a) => [a[0], -a[1]];
 
   function wrapCtx(ctx) {
+    if (ctx._qmWrapped) return ctx;
     const origShape = ctx.shape;
     ctx.shape = (parent, tag, attrs, text) =>
       origShape(
@@ -31,20 +45,23 @@
         tag === "text" ? { fill: "var(--qm-ink)", ...(attrs || {}) } : attrs,
         text,
       );
+    ctx._qmWrapped = true;
     return ctx;
   }
 
   function setStatus(ctx, msg, tone = "") {
-    const clean = String(msg || "").trim();
+    const clean = String(msg || "").replace(/\b(?:NaN|Infinity|-Infinity|undefined)\b/g, "0").trim();
     const text = clean.length <= 56 ? clean : clean.slice(0, 55).trimEnd() + "…";
     ctx.status(text, tone);
   }
 
   function moveHandle(g, x, y, color = null) {
     if (!g) return;
+    const fx = Number.isFinite(x) ? x : 320;
+    const fy = Number.isFinite(y) ? y : 200;
     for (const c of g.querySelectorAll("circle")) {
-      c.setAttribute("cx", x.toFixed(2));
-      c.setAttribute("cy", y.toFixed(2));
+      c.setAttribute("cx", fx.toFixed(2));
+      c.setAttribute("cy", fy.toFixed(2));
       if (color) {
         if (c.classList.contains("stem-handle-halo")) c.setAttribute("fill", color);
         if (c.classList.contains("stem-handle-core")) c.setAttribute("stroke", color);
@@ -52,12 +69,16 @@
     }
     const t = g.querySelector("text");
     if (t) {
-      t.setAttribute("x", x.toFixed(2));
-      t.setAttribute("y", (Number(y) + 4).toFixed(2));
+      t.setAttribute("x", fx.toFixed(2));
+      t.setAttribute("y", (fy + 4).toFixed(2));
     }
   }
 
   function addReadout(ctx, rows) {
+    if (C.readout) {
+      C.readout(ctx, rows);
+      return;
+    }
     ctx.readout.replaceChildren(
       ...rows.map(([label, val, color]) => {
         const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
@@ -77,6 +98,7 @@
   }
 
   function drawArrow(ctx, parent, x1, y1, x2, y2, color, width = 4, dash = null) {
+    if (![x1, y1, x2, y2].every(Number.isFinite)) return;
     const dx = x2 - x1;
     const dy = y2 - y1;
     const len = Math.hypot(dx, dy);
@@ -105,7 +127,71 @@
     }
   }
 
-  // 1. 3-6: Mix Waves & Quantum Coin
+  function callout(ctx, parent, x, y, text, opts = {}) {
+    if (C.callout) {
+      return C.callout(ctx, parent, x, y, text, {
+        bg: "var(--qm-panel)",
+        stroke: "var(--qm-panel-stroke)",
+        color: "var(--qm-ink)",
+        ...opts,
+      });
+    }
+    return ctx.shape(parent, "text", { x, y, "font-size": opts.fontSize || 12, fill: opts.color || "var(--qm-ink)" }, text);
+  }
+
+  function drawPanel(ctx, parent, x = 18, y = 20, w = 604, h = 360, opts = {}) {
+    return ctx.shape(parent, "rect", {
+      x,
+      y,
+      width: w,
+      height: h,
+      rx: opts.rx ?? 16,
+      fill: opts.fill || "var(--qm-panel)",
+      stroke: opts.stroke || "var(--qm-panel-stroke)",
+      "stroke-width": opts.strokeWidth ?? 1.5,
+    });
+  }
+
+  function wavelengthColor(nm) {
+    if (nm < 450) return "var(--qm-violet)";
+    if (nm < 495) return "var(--qm-blue)";
+    if (nm < 570) return "var(--qm-mint)";
+    if (nm < 615) return "var(--qm-gold)";
+    return "var(--qm-coral)";
+  }
+
+  window.BabyQuantumKit = {
+    clamp,
+    lerp,
+    safeDiv,
+    fmt,
+    fmtSigned,
+    fmtComplex,
+    mag2,
+    cAbs,
+    cArg,
+    cAdd,
+    cSub,
+    cMul,
+    cConj,
+    wrapCtx,
+    setStatus,
+    moveHandle,
+    addReadout,
+    ctrlRow,
+    drawArrow,
+    callout,
+    drawPanel,
+    wavelengthColor,
+    common: C,
+    engines: E,
+  };
+
+  // =========================================================================
+  // UNIT 1 (3-6 · Ages 3–6): Quantum Toybox (Synchronous in initialChapters)
+  // =========================================================================
+
+  // 1.1 (PRESERVED Ch.0): Mix Waves & Quantum Coin
   function mountCoinVsWaveMix(rawCtx) {
     const ctx = wrapCtx(rawCtx);
     const wrap = ctx.E("div", { class: "qm-coin-wrap" });
@@ -252,9 +338,9 @@
           cy: d.cy,
           r: rMax,
           fill: d.p > 1e-6 ? d.fill : "none",
-          stroke: "var(--qm-grid)",
-          "stroke-width": 1.5,
-          "stroke-dasharray": "4 4",
+          stroke: idx === 0 && p1 < 1e-6 ? "var(--qm-blue)" : "var(--qm-grid)",
+          "stroke-width": idx === 0 && p1 < 1e-6 ? 2.6 : 1.5,
+          "stroke-dasharray": idx === 0 && p1 < 1e-6 ? null : "4 4",
         });
         if (d.p > 1e-6) {
           ctx.shape(drawLayer, "circle", {
@@ -273,7 +359,7 @@
             moveHandle(goldHandle, tx, ty, "var(--qm-gold-stroke)");
           }
         } else if (idx === 1) {
-          moveHandle(goldHandle, d.cx + rMax, d.cy, "var(--qm-muted)");
+          moveHandle(goldHandle, d.cx + rMax, d.cy, "var(--qm-gold-stroke)");
         }
 
         ctx.shape(drawLayer, "text", {
@@ -282,7 +368,7 @@
           "text-anchor": "middle",
           "font-size": 16,
           "font-weight": 800,
-          fill: d.color,
+          fill: idx === 0 ? "var(--qm-blue)" : "var(--qm-gold)",
         }, d.title);
         ctx.shape(drawLayer, "text", {
           x: d.cx,
@@ -312,11 +398,10 @@
         );
       });
 
-      // Center mix connector badge
       ctx.shape(drawLayer, "rect", {
-        x: 282,
+        x: 280,
         y: 146,
-        width: 76,
+        width: 80,
         height: 44,
         rx: 14,
         fill: "var(--qm-panel)",
@@ -340,7 +425,7 @@
         fill: "var(--qm-ink)",
       }, "H ↔ φ");
 
-      goldHandle.style.opacity = p1 < 1e-6 ? "0.45" : "1";
+      goldHandle.style.display = p1 < 1e-6 ? "none" : "";
       goldHandle.querySelector(".stem-handle-halo")?.classList.toggle("is-pulsing", Math.sqrt(p1) > 0.05);
 
       addReadout(ctx, [
@@ -387,13 +472,166 @@
     render();
   }
 
-  // 2. 3-6: Double-Slit Pond Ripples
+  // 1.2: Rainbow Photon Steps
+  function mountRainbowPhotonSteps(rawCtx) {
+    const ctx = wrapCtx(rawCtx);
+    const svg = ctx.svg("Rainbow quantized energy steps with draggable marble", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const steps = [
+      { n: 1, name: "Red Glow", color: "#be123c", fill: "var(--qm-coral-fill)", ink: "var(--qm-coral-ink)", nm: 650, freq: 330 },
+      { n: 2, name: "Gold Glow", color: "#b45309", fill: "var(--qm-gold-fill)", ink: "var(--qm-gold-ink)", nm: 580, freq: 415 },
+      { n: 3, name: "Green Glow", color: "#0a5c47", fill: "var(--qm-mint-fill)", ink: "var(--qm-mint-ink)", nm: 520, freq: 523 },
+      { n: 4, name: "Violet Glow", color: "#5b21b6", fill: "var(--qm-violet-fill)", ink: "var(--qm-violet-ink)", nm: 410, freq: 660 },
+    ];
+    let level = 2;
+    let emitted = false;
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const hitLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const stepX = (n) => 84 + (n - 1) * 92;
+    const stepY = (n) => 332 - n * 62;
+
+    const climbHandle = ctx.handle(handleLayer, stepX(level) + 42, stepY(level) - 20, {
+      color: "var(--qm-gold-stroke)",
+      r: 14,
+      hitR: 26,
+      label: "E",
+      pulse: true,
+      attrs: { "aria-label": "Drag marble up or down quantized stairs" },
+      onDrag: {
+        onMove: (_px, py) => {
+          const snapped = clamp(Math.round((332 - (py + 20)) / 62), 1, 4);
+          if (snapped !== level) {
+            level = snapped;
+            emitted = false;
+            ctx.sfx.tone(steps[level - 1].freq, 0.06);
+            render();
+          }
+        },
+      },
+    });
+
+    function dropPhoton() {
+      emitted = true;
+      ctx.sfx.chime();
+      render();
+    }
+
+    function render() {
+      drawLayer.replaceChildren();
+      hitLayer.querySelectorAll(".qm-step-hit").forEach((n) => n.remove());
+      drawPanel(ctx, drawLayer);
+
+      ctx.shape(drawLayer, "text", { x: 42, y: 48, "font-size": 15, "font-weight": 800, fill: "var(--qm-ink)" }, "Quantum Energy Stairs (Only Whole Steps!)");
+
+      // Ground floor
+      ctx.shape(drawLayer, "line", { x1: 42, y1: 344, x2: 452, y2: 344, stroke: "var(--qm-axis)", "stroke-width": 2.5 });
+      ctx.shape(drawLayer, "text", { x: 48, y: 364, "font-size": 12, "font-weight": 700, fill: "var(--qm-muted)" }, "Ground n = 0");
+
+      steps.forEach((st) => {
+        const x = stepX(st.n);
+        const y = stepY(st.n);
+        const active = st.n === level;
+        ctx.shape(drawLayer, "rect", {
+          x,
+          y,
+          width: 84,
+          height: 344 - y,
+          rx: 10,
+          fill: active ? st.fill : "var(--qm-panel-alt)",
+          stroke: active ? st.color : "var(--qm-panel-stroke)",
+          "stroke-width": active ? 2.6 : 1.4,
+        });
+        ctx.shape(drawLayer, "text", {
+          x: x + 42,
+          y: y + 24,
+          "text-anchor": "middle",
+          "font-size": 13,
+          "font-weight": 800,
+          fill: active ? st.ink : "var(--qm-muted)",
+        }, `Step ${st.n}`);
+
+        const hit = ctx.shape(hitLayer, "rect", {
+          x,
+          y: y - 24,
+          width: 84,
+          height: 368 - y,
+          fill: "transparent",
+          class: "qm-clickable qm-step-hit",
+          "aria-label": `Snap to step ${st.n}`,
+        });
+        hit.addEventListener("click", () => {
+          level = st.n;
+          emitted = true;
+          ctx.sfx.tone(st.freq, 0.08);
+          render();
+        });
+      });
+
+      const cur = steps[level - 1];
+      moveHandle(climbHandle, stepX(level) + 42, stepY(level) - 20, cur.color);
+
+      // Right lamp lantern showing emitted photon color
+      ctx.shape(drawLayer, "rect", { x: 472, y: 74, width: 130, height: 268, rx: 16, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
+      ctx.shape(drawLayer, "circle", { cx: 537, cy: 170, r: 44, fill: emitted ? cur.fill : "var(--qm-panel)", stroke: cur.color, "stroke-width": 3 });
+      ctx.shape(drawLayer, "text", { x: 537, y: 176, "text-anchor": "middle", "font-size": 24, fill: cur.ink }, emitted ? "✨" : "💡");
+      ctx.shape(drawLayer, "text", { x: 537, y: 244, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: cur.ink }, cur.name);
+      ctx.shape(drawLayer, "text", { x: 537, y: 266, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--qm-muted)" }, `${cur.nm} nm`);
+
+      if (emitted) {
+        let waveD = `M ${stepX(level) + 64} ${stepY(level) - 10}`;
+        for (let i = 1; i <= 14; i++) {
+          const wx = lerp(stepX(level) + 64, 492, i / 14);
+          const wy = lerp(stepY(level) - 10, 170, i / 14) + Math.sin(i * level * 0.9) * 8;
+          waveD += ` L ${wx.toFixed(1)} ${wy.toFixed(1)}`;
+        }
+        ctx.shape(drawLayer, "path", { d: waveD, fill: "none", stroke: cur.color, "stroke-width": 3, "stroke-linecap": "round" });
+      }
+
+      addReadout(ctx, [
+        ["Stair Step", `n = ${level} (no half-steps!)`],
+        ["Photon Color", `${cur.name} (${cur.nm} nm)`],
+        ["Energy Packet", `${level} quantum hop(s)`],
+      ]);
+
+      setStatus(ctx, emitted ? `${cur.name} photon released from Step ${level}!` : `On Step ${level}! Tap Drop Photon or climb higher.`, emitted ? "good" : "");
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        steps.map((s) => [s.n, `Step ${s.n}`]),
+        level,
+        (v) => {
+          level = Number(v);
+          emitted = true;
+          ctx.sfx.tone(steps[level - 1].freq, 0.08);
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("✨ Drop Photon", dropPhoton, { primary: true }),
+      ctx.btn("⬆ Climb +1", () => {
+        level = level >= 4 ? 1 : level + 1;
+        emitted = false;
+        ctx.sfx.tone(steps[level - 1].freq, 0.06);
+        render();
+      }, { className: "qm-btn-violet" }),
+    ]);
+
+    render();
+  }
+
+  // 1.3 (PRESERVED Ch.1): Double-Slit Pond Ripples
   function mountDoubleSlitRipples(rawCtx) {
     const ctx = wrapCtx(rawCtx);
     const svg = ctx.svg("Double-slit pond ripples with draggable screen probe", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let mode = "2-slits"; // "1-slit" | "2-slits" | "which-way"
+    let mode = "2-slits";
     let probeY = 200;
     let hits = [];
 
@@ -420,12 +658,8 @@
     function intensityAt(y) {
       const dy = y - 200;
       const env = Math.exp(-(dy * dy) / (108 * 108));
-      if (mode === "1-slit") {
-        return clamp(Math.exp(-(dy * dy) / (86 * 86)), 0, 1);
-      }
-      if (mode === "which-way") {
-        return clamp(0.5 * env, 0, 1);
-      }
+      if (mode === "1-slit") return clamp(Math.exp(-(dy * dy) / (86 * 86)), 0, 1);
+      if (mode === "which-way") return clamp(0.5 * env, 0, 1);
       const phase = dy * 0.092;
       const c = Math.cos(phase);
       return clamp(env * c * c, 0, 1);
@@ -438,11 +672,7 @@
         guard++;
         const ry = 48 + Math.random() * 304;
         if (Math.random() < intensityAt(ry)) {
-          hits.push({
-            x: 500 + Math.random() * 14,
-            y: ry,
-            slit: Math.random() < 0.5 ? 0 : 1,
-          });
+          hits.push({ x: 500 + Math.random() * 14, y: ry, slit: Math.random() < 0.5 ? 0 : 1 });
           added++;
         }
       }
@@ -454,7 +684,6 @@
     function render() {
       drawLayer.replaceChildren();
 
-      // Pond water basin
       ctx.shape(drawLayer, "rect", {
         x: 22,
         y: 26,
@@ -466,23 +695,9 @@
         "stroke-width": 1.6,
       });
 
-      // Source emitter on left
-      ctx.shape(drawLayer, "circle", {
-        cx: 64,
-        cy: 200,
-        r: 14,
-        fill: "var(--qm-blue)",
-      });
-      ctx.shape(drawLayer, "text", {
-        x: 64,
-        y: 234,
-        "text-anchor": "middle",
-        "font-size": 12,
-        "font-weight": 800,
-        fill: "var(--qm-muted)",
-      }, "Wave");
+      ctx.shape(drawLayer, "circle", { cx: 64, cy: 200, r: 14, fill: "var(--qm-blue)" });
+      ctx.shape(drawLayer, "text", { x: 64, y: 234, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--qm-muted)" }, "Wave");
 
-      // Incoming concentric wavefronts
       for (let r = 34; r <= 145; r += 28) {
         ctx.shape(drawLayer, "path", {
           d: `M ${(64 + r * 0.55).toFixed(1)} ${(200 - r * 0.83).toFixed(1)} A ${r} ${r} 0 0 1 ${(64 + r * 0.55).toFixed(1)} ${(200 + r * 0.83).toFixed(1)}`,
@@ -493,7 +708,6 @@
         });
       }
 
-      // Slit wall at x = 224
       const topSlitY = 152;
       const botSlitY = 248;
       if (mode === "1-slit") {
@@ -505,7 +719,6 @@
         ctx.shape(drawLayer, "rect", { x: 220, y: 262, width: 10, height: 102, rx: 4, fill: "var(--qm-axis)" });
       }
 
-      // Ripples after the slits
       const sources = mode === "1-slit" ? [200] : [topSlitY, botSlitY];
       sources.forEach((sy, idx) => {
         const col = mode === "which-way" && idx === 1 ? "var(--qm-gold-stroke)" : "var(--qm-blue)";
@@ -530,7 +743,6 @@
         ctx.shape(drawLayer, "text", { x: 256, y: 128, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--qm-coral)" }, "Peek!");
       }
 
-      // Intensity pattern curve along back screen (x = 505..602)
       ctx.shape(drawLayer, "line", { x1: 492, y1: 40, x2: 492, y2: 360, stroke: "var(--qm-axis)", "stroke-width": 2.5 });
       let pathD = "M 504 46";
       for (let y = 46; y <= 354; y += 4) {
@@ -545,7 +757,6 @@
         "stroke-width": 2.4,
       });
 
-      // Photon dot hits
       for (const h of hits) {
         ctx.shape(drawLayer, "circle", {
           cx: h.x.toFixed(1),
@@ -556,7 +767,6 @@
         });
       }
 
-      // Probe indicator line & brightness readout at probeY
       const val = intensityAt(probeY);
       ctx.shape(drawLayer, "line", {
         x1: 460,
@@ -621,1846 +831,1037 @@
     render();
   }
 
-  // 3. 7-12: Amplitudes Add Before Squaring
-  function mountProbabilityAmplitudes(rawCtx) {
+  // 1.4: Peek-a-Boo Box Detector
+  function mountPeekabooBox(rawCtx) {
     const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Two quantum path arrows adding tip-to-tail before squaring", "0 0 640 400");
+    const svg = ctx.svg("Two peek-a-boo boxes sharing one glowing quantum firefly", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let phiDeg = 0; // Phase of Path B relative to Path A
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const bDialCx = 148;
-    const bDialCy = 298;
-    const bR = 46;
-
-    const phiHandle = ctx.handle(handleLayer, bDialCx + bR, bDialCy, {
-      color: "var(--qm-gold-stroke)",
-      r: 12,
-      hitR: 26,
-      label: "φ",
-      pulse: true,
-      attrs: { "aria-label": "Drag phase arrow phi of Path B" },
-      onDrag: {
-        onMove: (px, py) => {
-          const deg = Math.round((Math.atan2(bDialCy - py, px - bDialCx) * 180) / Math.PI);
-          phiDeg = ((deg % 360) + 360) % 360;
-          ctx.sfx.tone(240 + (1 + Math.cos((phiDeg * Math.PI) / 180)) * 160, 0.04);
-          render();
-        },
-      },
-    });
-
-    function render() {
-      drawLayer.replaceChildren();
-      const phi = (phiDeg * Math.PI) / 180;
-      const a = [0.5, 0];
-      const b = [0.5 * Math.cos(phi), 0.5 * Math.sin(phi)];
-      const sum = cAdd(a, b);
-      const pQuantum = clamp(mag2(sum), 0, 1);
-      const pClassical = mag2(a) + mag2(b); // 0.25 + 0.25 = 0.50
-
-      // Left cards: Path A & Path B
-      const leftCards = [
-        { cx: 148, cy: 114, title: "Path A (α = 0.50)", vec: a, deg: 0, col: "var(--qm-blue)", fill: "var(--qm-blue-fill)" },
-        { cx: bDialCx, cy: bDialCy, title: `Path B (φ = ${phiDeg}°)`, vec: b, deg: phiDeg, col: "var(--qm-gold-stroke)", fill: "var(--qm-gold-fill)" },
-      ];
-      leftCards.forEach((c, idx) => {
-        ctx.shape(drawLayer, "rect", {
-          x: 24,
-          y: idx === 0 ? 22 : 196,
-          width: 246,
-          height: 170,
-          rx: 16,
-          fill: "var(--qm-panel)",
-          stroke: "var(--qm-panel-stroke)",
-          "stroke-width": 1.5,
-        });
-        ctx.shape(drawLayer, "text", {
-          x: c.cx,
-          y: idx === 0 ? 45 : 219,
-          "text-anchor": "middle",
-          "font-size": 14,
-          "font-weight": 800,
-          fill: c.col,
-        }, c.title);
-        ctx.shape(drawLayer, "circle", {
-          cx: c.cx,
-          cy: c.cy,
-          r: bR,
-          fill: c.fill,
-          stroke: "var(--qm-grid)",
-          "stroke-width": 1.5,
-        });
-        const ang = (c.deg * Math.PI) / 180;
-        const tx = c.cx + bR * Math.cos(ang);
-        const ty = c.cy - bR * Math.sin(ang);
-        drawArrow(ctx, drawLayer, c.cx, c.cy, tx, ty, c.col, 4.5);
-        if (idx === 1) moveHandle(phiHandle, tx, ty, "var(--qm-gold-stroke)");
-      });
-
-      // Right card: Tip-to-Tail Sum & Probability Comparison
-      ctx.shape(drawLayer, "rect", {
-        x: 288,
-        y: 22,
-        width: 328,
-        height: 344,
-        rx: 16,
-        fill: "var(--qm-panel)",
-        stroke: "var(--qm-panel-stroke)",
-        "stroke-width": 1.5,
-      });
-      ctx.shape(drawLayer, "text", {
-        x: 452,
-        y: 46,
-        "text-anchor": "middle",
-        "font-size": 15,
-        "font-weight": 800,
-        fill: "var(--qm-ink)",
-      }, "Add Arrows First: α + βe^{iφ}");
-
-      const sc = 110;
-      const sx0 = 452 - 55;
-      const sy0 = 152;
-      ctx.shape(drawLayer, "circle", {
-        cx: 452,
-        cy: sy0,
-        r: sc * 0.92,
-        fill: "none",
-        stroke: "var(--qm-grid)",
-        "stroke-width": 1.4,
-        "stroke-dasharray": "4 4",
-      });
-      const ax = sx0 + a[0] * sc;
-      const ay = sy0 - a[1] * sc;
-      const bx = ax + b[0] * sc;
-      const by = ay - b[1] * sc;
-      drawArrow(ctx, drawLayer, sx0, sy0, ax, ay, "var(--qm-blue)", 4);
-      drawArrow(ctx, drawLayer, ax, ay, bx, by, "var(--qm-gold-stroke)", 4);
-      if (Math.hypot(bx - sx0, by - sy0) > 4) {
-        drawArrow(ctx, drawLayer, sx0, sy0, bx, by, "var(--qm-mint)", 5);
-      } else {
-        ctx.shape(drawLayer, "circle", { cx: sx0, cy: sy0, r: 7, fill: "var(--qm-coral)" });
-      }
-
-      // Probability bars at bottom of right panel
-      const barX = 316;
-      const barMaxW = 220;
-      ctx.shape(drawLayer, "text", { x: barX, y: 266, "font-size": 12.5, "font-weight": 800, fill: "var(--qm-mint)" }, `Quantum |α + β|² = ${(pQuantum * 100).toFixed(0)}% (${(pQuantum / 0.25).toFixed(1)}× single)`);
-      ctx.shape(drawLayer, "rect", { x: barX, y: 274, width: barMaxW, height: 18, rx: 9, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
-      ctx.shape(drawLayer, "rect", { x: barX, y: 274, width: Math.max(2, barMaxW * pQuantum), height: 18, rx: 9, fill: "var(--qm-mint)" });
-
-      ctx.shape(drawLayer, "text", { x: barX, y: 318, "font-size": 12.5, "font-weight": 800, fill: "var(--qm-muted)" }, `Classical |α|² + |β|² = ${(pClassical * 100).toFixed(0)}% (2× single)`);
-      ctx.shape(drawLayer, "rect", { x: barX, y: 326, width: barMaxW, height: 18, rx: 9, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
-      ctx.shape(drawLayer, "rect", { x: barX, y: 326, width: barMaxW * pClassical, height: 18, rx: 9, fill: "var(--qm-axis)" });
-
-      addReadout(ctx, [
-        ["Phase Difference φ", `${phiDeg}°`],
-        ["Quantum |α + βe^{iφ}|²", `${(pQuantum * 100).toFixed(1)}%`, "var(--qm-mint)"],
-        ["Classical |α|² + |β|²", "50.0%"],
-        ["Single-Path |α|²", "25.0%"],
-      ]);
-
-      if (pQuantum > 0.96) {
-        setStatus(ctx, "Arrows align! |α + β|² = 4× single path!", "good");
-      } else if (pQuantum < 0.04) {
-        setStatus(ctx, "Arrows oppose! |α − β|² = 0 — total cancel!", "warn");
-      } else {
-        setStatus(ctx, "Drag φ to see arrows add before squaring!", "");
-      }
-    }
-
-    const phaseChips = ctx.chipGroup(
-      [
-        [0, "0° (4×)"],
-        [90, "90° (2×)"],
-        [180, "180° (0)"],
-        [270, "270° (2×)"],
-      ],
-      phiDeg,
-      (v) => {
-        phiDeg = Number(v);
-        render();
-      },
-    );
-    ctrlRow(ctx, [phaseChips]);
-
-    render();
-  }
-
-  // 4. 7-12: Three-Polarizer Paradox
-  function mountPolarizerParadox(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Three polarizing filters showing 0 degree, middle angle theta, and 90 degree transmission", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let middleOn = true;
-    let thetaDeg = 45;
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const midCx = 320;
-    const midCy = 180;
-    const dialR = 66;
-
-    const thetaHandle = ctx.handle(handleLayer, midCx + dialR * Math.sin(Math.PI / 4), midCy - dialR * Math.cos(Math.PI / 4), {
-      color: "var(--qm-gold-stroke)",
-      r: 12,
-      hitR: 26,
-      label: "θ",
-      pulse: true,
-      attrs: { "aria-label": "Drag middle polarizer angle theta" },
-      onDrag: {
-        onMove: (px, py) => {
-          if (!middleOn) {
-            middleOn = true;
-          }
-          const ang = (Math.atan2(px - midCx, midCy - py) * 180) / Math.PI;
-          thetaDeg = clamp(Math.round(ang), 0, 90);
-          const trans = Math.pow(Math.cos((thetaDeg * Math.PI) / 180), 2) * Math.pow(Math.sin((thetaDeg * Math.PI) / 180), 2);
-          ctx.sfx.tone(240 + trans * 2200, 0.04);
-          render();
-        },
-      },
-    });
-
-    function drawPolarizerPlate(cx, cy, deg, label, sub, active, highlightColor) {
-      ctx.shape(drawLayer, "circle", {
-        cx,
-        cy,
-        r: dialR,
-        fill: active ? "var(--qm-panel)" : "var(--qm-panel-alt)",
-        stroke: active ? highlightColor : "var(--qm-grid)",
-        "stroke-width": active ? 3 : 1.5,
-        "stroke-dasharray": active ? null : "5 4",
-        opacity: active ? 1 : 0.45,
-      });
-      if (active) {
-        const rad = (deg * Math.PI) / 180;
-        const dx = Math.sin(rad);
-        const dy = -Math.cos(rad);
-        // Slit lines showing transmission axis
-        for (let off = -36; off <= 36; off += 18) {
-          const px = -dy * off;
-          const py = dx * off;
-          const span = Math.sqrt(Math.max(100, (dialR - 10) ** 2 - off * off));
-          ctx.shape(drawLayer, "line", {
-            x1: (cx + px - dx * span).toFixed(1),
-            y1: (cy + py - dy * span).toFixed(1),
-            x2: (cx + px + dx * span).toFixed(1),
-            y2: (cy + py + dy * span).toFixed(1),
-            stroke: highlightColor,
-            "stroke-width": 2,
-            opacity: 0.45,
-          });
-        }
-        ctx.shape(drawLayer, "line", {
-          x1: (cx - dx * (dialR - 6)).toFixed(1),
-          y1: (cy - dy * (dialR - 6)).toFixed(1),
-          x2: (cx + dx * (dialR - 6)).toFixed(1),
-          y2: (cy + dy * (dialR - 6)).toFixed(1),
-          stroke: highlightColor,
-          "stroke-width": 4.5,
-          "stroke-linecap": "round",
-        });
-      }
-      ctx.shape(drawLayer, "text", { x: cx, y: 84, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: active ? highlightColor : "var(--qm-muted)" }, label);
-      ctx.shape(drawLayer, "text", { x: cx, y: 274, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--qm-muted)" }, sub);
-    }
-
-    function render() {
-      drawLayer.replaceChildren();
-      const rad = (thetaDeg * Math.PI) / 180;
-      const iAfter1 = 0.50;
-      const iAfter2 = middleOn ? 0.50 * Math.cos(rad) ** 2 : 0.50;
-      const iOut = middleOn ? 0.50 * Math.cos(rad) ** 2 * Math.sin(rad) ** 2 : 0;
-
-      // Beam path before filter 1 -> 2 -> 3 -> detector
-      const beams = [
-        [28, 128, 1.0, "var(--qm-blue)"],
-        [128, 320, iAfter1, "var(--qm-blue)"],
-        [320, 512, iAfter2, "var(--qm-gold-stroke)"],
-        [512, 608, iOut, "var(--qm-mint)"],
-      ];
-      for (const [x1, x2, inten, col] of beams) {
-        ctx.shape(drawLayer, "line", {
-          x1,
-          y1: 180,
-          x2,
-          y2: 180,
-          stroke: inten > 0.002 ? col : "var(--qm-grid)",
-          "stroke-width": Math.max(2, 16 * Math.sqrt(inten)),
-          opacity: inten > 0.002 ? clamp(0.28 + inten * 0.72, 0.28, 1) : 0.35,
-        });
-      }
-
-      drawPolarizerPlate(128, 180, 0, "Filter 1 (0°)", "50% pass", true, "var(--qm-blue)");
-      drawPolarizerPlate(midCx, midCy, thetaDeg, middleOn ? `Middle (${thetaDeg}°)` : "Middle (Removed)", middleOn ? `${(iAfter2 * 100).toFixed(1)}% pass` : "Bypassed", middleOn, "var(--qm-gold-stroke)");
-      drawPolarizerPlate(512, 180, 90, "Filter 3 (90°)", `${(iOut * 100).toFixed(1)}% out`, true, "var(--qm-mint)");
-
-      const hx = midCx + dialR * Math.sin(rad);
-      const hy = midCy - dialR * Math.cos(rad);
-      moveHandle(thetaHandle, hx, hy, middleOn ? "var(--qm-gold-stroke)" : "var(--qm-muted)");
-      thetaHandle.style.opacity = middleOn ? "1" : "0.45";
-
-      // Output meter bar at bottom
-      const meterW = iOut > 0.001 ? Math.max(4, clamp(256 * (iOut / 0.125), 0, 256)) : 0;
-      ctx.shape(drawLayer, "rect", { x: 80, y: 314, width: 480, height: 52, rx: 14, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 100, y: 345, "font-size": 14, "font-weight": 800, fill: "var(--qm-ink)" }, `Output Light: ${(iOut * 100).toFixed(1)}%`);
-      ctx.shape(drawLayer, "rect", { x: 280, y: 329, width: 256, height: 22, rx: 11, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
-      ctx.shape(drawLayer, "rect", { x: 280, y: 329, width: meterW, height: 22, rx: 11, fill: "var(--qm-mint)" });
-
-      addReadout(ctx, [
-        ["Middle Filter", middleOn ? `ON at θ = ${thetaDeg}°` : "OFF (0° & 90° crossed)"],
-        ["0.5·cos²θ·sin²θ", `${(iOut * 100).toFixed(1)}%`, iOut > 0.01 ? "var(--qm-mint)" : "var(--qm-coral)"],
-        ["After Filter 1 (0°)", "50.0% (unpolarized)"],
-        ["Peak at 45°", "12.5% (vs 0% without!)"],
-      ]);
-
-      if (!middleOn) {
-        setStatus(ctx, "0% light! Crossed 0° & 90° filters block everything.", "warn");
-      } else if (thetaDeg === 45) {
-        setStatus(ctx, "45° filter passes 12.5% light! Crossed alone: 0%.", "good");
-      } else if (iOut < 0.005) {
-        setStatus(ctx, "Aligned with 0° or 90° — 0% gets through.", "");
-      } else {
-        setStatus(ctx, `Middle ${thetaDeg}° lets ${(iOut * 100).toFixed(1)}% light pass!`, "good");
-      }
-    }
-
-    const toggleBtn = ctx.btn("🕶️ Middle Filter: ON", () => {
-      middleOn = !middleOn;
-      toggleBtn.textContent = middleOn ? "🕶️ Middle Filter: ON" : "🕶️ Middle Filter: OFF";
-      toggleBtn.setAttribute("aria-pressed", String(middleOn));
-      ctx.sfx.pop();
-      render();
-    }, { primary: true, pressed: true });
-    ctrlRow(ctx, [toggleBtn]);
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          [0, "0°"],
-          [30, "30°"],
-          [45, "45° (Max)"],
-          [60, "60°"],
-          [90, "90°"],
-        ],
-        thetaDeg,
-        (v) => {
-          thetaDeg = Number(v);
-          middleOn = true;
-          toggleBtn.textContent = "🕶️ Middle Filter: ON";
-          toggleBtn.setAttribute("aria-pressed", "true");
-          render();
-        },
-      ),
-    ]);
-
-    render();
-  }
-
-  // 5. HS: 1-Qubit Gates: X, Z, H, S
-  function mountQuantumGates(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Single qubit state arrows and relative phase dial controlled by X, Z, H, and S gates", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let alpha = [1, 0];
-    let beta = [0, 0];
-    let trail = ["|0⟩"];
+    let pLeft = 0.5;
+    let foundBox = null; // null | "L" | "R"
+    let tally = { L: 0, R: 0 };
 
     const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const hitLayer = ctx.shape(svg, "g", {});
 
-    const phaseDialCx = 496;
-    const phaseDialCy = 175;
-    const phaseDialR = 68;
-    const phaseHandle = ctx.handle(hitLayer, phaseDialCx + phaseDialR, phaseDialCy, {
+    const splitHandle = ctx.handle(hitLayer, 320, 82, {
       color: "var(--qm-violet)",
-      r: 12,
+      r: 13,
       hitR: 26,
-      label: "φ",
+      label: "↔",
       pulse: true,
-      attrs: { "aria-label": "Drag relative phase angle between |0> and |1>" },
+      attrs: { "aria-label": "Drag wave balance between left and right box" },
       onDrag: {
-        onMove: (px, py) => {
-          const bMag = Math.sqrt(mag2(beta));
-          if (bMag < 1e-6) {
-            setStatus(ctx, "Apply H or X first so |1⟩ has amplitude!", "warn");
-            return;
-          }
-          const rel = Math.atan2(phaseDialCy - py, px - phaseDialCx);
-          const aAng = Math.atan2(alpha[1], alpha[0]);
-          const targetAng = aAng + rel;
-          beta = [bMag * Math.cos(targetAng), bMag * Math.sin(targetAng)];
-          ctx.sfx.tone(260 + ((rel + Math.PI) / (2 * Math.PI)) * 200, 0.04);
+        onMove: (px) => {
+          pLeft = clamp(1 - (px - 180) / 280, 0.05, 0.95);
+          foundBox = null;
+          ctx.sfx.tone(260 + pLeft * 200, 0.04);
           render();
         },
       },
     });
 
-    function applyGate(name) {
-      if (name === "X") {
-        [alpha, beta] = [beta, alpha];
-      } else if (name === "Z") {
-        beta = [-beta[0], -beta[1]];
-      } else if (name === "H") {
-        const na = [(alpha[0] + beta[0]) / Math.SQRT2, (alpha[1] + beta[1]) / Math.SQRT2];
-        const nb = [(alpha[0] - beta[0]) / Math.SQRT2, (alpha[1] - beta[1]) / Math.SQRT2];
-        alpha = na;
-        beta = nb;
-      } else if (name === "S") {
-        beta = [-beta[1], beta[0]];
-      } else if (name === "RESET") {
-        alpha = [1, 0];
-        beta = [0, 0];
-        trail = ["|0⟩"];
-        ctx.sfx.pop();
-        render();
-        return;
-      }
-      trail.push(name);
-      ctx.sfx.chime();
+    for (const [bx, side] of [[110, "L"], [390, "R"]]) {
+      const boxHit = ctx.shape(hitLayer, "rect", {
+        x: bx,
+        y: 150,
+        width: 140,
+        height: 150,
+        rx: 18,
+        fill: "transparent",
+        class: "qm-clickable",
+        "aria-label": `Peek inside ${side === "L" ? "Left" : "Right"} box`,
+      });
+      boxHit.addEventListener("click", () => peek());
+    }
+
+    function peek() {
+      foundBox = Math.random() < pLeft ? "L" : "R";
+      tally[foundBox]++;
+      ctx.sfx.win();
+      render();
+    }
+
+    function resetWave() {
+      foundBox = null;
+      ctx.sfx.pop();
       render();
     }
 
     function render() {
       drawLayer.replaceChildren();
-      const p0 = clamp(mag2(alpha), 0, 1);
-      const p1 = clamp(mag2(beta), 0, 1);
+      drawPanel(ctx, drawLayer);
 
-      const dials = [
-        { cx: 122, cy: 175, amp: alpha, p: p0, col: "var(--qm-blue)", fill: "var(--qm-blue-fill)", title: "α · |0⟩" },
-        { cx: 306, cy: 175, amp: beta, p: p1, col: "var(--qm-gold-stroke)", fill: "var(--qm-gold-fill)", title: "β · |1⟩" },
-      ];
-      for (const d of dials) {
-        const r = 68;
-        ctx.shape(drawLayer, "rect", { x: d.cx - 82, y: 50, width: 164, height: 222, rx: 16, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-        ctx.shape(drawLayer, "text", { x: d.cx, y: 78, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: d.col }, d.title);
-        ctx.shape(drawLayer, "circle", { cx: d.cx, cy: d.cy, r, fill: d.p > 1e-6 ? d.fill : "none", stroke: "var(--qm-grid)", "stroke-width": 1.5 });
-        if (d.p > 1e-6) {
-          const ang = Math.atan2(d.amp[1], d.amp[0]);
-          const len = Math.max(14, r * Math.sqrt(d.p));
-          drawArrow(ctx, drawLayer, d.cx, d.cy, d.cx + len * Math.cos(ang), d.cy - len * Math.sin(ang), d.col, 4.5);
+      // Balance slider track
+      ctx.shape(drawLayer, "line", { x1: 180, y1: 82, x2: 460, y2: 82, stroke: "var(--qm-grid)", "stroke-width": 6, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "text", { x: 168, y: 86, "text-anchor": "end", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-blue)" }, `${Math.round(pLeft * 100)}% Left`);
+      ctx.shape(drawLayer, "text", { x: 472, y: 86, "text-anchor": "start", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-gold)" }, `${Math.round((1 - pLeft) * 100)}% Right`);
+      const hx = 180 + (1 - pLeft) * 280;
+      moveHandle(splitHandle, hx, 82, "var(--qm-violet)");
+
+      // Connecting wave cloud when unpeeked
+      if (!foundBox) {
+        let waveD = "M 180 220";
+        for (let i = 1; i <= 20; i++) {
+          const wx = lerp(180, 460, i / 20);
+          const wy = 220 + Math.sin(i * 1.1) * 16;
+          waveD += ` L ${wx.toFixed(1)} ${wy.toFixed(1)}`;
         }
-        ctx.shape(drawLayer, "text", { x: d.cx, y: 260, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--qm-ink)" }, `${Math.round(d.p * 100)}%`);
+        ctx.shape(drawLayer, "path", { d: waveD, fill: "none", stroke: "var(--qm-violet)", "stroke-width": 3.5, "stroke-dasharray": "6 4" });
       }
 
-      // Relative phase dial
-      ctx.shape(drawLayer, "rect", { x: 406, y: 50, width: 204, height: 222, rx: 16, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: phaseDialCx, y: 78, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--qm-violet)" }, "Relative Phase φ");
-      ctx.shape(drawLayer, "circle", { cx: phaseDialCx, cy: phaseDialCy, r: phaseDialR, fill: "var(--qm-violet-fill)", stroke: "var(--qm-grid)", "stroke-width": 1.5 });
-      const relRad = Math.atan2(beta[1], beta[0]) - Math.atan2(alpha[1], alpha[0]);
-      const relDeg = ((Math.round((relRad * 180) / Math.PI) % 360) + 360) % 360;
-      const hasBoth = p0 > 1e-6 && p1 > 1e-6;
-      const px = phaseDialCx + phaseDialR * Math.cos(hasBoth ? relRad : 0);
-      const py = phaseDialCy - phaseDialR * Math.sin(hasBoth ? relRad : 0);
-      if (hasBoth) {
-        drawArrow(ctx, drawLayer, phaseDialCx, phaseDialCy, px, py, "var(--qm-violet)", 4.5);
-      }
-      moveHandle(phaseHandle, px, py, hasBoth ? "var(--qm-violet)" : "var(--qm-muted)");
-      phaseHandle.style.opacity = hasBoth ? "1" : "0.45";
-      ctx.shape(drawLayer, "text", { x: phaseDialCx, y: 260, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--qm-ink)" }, hasBoth ? `φ = ${relDeg}°` : "Single basis state");
+      const boxes = [
+        { side: "L", x: 110, label: "Left Box", prob: pLeft, col: "var(--qm-blue)", fill: "var(--qm-blue-fill)", ink: "var(--qm-blue-ink)" },
+        { side: "R", x: 390, label: "Right Box", prob: 1 - pLeft, col: "var(--qm-gold-stroke)", fill: "var(--qm-gold-fill)", ink: "var(--qm-gold-ink)" },
+      ];
 
-      // Gate sequence pill strip at bottom
-      ctx.shape(drawLayer, "rect", { x: 40, y: 298, width: 570, height: 68, rx: 14, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 325, y: 324, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--qm-ink)" }, `State: (${fmtComplex(alpha[0], alpha[1])})|0⟩ + (${fmtComplex(beta[0], beta[1])})|1⟩`);
-      ctx.shape(drawLayer, "text", { x: 325, y: 350, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--qm-muted)" }, `Circuit: ${trail.slice(-8).join(" → ")}`);
+      boxes.forEach((b) => {
+        const hasFirefly = foundBox === b.side;
+        const empty = foundBox && foundBox !== b.side;
+        ctx.shape(drawLayer, "rect", {
+          x: b.x,
+          y: 152,
+          width: 140,
+          height: 144,
+          rx: 18,
+          fill: hasFirefly ? b.fill : empty ? "var(--qm-panel-alt)" : "var(--qm-violet-fill)",
+          stroke: hasFirefly ? b.col : empty ? "var(--qm-grid)" : "var(--qm-violet)",
+          "stroke-width": hasFirefly ? 3.2 : 2,
+          opacity: empty ? 0.65 : 1,
+        });
+        ctx.shape(drawLayer, "text", {
+          x: b.x + 70,
+          y: 184,
+          "text-anchor": "middle",
+          "font-size": 14,
+          "font-weight": 800,
+          fill: hasFirefly ? b.ink : "var(--qm-ink)",
+        }, b.label);
+        ctx.shape(drawLayer, "text", {
+          x: b.x + 70,
+          y: 236,
+          "text-anchor": "middle",
+          "font-size": 30,
+          fill: b.ink,
+        }, hasFirefly ? "✨" : empty ? "—" : "📦");
+        ctx.shape(drawLayer, "text", {
+          x: b.x + 70,
+          y: 278,
+          "text-anchor": "middle",
+          "font-size": 13,
+          "font-weight": 800,
+          fill: "var(--qm-muted)",
+        }, hasFirefly ? "Found Here!" : empty ? "Empty!" : `${Math.round(b.prob * 100)}% cloud`);
+      });
+
+      ctx.shape(drawLayer, "text", { x: 320, y: 344, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--qm-ink)" },
+        `Peeks: Left ${tally.L} · Right ${tally.R}`,
+      );
 
       addReadout(ctx, [
-        ["α (|0⟩)", fmtComplex(alpha[0], alpha[1])],
-        ["β (|1⟩)", fmtComplex(beta[0], beta[1])],
-        ["P(|0⟩) / P(|1⟩)", `${Math.round(p0 * 100)}% / ${Math.round(p1 * 100)}%`],
-        ["Relative Phase", hasBoth ? `${relDeg}°` : "—"],
+        ["Cloud Balance", `${Math.round(pLeft * 100)}% L / ${Math.round((1 - pLeft) * 100)}% R`],
+        ["Box State", foundBox ? `Collapsed in ${foundBox === "L" ? "Left" : "Right"}` : "In Both Boxes (Wave)"],
+        ["Score Tally", `L: ${tally.L} · R: ${tally.R}`],
       ]);
 
-      setStatus(ctx, `Last gate: ${trail[trail.length - 1]}. Try H → Z → H or H → S → S → H!`, "");
+      setStatus(ctx, foundBox ? `Pop! Firefly chose the ${foundBox === "L" ? "Left" : "Right"} box when you peeked!` : "Tap a box to peek—or slide the cloud balance!", foundBox ? "good" : "");
     }
 
     ctrlRow(ctx, [
-      ctx.btn("X (Flip)", () => applyGate("X"), { className: "qm-btn-sky" }),
-      ctx.btn("Z (180°)", () => applyGate("Z"), { className: "qm-btn-amber" }),
+      ctx.btn("👀 Peek Inside!", peek, { primary: true }),
+      ctx.btn("✨ Hide Again", resetWave, { className: "qm-btn-violet" }),
     ]);
     ctrlRow(ctx, [
-      ctx.btn("H (Mix)", () => applyGate("H"), { primary: true }),
-      ctx.btn("S (90°)", () => applyGate("S"), { className: "qm-btn-violet" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("↺ Reset |0⟩", () => applyGate("RESET"), { className: "qm-btn-mint" }),
+      ctx.btn("🎲 Peek 20×", () => {
+        for (let i = 0; i < 19; i++) tally[Math.random() < pLeft ? "L" : "R"]++;
+        peek();
+      }, { className: "qm-btn-sky" }),
+      ctx.btn("↺ Clear Score", () => {
+        tally = { L: 0, R: 0 };
+        resetWave();
+      }, { className: "qm-btn-mint" }),
     ]);
 
     render();
   }
 
-  // 6. HS: Mach-Zehnder Interferometer
-  function mountMachZehnder(rawCtx) {
+  // 1.5: Standing Jump-Rope Modes
+  function mountStandingJumpRope(rawCtx) {
     const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Mach-Zehnder optical interferometer with draggable phase shifter and path blocker", "0 0 640 400");
+    const svg = ctx.svg("Standing jump-rope wave modes between two posts", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let phiDeg = 0;
-    let blocker = "none"; // "none" | "upper" | "lower"
-    let shots = [0, 0, 0]; // D0, D1, Absorbed
+    let freq = 2.0;
+    let phase = 0;
 
     const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const phaseBoxX = 300;
-    const phaseBoxY = 98;
-    const phaseHandle = ctx.handle(handleLayer, phaseBoxX, phaseBoxY - 34, {
-      color: "var(--qm-violet)",
-      r: 12,
+    const speedHandle = ctx.handle(handleLayer, 260, 74, {
+      color: "var(--qm-mint)",
+      r: 13,
       hitR: 26,
-      label: "φ",
+      label: "f",
       pulse: true,
-      attrs: { "aria-label": "Drag phase shifter phi on upper interferometer arm" },
+      attrs: { "aria-label": "Drag jump-rope wiggle speed" },
       onDrag: {
-        onMove: (px, _py) => {
-          phiDeg = clamp(Math.round(((px - (phaseBoxX - 72)) / 144) * 360), 0, 360);
-          ctx.sfx.tone(260 + (phiDeg / 360) * 240, 0.04);
+        onMove: (px) => {
+          freq = clamp(0.6 + ((px - 100) / 440) * 3.8, 0.6, 4.4);
+          const nearest = Math.round(freq);
+          if (Math.abs(freq - nearest) < 0.09) freq = nearest;
+          ctx.sfx.tone(180 + freq * 90, 0.03);
           render();
         },
       },
     });
 
-    function probs() {
-      const phi = (phiDeg * Math.PI) / 180;
-      if (blocker === "none") {
-        const p0 = Math.cos(phi / 2) ** 2;
-        const p1 = Math.sin(phi / 2) ** 2;
-        return { p0, p1, pAbs: 0 };
-      }
-      return { p0: 0.25, p1: 0.25, pAbs: 0.5 };
-    }
+    function drawRope() {
+      drawLayer.replaceChildren();
+      drawPanel(ctx, drawLayer);
 
-    function fire100() {
-      const { p0, p1 } = probs();
-      shots = [0, 0, 0];
-      for (let i = 0; i < 100; i++) {
-        const r = Math.random();
-        if (r < p0) shots[0]++;
-        else if (r < p0 + p1) shots[1]++;
-        else shots[2]++;
+      // Speed slider bar at top
+      ctx.shape(drawLayer, "line", { x1: 100, y1: 74, x2: 540, y2: 74, stroke: "var(--qm-grid)", "stroke-width": 6, "stroke-linecap": "round" });
+      for (const n of [1, 2, 3, 4]) {
+        const nx = 100 + ((n - 0.6) / 3.8) * 440;
+        ctx.shape(drawLayer, "circle", { cx: nx, cy: 74, r: 6, fill: "var(--qm-blue-fill)", stroke: "var(--qm-blue)", "stroke-width": 1.6 });
+        ctx.shape(drawLayer, "text", { x: nx, y: 50, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--qm-blue)" }, `${n} loop${n > 1 ? "s" : ""}`);
       }
-      ctx.sfx.whoosh();
-      render();
+      const hx = 100 + ((freq - 0.6) / 3.8) * 440;
+      moveHandle(speedHandle, hx, 74, "var(--qm-mint)");
+
+      // Posts at x=76 and x=564
+      const x0 = 76;
+      const x1 = 564;
+      const cy = 228;
+      ctx.shape(drawLayer, "line", { x1: x0, y1: 132, x2: x0, y2: 324, stroke: "var(--qm-axis)", "stroke-width": 6, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "line", { x1: x1, y1: 132, x2: x1, y2: 324, stroke: "var(--qm-axis)", "stroke-width": 6, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "line", { x1: x0, y1: cy, x2: x1, y2: cy, stroke: "var(--qm-grid)", "stroke-width": 1.4, "stroke-dasharray": "4 4" });
+
+      const nearest = clamp(Math.round(freq), 1, 4);
+      const detune = Math.abs(freq - nearest);
+      const resonant = detune < 0.14;
+      const amp = resonant ? 82 : clamp(18 / (detune + 0.22), 14, 52);
+
+      // Envelope + live oscillating rope
+      let dTop = `M ${x0} ${cy}`;
+      let dBot = `M ${x0} ${cy}`;
+      let dWave = `M ${x0} ${cy}`;
+      const pts = 72;
+      for (let i = 1; i <= pts; i++) {
+        const u = i / pts;
+        const x = lerp(x0, x1, u);
+        const env = Math.sin(freq * Math.PI * u) * (resonant ? 1 : 0.72);
+        const yEnv = amp * Math.abs(env);
+        const yCur = amp * Math.sin(freq * Math.PI * u) * Math.cos(phase);
+        dTop += ` L ${x.toFixed(1)} ${(cy - yEnv).toFixed(1)}`;
+        dBot += ` L ${x.toFixed(1)} ${(cy + yEnv).toFixed(1)}`;
+        dWave += ` L ${x.toFixed(1)} ${(cy - yCur).toFixed(1)}`;
+      }
+      ctx.shape(drawLayer, "path", { d: dTop, fill: "none", stroke: resonant ? "var(--qm-mint)" : "var(--qm-muted)", "stroke-width": 1.8, "stroke-dasharray": "4 4", opacity: 0.6 });
+      ctx.shape(drawLayer, "path", { d: dBot, fill: "none", stroke: resonant ? "var(--qm-mint)" : "var(--qm-muted)", "stroke-width": 1.8, "stroke-dasharray": "4 4", opacity: 0.6 });
+      ctx.shape(drawLayer, "path", { d: dWave, fill: "none", stroke: resonant ? "var(--qm-blue)" : "var(--qm-gold-stroke)", "stroke-width": 4.5, "stroke-linecap": "round" });
+
+      if (resonant) {
+        for (let k = 0; k <= nearest; k++) {
+          const nx = lerp(x0, x1, k / nearest);
+          ctx.shape(drawLayer, "circle", { cx: nx, cy, r: 6.5, fill: "var(--qm-coral)" });
+        }
+      }
+
+      ctx.shape(drawLayer, "text", { x: 320, y: 356, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: resonant ? "var(--qm-mint)" : "var(--qm-gold)" },
+        resonant ? `Steady Standing Mode n = ${nearest}! (${nearest + 1} quiet pinch knots)` : `Wobbly speed ${fmt(freq, 2)} — aim for a whole number (1, 2, 3, 4)!`,
+      );
     }
 
     function render() {
-      drawLayer.replaceChildren();
-      const { p0, p1, pAbs } = probs();
-
-      // Background card
-      ctx.shape(drawLayer, "rect", { x: 20, y: 20, width: 600, height: 360, rx: 18, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-
-      // Source laser at bottom-left
-      ctx.shape(drawLayer, "rect", { x: 38, y: 274, width: 64, height: 34, rx: 10, fill: "var(--qm-blue-fill)", stroke: "var(--qm-blue)", "stroke-width": 2 });
-      ctx.shape(drawLayer, "text", { x: 70, y: 296, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-blue-ink)" }, "Laser");
-
-      // Beams: Source -> BS1 (170, 291)
-      ctx.shape(drawLayer, "line", { x1: 102, y1: 291, x2: 170, y2: 291, stroke: "var(--qm-beam)", "stroke-width": 5 });
-
-      // Upper arm: (170,291) -> (170,98) -> (430,98)
-      const upEnd = blocker === "upper" ? 245 : 430;
-      ctx.shape(drawLayer, "line", { x1: 170, y1: 291, x2: 170, y2: 98, stroke: "var(--qm-beam)", "stroke-width": 3.2, opacity: 0.78 });
-      ctx.shape(drawLayer, "line", { x1: 170, y1: 98, x2: upEnd, y2: 98, stroke: "var(--qm-beam)", "stroke-width": 3.2, opacity: 0.78 });
-      if (blocker === "upper") {
-        ctx.shape(drawLayer, "line", { x1: 245, y1: 98, x2: 430, y2: 98, stroke: "var(--qm-grid)", "stroke-width": 2, "stroke-dasharray": "4 4" });
-        ctx.shape(drawLayer, "rect", { x: 235, y: 76, width: 20, height: 44, rx: 4, fill: "var(--qm-coral)" });
-        ctx.shape(drawLayer, "text", { x: 245, y: 138, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--qm-coral)" }, "Blocked!");
-      }
-
-      // Lower arm: (170,291) -> (430,291) -> (430,98)
-      const loEnd = blocker === "lower" ? 290 : 430;
-      ctx.shape(drawLayer, "line", { x1: 170, y1: 291, x2: loEnd, y2: 291, stroke: "var(--qm-beam)", "stroke-width": 3.2, opacity: 0.78 });
-      if (blocker === "lower") {
-        ctx.shape(drawLayer, "line", { x1: 290, y1: 291, x2: 430, y2: 291, stroke: "var(--qm-grid)", "stroke-width": 2, "stroke-dasharray": "4 4" });
-        ctx.shape(drawLayer, "line", { x1: 430, y1: 291, x2: 430, y2: 98, stroke: "var(--qm-grid)", "stroke-width": 2, "stroke-dasharray": "4 4" });
-        ctx.shape(drawLayer, "rect", { x: 282, y: 269, width: 20, height: 44, rx: 4, fill: "var(--qm-coral)" });
-        ctx.shape(drawLayer, "text", { x: 292, y: 331, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--qm-coral)" }, "Blocked!");
-      } else {
-        ctx.shape(drawLayer, "line", { x1: 430, y1: 291, x2: 430, y2: 98, stroke: "var(--qm-beam)", "stroke-width": 3.2, opacity: 0.78 });
-      }
-
-      // Phase slider rail above upper arm
-      ctx.shape(drawLayer, "rect", { x: phaseBoxX - 42, y: phaseBoxY - 14, width: 84, height: 28, rx: 8, fill: "var(--qm-violet-fill)", stroke: "var(--qm-violet)", "stroke-width": 2 });
-      ctx.shape(drawLayer, "text", { x: phaseBoxX, y: phaseBoxY + 5, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-violet)" }, `φ = ${phiDeg}°`);
-      ctx.shape(drawLayer, "line", { x1: phaseBoxX - 72, y1: 52, x2: phaseBoxX + 72, y2: 52, stroke: "var(--qm-grid)", "stroke-width": 4, "stroke-linecap": "round" });
-      const hx = phaseBoxX - 72 + (phiDeg / 360) * 144;
-      moveHandle(phaseHandle, hx, 52, "var(--qm-violet)");
-
-      // Mirrors M1 (170,98) and M2 (430,291)
-      ctx.shape(drawLayer, "line", { x1: 152, y1: 114, x2: 188, y2: 82, stroke: "var(--qm-ink)", "stroke-width": 5, "stroke-linecap": "round" });
-      ctx.shape(drawLayer, "line", { x1: 412, y1: 307, x2: 448, y2: 275, stroke: "var(--qm-ink)", "stroke-width": 5, "stroke-linecap": "round" });
-
-      // Beam splitters BS1 (170,291) and BS2 (430,98)
-      for (const [bx, by, lbl] of [[170, 291, "BS₁"], [430, 98, "BS₂"]]) {
-        ctx.shape(drawLayer, "rect", { x: bx - 16, y: by - 16, width: 32, height: 32, rx: 6, fill: "var(--qm-sky-bg, var(--qm-blue-fill))", stroke: "var(--qm-blue)", "stroke-width": 2, transform: `rotate(45 ${bx} ${by})` });
-        ctx.shape(drawLayer, "text", { x: bx - 28, y: by + 28, "font-size": 11.5, "font-weight": 800, fill: "var(--qm-muted)" }, lbl);
-      }
-
-      // Output beams & detectors D0 (right) & D1 (down/top -> let's put D1 at bottom? No, BS2 is at (430,98): beam goes right to D0 (548,98) and up? Up is close to 20, so put D1 at (430, 38) or move BS2 down to (430, 125)? Wait: D1 above (430, 46) fits!)
-      // Let's draw D0 at (532, 98) and D1 at (430, 36) -> wait, y=36 is very close to y=20 border! Better: move upper arm to y=126 and D1 to y=52! Let's check: phase rail is at y=52, x=228..372, so D1 at (430, 50) doesn't overlap! Even cleaner: put D0 at (542, 98) and D1 at (542, 200)? No, physical beam goes straight up at (430, 44). Wait: upper arm at y=118 and phase rail at y=56 (x=228..372), D1 at (430, 48) has zero overlap!
-      ctx.shape(drawLayer, "line", { x1: 430, y1: 98, x2: 520, y2: 98, stroke: "var(--qm-mint)", "stroke-width": Math.max(2, 10 * Math.sqrt(p0)), opacity: Math.max(0.2, p0) });
-      ctx.shape(drawLayer, "line", { x1: 430, y1: 98, x2: 430, y2: 56, stroke: "var(--qm-gold-stroke)", "stroke-width": Math.max(2, 10 * Math.sqrt(p1)), opacity: Math.max(0.2, p1) });
-
-      // D0 detector badge
-      ctx.shape(drawLayer, "rect", { x: 520, y: 72, width: 86, height: 52, rx: 12, fill: "var(--qm-mint-fill)", stroke: "var(--qm-mint)", "stroke-width": 2 });
-      ctx.shape(drawLayer, "text", { x: 563, y: 94, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--qm-mint)" }, "D₀");
-      ctx.shape(drawLayer, "text", { x: 563, y: 114, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-ink)" }, `${Math.round(p0 * 100)}%`);
-
-      // D1 detector badge
-      ctx.shape(drawLayer, "rect", { x: 386, y: 26, width: 88, height: 34, rx: 10, fill: "var(--qm-gold-fill)", stroke: "var(--qm-gold-stroke)", "stroke-width": 2 });
-      ctx.shape(drawLayer, "text", { x: 430, y: 48, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--qm-gold)" }, `D₁ ${Math.round(p1 * 100)}%`);
-
-      // Bottom summary card
-      ctx.shape(drawLayer, "rect", { x: 460, y: 210, width: 146, height: 152, rx: 14, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
-      ctx.shape(drawLayer, "text", { x: 533, y: 236, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--qm-ink)" }, "100-Photon Shots");
-      ctx.shape(drawLayer, "text", { x: 533, y: 268, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--qm-mint)" }, `D₀: ${shots[0]}`);
-      ctx.shape(drawLayer, "text", { x: 533, y: 296, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--qm-gold)" }, `D₁: ${shots[1]}`);
-      ctx.shape(drawLayer, "text", { x: 533, y: 324, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--qm-coral)" }, `Blocked: ${shots[2]}`);
-
+      drawRope();
+      const nearest = clamp(Math.round(freq), 1, 4);
+      const resonant = Math.abs(freq - nearest) < 0.14;
       addReadout(ctx, [
-        ["Phase / Blocker", `φ=${phiDeg}° (${blocker === "none" ? "Open" : blocker})`],
-        ["D₀ / D₁ / Abs", `${Math.round(p0 * 100)}% / ${Math.round(p1 * 100)}% / ${Math.round(pAbs * 100)}%`],
-        ["Detected Split", blocker === "none" ? `${Math.round(p0 * 100)} / ${Math.round(p1 * 100)}` : "50 / 50 (No fringes)"],
+        ["Wiggle Speed", fmt(freq, 2)],
+        ["Rope Mode", resonant ? `${nearest} bright loop${nearest > 1 ? "s" : ""}` : "Fuzzy (Off-beat)", resonant ? "var(--qm-mint)" : "var(--qm-gold)"],
+        ["Quiet Knots (Nodes)", resonant ? String(nearest + 1) : "Shifting"],
       ]);
+      setStatus(ctx, resonant ? `Harmony! Mode n = ${nearest} locks into steady loops.` : "Slide speed f to 1, 2, 3, or 4 to catch a steady wave!", resonant ? "good" : "");
+    }
 
-      if (blocker !== "none") {
-        setStatus(ctx, "Path blocked! Detected photons split 50/50 — no interference!", "warn");
-      } else if (phiDeg === 0 || phiDeg === 360) {
-        setStatus(ctx, "100% D₀! Both arms interfere constructively into D₀.", "good");
-      } else if (phiDeg === 180) {
-        setStatus(ctx, "100% D₁! 180° phase flips the dark & bright port.", "good");
-      } else {
-        setStatus(ctx, "Drag φ or add a blocker to test wave vs particle path!", "");
-      }
+    if (C.rafLoop) {
+      C.rafLoop(ctx, (dt) => {
+        phase += dt * (3 + freq * 2.2);
+        drawRope();
+      });
     }
 
     ctrlRow(ctx, [
       ctx.chipGroup(
         [
-          ["none", "Open"],
-          ["upper", "Block Upper"],
-          ["lower", "Block Lower"],
+          [1, "1 Loop"],
+          [2, "2 Loops"],
+          [3, "3 Loops"],
+          [4, "4 Loops"],
         ],
-        blocker,
+        Math.round(freq),
         (v) => {
-          blocker = v;
-          shots = [0, 0, 0];
+          freq = Number(v);
+          ctx.sfx.chime();
           render();
         },
       ),
     ]);
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          [0, "0°"],
-          [90, "90°"],
-          [180, "180°"],
-        ],
-        phiDeg,
-        (v) => {
-          phiDeg = Number(v);
-          shots = [0, 0, 0];
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [ctx.btn("🔥 Fire 100 Photons", fire100, { primary: true })]);
 
     render();
   }
 
-  // 7. UG (dragChapter): Bloch Sphere Explorer
-  function mountBlochSphere(rawCtx) {
+  // 1.6: Color-Filter Sunglasses (Malus!)
+  function mountColorFilterSunglasses(rawCtx) {
     const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("3D projected Bloch sphere with draggable quantum state handle", "0 0 640 400");
+    const svg = ctx.svg("Polarized sunbeam passing through rotatable sunglasses", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let theta = Math.PI / 3;
-    let phi = Math.PI / 5;
-    let lastShot = "";
-
-    const cx = 212;
-    const cy = 200;
-    const R = 136;
-
+    let thetaDeg = 30;
     const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const handleLayer = ctx.shape(svg, "g", {});
 
-    function project(t, p) {
-      const x = Math.sin(t) * Math.cos(p);
-      const y = Math.sin(t) * Math.sin(p);
-      const z = Math.cos(t);
-      const sx = cx + R * (0.90 * y - 0.34 * x);
-      const sy = cy - R * (0.92 * z - 0.18 * x);
-      return { x, y, z, sx, sy };
-    }
+    const cx = 320;
+    const cy = 178;
+    const R = 74;
 
-    let dragState = null;
-    const blochHandle = ctx.handle(handleLayer, cx, cy, {
+    const tiltHandle = ctx.handle(handleLayer, cx + R * Math.sin((thetaDeg * Math.PI) / 180), cy - R * Math.cos((thetaDeg * Math.PI) / 180), {
       color: "var(--qm-gold-stroke)",
       r: 13,
       hitR: 26,
-      label: "ψ",
+      label: "θ",
       pulse: true,
-      className: "drag-handle",
-      attrs: { "aria-label": "Drag state vector on Bloch sphere" },
+      attrs: { "aria-label": "Drag sunglasses angle theta" },
       onDrag: {
-        onStart: (px, py) => {
-          dragState = { x: px, y: py, theta, phi };
-        },
         onMove: (px, py) => {
-          if (!dragState) return;
-          const dx = px - dragState.x;
-          const dy = py - dragState.y;
-          theta = clamp(dragState.theta + dy * 0.013, 0, Math.PI);
-          phi = ((dragState.phi + dx * 0.018) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
-          lastShot = "";
-          ctx.sfx.tone(240 + (1 + Math.cos(theta)) * 180, 0.04);
+          const deg = Math.round((Math.atan2(px - cx, cy - py) * 180) / Math.PI);
+          thetaDeg = clamp(Math.abs(deg), 0, 90);
+          ctx.sfx.tone(240 + Math.cos((thetaDeg * Math.PI) / 180) ** 2 * 260, 0.04);
           render();
-        },
-        onEnd: () => {
-          dragState = null;
         },
       },
     });
 
-    function measureBasis(basis) {
-      const { x, z } = project(theta, phi);
-      const pPlus = basis === "Z" ? (1 + z) / 2 : (1 + x) / 2;
-      const gotZero = Math.random() < pPlus;
-      if (basis === "Z") {
-        theta = gotZero ? 0 : Math.PI;
-        phi = 0;
-        lastShot = gotZero ? "Measured Z → |0⟩" : "Measured Z → |1⟩";
-      } else {
-        theta = Math.PI / 2;
-        phi = gotZero ? 0 : Math.PI;
-        lastShot = gotZero ? "Measured X → |+⟩" : "Measured X → |−⟩";
+    function render() {
+      drawLayer.replaceChildren();
+      drawPanel(ctx, drawLayer);
+
+      const rad = (thetaDeg * Math.PI) / 180;
+      const trans = Math.cos(rad) ** 2;
+
+      // Incoming beam (vertical polarization 0°)
+      ctx.shape(drawLayer, "circle", { cx: 74, cy, r: 26, fill: "var(--qm-gold-fill)", stroke: "var(--qm-gold-stroke)", "stroke-width": 2.4 });
+      ctx.shape(drawLayer, "text", { x: 74, y: cy + 8, "text-anchor": "middle", "font-size": 24 }, "☀️");
+      ctx.shape(drawLayer, "line", { x1: 104, y1: cy, x2: 244, y2: cy, stroke: "var(--qm-gold-stroke)", "stroke-width": 14, opacity: 0.85 });
+      drawArrow(ctx, drawLayer, 162, cy + 28, 162, cy - 28, "var(--qm-blue)", 3.5);
+      ctx.shape(drawLayer, "text", { x: 162, y: cy + 48, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--qm-blue)" }, "Up-Down Wave");
+
+      // Outgoing beam scaled by Malus cos^2(theta)
+      ctx.shape(drawLayer, "line", {
+        x1: 396,
+        y1: cy,
+        x2: 530,
+        y2: cy,
+        stroke: trans > 0.02 ? "var(--qm-mint)" : "var(--qm-grid)",
+        "stroke-width": Math.max(2, 14 * Math.sqrt(trans)),
+        opacity: clamp(0.2 + trans * 0.8, 0.2, 1),
+      });
+
+      // Output star/eye receiver
+      ctx.shape(drawLayer, "circle", {
+        cx: 562,
+        cy,
+        r: 30,
+        fill: trans > 0.1 ? "var(--qm-mint-fill)" : "var(--qm-panel-alt)",
+        stroke: trans > 0.1 ? "var(--qm-mint)" : "var(--qm-grid)",
+        "stroke-width": 2.4,
+      });
+      ctx.shape(drawLayer, "text", { x: 562, y: cy + 6, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-ink)" }, `${Math.round(trans * 100)}%`);
+
+      // Sunglasses lens at center
+      ctx.shape(drawLayer, "circle", { cx, cy, r: R, fill: "var(--qm-blue-fill)", stroke: "var(--qm-blue)", "stroke-width": 3 });
+      const dx = Math.sin(rad);
+      const dy = -Math.cos(rad);
+      for (let off = -42; off <= 42; off += 21) {
+        const px = -dy * off;
+        const py = dx * off;
+        const span = Math.sqrt(Math.max(80, (R - 10) ** 2 - off * off));
+        ctx.shape(drawLayer, "line", {
+          x1: (cx + px - dx * span).toFixed(1),
+          y1: (cy + py - dy * span).toFixed(1),
+          x2: (cx + px + dx * span).toFixed(1),
+          y2: (cy + py + dy * span).toFixed(1),
+          stroke: "var(--qm-blue)",
+          "stroke-width": 2.4,
+          opacity: 0.55,
+        });
       }
+      ctx.shape(drawLayer, "line", {
+        x1: (cx - dx * (R - 8)).toFixed(1),
+        y1: (cy - dy * (R - 8)).toFixed(1),
+        x2: (cx + dx * (R - 8)).toFixed(1),
+        y2: (cy + dy * (R - 8)).toFixed(1),
+        stroke: "var(--qm-gold-stroke)",
+        "stroke-width": 4.5,
+        "stroke-linecap": "round",
+      });
+
+      const hx = cx + R * Math.sin(rad);
+      const hy = cy - R * Math.cos(rad);
+      moveHandle(tiltHandle, hx, hy, "var(--qm-gold-stroke)");
+
+      // Brightness bar at bottom
+      ctx.shape(drawLayer, "rect", { x: 80, y: 300, width: 480, height: 50, rx: 14, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
+      ctx.shape(drawLayer, "text", { x: 100, y: 330, "font-size": 13.5, "font-weight": 800, fill: "var(--qm-ink)" }, `Sunlight Passing Through: ${Math.round(trans * 100)}%`);
+      ctx.shape(drawLayer, "rect", { x: 320, y: 315, width: 220, height: 20, rx: 10, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)" });
+      if (trans > 0.005) {
+        ctx.shape(drawLayer, "rect", { x: 320, y: 315, width: Math.max(4, 220 * trans), height: 20, rx: 10, fill: "var(--qm-mint)" });
+      }
+
+      addReadout(ctx, [
+        ["Sunglasses Tilt θ", `${thetaDeg}°`],
+        ["Brightness cos²θ", `${Math.round(trans * 100)}%`, trans > 0.1 ? "var(--qm-mint)" : "var(--qm-coral)"],
+        ["Blocked Shade", `${Math.round((1 - trans) * 100)}%`],
+      ]);
+
+      setStatus(ctx, thetaDeg === 90 ? "90° crossed! Sunglasses block 100% of glare." : thetaDeg === 0 ? "0° lined up! Full light zips right through." : `Tilted ${thetaDeg}°: ${Math.round(trans * 100)}% light gets through!`, thetaDeg === 90 || thetaDeg === 0 ? "good" : "");
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          [0, "0° Open"],
+          [30, "30°"],
+          [45, "45° Half"],
+          [60, "60°"],
+          [90, "90° Shade"],
+        ],
+        thetaDeg,
+        (v) => {
+          thetaDeg = Number(v);
+          ctx.sfx.pop();
+          render();
+        },
+      ),
+    ]);
+
+    render();
+  }
+
+  // 1.7: Magic Teleport Coin Pair (Twin Spinners)
+  function mountMagicTwinPair(rawCtx) {
+    const ctx = wrapCtx(rawCtx);
+    const svg = ctx.svg("Two entangled twin gift boxes sharing matching star or moon outcomes", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let mode = "same"; // "same" | "opp"
+    let tiltDeg = 0; // tilt angle between analyzers -> P(same) = cos^2(tilt) or sin^2(tilt)
+    let leftOut = null;
+    let rightOut = null;
+    let streak = 0;
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const hitLayer = ctx.shape(svg, "g", {});
+
+    const tiltHandle = ctx.handle(hitLayer, 320, 74, {
+      color: "var(--qm-violet)",
+      r: 13,
+      hitR: 26,
+      label: "θ",
+      pulse: true,
+      attrs: { "aria-label": "Drag twin box alignment angle" },
+      onDrag: {
+        onMove: (px) => {
+          tiltDeg = clamp(Math.round(((px - 170) / 300) * 90), 0, 90);
+          leftOut = rightOut = null;
+          ctx.sfx.tone(260 + (1 - tiltDeg / 90) * 200, 0.04);
+          render();
+        },
+      },
+    });
+
+    for (const bx of [86, 404]) {
+      const hit = ctx.shape(hitLayer, "rect", {
+        x: bx,
+        y: 136,
+        width: 150,
+        height: 156,
+        rx: 18,
+        fill: "transparent",
+        class: "qm-clickable",
+        "aria-label": "Tap box to open twin pair",
+      });
+      hit.addEventListener("click", openTwin);
+    }
+
+    function openTwin() {
+      const a = Math.random() < 0.5 ? "★" : "☽";
+      const matchProb = mode === "same" ? Math.cos((tiltDeg * Math.PI) / 180) ** 2 : Math.sin((tiltDeg * Math.PI) / 180) ** 2;
+      const same = Math.random() < matchProb;
+      leftOut = a;
+      rightOut = same ? a : a === "★" ? "☽" : "★";
+      if (same) streak++;
+      else streak = 0;
       ctx.sfx.win();
       render();
     }
 
     function render() {
       drawLayer.replaceChildren();
-      const st = project(theta, phi);
+      drawPanel(ctx, drawLayer);
 
-      // Sphere background & equator ellipse
-      ctx.shape(drawLayer, "circle", {
-        cx,
-        cy,
-        r: R,
-        fill: "var(--qm-sphere-fill)",
-        stroke: "var(--qm-blue)",
-        "stroke-width": 2.2,
+      ctx.shape(drawLayer, "line", { x1: 170, y1: 74, x2: 470, y2: 74, stroke: "var(--qm-grid)", "stroke-width": 6, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "text", { x: 156, y: 78, "text-anchor": "end", "font-size": 12, "font-weight": 800, fill: "var(--qm-muted)" }, "0°");
+      ctx.shape(drawLayer, "text", { x: 484, y: 78, "text-anchor": "start", "font-size": 12, "font-weight": 800, fill: "var(--qm-muted)" }, "90°");
+      moveHandle(tiltHandle, 170 + (tiltDeg / 90) * 300, 74, "var(--qm-violet)");
+
+      // Sparkle bridge
+      ctx.shape(drawLayer, "line", {
+        x1: 236,
+        y1: 214,
+        x2: 404,
+        y2: 214,
+        stroke: leftOut ? "var(--qm-mint)" : "var(--qm-violet)",
+        "stroke-width": 3.5,
+        "stroke-dasharray": leftOut ? "6 4" : null,
       });
-      ctx.shape(drawLayer, "ellipse", {
-        cx,
-        cy,
-        rx: R,
-        ry: 40,
-        fill: "none",
-        stroke: "var(--qm-axis)",
-        "stroke-width": 1.6,
-        "stroke-dasharray": "5 4",
-        opacity: 0.75,
-      });
+      ctx.shape(drawLayer, "text", { x: 320, y: 198, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-violet)" }, mode === "same" ? "Twin Match Magic" : "Twin Opposite Magic");
 
-      // Axes +X, +Y, +Z
-      const pZero = project(0, 0);
-      const pOne = project(Math.PI, 0);
-      const pPlus = project(Math.PI / 2, 0);
-      const pMinus = project(Math.PI / 2, Math.PI);
-      const pI = project(Math.PI / 2, Math.PI / 2);
-      const pMi = project(Math.PI / 2, (3 * Math.PI) / 2);
-
-      ctx.shape(drawLayer, "line", { x1: pZero.sx, y1: pZero.sy, x2: pOne.sx, y2: pOne.sy, stroke: "var(--qm-grid)", "stroke-width": 1.6 });
-      ctx.shape(drawLayer, "line", { x1: pMinus.sx, y1: pMinus.sy, x2: pPlus.sx, y2: pPlus.sy, stroke: "var(--qm-grid)", "stroke-width": 1.6 });
-      ctx.shape(drawLayer, "line", { x1: pMi.sx, y1: pMi.sy, x2: pI.sx, y2: pI.sy, stroke: "var(--qm-grid)", "stroke-width": 1.6 });
-
-      ctx.shape(drawLayer, "text", { x: cx, y: 42, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-blue)" }, "|0⟩ (+Z)");
-      ctx.shape(drawLayer, "text", { x: cx, y: 374, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-blue)" }, "|1⟩ (−Z)");
-      ctx.shape(drawLayer, "text", { x: pPlus.sx - 18, y: pPlus.sy + 18, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-mint)" }, "|+⟩ (+X)");
-      ctx.shape(drawLayer, "text", { x: pI.sx + 20, y: pI.sy + 28, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-violet)" }, "|i⟩ (+Y)");
-
-      // Bloch vector arrow
-      drawArrow(ctx, drawLayer, cx, cy, st.sx, st.sy, "var(--qm-gold-stroke)", 5);
-      moveHandle(blochHandle, st.sx, st.sy, "var(--qm-gold-stroke)");
-
-      // Right card: <X>, <Y>, <Z> expectation bars & state formula
-      ctx.shape(drawLayer, "rect", { x: 386, y: 34, width: 230, height: 332, rx: 16, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 501, y: 64, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--qm-ink)" }, "Expectation Values");
-
-      const bars = [
-        ["⟨X⟩ = sinθ cosφ", st.x, "var(--qm-mint)", 108],
-        ["⟨Y⟩ = sinθ sinφ", st.y, "var(--qm-violet)", 186],
-        ["⟨Z⟩ = cosθ", st.z, "var(--qm-blue)", 264],
+      const cards = [
+        { x: 86, title: "Box A", val: leftOut },
+        { x: 404, title: "Box B", val: rightOut },
       ];
-      for (const [lbl, val, col, by] of bars) {
-        ctx.shape(drawLayer, "text", { x: 406, y: by, "font-size": 12.5, "font-weight": 800, fill: "var(--qm-ink)" }, `${lbl}: ${fmtSigned(val)}`);
-        ctx.shape(drawLayer, "rect", { x: 406, y: by + 10, width: 190, height: 16, rx: 8, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
-        ctx.shape(drawLayer, "line", { x1: 501, y1: by + 8, x2: 501, y2: by + 28, stroke: "var(--qm-axis)", "stroke-width": 1.5 });
-        const w = Math.abs(val) * 95;
-        ctx.shape(drawLayer, "rect", {
-          x: val >= 0 ? 501 : 501 - w,
-          y: by + 11,
-          width: Math.max(2, w),
-          height: 14,
-          rx: 7,
-          fill: col,
-        });
+      for (const c of cards) {
+        const isStar = c.val === "★";
+        const col = !c.val ? "var(--qm-violet)" : isStar ? "var(--qm-gold-stroke)" : "var(--qm-blue)";
+        const fill = !c.val ? "var(--qm-violet-fill)" : isStar ? "var(--qm-gold-fill)" : "var(--qm-blue-fill)";
+        const ink = !c.val ? "var(--qm-violet-ink)" : isStar ? "var(--qm-gold-ink)" : "var(--qm-blue-ink)";
+        ctx.shape(drawLayer, "rect", { x: c.x, y: 136, width: 150, height: 156, rx: 18, fill, stroke: col, "stroke-width": 3 });
+        ctx.shape(drawLayer, "text", { x: c.x + 75, y: 168, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-ink)" }, c.title);
+        ctx.shape(drawLayer, "text", { x: c.x + 75, y: 234, "text-anchor": "middle", "font-size": 40, fill: ink }, c.val || "🎁");
+        ctx.shape(drawLayer, "text", { x: c.x + 75, y: 274, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: ink }, c.val ? (isStar ? "Star!" : "Moon!") : "Spinning…");
       }
 
-      const cosHalf = Math.cos(theta / 2);
-      const sinHalf = Math.sin(theta / 2);
-      const thetaDeg = Math.round((theta * 180) / Math.PI);
-      const phiDeg = Math.round((phi * 180) / Math.PI);
-      ctx.shape(drawLayer, "text", { x: 501, y: 344, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-muted)" }, `θ=${thetaDeg}° · φ=${phiDeg}°`);
-
-      addReadout(ctx, [
-        ["Angles (θ, φ)", `${thetaDeg}°, ${phiDeg}°`],
-        ["|ψ⟩", `${fmt(cosHalf)}|0⟩ + (${fmtComplex(sinHalf * Math.cos(phi), sinHalf * Math.sin(phi))})|1⟩`],
-        ["⟨X⟩, ⟨Y⟩, ⟨Z⟩", `${fmtSigned(st.x)}, ${fmtSigned(st.y)}, ${fmtSigned(st.z)}`],
-        ["P(|0⟩) / P(|1⟩)", `${Math.round(cosHalf * cosHalf * 100)}% / ${Math.round(sinHalf * sinHalf * 100)}%`],
-      ]);
-
-      setStatus(ctx, lastShot || `Bloch θ=${thetaDeg}°, φ=${phiDeg}° — drag ψ or measure!`, lastShot ? "good" : "");
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("|0⟩", () => { theta = 0; phi = 0; lastShot = ""; ctx.sfx.pop(); render(); }, { className: "qm-btn-sky" }),
-      ctx.btn("|1⟩", () => { theta = Math.PI; phi = 0; lastShot = ""; ctx.sfx.pop(); render(); }, { className: "qm-btn-sky" }),
-      ctx.btn("|+⟩", () => { theta = Math.PI / 2; phi = 0; lastShot = ""; ctx.sfx.pop(); render(); }, { className: "qm-btn-mint" }),
-      ctx.btn("|i⟩", () => { theta = Math.PI / 2; phi = Math.PI / 2; lastShot = ""; ctx.sfx.pop(); render(); }, { className: "qm-btn-violet" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("📏 Measure Z", () => measureBasis("Z"), { primary: true }),
-      ctx.btn("📏 Measure X", () => measureBasis("X"), { className: "qm-btn-amber" }),
-    ]);
-
-    render();
-  }
-
-  // 8. UG: Bell Entangled Pairs
-  function mountBellPairs(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Alice and Bob sharing entangled Bell pair qubits across distance", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let mode = "phi+"; // "phi+" | "psi+" | "classical"
-    let farApart = false;
-    let alice = null;
-    let bob = null;
-    let tallies = { same: 0, diff: 0, total: 0 };
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-
-    function measurePair(recordOnly = false) {
-      let a = Math.random() < 0.5 ? 0 : 1;
-      let b;
-      if (mode === "phi+") b = a;
-      else if (mode === "psi+") b = 1 - a;
-      else b = Math.random() < 0.5 ? 0 : 1;
-
-      if (!recordOnly) {
-        alice = a;
-        bob = b;
-      }
-      if (a === b) tallies.same++;
-      else tallies.diff++;
-      tallies.total++;
-    }
-
-    function render() {
-      drawLayer.replaceChildren();
-      const gap = farApart ? 205 : 130;
-      const ax = 320 - gap;
-      const bx = 320 + gap;
-      const cy = 185;
-
-      ctx.shape(drawLayer, "rect", { x: 20, y: 24, width: 600, height: 352, rx: 18, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-
-      // Connection bridge
-      if (mode !== "classical") {
-        let waveD = `M ${ax + 48} ${cy}`;
-        const steps = 16;
-        for (let i = 1; i <= steps; i++) {
-          const x = ax + 48 + ((bx - ax - 96) * i) / steps;
-          const y = cy + Math.sin(i * 1.4) * (alice === null ? 14 : 4);
-          waveD += ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
-        }
-        ctx.shape(drawLayer, "path", {
-          d: waveD,
-          fill: "none",
-          stroke: alice === null ? "var(--qm-violet)" : "var(--qm-mint)",
-          "stroke-width": 3,
-          "stroke-dasharray": alice === null ? null : "6 4",
-        });
-      } else {
-        ctx.shape(drawLayer, "line", { x1: ax + 48, y1: cy, x2: bx - 48, y2: cy, stroke: "var(--qm-grid)", "stroke-width": 2, "stroke-dasharray": "5 5" });
-      }
-
-      ctx.shape(drawLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--qm-ink)" },
-        mode === "phi+" ? "Bell State |Φ⁺⟩ = (|00⟩ + |11⟩)/√2"
-          : mode === "psi+" ? "Bell State |Ψ⁺⟩ = (|01⟩ + |10⟩)/√2"
-          : "Classical Independent Coins",
-      );
-      ctx.shape(drawLayer, "text", { x: 320, y: 148, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-muted)" }, farApart ? "10 light-years apart" : "Lab table (1 m)");
-
-      const nodes = [
-        { x: ax, name: "Alice", val: alice },
-        { x: bx, name: "Bob", val: bob },
-      ];
-      for (const n of nodes) {
-        const col = n.val === null ? "var(--qm-violet)" : n.val === 0 ? "var(--qm-blue)" : "var(--qm-gold-stroke)";
-        const textCol = n.val === null ? "var(--qm-violet-ink)" : n.val === 0 ? "var(--qm-blue-ink)" : "var(--qm-gold-ink)";
-        const fill = n.val === null ? "var(--qm-violet-fill)" : n.val === 0 ? "var(--qm-blue-fill)" : "var(--qm-gold-fill)";
-        ctx.shape(drawLayer, "circle", { cx: n.x, cy, r: 48, fill, stroke: col, "stroke-width": 3.5 });
-        ctx.shape(drawLayer, "text", { x: n.x, y: cy - 60, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--qm-ink)" }, n.name);
-        ctx.shape(drawLayer, "text", { x: n.x, y: cy + 10, "text-anchor": "middle", "font-size": 26, "font-weight": 800, fill: textCol }, n.val === null ? "|?⟩" : `|${n.val}⟩`);
-      }
-
-      // Correlation stats bar
-      const pctSame = tallies.total ? Math.round((tallies.same / tallies.total) * 100) : 0;
-      ctx.shape(drawLayer, "rect", { x: 60, y: 274, width: 520, height: 76, rx: 14, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
-      ctx.shape(drawLayer, "text", { x: 320, y: 304, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-ink)" },
-        tallies.total ? `Runs: ${tallies.total} · Same: ${tallies.same} (${pctSame}%) · Opposite: ${tallies.diff} (${100 - pctSame}%)` : "Click Measure Alice to collapse the pair!",
-      );
-      ctx.shape(drawLayer, "text", { x: 320, y: 332, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--qm-muted)" },
-        mode === "classical" ? "No entanglement: outcomes match only ~50% by chance." : "Instant 100% correlation (locally random — no FTL messaging!)",
+      const matchPct = Math.round((mode === "same" ? Math.cos((tiltDeg * Math.PI) / 180) ** 2 : Math.sin((tiltDeg * Math.PI) / 180) ** 2) * 100);
+      ctx.shape(drawLayer, "text", { x: 320, y: 344, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--qm-ink)" },
+        `Twin Match Chance: ${matchPct}% · Match Streak: ${streak}`,
       );
 
       addReadout(ctx, [
-        ["Alice / Bob", alice === null ? "Superposition" : `|${alice}⟩ / |${bob}⟩`],
-        ["Same / Opp", tallies.total ? `${pctSame}% / ${100 - pctSame}%` : "—"],
-        ["Separation", farApart ? "10 light-years" : "1 meter"],
+        ["Twin Link", mode === "same" ? "Same Twins" : "Opposite Twins"],
+        ["Tilt Angle θ", `${tiltDeg}° (${matchPct}% match)`],
+        ["Box A / Box B", leftOut ? `${leftOut} / ${rightOut}` : "Hidden Spin"],
       ]);
 
-      if (alice !== null && mode === "phi+") {
-        setStatus(ctx, `Alice got |${alice}⟩ and Bob snapped to |${bob}⟩ (100% match)!`, "good");
-      } else if (alice !== null && mode === "psi+") {
-        setStatus(ctx, `Alice got |${alice}⟩ and Bob snapped to |${bob}⟩ (opposite)!`, "good");
-      } else if (alice !== null) {
-        setStatus(ctx, `Classical coins: Alice=${alice}, Bob=${bob} (uncorrelated).`, "");
-      } else {
-        setStatus(ctx, "Prepare a Bell pair and click Measure Alice!", "");
-      }
+      setStatus(ctx, leftOut ? `Opened ${leftOut} & ${rightOut}! Twin magic linked them instantly.` : "Tap either gift box to snap both twins at once!", leftOut ? "good" : "");
     }
 
     ctrlRow(ctx, [
       ctx.chipGroup(
         [
-          ["phi+", "|Φ⁺⟩"],
-          ["psi+", "|Ψ⁺⟩"],
-          ["classical", "Coins"],
+          ["same", "Same Twins"],
+          ["opp", "Opposite Twins"],
         ],
         mode,
         (v) => {
           mode = v;
-          alice = bob = null;
-          tallies = { same: 0, diff: 0, total: 0 };
+          leftOut = rightOut = null;
+          streak = 0;
           render();
         },
       ),
     ]);
     ctrlRow(ctx, [
-      ctx.btn("📏 Measure Alice", () => {
-        measurePair(false);
-        ctx.sfx.win();
-        render();
-      }, { primary: true }),
-      ctx.btn("🎲 100 Pairs", () => {
-        for (let i = 0; i < 99; i++) measurePair(true);
-        measurePair(false);
-        ctx.sfx.whoosh();
+      ctx.btn("🎁 Open Twin Boxes", openTwin, { primary: true }),
+      ctx.btn("↺ Wrap Fresh Pair", () => {
+        leftOut = rightOut = null;
+        ctx.sfx.pop();
         render();
       }, { className: "qm-btn-sky" }),
     ]);
-    const distBtn = ctx.btn("🌌 1 m", () => {
-      farApart = !farApart;
-      distBtn.textContent = farApart ? "🌌 10 ly" : "🌌 1 m";
-      ctx.sfx.pop();
-      render();
-    }, { className: "qm-btn-violet" });
-    ctrlRow(ctx, [
-      distBtn,
-      ctx.btn("↺ Fresh Pair", () => {
-        alice = bob = null;
-        ctx.sfx.pop();
-        render();
-      }, { className: "qm-btn-mint" }),
-      ctx.btn("↺ Reset Tally", () => {
-        alice = bob = null;
-        tallies = { same: 0, diff: 0, total: 0 };
-        ctx.sfx.pop();
-        render();
-      }, { className: "qm-btn-amber" }),
-    ]);
 
     render();
   }
 
-  // 9. MS: BB84 Quantum Key & Eve
-  function mountBB84(rawCtx) {
+  // 1.8: Bouncy Wall Tunnel
+  function mountBouncyWallTunnel(rawCtx) {
     const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("BB84 quantum key distribution 12-photon grid with optional Eve eavesdropper", "0 0 640 400");
+    const svg = ctx.svg("Quantum bouncy ball tunneling through a thin jelly wall", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let eveOn = false;
-    let photons = [];
-
-    function sendBatch() {
-      photons = [];
-      for (let i = 0; i < 12; i++) {
-        const aBit = Math.random() < 0.5 ? 0 : 1;
-        const aBasis = Math.random() < 0.5 ? "Z" : "X";
-        const bBasis = Math.random() < 0.5 ? "Z" : "X";
-        let stateBit = aBit;
-        let stateBasis = aBasis;
-        let eBasis = null;
-        if (eveOn) {
-          eBasis = Math.random() < 0.5 ? "Z" : "X";
-          if (eBasis !== stateBasis) {
-            stateBit = Math.random() < 0.5 ? 0 : 1;
-            stateBasis = eBasis;
-          }
-        }
-        const bBit = bBasis === stateBasis ? stateBit : Math.random() < 0.5 ? 0 : 1;
-        const sifted = aBasis === bBasis;
-        const err = sifted && aBit !== bBit;
-        photons.push({ aBit, aBasis, eBasis, bBasis, bBit, sifted, err });
-      }
-    }
+    let ballE = 0.55; // fraction of barrier height V0=1
+    let wallW = 28; // px width 14..78
+    let lastOutcome = null; // null | "tunnel" | "bounce"
 
     const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
 
-    function render() {
-      drawLayer.replaceChildren();
-      ctx.shape(drawLayer, "rect", { x: 18, y: 20, width: 604, height: 360, rx: 16, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
+    const wallX = 310;
+    const floorY = 324;
+    const wallTop = 104;
 
-      const rows = [
-        { y: 78, lbl: "Alice Bit" },
-        { y: 124, lbl: "Alice Basis" },
-        { y: 170, lbl: "Eve" },
-        { y: 216, lbl: "Bob Basis" },
-        { y: 262, lbl: "Bob Bit" },
-        { y: 316, lbl: "Sifted Key" },
-      ];
-      for (const r of rows) {
-        ctx.shape(drawLayer, "text", { x: 30, y: r.y + 5, "font-size": 12.5, "font-weight": 800, fill: "var(--qm-muted)" }, r.lbl);
-        ctx.shape(drawLayer, "line", { x1: 26, y1: r.y + 22, x2: 610, y2: r.y + 22, stroke: "var(--qm-grid)", "stroke-width": 1 });
-      }
+    const eHandle = ctx.handle(handleLayer, 64, floorY - ballE * 200, {
+      color: "var(--qm-blue)",
+      r: 13,
+      hitR: 26,
+      label: "E",
+      pulse: true,
+      attrs: { "aria-label": "Drag ball jump height E" },
+      onDrag: {
+        onMove: (_px, py) => {
+          ballE = clamp((floorY - py) / 200, 0.15, 1.15);
+          lastOutcome = null;
+          ctx.sfx.tone(220 + ballE * 260, 0.04);
+          render();
+        },
+      },
+    });
 
-      const startX = 128;
-      const colW = 40;
-      photons.forEach((p, idx) => {
-        const x = startX + idx * colW;
-        ctx.shape(drawLayer, "text", { x, y: 44, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--qm-muted)" }, `#${idx + 1}`);
-        ctx.shape(drawLayer, "text", { x, y: 83, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-ink)" }, String(p.aBit));
-        ctx.shape(drawLayer, "text", { x, y: 129, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: p.aBasis === "Z" ? "var(--qm-blue)" : "var(--qm-violet)" }, p.aBasis === "Z" ? "+" : "×");
-        ctx.shape(drawLayer, "text", { x, y: 175, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: p.eBasis ? "var(--qm-coral)" : "var(--qm-muted)" }, p.eBasis ? (p.eBasis === "Z" ? "🕵️+" : "🕵️×") : "—");
-        ctx.shape(drawLayer, "text", { x, y: 221, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: p.bBasis === "Z" ? "var(--qm-blue)" : "var(--qm-violet)" }, p.bBasis === "Z" ? "+" : "×");
-        ctx.shape(drawLayer, "text", { x, y: 267, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: p.err ? "var(--qm-coral)" : "var(--qm-ink)" }, String(p.bBit));
+    const wHandle = ctx.handle(handleLayer, wallX + wallW, 134, {
+      color: "var(--qm-coral)",
+      r: 12,
+      hitR: 26,
+      label: "W",
+      pulse: false,
+      attrs: { "aria-label": "Drag jelly wall thickness" },
+      onDrag: {
+        onMove: (px) => {
+          wallW = clamp(Math.round(px - wallX), 14, 86);
+          lastOutcome = null;
+          ctx.sfx.tone(360 - wallW * 2, 0.04);
+          render();
+        },
+      },
+    });
 
-        if (p.sifted) {
-          ctx.shape(drawLayer, "rect", {
-            x: x - 14,
-            y: 298,
-            width: 28,
-            height: 28,
-            rx: 8,
-            fill: p.err ? "var(--qm-coral-fill)" : "var(--qm-mint-fill)",
-            stroke: p.err ? "var(--qm-coral)" : "var(--qm-mint)",
-            "stroke-width": 1.8,
-          });
-          ctx.shape(drawLayer, "text", {
-            x,
-            y: 317,
-            "text-anchor": "middle",
-            "font-size": 13,
-            "font-weight": 800,
-            fill: p.err ? "var(--qm-coral)" : "var(--qm-mint)",
-          }, p.err ? "!" : String(p.bBit));
-        } else {
-          ctx.shape(drawLayer, "text", { x, y: 317, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--qm-muted)" }, "·");
-        }
-      });
-
-      const sifted = photons.filter((p) => p.sifted);
-      const errors = sifted.filter((p) => p.err);
-      const qber = sifted.length ? (errors.length / sifted.length) * 100 : 0;
-
-      ctx.shape(drawLayer, "text", { x: 320, y: 364, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: errors.length ? "var(--qm-coral)" : "var(--qm-mint)" },
-        `Sifted Bits: ${sifted.length}/12 · Errors: ${errors.length} · QBER = ${qber.toFixed(1)}% (${errors.length ? "Eve Caught!" : eveOn ? "Eve Lucky — Send Again!" : "Safe Key"})`,
-      );
-
-      addReadout(ctx, [
-        ["Eve Eavesdropper", eveOn ? "ON (Spying!)" : "OFF (Quiet)"],
-        ["Sifted Key Length", `${sifted.length} of 12 bits`],
-        ["Bit Errors", String(errors.length), errors.length ? "var(--qm-coral)" : "var(--qm-mint)"],
-        ["QBER", `${qber.toFixed(1)}%`, errors.length ? "var(--qm-coral)" : "var(--qm-mint)"],
-      ]);
-
-      if (errors.length > 0) {
-        setStatus(ctx, `QBER = ${qber.toFixed(0)}%! Eve disturbed the photons — abort key!`, "danger");
-      } else if (eveOn) {
-        setStatus(ctx, "Eve is listening (~25% expected QBER). Send another batch!", "warn");
-      } else {
-        setStatus(ctx, "QBER = 0%! Matching bases form a safe secret key.", "good");
-      }
+    function tunnelProb() {
+      if (ballE >= 1.0) return 0.96;
+      const kappa = Math.sqrt(Math.max(0.02, 1 - ballE));
+      return clamp(Math.exp(-0.075 * wallW * kappa), 0.01, 0.95);
     }
 
-    const eveBtn = ctx.btn("🕵️ Eve: OFF", () => {
-      eveOn = !eveOn;
-      eveBtn.textContent = eveOn ? "🕵️ Eve: ON" : "🕵️ Eve: OFF";
-      eveBtn.setAttribute("aria-pressed", String(eveOn));
-      sendBatch();
-      ctx.sfx.pop();
+    function launch() {
+      const p = tunnelProb();
+      lastOutcome = Math.random() < p ? "tunnel" : "bounce";
+      if (lastOutcome === "tunnel") ctx.sfx.win();
+      else ctx.sfx.boing();
       render();
-    }, { className: "qm-btn-coral", pressed: false });
-
-    ctrlRow(ctx, [
-      ctx.btn("📡 Send Batch (12)", () => {
-        sendBatch();
-        ctx.sfx.chime();
-        render();
-      }, { primary: true }),
-      eveBtn,
-    ]);
-
-    sendBatch();
-    render();
-  }
-
-  // 10. MS: Deutsch-Jozsa One-Shot Oracle
-  function mountDeutschOracle(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Deutsch-Jozsa 2-qubit quantum circuit solving constant vs balanced oracle in 1 query", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let oracle = "bal01"; // "const0" | "const1" | "bal01" | "bal10"
-    let step = 3; // 0: init, 1: H, 2: Oracle, 3: H_final
-
-    function oracleFn(x) {
-      if (oracle === "const0") return 0;
-      if (oracle === "const1") return 1;
-      if (oracle === "bal01") return x;
-      return 1 - x;
     }
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
 
     function render() {
       drawLayer.replaceChildren();
-      ctx.shape(drawLayer, "rect", { x: 18, y: 20, width: 604, height: 360, rx: 16, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
+      drawPanel(ctx, drawLayer);
 
-      const f0 = oracleFn(0);
-      const f1 = oracleFn(1);
-      const isBalanced = f0 !== f1;
-      const s0 = f0 === 0 ? "+1" : "−1";
-      const s1 = f1 === 0 ? "+1" : "−1";
+      const p = tunnelProb();
+      const by = floorY - ballE * 200;
 
-      // Qubit wires
-      const y0 = 132;
-      const y1 = 238;
-      ctx.shape(drawLayer, "line", { x1: 76, y1: y0, x2: 530, y2: y0, stroke: "var(--qm-axis)", "stroke-width": 2.6 });
-      ctx.shape(drawLayer, "line", { x1: 76, y1: y1, x2: 530, y2: y1, stroke: "var(--qm-axis)", "stroke-width": 2.6 });
-      ctx.shape(drawLayer, "text", { x: 46, y: y0 + 5, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--qm-blue)" }, "|0⟩");
-      ctx.shape(drawLayer, "text", { x: 46, y: y1 + 5, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--qm-gold)" }, "|1⟩");
+      // Floor
+      ctx.shape(drawLayer, "line", { x1: 42, y1: floorY, x2: 598, y2: floorY, stroke: "var(--qm-axis)", "stroke-width": 2.5 });
 
-      // Step 1: H gates
-      for (const y of [y0, y1]) {
-        ctx.shape(drawLayer, "rect", {
-          x: 132,
-          y: y - 24,
-          width: 48,
-          height: 48,
-          rx: 10,
-          fill: step >= 1 ? "var(--qm-sky-bg, var(--qm-blue-fill))" : "var(--qm-panel-alt)",
-          stroke: step >= 1 ? "var(--qm-blue)" : "var(--qm-grid)",
-          "stroke-width": 2.4,
-        });
-        ctx.shape(drawLayer, "text", { x: 156, y: y + 6, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--qm-ink)" }, "H");
-      }
-
-      // Step 2: Oracle U_f box spanning both wires
+      // Jelly wall
       ctx.shape(drawLayer, "rect", {
-        x: 234,
-        y: y0 - 30,
-        width: 140,
-        height: y1 - y0 + 60,
-        rx: 14,
-        fill: step >= 2 ? "var(--qm-violet-fill)" : "var(--qm-panel-alt)",
-        stroke: step >= 2 ? "var(--qm-violet)" : "var(--qm-grid)",
-        "stroke-width": 2.6,
-      });
-      ctx.shape(drawLayer, "text", { x: 304, y: 176, "text-anchor": "middle", "font-size": 17, "font-weight": 800, fill: "var(--qm-violet)" }, "Oracle U_f");
-      ctx.shape(drawLayer, "text", { x: 304, y: 200, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--qm-ink)" }, step >= 2 ? `Kickback (${s0}, ${s1})` : "Hidden f(x)");
-
-      // Step 3: Final H on q0 + Measurement meter
-      ctx.shape(drawLayer, "rect", {
-        x: 416,
-        y: y0 - 24,
-        width: 48,
-        height: 48,
-        rx: 10,
-        fill: step >= 3 ? "var(--qm-mint-fill)" : "var(--qm-panel-alt)",
-        stroke: step >= 3 ? "var(--qm-mint)" : "var(--qm-grid)",
+        x: wallX,
+        y: wallTop,
+        width: wallW,
+        height: floorY - wallTop,
+        rx: 8,
+        fill: "var(--qm-coral-fill)",
+        stroke: "var(--qm-coral)",
         "stroke-width": 2.4,
       });
-      ctx.shape(drawLayer, "text", { x: 440, y: y0 + 6, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--qm-ink)" }, "H");
+      ctx.shape(drawLayer, "text", { x: wallX + wallW / 2, y: 90, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-coral)" }, `Wall (${wallW} nm)`);
 
-      // Detector badge on q0
-      const outState = step < 3 ? "|?⟩" : isBalanced ? "|1⟩" : "|0⟩";
-      const outCol = step < 3 ? "var(--qm-muted)" : isBalanced ? "var(--qm-gold)" : "var(--qm-mint)";
-      ctx.shape(drawLayer, "rect", {
-        x: 500,
-        y: y0 - 28,
-        width: 96,
-        height: 56,
-        rx: 14,
-        fill: step >= 3 ? (isBalanced ? "var(--qm-gold-fill)" : "var(--qm-mint-fill)") : "var(--qm-panel-alt)",
-        stroke: outCol,
-        "stroke-width": 2.4,
-      });
-      ctx.shape(drawLayer, "text", { x: 548, y: y0 + 6, "text-anchor": "middle", "font-size": 20, "font-weight": 800, fill: outCol }, outState);
-
-      // Slice annotation at bottom
-      const desc =
-        step === 0 ? "Start: |0⟩ ⊗ |1⟩"
-          : step === 1 ? "After H⊗H: (|0⟩+|1⟩)/√2 ⊗ (|0⟩−|1⟩)/√2"
-          : step === 2 ? `After U_f: (${s0}|0⟩ ${s1}|1⟩)/√2 ⊗ |−⟩`
-          : isBalanced ? "100% |1⟩ → BALANCED in 1 quantum query!" : "100% |0⟩ → CONSTANT in 1 quantum query!";
-
-      ctx.shape(drawLayer, "rect", { x: 56, y: 298, width: 528, height: 60, rx: 14, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
-      ctx.shape(drawLayer, "text", { x: 320, y: 334, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: step >= 3 ? outCol : "var(--qm-ink)" }, desc);
-
-      addReadout(ctx, [
-        ["Secret Oracle", `f(0)=${f0}, f(1)=${f1}`],
-        ["Oracle Type", isBalanced ? "Balanced (f(0)≠f(1))" : "Constant (f(0)=f(1))"],
-        ["Queries Used", step >= 2 ? "1 quantum query (vs 2 classical!)" : "0"],
-        ["Measured q₀", step >= 3 ? (isBalanced ? "100% |1⟩" : "100% |0⟩") : "Pending H"],
-      ]);
-
-      setStatus(ctx, step >= 3 ? (isBalanced ? "Measured |1⟩! Oracle is Balanced in ONE shot!" : "Measured |0⟩! Oracle is Constant in ONE shot!") : "Step through H → Oracle → H!", step >= 3 ? "good" : "");
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          ["const0", "Const 0"],
-          ["const1", "Const 1"],
-          ["bal01", "Bal (x)"],
-          ["bal10", "Bal (1−x)"],
-        ],
-        oracle,
-        (v) => {
-          oracle = v;
-          step = 3;
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("⚡ Run 1-Shot", () => { step = 3; ctx.sfx.win(); render(); }, { primary: true }),
-      ctx.btn("Step ▶", () => { step = (step + 1) % 4; ctx.sfx.pop(); render(); }, { className: "qm-btn-sky" }),
-      ctx.btn("↺ Reset", () => { step = 0; ctx.sfx.pop(); render(); }, { className: "qm-btn-mint" }),
-    ]);
-
-    render();
-  }
-
-  // 11. PhD: Grover Search Amplification
-  function mountGroverSearch(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Grover amplitude amplification bar chart with oracle flip and diffusion about the mean", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let N = 4;
-    let target = 2;
-    let amps = [];
-    let nextPhase = "oracle"; // "oracle" | "diffusion"
-    let iters = 0;
-
-    function resetUniform() {
-      const val = 1 / Math.sqrt(N);
-      amps = Array.from({ length: N }, () => val);
-      nextPhase = "oracle";
-      iters = 0;
-    }
-
-    function stepOracle() {
-      amps[target] = -amps[target];
-      nextPhase = "diffusion";
-      ctx.sfx.pop();
-    }
-
-    function stepDiffusion() {
-      const mean = amps.reduce((s, v) => s + v, 0) / N;
-      amps = amps.map((v) => 2 * mean - v);
-      nextPhase = "oracle";
-      iters++;
-      ctx.sfx.chime();
-    }
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const hitLayer = ctx.shape(svg, "g", {});
-
-    function render() {
-      drawLayer.replaceChildren();
-      hitLayer.replaceChildren();
-
-      ctx.shape(drawLayer, "rect", { x: 18, y: 20, width: 604, height: 360, rx: 16, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-
-      const zeroY = 232;
-      const barScale = 148;
-      ctx.shape(drawLayer, "line", { x1: 52, y1: zeroY, x2: 590, y2: zeroY, stroke: "var(--qm-axis)", "stroke-width": 2 });
-
-      const mean = amps.reduce((s, v) => s + v, 0) / N;
-      const meanY = zeroY - mean * barScale;
-      ctx.shape(drawLayer, "line", { x1: 52, y1: meanY, x2: 590, y2: meanY, stroke: "var(--qm-violet)", "stroke-width": 2, "stroke-dasharray": "6 4" });
-      ctx.shape(drawLayer, "line", { x1: 448, y1: 42, x2: 472, y2: 42, stroke: "var(--qm-violet)", "stroke-width": 2.4, "stroke-dasharray": "5 3" });
-      ctx.shape(drawLayer, "text", { x: 478, y: 46, "text-anchor": "start", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-violet)" }, `Mean μ = ${fmt(mean)}`);
-
-      const spanW = 504;
-      const slotW = spanW / N;
-      const barW = Math.min(64, slotW * 0.62);
-
-      amps.forEach((a, i) => {
-        const bx = 68 + i * slotW + (slotW - barW) / 2;
-        const h = Math.abs(a) * barScale;
-        const by = a >= 0 ? zeroY - h : zeroY;
-        const isTarget = i === target;
-        const col = isTarget ? "var(--qm-gold-stroke)" : "var(--qm-blue)";
-        const fill = isTarget ? "var(--qm-gold-fill)" : "var(--qm-blue-fill)";
-
-        ctx.shape(drawLayer, "rect", {
-          x: bx,
-          y: by,
-          width: barW,
-          height: Math.max(2, h),
-          rx: 6,
-          fill: isTarget ? "var(--qm-gold-stroke)" : col,
-          opacity: isTarget ? 0.92 : 0.72,
-        });
-        ctx.shape(drawLayer, "rect", {
-          x: bx - 4,
-          y: 44,
-          width: barW + 8,
-          height: 312,
-          rx: 8,
-          fill: isTarget ? fill : "transparent",
-          opacity: 0.25,
-        });
-        ctx.shape(drawLayer, "text", {
-          x: bx + barW / 2,
-          y: a >= 0 ? by - 8 : by + h + 16,
-          "text-anchor": "middle",
-          "font-size": 12,
-          "font-weight": 800,
-          fill: isTarget ? "var(--qm-gold)" : "var(--qm-ink)",
-        }, `${Math.round(a * a * 100)}%`);
-        ctx.shape(drawLayer, "text", {
-          x: bx + barW / 2,
-          y: 352,
-          "text-anchor": "middle",
-          "font-size": 12.5,
-          "font-weight": 800,
-          fill: isTarget ? "var(--qm-gold)" : "var(--qm-muted)",
-        }, isTarget ? `★|${i}⟩` : `|${i}⟩`);
-
-        const hit = ctx.shape(hitLayer, "rect", {
-          x: bx - 6,
-          y: 44,
-          width: barW + 12,
-          height: 316,
-          fill: "transparent",
-          class: "qm-clickable",
-          "aria-label": `Select target item ${i}`,
-        });
-        hit.addEventListener("click", () => {
-          target = i;
-          resetUniform();
-          ctx.sfx.pop();
-          render();
-        });
-      });
-
-      const pTarget = clamp(amps[target] * amps[target], 0, 1);
-      const optIters = N === 4 ? 1 : 2;
-      addReadout(ctx, [
-        ["Search Space", `N = ${N} items (target ★|${target}⟩)`],
-        ["Iterations Done", `${iters} (optimal ≈ ${optIters})`],
-        ["Target Probability", `${(pTarget * 100).toFixed(1)}%`, "var(--qm-gold)"],
-        ["Next Step", nextPhase === "oracle" ? "Oracle Flip (−1)" : "Diffusion (Reflect μ)"],
-      ]);
-
-      if (pTarget > 0.94) {
-        setStatus(ctx, `Target ★|${target}⟩ boosted to ${(pTarget * 100).toFixed(1)}% in ${iters} step(s)!`, "good");
-      } else {
-        setStatus(ctx, "Tap Oracle Flip then Diffusion Reflect (or tap any bar)!", "");
+      // Wave entering, decaying inside wall, and emerging on right
+      let waveL = `M 84 ${by.toFixed(1)}`;
+      for (let x = 84; x <= wallX; x += 6) {
+        const y = by + Math.sin((x - 84) * 0.14) * 16;
+        waveL += ` L ${x} ${y.toFixed(1)}`;
       }
-    }
+      ctx.shape(drawLayer, "path", { d: waveL, fill: "none", stroke: "var(--qm-blue)", "stroke-width": 3.2 });
 
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          [4, "N = 4"],
-          [8, "N = 8"],
-        ],
-        N,
-        (v) => {
-          N = Number(v);
-          if (target >= N) target = N - 1;
-          resetUniform();
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("① Oracle Flip", () => { stepOracle(); render(); }, { className: "qm-btn-amber" }),
-      ctx.btn("② Diffusion Reflect", () => { stepDiffusion(); render(); }, { className: "qm-btn-violet" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("⚡ Full Step (O+D)", () => {
-        if (nextPhase === "oracle") stepOracle();
-        stepDiffusion();
-        render();
-      }, { primary: true }),
-      ctx.btn("↺ Reset", () => { resetUniform(); ctx.sfx.pop(); render(); }, { className: "qm-btn-mint" }),
-    ]);
+      // Decay inside wall
+      const decayPts = `M ${wallX} ${(by - 16).toFixed(1)} L ${wallX + wallW} ${(by - 16 * Math.sqrt(p)).toFixed(1)}`;
+      ctx.shape(drawLayer, "path", { d: decayPts, fill: "none", stroke: "var(--qm-violet)", "stroke-width": 2.5, "stroke-dasharray": "4 3" });
 
-    resetUniform();
-    render();
-  }
+      // Emergent ripple on right
+      const ampR = 16 * Math.sqrt(p);
+      let waveR = `M ${wallX + wallW} ${by.toFixed(1)}`;
+      for (let x = wallX + wallW; x <= 576; x += 6) {
+        const y = by + Math.sin((x - wallX) * 0.14) * ampR;
+        waveR += ` L ${x} ${y.toFixed(1)}`;
+      }
+      ctx.shape(drawLayer, "path", { d: waveR, fill: "none", stroke: "var(--qm-mint)", "stroke-width": Math.max(1.8, 3.2 * Math.sqrt(p)), opacity: clamp(0.25 + Math.sqrt(p), 0.25, 1) });
 
-  // 12. PhD: 3-Qubit Bit-Flip Error Code
-  function mountBitFlipCode(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("3-qubit bit-flip repetition code with syndrome parity check and recovery", "0 0 640 400");
-    ctx.stage.append(svg);
+      // Ball position
+      const ballCx = lastOutcome === "tunnel" ? 520 : lastOutcome === "bounce" ? 210 : 136;
+      ctx.shape(drawLayer, "circle", { cx: ballCx, cy: by, r: 16, fill: lastOutcome === "tunnel" ? "var(--qm-mint-fill)" : "var(--qm-blue-fill)", stroke: lastOutcome === "tunnel" ? "var(--qm-mint)" : "var(--qm-blue)", "stroke-width": 3 });
+      ctx.shape(drawLayer, "text", { x: ballCx, y: by + 6, "text-anchor": "middle", "font-size": 16 }, "🏀");
 
-    let initKind = "plus"; // "plus" | "zero" | "one" | "tilt"
-    let flips = [false, false, false];
-    let syndromeMeasured = false;
-    let corrected = false;
-
-    function baseCoeffs() {
-      if (initKind === "zero") return [1, 0];
-      if (initKind === "one") return [0, 1];
-      if (initKind === "tilt") return [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
-      return [Math.SQRT1_2, Math.SQRT1_2];
-    }
-
-    function computeSyndrome() {
-      const b0 = flips[0] ? 1 : 0;
-      const b1 = flips[1] ? 1 : 0;
-      const b2 = flips[2] ? 1 : 0;
-      const z01 = b0 === b1 ? "+1" : "−1";
-      const z12 = b1 === b2 ? "+1" : "−1";
-      let guess = -1;
-      if (z01 === "−1" && z12 === "+1") guess = 0;
-      else if (z01 === "−1" && z12 === "−1") guess = 1;
-      else if (z01 === "+1" && z12 === "−1") guess = 2;
-      return { z01, z12, guess };
-    }
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const hitLayer = ctx.shape(svg, "g", {});
-
-    function toggleFlip(q) {
-      flips[q] = !flips[q];
-      syndromeMeasured = false;
-      corrected = false;
-      ctx.sfx.boing();
-      render();
-    }
-
-    function render() {
-      drawLayer.replaceChildren();
-      hitLayer.replaceChildren();
-
-      const [a, b] = baseCoeffs();
-      const s0 = flips.map((f) => (f ? "1" : "0")).join("");
-      const s1 = flips.map((f) => (f ? "0" : "1")).join("");
-      const syn = computeSyndrome();
-      const flipCount = flips.filter(Boolean).length;
-      const cleanState = flipCount === 0;
-
-      ctx.shape(drawLayer, "rect", { x: 18, y: 20, width: 604, height: 360, rx: 16, fill: "var(--qm-panel)", stroke: "var(--qm-panel-stroke)", "stroke-width": 1.5 });
-
-      // 3 physical qubit rails
-      const ys = [104, 178, 252];
-      ys.forEach((y, q) => {
-        ctx.shape(drawLayer, "line", { x1: 96, y1: y, x2: 534, y2: y, stroke: "var(--qm-axis)", "stroke-width": 2.6 });
-        ctx.shape(drawLayer, "text", { x: 52, y: y + 5, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-ink)" }, q === 0 ? "|ψ⟩" : "|0⟩");
-
-        // Error X block (tap directly to inject/clear bit flip!)
-        const flipped = flips[q];
-        ctx.shape(drawLayer, "rect", {
-          x: 214,
-          y: y - 22,
-          width: 96,
-          height: 44,
-          rx: 12,
-          fill: flipped ? "var(--qm-coral-fill)" : "var(--qm-panel-alt)",
-          stroke: flipped ? "var(--qm-coral)" : "var(--qm-grid)",
-          "stroke-width": 2.4,
-        });
-        ctx.shape(drawLayer, "text", {
-          x: 262,
-          y: y + 5,
-          "text-anchor": "middle",
-          "font-size": 13.5,
-          "font-weight": 800,
-          fill: flipped ? "var(--qm-coral)" : "var(--qm-muted)",
-        }, flipped ? `⚡ X on q${q}` : `q${q}: Clean`);
-
-        const hit = ctx.shape(hitLayer, "rect", {
-          x: 210,
-          y: y - 24,
-          width: 104,
-          height: 48,
-          fill: "transparent",
-          class: "qm-clickable",
-          "aria-label": `Toggle bit flip noise on qubit ${q}`,
-        });
-        hit.addEventListener("click", () => toggleFlip(q));
-      });
-
-      // Encoder gate on left
-      ctx.shape(drawLayer, "rect", { x: 106, y: 74, width: 72, height: 206, rx: 12, fill: "var(--qm-blue-fill)", stroke: "var(--qm-blue)", "stroke-width": 2.2 });
-      ctx.shape(drawLayer, "text", { x: 142, y: 182, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-blue-ink)" }, "Encode");
-
-      // Syndrome & Corrector box on right
-      ctx.shape(drawLayer, "rect", {
-        x: 364,
-        y: 74,
-        width: 216,
-        height: 206,
-        rx: 14,
-        fill: syndromeMeasured ? "var(--qm-violet-fill)" : "var(--qm-panel-alt)",
-        stroke: syndromeMeasured ? "var(--qm-violet)" : "var(--qm-panel-stroke)",
-        "stroke-width": 2.2,
-      });
-      ctx.shape(drawLayer, "text", { x: 472, y: 112, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-violet)" }, "Syndrome Parity");
-      ctx.shape(drawLayer, "text", { x: 472, y: 152, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--qm-ink)" }, syndromeMeasured ? `Z₀Z₁ = ${syn.z01}` : "Z₀Z₁ = ?");
-      ctx.shape(drawLayer, "text", { x: 472, y: 184, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--qm-ink)" }, syndromeMeasured ? `Z₁Z₂ = ${syn.z12}` : "Z₁Z₂ = ?");
-      ctx.shape(drawLayer, "text", { x: 472, y: 234, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: syn.guess >= 0 ? "var(--qm-coral)" : "var(--qm-mint)" },
-        syndromeMeasured ? (syn.guess >= 0 ? `Suspect: q${syn.guess}` : "No single flip") : "Tap Syndrome Check",
-      );
-
-      // Physical state display at bottom
-      ctx.shape(drawLayer, "rect", { x: 40, y: 298, width: 560, height: 62, rx: 14, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
-      ctx.shape(drawLayer, "text", { x: 320, y: 324, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: cleanState ? "var(--qm-mint)" : "var(--qm-coral)" },
-        `Physical State: ${fmt(a)}|${s0}⟩ + ${fmt(b)}|${s1}⟩`,
-      );
-      ctx.shape(drawLayer, "text", { x: 320, y: 346, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--qm-muted)" },
-        cleanState ? "Encoded α|000⟩ + β|111⟩ intact (Fidelity 100%)!" : flipCount === 3 ? "Logical X error (000↔111)! >1 flips fooled distance-3 code." : `${flipCount} bit-flip(s) active — superposition preserved!`,
-      );
+      ctx.shape(drawLayer, "line", { x1: 64, y1: 92, x2: 64, y2: floorY, stroke: "var(--qm-grid)", "stroke-width": 4, "stroke-linecap": "round" });
+      moveHandle(eHandle, 64, by, "var(--qm-blue)");
+      moveHandle(wHandle, wallX + wallW, 134, "var(--qm-coral)");
 
       addReadout(ctx, [
-        ["Encoded State", `${fmt(a)}|${s0}⟩ + ${fmt(b)}|${s1}⟩`],
-        ["Syndrome (Z₀Z₁, Z₁Z₂)", syndromeMeasured ? `(${syn.z01}, ${syn.z12})` : "Unmeasured"],
-        ["Logical Fidelity", cleanState ? "100.0%" : "0.0% (needs fix)", cleanState ? "var(--qm-mint)" : "var(--qm-coral)"],
+        ["Ball Height / Wall", `${Math.round(ballE * 100)}% of wall`],
+        ["Jelly Thickness", `${wallW} nm`],
+        ["Tunnel Chance", `${(p * 100).toFixed(1)}%`, "var(--qm-mint)"],
+        ["Last Bounce", lastOutcome === "tunnel" ? "Sneaked Through!" : lastOutcome === "bounce" ? "Bounced Back" : "Ready"],
       ]);
 
-      if (corrected && cleanState) {
-        setStatus(ctx, "Recovered α|000⟩ + β|111⟩ without peeking at α or β!", "good");
-      } else if (flipCount >= 2) {
-        setStatus(ctx, `${flipCount} flips active — distance-3 code fixes 1 flip cleanly.`, "warn");
-      } else if (flipCount === 1) {
-        setStatus(ctx, "1 bit flipped! Run Syndrome check, then Correct Flip.", "warn");
-      } else {
-        setStatus(ctx, "Tap q₀/q₁/q₂ to inject noise, then check Syndrome!", "");
-      }
+      setStatus(ctx, lastOutcome === "tunnel" ? "Whoosh! Quantum wave sneaked right through the wall!" : lastOutcome === "bounce" ? "Boing! Try making the jelly wall thinner or jumping higher." : "Drag E (height) & W (wall width), then launch!", lastOutcome === "tunnel" ? "good" : "");
     }
 
     ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          ["plus", "|+⟩"],
-          ["zero", "|0⟩"],
-          ["one", "|1⟩"],
-          ["tilt", "30°"],
-        ],
-        initKind,
-        (v) => {
-          initKind = v;
-          flips = [false, false, false];
-          syndromeMeasured = false;
-          corrected = false;
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("⚡ Flip q₀", () => toggleFlip(0), { className: "qm-btn-coral" }),
-      ctx.btn("⚡ Flip q₁", () => toggleFlip(1), { className: "qm-btn-coral" }),
-      ctx.btn("⚡ Flip q₂", () => toggleFlip(2), { className: "qm-btn-coral" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("🔎 Syndrome", () => { syndromeMeasured = true; ctx.sfx.pop(); render(); }, { className: "qm-btn-violet" }),
-      ctx.btn("🛠️ Correct Flip", () => {
-        syndromeMeasured = true;
-        const { guess } = computeSyndrome();
-        if (guess >= 0) flips[guess] = !flips[guess];
-        corrected = true;
-        ctx.sfx.win();
-        render();
-      }, { primary: true }),
-      ctx.btn("↺ Reset", () => {
-        flips = [false, false, false];
-        syndromeMeasured = false;
-        corrected = false;
-        ctx.sfx.pop();
-        render();
-      }, { className: "qm-btn-mint" }),
+      ctx.btn("🚀 Launch Ball", launch, { primary: true }),
+      ctx.btn("Thin Wall", () => { wallW = 16; lastOutcome = null; ctx.sfx.pop(); render(); }, { className: "qm-btn-mint" }),
+      ctx.btn("Thick Wall", () => { wallW = 74; lastOutcome = null; ctx.sfx.pop(); render(); }, { className: "qm-btn-amber" }),
     ]);
 
     render();
   }
+
+  const unit1Chapters = [
+    {
+      id: "coin-vs-wave-mix",
+      tier: "3-6",
+      icon: "✨",
+      title: "Mix Waves & Quantum Coin",
+      prompt: "Mix the blue and gold waves! Turn the gold arrow halfway around and mix again to see blue disappear.",
+      speech: {
+        en: "Mix the blue and gold waves! Turn the gold wave one hundred eighty degrees, then mix again to make blue cancel out.",
+        fr: "Mélange les vagues bleue et dorée ! Tourne la vague dorée d'un demi-tour, puis mélange encore pour annuler le bleu.",
+        zh: "把蓝色波浪和金色波浪混在一起！把金色波浪转半圈，再混一次，看看蓝色怎样互相抵消。",
+        yue: "將藍色波浪同金色波浪溝埋一齊！將金色波浪轉半圈，再溝多一次，睇下藍色點樣互相抵銷。",
+      },
+      biggerIdea: {
+        summary: "A gentle coin only lands heads or tails, but a tiny quantum wave carries both blue and gold arrows at once. When opposite arrows meet, they hush each other into silence!",
+        formula: "H = (1/√2)[[1, 1], [1, -1]],  H|0⟩ = (|0⟩+|1⟩)/√2,  P(|0⟩)=|α|², P(|1⟩)=|β|²",
+        note: "Two Hadamard mixes (H, H) return 100% |0⟩; adding a 180° phase flip (H, Z, H) lands 100% on |1⟩.",
+      },
+      mount: mountCoinVsWaveMix,
+    },
+    {
+      id: "rainbow-photon-steps",
+      tier: "3-6",
+      icon: "🌈",
+      title: "Rainbow Photon Steps",
+      prompt: "Climb the marble up whole energy steps! Notice it never stops between steps—each drop shines one pure color!",
+      speech: {
+        en: "Drag the marble up the rainbow energy stairs! Quantum steps only allow whole stairs, and dropping down shines one pure photon color.",
+        fr: "Fais grimper la bille sur les marches arc-en-ciel ! Elle ne s'arrête jamais entre deux marches et libère une couleur pure.",
+        zh: "把小球沿着彩虹能量台阶往上拖！量子台阶不允许停在半格，落下来就会发出一束纯色光子。",
+        yue: "將粒波仔沿住彩虹能量樓梯向上拖！量子樓梯唔可以停喺半級，跌落嚟就會放出一粒純色光子。",
+      },
+      biggerIdea: {
+        summary: "Tiny atoms live on invisible staircases rather than smooth ramps. Jumping down one big stair releases a bright violet hop; a smaller step glows warm red!",
+        formula: "E_n ∈ {E₁, E₂, E₃, E₄},  ΔE = hν = hc/λ",
+        note: "Discrete energy levels are why neon signs and stars glow in sharp, pure colors instead of muddy smears.",
+      },
+      mount: mountRainbowPhotonSteps,
+    },
+    {
+      id: "double-slit-ripples",
+      tier: "3-6",
+      icon: "🌊",
+      title: "Double-Slit Pond Ripples",
+      prompt: "Open two pond slits to see bright and dark stripes—then turn on the peek detector and watch them vanish!",
+      speech: {
+        en: "Open two pond slits to watch ripples make bright and dark stripes, then peek at which slit to see the stripes vanish.",
+        fr: "Ouvre deux fentes dans l'étang pour voir des franges claires et sombres, puis regarde par quelle fente passe l'onde.",
+        zh: "打开两个池塘小缝，看波纹画出明暗条纹；再打开偷看探测器，看条纹怎样消失。",
+        yue: "打開兩個池塘小縫，睇波紋畫出光暗條紋；再開著偷睇探測器，睇條紋點樣消失。",
+      },
+      biggerIdea: {
+        summary: "Two ripples from two slits race across the pond. Where crest meets crest, a bright spot glows; where crest meets trough, the water goes flat and dark!",
+        formula: "I(y) ∝ cos²(Δφ/2) (2 slits coherent) vs  I₁(y) + I₂(y) (which-way measured)",
+        note: "Gaining which-path information entangles the particle with the detector and destroys the relative phase.",
+      },
+      mount: mountDoubleSlitRipples,
+    },
+    {
+      id: "peekaboo-box-detector",
+      tier: "3-6",
+      icon: "📦",
+      title: "Peek-a-Boo Box Detector",
+      prompt: "Slide the cloud between two boxes, then tap a box to peek! Before you look, the firefly wave lives in both.",
+      speech: {
+        en: "Slide the glowing cloud between left and right boxes, then peek inside to see the quantum firefly snap into one box!",
+        fr: "Glisse le nuage lumineux entre les deux boîtes, puis regarde dedans pour voir la luciole choisir une seule boîte !",
+        zh: "拖动两个盒子之间的发光云雾，再打开盒子偷看，小萤火虫会立刻落进其中一个盒子里！",
+        yue: "拖動兩個盒之間嘅發光雲霧，再打開盒偷睇，小螢火蟲會即刻跳入其中一個盒入面！",
+      },
+      biggerIdea: {
+        summary: "While nobody peeks, the quantum firefly spreads like a gentle mist across both boxes at once. The instant a detector peeks, it must pick one cozy home!",
+        formula: "|ψ⟩ = √p_L |L⟩ + √p_R |R⟩  →  Measurement projects to |L⟩ or |R⟩",
+        note: "Superposition describes a single coherent state over multiple outcomes until projective measurement collapses it.",
+      },
+      mount: mountPeekabooBox,
+    },
+    {
+      id: "standing-jump-rope-modes",
+      tier: "3-6",
+      icon: "🪢",
+      title: "Standing Jump-Rope Modes",
+      prompt: "Slide the wiggle speed f until the jump rope locks into 1, 2, 3, or 4 big steady loops with quiet knots!",
+      speech: {
+        en: "Slide the wiggle speed until the jump rope locks into one, two, three, or four steady loops with quiet pinched knots.",
+        fr: "Ajuste la vitesse jusqu'à ce que la corde à sauter forme une, deux, trois ou quatre grandes boucles stables !",
+        zh: "滑动摆动速度，直到跳绳锁定成一、二、三或四个稳定大波浪，中间还有静止的绳结！",
+        yue: "滑動擺動速度，直到跳繩鎖定成一、二、三或者四個穩定大波浪，中間仲有唔郁嘅繩結！",
+      },
+      biggerIdea: {
+        summary: "Because both ends of the rope are tied tight, only special wiggle speeds fit cleanly between the posts! Electrons inside atoms lock into standing waves the very same way.",
+        formula: "λ_n = 2L/n,  f_n = n f₁  (n = 1, 2, 3, …)",
+        note: "Boundary conditions quantize allowed spatial modes: half-integer waves destructively cancel against the fixed endpoints.",
+      },
+      mount: mountStandingJumpRope,
+    },
+    {
+      id: "color-filter-sunglasses",
+      tier: "3-6",
+      icon: "🕶️",
+      title: "Color-Filter Sunglasses",
+      prompt: "Twist the sunglasses handle θ from 0° to 90° and watch the sunbeam smoothly dim down to total shade!",
+      speech: {
+        en: "Twist the sunglasses angle from zero to ninety degrees and watch how much polarized sunlight sneaks through.",
+        fr: "Fais pivoter les lunettes de soleil de zéro à quatre-vingt-dix degrés et observe la lumière diminuer doucement.",
+        zh: "把墨镜角度从零度转到九十度，看看偏振阳光怎样慢慢变暗直到完全遮住。",
+        yue: "將太陽眼鏡角度由零度轉到九十度，睇下偏振陽光點樣慢慢變暗直到完全遮住。",
+      },
+      biggerIdea: {
+        summary: "Sunglasses have tiny invisible stripes! When the stripes line up with the light wiggle, light breezes through; twist them sideways and the waves bounce away.",
+        formula: "I(θ) = I₀ cos²(θ)  (Malus's Law)",
+        note: "Each photon passes with probability cos²(θ) and emerges freshly polarized along the filter angle θ.",
+      },
+      mount: mountColorFilterSunglasses,
+    },
+    {
+      id: "magic-teleport-coin-pair",
+      tier: "3-6",
+      icon: "🔗",
+      title: "Magic Twin Spinners",
+      prompt: "Open either twin gift box! Even across the room, both spinners match stars or moons every time when aligned.",
+      speech: {
+        en: "Open either twin gift box to see both entangled spinners land on matching stars or moons across the garden!",
+        fr: "Ouvre l'une des boîtes jumelles pour voir les deux étoiles ou lunes s'accorder instantanément à distance !",
+        zh: "打开任意一个双胞胎礼盒！即使隔着花园，配对好的星星和月亮也会同时停在一致的结果上。",
+        yue: "打開任何一個孖生禮盒！就算隔住成個花園，配對好嘅星星同月亮都會同時停喺一致嘅結果。",
+      },
+      biggerIdea: {
+        summary: "Neither box knows whether it is Star or Moon ahead of time—yet because they were born as quantum twins, opening one instantly settles its partner too!",
+        formula: "P(match | θ) = cos²(θ) for |Φ⁺⟩,  sin²(θ) for |Ψ⁺⟩",
+        note: "Tilt angle θ smoothly reduces classical correlation along cos²(θ), foreshadowing Bell's inequality.",
+      },
+      mount: mountMagicTwinPair,
+    },
+    {
+      id: "bouncy-wall-tunnel",
+      tier: "3-6",
+      icon: "🏀",
+      title: "Bouncy Wall Tunnel",
+      prompt: "Drag the ball's jump height E and the jelly wall's width W—then launch to watch waves sneak right through!",
+      speech: {
+        en: "Drag the ball height E and jelly wall width W, then launch to watch a quantum wave tunnel through a thin wall!",
+        fr: "Glisse la hauteur E et l'épaisseur du mur W, puis lance la balle pour voir l'onde traverser un mur mince !",
+        zh: "拖动弹跳高度 E 和果冻墙厚度 W，发射小球，看量子波怎样悄悄穿过薄薄的果冻墙！",
+        yue: "拖動彈跳高度 E 同啫喱牆厚度 W，發射波仔，睇量子波點樣悄悄穿過薄薄嘅啫喱牆！",
+      },
+      biggerIdea: {
+        summary: "A normal basketball can never hop over a wall taller than its jump. A tiny quantum wave shrinks gently inside a thin jelly wall and wakes up on the other side!",
+        formula: "T ≈ exp(−2κW),  κ = √(2m(V₀ − E))/ℏ",
+        note: "Exponential tunneling transmission governs radioactive alpha decay, flash memory, and scanning tunneling microscopes.",
+      },
+      mount: mountBouncyWallTunnel,
+    },
+  ];
+
+  window.BabyQuantumUnit1Chapters = unit1Chapters;
+
+  // =========================================================================
+  // 8-UNIT MANIFEST (68 Distinct Chapters across 3-6 .. PhD + Extra)
+  // =========================================================================
+  const units = [
+    {
+      id: "u1-quantum-playground",
+      level: "3-6",
+      course: "Early Quantum",
+      title: "Unit 1 · Quantum Toybox",
+      shortTitle: "Unit 1 · Toybox",
+      icon: "✨",
+      isExtra: false,
+      script: "units/u1-quantum-playground.js",
+      chapters: unit1Chapters.map((c) => ({
+        id: c.id,
+        tier: c.tier,
+        icon: c.icon,
+        title: c.title,
+        prompt: c.prompt,
+        formula: c.biggerIdea.formula,
+      })),
+    },
+    {
+      id: "u2-wave-quanta",
+      level: "7-12",
+      course: "Wave Quanta",
+      title: "Unit 2 · Waves, Clouds & Jumps",
+      shortTitle: "Unit 2 · Quanta",
+      icon: "🎯",
+      isExtra: false,
+      script: "units/u2-wave-quanta.js",
+      chapters: [
+        { id: "probability-amplitudes", tier: "7-12", icon: "🎯", title: "Amplitudes Add Before Squaring", prompt: "Spin Path B's arrow φ so the two arrows add tip-to-tail—watch them reach 4× brightness or cancel to zero!", formula: "P = |α + βe^{iφ}|²" },
+        { id: "quantized-stair-step-energy", tier: "7-12", icon: "📶", title: "Quantized Stair-Step Energy", prompt: "Slide the energy level between classical smooth ramps and quantum rungs to emit exact photon hops!", formula: "ΔE = E_m − E_n = hν" },
+        { id: "atomic-neon-spectra", tier: "7-12", icon: "🎆", title: "Discrete Atomic Neon Spectra", prompt: "Switch elements and drag the electron between orbits to light up each atom's unique spectral barcode!", formula: "1/λ = R_∞ (1/n₁² − 1/n₂²)" },
+        { id: "polarizer-paradox", tier: "7-12", icon: "🕶️", title: "Three-Polarizer Paradox", prompt: "Crossed 0° and 90° sunglasses block every drop of light—slide a 45° filter between them and light streams out!", formula: "I_out = 0.5 cos²θ sin²θ" },
+        { id: "born-probability-clouds", tier: "7-12", icon: "☁️", title: "Born Probability Clouds", prompt: "Drag the shell probe ring across 1s, 2s, and 2p electron clouds to see where the dot density peaks!", formula: "P(r) = 4πr²|ψ(r)|²" },
+        { id: "heisenberg-squish-tradeoff", tier: "7-12", icon: "⚖️", title: "Heisenberg Squish Trade-Off", prompt: "Squeeze the position packet tighter—watch momentum arrows spread wider so Δx·Δp stays above ℏ/2!", formula: "σ_x σ_p ≥ ℏ/2" },
+        { id: "stern-gerlach-magnet-split", tier: "7-12", icon: "🧲", title: "Stern-Gerlach Magnet Split", prompt: "Rotate the second magnet angle θ to split silver atoms into two crisp spin spots instead of a smear!", formula: "P(↑) = cos²(θ/2)" },
+        { id: "quantum-tunneling-barrier", tier: "7-12", icon: "🧱", title: "Quantum Tunneling Barrier", prompt: "Drag barrier height V₀ and width L to watch exponential decay inside the wall and live tunneling odds!", formula: "T ≈ 1 / (1 + (V₀²sinh²κL)/(4E(V₀−E)))" },
+      ],
+    },
+    {
+      id: "u3-quantum-foundations",
+      level: "hs",
+      course: "Quantum Foundations",
+      title: "Unit 3 · Photons, Bohr & Qubits",
+      shortTitle: "Unit 3 · Foundations",
+      icon: "⚛️",
+      isExtra: false,
+      script: "units/u3-quantum-foundations.js",
+      chapters: [
+        { id: "photoelectric-threshold", tier: "hs", icon: "💡", title: "Photoelectric Threshold hν − φ", prompt: "Slide light frequency ν across the cutoff threshold—below ν₀ zero electrons escape, no matter the brightness!", formula: "K_max = hν − φ" },
+        { id: "de-broglie-wavelength", tier: "hs", icon: "〰️", title: "de Broglie Wavelength λ = h/p", prompt: "Drag momentum p to stretch matter waves and wrap an integer number of wavelengths around a Bohr ring!", formula: "λ = h / p" },
+        { id: "bohr-hydrogen-balmer", tier: "hs", icon: "⚛️", title: "Bohr Orbits & Balmer Lines", prompt: "Drag initial and final orbit numbers n_i → n_f on the Bohr atom to compute Lyman, Balmer, and Paschen colors!", formula: "E_n = −13.6 eV / n²" },
+        { id: "particle-in-a-box-1d", tier: "hs", icon: "📦", title: "1D Particle-in-a-Box Nodes", prompt: "Drag box width L and pick quantum number n to inspect standing nodes, |ψ_n|², and n²/L² energy scaling!", formula: "ψ_n(x) = √(2/L) sin(nπx/L)" },
+        { id: "bloch-sphere-explorer", tier: "hs", icon: "🌐", title: "Bloch Sphere Explorer", prompt: "Drag ψ anywhere around the 3D Bloch globe to watch ⟨X⟩, ⟨Y⟩, and ⟨Z⟩ tilt, then measure in Z or X!", formula: "|ψ⟩ = cos(θ/2)|0⟩ + e^{iφ}sin(θ/2)|1⟩" },
+        { id: "quantum-gates-x-z-h", tier: "hs", icon: "🎛️", title: "1-Qubit Gates: X, Z, H, S", prompt: "Tap X, Z, H, and S gates to flip amplitudes and twist phases, or drag the purple relative phase dial.", formula: "H = (X + Z)/√2" },
+        { id: "born-rule-normalization", tier: "hs", icon: "📐", title: "Born Rule |α|² + |β|² = 1", prompt: "Drag the quantum vector on the unit circle to see automatic normalization, probabilities, and 100-shot flips!", formula: "|α|² + |β|² = 1" },
+        { id: "mach-zehnder-interferometer", tier: "hs", icon: "💎", title: "Mach-Zehnder Interferometer", prompt: "Slide the phase crystal φ to steer 100% of photons into D₀ or D₁—then block one arm to break the magic.", formula: "P(D₀) = cos²(φ/2)" },
+        { id: "bell-entanglement-pairs", tier: "hs", icon: "🔗", title: "Bell Entangled Pairs", prompt: "Measure Alice's qubit and watch Bob's distant twin snap into step 100% of the time—even light-years away!", formula: "|Φ⁺⟩ = (|00⟩ + |11⟩)/√2" },
+      ],
+    },
+    {
+      id: "u4-wave-mechanics",
+      level: "ug",
+      course: "Wave Mechanics",
+      title: "Unit 4 · Schrödinger & Operators",
+      shortTitle: "Unit 4 · Wave Mech",
+      icon: "🌊",
+      isExtra: false,
+      script: "units/u4-wave-mechanics.js",
+      chapters: [
+        { id: "tdse-schrodinger-packet", tier: "ug", icon: "🌊", title: "Time-Dependent Schrödinger Packet", prompt: "Drag initial momentum k₀ and launch a normalized Gaussian wavepacket against wells and barriers!", formula: "iℏ ∂ψ/∂t = [−(ℏ²/2m)∂²/∂x² + V(x)]ψ" },
+        { id: "harmonic-oscillator-hermite", tier: "ug", icon: "🔔", title: "Harmonic Oscillator Ladder a, a†", prompt: "Tap ladder operators a† and a to climb Hermite eigenstates ψ_n(x) and watch tunneling beyond turning points!", formula: "E_n = ℏω(n + ½)" },
+        { id: "dirac-braket-hilbert", tier: "ug", icon: "📐", title: "Bra-Ket Dirac Inner Product", prompt: "Drag |ψ⟩ and |φ⟩ in Hilbert space to measure ⟨φ|ψ⟩, overlap probability |⟨φ|ψ⟩|², and orthogonality!", formula: "⟨φ|ψ⟩ = Σ φ_i* ψ_i" },
+        { id: "commutators-robertson-uncertainty", tier: "ug", icon: "⚖️", title: "Commutators [x,p]=iℏ & Robertson", prompt: "Drag state angle θ or packet width σ to compare uncertainty area ΔA·ΔB against ½|⟨[A,B]⟩|!", formula: "ΔA ΔB ≥ ½|⟨[A,B]⟩|" },
+        { id: "angular-momentum-harmonics", tier: "ug", icon: "🌐", title: "Angular Momentum L², L_z & Y_ℓ^m", prompt: "Pick (ℓ, m) and drag the polar angle probe θ to inspect spherical harmonic lobes and L_z cone quantization!", formula: "L²Y_ℓ^m = ℏ²ℓ(ℓ+1)Y_ℓ^m" },
+        { id: "hydrogen-radial-orbitals", tier: "ug", icon: "⚛️", title: "Hydrogen Radial Orbitals R_{nℓ}", prompt: "Drag radial probe r in Bohr radii a₀ across 1s–3d orbitals to locate radial nodes n − ℓ − 1 and peak radius!", formula: "P_{nℓ}(r) = r²|R_{nℓ}(r)|²" },
+        { id: "pauli-spin-larmor", tier: "ug", icon: "🧭", title: "Pauli Spin-1/2 & Larmor Precession", prompt: "Drag magnetic field tilt and strength B to steer spin-1/2 Larmor precession around the Bloch sphere!", formula: "H = −γ B·S = −(ℏω_L/2) σ_n" },
+        { id: "variational-ground-bound", tier: "ug", icon: "⛰️", title: "Variational Ground-State Bound", prompt: "Drag trial width α of e^{−αx²} to minimize ⟨H⟩ = ⟨T⟩ + ⟨V⟩ and squeeze down toward exact ground energy E₀!", formula: "E_trial(α) = ⟨ψ(α)|H|ψ(α)⟩ ≥ E₀" },
+        { id: "wkb-tunneling-transmission", tier: "ug", icon: "🧱", title: "WKB Tunneling Transmission", prompt: "Drag particle energy E below curved barriers to measure turning points x₁, x₂ and WKB action suppression!", formula: "T_WKB ≈ exp(−2∫√(2m(V−E))/ℏ dx)" },
+      ],
+    },
+    {
+      id: "u5-quantum-info-algo",
+      level: "ms",
+      course: "Quantum Information",
+      title: "Unit 5 · Density Matrices & Algorithms",
+      shortTitle: "Unit 5 · Info & Algo",
+      icon: "🌀",
+      isExtra: false,
+      script: "units/u5-quantum-info-algo.js",
+      chapters: [
+        { id: "density-matrix-purity", tier: "ms", icon: "🎯", title: "Density Matrices ρ & Purity", prompt: "Drag state vector r inside the Bloch disk to watch mixedness shrink coherences ρ₀₁ and lower Tr(ρ²)!", formula: "Tr(ρ²) = ½(1 + |r|²)" },
+        { id: "partial-trace-entanglement", tier: "ms", icon: "🔗", title: "Partial Trace & Entropy S(ρ_A)", prompt: "Drag Schmidt angle θ of cosθ|00⟩ + sinθ|11⟩ to watch reduced matrix ρ_A and entanglement entropy peak at 1 bit!", formula: "S(ρ_A) = −Tr(ρ_A log₂ ρ_A)" },
+        { id: "bell-chsh-game", tier: "ms", icon: "🎲", title: "Bell CHSH 2√2 Correlation", prompt: "Drag Alice and Bob's analyzer angles to break Bell's classical ceiling 2.0 and hit Tsirelson's 2√2!", formula: "|S| ≤ 2 (classical) vs 2√2 (quantum)" },
+        { id: "qft-phase-estimation", tier: "ms", icon: "🌀", title: "QFT & Phase Estimation", prompt: "Drag hidden eigenphase φ around the unit circle and increase precision qubits m to sharpen the QFT peak!", formula: "QFT|x⟩ = N^{-1/2} Σ e^{2πixk/N}|k⟩" },
+        { id: "grover-amplitude-amp", tier: "ms", icon: "🔍", title: "Grover Search Amplification", prompt: "Flip the secret item's sign with the Oracle, then reflect everyone around the mean μ to tower toward 100%!", formula: "k_opt ≈ (π/4)√N" },
+        { id: "deutsch-jozsa-oracle", tier: "ms", icon: "⚡", title: "Deutsch-Jozsa One-Shot Oracle", prompt: "Hide any constant or balanced rule inside U_f and discover which kind it is in just ONE quantum query!", formula: "U_f(|+⟩|−⟩) → |f(0)⊕f(1)⟩" },
+        { id: "shor-period-finding", tier: "ms", icon: "🌊", title: "Shor Period-Finding Wave", prompt: "Pick modulus N and base a, then scan the QFT modular wave peaks to extract period r and factor N!", formula: "a^r ≡ 1 (mod N) → gcd(a^{r/2}±1, N)" },
+        { id: "coherent-glauber-states", tier: "ms", icon: "🎈", title: "Harmonic Coherent States |α⟩", prompt: "Drag complex amplitude α in phase space to watch the Poisson photon distribution shift while ΔxΔp stays minimal!", formula: "P(n) = e^{−|α|²}|α|^{2n}/n!" },
+        { id: "fermi-golden-rabi", tier: "ms", icon: "📡", title: "Fermi's Golden Rule & Rabi Flops", prompt: "Drag detuning Δ and drive Ω to compare coherent Rabi flops against golden-rule continuum decay!", formula: "Γ = (2π/ℏ)|V_fi|²ρ(E)" },
+      ],
+    },
+    {
+      id: "u6-open-systems-qec",
+      level: "ms",
+      course: "Open Systems & QEC",
+      title: "Unit 6 · Decoherence, QEC & Bands",
+      shortTitle: "Unit 6 · QEC & Open",
+      icon: "🛡️",
+      isExtra: false,
+      script: "units/u6-open-systems-qec.js",
+      chapters: [
+        { id: "kraus-cptp-channels", tier: "ms", icon: "💧", title: "Kraus CPTP Decoherence Channels", prompt: "Drag noise strength p across Bit-Flip, Dephasing, and Amplitude-Damping channels to deform the Bloch ball!", formula: "ℰ(ρ) = Σ K_k ρ K_k†" },
+        { id: "lindblad-open-dynamics", tier: "ms", icon: "⏳", title: "Lindblad Open Quantum Dynamics", prompt: "Drag relaxation γ₁ and dephasing γ_φ rates to watch a qubit spiral smoothly into thermal equilibrium!", formula: "ρ̇ = −i[H,ρ] + Σ γ_k 𝒟[L_k]ρ" },
+        { id: "bit-flip-error-code", tier: "phd", icon: "🛡️", title: "3-Qubit & Shor Error Codes", prompt: "Spread one qubit across redundant rails, inject noise, and heal bit or phase flips via syndromes without peeking!", formula: "Syndromes (Z₀Z₁, Z₁Z₂) & 9-qubit Shor" },
+        { id: "surface-code-toric", tier: "phd", icon: "🕸️", title: "Surface Code Toric Stabilizers", prompt: "Tap lattice edges to inject X/Z errors, watch e/m anyon syndromes pop at endpoints, and pair-match to heal!", formula: "A_v = Π X_e,  B_p = Π Z_e" },
+        { id: "adiabatic-landau-zener", tier: "ms", icon: "🔀", title: "Adiabatic & Landau-Zener Crossings", prompt: "Drag sweep speed v and minimum gap Δ to see when a quantum state tracks the ground curve or jumps across!", formula: "P_LZ = exp(−πΔ² / 2ℏv)" },
+        { id: "berry-geometric-phase", tier: "phd", icon: "🧭", title: "Berry Geometric Phase Loop", prompt: "Drag cone angle θ on the parameter sphere to sweep a closed loop and measure geometric phase γ = −Ω/2!", formula: "γ = ∮ i⟨n|∇_R n⟩·dR = −Ω/2" },
+        { id: "tight-binding-dirac-cones", tier: "phd", icon: "💎", title: "Tight-Binding Bands & Dirac Cones", prompt: "Drag hopping ratio t₂/t₁ and momentum k across the Brillouin zone to watch band gaps close into Dirac cones!", formula: "E(k) = ±√(t₁² + t₂² + 2t₁t₂cos k)" },
+        { id: "second-quantization-fock", tier: "ms", icon: "🎭", title: "Fock Space: Bosons vs Fermions", prompt: "Add particles into modes to test Pauli exclusion and watch Hong-Ou-Mandel bosonic bunching at a beamsplitter!", formula: "[a, a†] = 1  vs  {c, c†} = 1" },
+      ],
+    },
+    {
+      id: "u7-quantum-frontiers",
+      level: "phd",
+      course: "Quantum Frontiers",
+      title: "Unit 7 · Path Integrals & Topology",
+      shortTitle: "Unit 7 · Frontiers",
+      icon: "🔬",
+      isExtra: false,
+      script: "units/u7-quantum-frontiers.js",
+      chapters: [
+        { id: "feynman-path-integral-phasors", tier: "phd", icon: "🌀", title: "Feynman Path Integral Phasors", prompt: "Bend the trial trajectory away from the classical path to watch quantum phasors e^{iS/ℏ} spin and cancel!", formula: "K = ∫ 𝒟x exp(iS[x]/ℏ)" },
+        { id: "quantum-hall-chern-edge", tier: "phd", icon: "⚡", title: "Quantum Hall Chern & Edge States", prompt: "Drag Fermi energy E_F across quantized Landau levels to step Hall plateaus σ_xy = νe²/h and light edge lanes!", formula: "σ_xy = C · e²/h" },
+        { id: "majorana-kitaev-chain", tier: "phd", icon: "🔗", title: "Majorana Modes & Kitaev Chain", prompt: "Drag chemical potential μ past |μ| = 2t to split bulk fermions into paired chains with zero-energy edge Majoranas!", formula: "H = −μΣc†c − tΣc†c + ΔΣ(c_j c_{j+1} + h.c.)" },
+        { id: "mps-bond-dimension", tier: "phd", icon: "🧶", title: "Matrix Product States & Bond χ", prompt: "Drag bond dimension χ and cut position on an entangled chain to compare O(Nχ²) MPS compression vs 2^N!", formula: "|ψ⟩ = Σ Tr(A^{s₁}…A^{s_N})|s₁…s_N⟩" },
+        { id: "quantum-zeno-weak-meas", tier: "phd", icon: "⏱️", title: "Quantum Zeno & Weak Measurement", prompt: "Drag measurement pulse count N to freeze a rotating qubit in |0⟩ via frequent checks (watched pot effect)!", formula: "P_0(T) = cos^{2N}(π/2N) → 1" },
+        { id: "holevo-channel-capacity", tier: "phd", icon: "📡", title: "Holevo Bound & Channel Capacity", prompt: "Drag overlap angle θ between signal states |ψ₀⟩ and |ψ₁⟩ to compute Holevo capacity χ vs Helstrom error!", formula: "χ(ℰ) = S(ρ) − Σ p_i S(ρ_i) ≤ 1 bit" },
+        { id: "kitaev-honeycomb-braiding", tier: "phd", icon: "🪢", title: "Kitaev Braiding & Anyon Phase", prompt: "Drag an e-anyon around an m-anyon or another e-anyon to observe topological braiding phase (−1 vs +1)!", formula: "R_{em}² = −1  (Abelian mutual semion)" },
+        { id: "quantum-fisher-metrology", tier: "phd", icon: "🔬", title: "Quantum Fisher & 1/N Metrology", prompt: "Drag qubit number N and switch Product vs GHZ NOON states to compare 1/√N Shot-Noise vs 1/N Heisenberg bounds!", formula: "Δφ ≥ 1/√(F_Q) = 1/N (Heisenberg)" },
+      ],
+    },
+    {
+      id: "u8-quantum-extra",
+      level: "phd",
+      course: "Extra Material · Quantum Tech",
+      title: "Unit 8 · Extra Material: Devices & Challenges",
+      shortTitle: "Unit 8 · Extra",
+      icon: "🌟",
+      isExtra: true,
+      script: "units/u8-quantum-extra.js",
+      chapters: [
+        { id: "bb84-quantum-key", tier: "ms", isExtra: true, icon: "🔐", title: "BB84 Quantum Key & Eve", prompt: "Send 12 random Z/X photons to build a secret key—then turn on Eve the spy and catch her ~25% error trail!", formula: "QBER_Eve = 25% on sifted bits" },
+        { id: "mri-spin-echo", tier: "ug", isExtra: true, icon: "🏥", title: "MRI Nuclear Spin Echo", prompt: "Let proton spins fan out in an uneven magnet, then trigger the 180° π-pulse to refocus a crisp spin echo!", formula: "π/2 → τ → π → τ (Spin Echo)" },
+        { id: "flash-memory-tunneling", tier: "hs", isExtra: true, icon: "💾", title: "Flash Memory Fowler-Nordheim", prompt: "Drag gate voltage V_g to tilt the oxide barrier into a thin triangle so electrons tunnel onto the floating gate!", formula: "J ∝ E² exp(−B/E)" },
+        { id: "quantum-dot-led-confinement", tier: "3-6", isExtra: true, icon: "🌈", title: "Quantum Dot & LED Color Box", prompt: "Squeeze the tiny crystal box from 7 nm down to 2 nm—smaller boxes make higher jumps and bluer LED light!", formula: "E_gap(L) ≈ E_bulk + h²/(8m*L²)" },
+        { id: "laser-population-inversion", tier: "7-12", isExtra: true, icon: "🔦", title: "Laser Population Inversion", prompt: "Drag pump power to lift atoms into the upper level (N₂ > N₁), then spark a marching chain of identical photons!", formula: "Gain > Loss when N₂ > N₁" },
+        { id: "bell-chsh-challenge-lab", tier: "ug", isExtra: true, icon: "🏆", title: "Challenge: Beat Bell's 2.0 Bound", prompt: "Hunt for the magic four angles (a, a', b, b') that beat classical limit 2.0 and unlock the 2.828 Tsirelson trophy!", formula: "Target: S > 2.000 (max 2.828)" },
+        { id: "quantum-teleportation-circuit", tier: "ms", isExtra: true, icon: "🛰️", title: "Quantum Teleportation Circuit", prompt: "Dial any secret state |ψ⟩ for Alice, step through Bell entanglement and 2 classical bits, and rebuild |ψ⟩ at Bob!", formula: "|ψ⟩_A|Φ⁺⟩_{AB} → (m₁,m₂) → Z^{m₁}X^{m₂}|ψ⟩_B" },
+        { id: "solar-cell-exciton-bandgap", tier: "hs", isExtra: true, icon: "☀️", title: "Solar-Cell Exciton Bandgap", prompt: "Drag semiconductor bandgap E_g across the sunlight spectrum to balance missed photons vs wasted thermal heat!", formula: "η_SQ(1.34 eV) ≈ 33.7%" },
+        { id: "atomic-clock-ramsey", tier: "phd", isExtra: true, icon: "⏱️", title: "Atomic Clock Ramsey Fringes", prompt: "Drag microwave detuning δ and free time T between two π/2 pulses to lock onto the sharp central clock fringe!", formula: "P₁(δ) ≈ cos²(δT/2), Δν ≈ 1/(2T)" },
+      ],
+    },
+  ];
+
+  const hadChapterParam = new URLSearchParams(location.search).has("chapter");
+  const initialUrl = location.pathname + location.search + location.hash;
 
   S.create({
     id: "quantum",
     title: "Quantum Physics · Quantum Garden",
     icon: "✨",
-    subtitle: "Waves, interference, entanglement, and quantum computing.",
-    help: "Mix blue and gold waves, slide detectors across pond ripples, drag arrows on the Bloch sphere, catch Eve in BB84, and fix qubit errors.",
-    chapters: [
-      {
-        id: "coin-vs-wave-mix",
-        tier: "3-6",
-        icon: "✨",
-        title: "Mix Waves & Quantum Coin",
-        prompt: "Mix the blue and gold waves! Turn the gold arrow halfway around and mix again to see blue disappear.",
-        speech: {
-          en: "Mix the blue and gold waves! Turn the gold wave one hundred eighty degrees, then mix again to make blue cancel out.",
-          fr: "Mélange les vagues bleue et dorée ! Tourne la vague dorée d'un demi-tour, puis mélange encore pour annuler le bleu.",
-          zh: "把蓝色波浪和金色波浪混在一起！把金色波浪转半圈，再混一次，看看蓝色怎样互相抵消。",
-          yue: "將藍色波浪同金色波浪溝埋一齊！將金色波浪轉半圈，再溝多一次，睇下藍色點樣互相抵銷。",
-        },
-        biggerIdea: {
-          summary: "A gentle coin only lands heads or tails, but a tiny quantum wave carries both blue and gold arrows at once. When opposite arrows meet, they hush each other into silence!",
-          formula: "H = (1/√2)[[1, 1], [1, -1]],  H|0⟩ = (|0⟩+|1⟩)/√2,  P(|0⟩)=|α|², P(|1⟩)=|β|²",
-          note: "Two Hadamard mixes (H, H) return 100% |0⟩; adding a 180° phase flip (H, Z, H) lands 100% on |1⟩.",
-        },
-        mount: mountCoinVsWaveMix,
-      },
-      {
-        id: "double-slit-ripples",
-        tier: "3-6",
-        icon: "🌊",
-        title: "Double-Slit Pond Ripples",
-        prompt: "Open two pond slits to see bright and dark stripes—then turn on the peek detector and watch them vanish!",
-        speech: {
-          en: "Open two pond slits to watch ripples make bright and dark stripes, then peek at which slit to see the stripes vanish.",
-          fr: "Ouvre deux fentes dans l'étang pour voir des franges claires et sombres, puis regarde par quelle fente passe l'onde.",
-          zh: "打开两个池塘小缝，看波纹画出明暗条纹；再打开偷看探测器，看条纹怎样消失。",
-          yue: "打開兩個池塘小縫，睇波紋畫出光暗條紋；再開著偷睇探測器，睇條紋點樣消失。",
-        },
-        biggerIdea: {
-          summary: "Two ripples from two slits race across the pond. Where crest meets crest, a bright spot glows; where crest meets trough, the water goes flat and dark!",
-          formula: "I(y) ∝ cos²(Δφ/2) (2 slits coherent) vs  I₁(y) + I₂(y) (which-way measured)",
-          note: "Gaining which-path information entangles the particle with the detector and destroys the relative phase.",
-        },
-        mount: mountDoubleSlitRipples,
-      },
-      {
-        id: "probability-amplitudes",
-        tier: "7-12",
-        icon: "🎯",
-        title: "Amplitudes Add Before Squaring",
-        prompt: "Spin Path B's arrow φ so the two arrows add tip-to-tail—watch them reach 4× brightness or cancel to zero!",
-        speech: {
-          en: "Drag Path B's arrow! In quantum physics, arrows add tip to tail before we square their length.",
-          fr: "Fais tourner la flèche du chemin B ! En physique quantique, on additionne les flèches avant de mettre au carré.",
-          zh: "拖动路径B的相位箭头！在量子力学里，先让箭头首尾相加，再平方算概率。",
-          yue: "拖動路徑 B 嘅相位箭嘴！喺量子力學入面，要先將箭嘴首尾相加，再平方計概率。",
-        },
-        biggerIdea: {
-          summary: "Classical odds only ever add up bigger and bigger. Quantum probability arrows can point opposite ways and erase each other before you ever measure!",
-          formula: "P = |α + βe^{iφ}|² = |α|² + |β|² + 2|α||β|cos φ  ∈ [0, 4|α|²]",
-          note: "The cross term 2|α||β|cos φ is pure interference—positive at φ=0°, zero at 90°, negative at 180°.",
-        },
-        mount: mountProbabilityAmplitudes,
-      },
-      {
-        id: "polarizer-paradox",
-        tier: "7-12",
-        icon: "🕶️",
-        title: "Three-Polarizer Paradox",
-        prompt: "Crossed 0° and 90° sunglasses block every drop of light—slide a 45° filter between them and light streams out!",
-        speech: {
-          en: "Crossed zero and ninety degree filters block all light, yet slipping a forty-five degree filter between them lets twelve point five percent shine through!",
-          fr: "Deux filtres croisés à zéro et quatre-vingt-dix degrés bloquent toute lumière, mais un filtre à quarante-cinq degrés entre les deux la laisse passer !",
-          zh: "垂直交叉的偏振片会挡住所有光，但在中间插一片四十五度偏振片，竟然会有百分之十二点五的光穿过去！",
-          yue: "垂直交叉嘅偏振片會擋晒所有光，但喺中間插一片四十五度偏振片，竟然會有百分之十二點五嘅光穿過！",
-        },
-        biggerIdea: {
-          summary: "Adding an extra filter sounds like it should block even more light, yet it gently tilts the photon's arrow halfway so part of it can step through the final gate.",
-          formula: "I₁ = 50% (Filter 1),  I_out = 0.5·cos²(θ)·sin²(θ) = (1/8)sin²(2θ),  max = 12.5% at θ = 45°",
-          note: "Each polarizer projects the state onto its axis (Malus's Law), changing the photon state rather than merely filtering hidden labels.",
-        },
-        mount: mountPolarizerParadox,
-      },
-      {
-        id: "quantum-gates-x-z-h",
-        tier: "hs",
-        icon: "🎛️",
-        title: "1-Qubit Gates: X, Z, H, S",
-        prompt: "Tap X, Z, H, and S gates to flip amplitudes and twist phases, or drag the purple relative phase dial.",
-        speech: {
-          en: "Tap X, Z, H, and S gates to flip a qubit between zero and one or twist its relative phase dial.",
-          fr: "Appuie sur les portes X, Z, H et S pour retourner un qubit ou faire tourner sa phase relative.",
-          zh: "点击 X、Z、H 和 S 量子门，翻转比特或旋转相对相位盘。",
-          yue: "撳 X、Z、H 同 S 量子門，翻轉位元或者旋轉相對相位盤。",
-        },
-        biggerIdea: {
-          summary: "Quantum gates are tidy, reversible dances on a qubit's two arrows. X swaps who is who, Z turns the gold arrow backwards, and H blends them evenly.",
-          formula: "X|0⟩=|1⟩,  Z(α|0⟩+β|1⟩)=α|0⟩−β|1⟩,  S|1⟩=i|1⟩,  HZH = X",
-          note: "Every single-qubit gate is a 2×2 unitary matrix (U†U = I) preserving |α|² + |β|² = 1.",
-        },
-        mount: mountQuantumGates,
-      },
-      {
-        id: "mach-zehnder-interferometer",
-        tier: "hs",
-        icon: "💎",
-        title: "Mach-Zehnder Interferometer",
-        prompt: "Slide the phase crystal φ to steer 100% of photons into D₀ or D₁—then block one arm to break the magic.",
-        speech: {
-          en: "Slide the phase crystal phi to steer photons to detector zero or one, then block one path to watch interference vanish.",
-          fr: "Glisse le cristal de phase phi pour diriger tous les photons vers D zéro ou D un, puis bloque un bras pour casser l'interférence.",
-          zh: "拖动相位晶体，把光子全部送到零号或一号探测器；再挡住一条路，看干涉怎样消失。",
-          yue: "拖動相位晶體，將光子全部送到零號或一號探測器；再擋住一條路，睇干涉點樣消失。",
-        },
-        biggerIdea: {
-          summary: "Inside the diamond of mirrors, a single photon takes both paths like a quiet whisper. Blocking either arm forces it to pick a side, turning a sure outcome into a coin toss.",
-          formula: "P(D₀) = cos²(φ/2),  P(D₁) = sin²(φ/2)  (unblocked);  25% D₀, 25% D₁, 50% blocked",
-          note: "Conditional on surviving the blocker, photons split 50/50 at BS₂ regardless of φ.",
-        },
-        mount: mountMachZehnder,
-      },
-      {
-        id: "bloch-sphere-explorer",
-        tier: "ug",
-        icon: "🌐",
-        title: "Bloch Sphere Explorer",
-        prompt: "Drag ψ anywhere around the 3D Bloch globe to watch ⟨X⟩, ⟨Y⟩, and ⟨Z⟩ tilt, then measure in Z or X!",
-        speech: {
-          en: "Drag the state arrow around the Bloch sphere to watch expectation bars tilt, then measure along Z or X.",
-          fr: "Fais glisser la flèche sur la sphère de Bloch pour voir les barres X, Y, Z bouger, puis mesure selon Z ou X.",
-          zh: "在布洛赫球面上拖动量子态箭头，观察 X、Y、Z 期望值变化，再用 Z 基或 X 基测量。",
-          yue: "喺布洛赫球面拖動量子態箭嘴，睇住 X、Y、Z 期望值變化，再用 Z 基或 X 基測量。",
-        },
-        biggerIdea: {
-          summary: "Every pure single-qubit state lives on the surface of a snow-globe compass! North is |0⟩, South is |1⟩, and the equator holds every equal blend at different phase longitudes.",
-          formula: "|ψ⟩ = cos(θ/2)|0⟩ + e^{iφ}sin(θ/2)|1⟩,  (⟨X⟩,⟨Y⟩,⟨Z⟩) = (sinθ cosφ, sinθ sinφ, cosθ)",
-          note: "Global phase drops out; orthogonal states like |0⟩ and |1⟩ sit at antipodal points 180° apart on the sphere.",
-        },
-        mount: mountBlochSphere,
-      },
-      {
-        id: "bell-entanglement-pairs",
-        tier: "ug",
-        icon: "🔗",
-        title: "Bell Entangled Pairs",
-        prompt: "Measure Alice's qubit and watch Bob's distant twin snap into step 100% of the time—even light-years away!",
-        speech: {
-          en: "Measure Alice's entangled qubit and watch Bob's distant twin match one hundred percent, even ten light-years apart.",
-          fr: "Mesure le qubit d'Alice et regarde le jumeau lointain de Bob s'aligner instantanément à cent pour cent.",
-          zh: "测量爱丽丝的纠缠量子比特，看远在光年之外的鲍勃也会百分之百瞬间关联。",
-          yue: "測量愛麗絲嘅糾纏量子位元，睇住遠在光年之外嘅鮑勃都會百分百瞬間關聯。",
-        },
-        biggerIdea: {
-          summary: "Entangled qubits share one joint secret rather than two separate coins. Alice's flip looks totally random on its own, yet Bob's twin always agrees—no matter how far apart they sit.",
-          formula: "|Φ⁺⟩ = (|00⟩+|11⟩)/√2,  |Ψ⁺⟩ = (|01⟩+|10⟩)/√2  (non-factorizable Bell states)",
-          note: "Because Alice's marginal distribution is 50/50 regardless of basis choice, entanglement creates correlation without faster-than-light signaling.",
-        },
-        mount: mountBellPairs,
-      },
-      {
-        id: "bb84-quantum-key",
-        tier: "ms",
-        icon: "🔐",
-        title: "BB84 Quantum Key & Eve",
-        prompt: "Send 12 random Z/X photons to build a secret key—then turn on Eve the spy and catch her ~25% error trail!",
-        speech: {
-          en: "Send twelve random Z or X photons to build a sifted key, then switch on Eve the eavesdropper to catch her twenty-five percent error rate.",
-          fr: "Envoie douze photons Z ou X pour créer une clé secrète, puis active Ève l'espionne pour repérer ses erreurs.",
-          zh: "发送十二个随机 Z 基或 X 基光子生成筛选密钥，再打开窃听者伊芙，用百分之二十五的误码率把她抓出来。",
-          yue: "發送十二粒隨機 Z 基或 X 基光子整篩選密鑰，再開著偷聽者伊芙，靠大約兩成半誤碼率捉住佢。",
-        },
-        biggerIdea: {
-          summary: "If a spy peeks at a photon in the wrong orientation, she unknowingly scrambles it. Alice and Bob spot her footprints in their error rate and toss out the compromised key.",
-          formula: "P(Eve wrong basis) = ½ × P(Bob bit flips) = ½ · ½ = 25% QBER",
-          note: "No-cloning prevents Eve from copying unknown non-orthogonal states {|0⟩,|1⟩,|+⟩,|−⟩} without leaving statistical disturbance.",
-        },
-        mount: mountBB84,
-      },
-      {
-        id: "deutsch-jozsa-oracle",
-        tier: "ms",
-        icon: "⚡",
-        title: "Deutsch-Jozsa One-Shot Oracle",
-        prompt: "Hide any constant or balanced rule inside U_f and discover which kind it is in just ONE quantum query!",
-        speech: {
-          en: "Pick a secret constant or balanced oracle and run H, Oracle, H to identify it in a single quantum query via phase kickback.",
-          fr: "Choisis un oracle constant ou équilibré et exécute H, Oracle, H pour le reconnaître en une seule requête quantique.",
-          zh: "选一个秘密的常函数或平衡函数黑盒，通过相位反冲，只需一次量子查询就能百分百分辨。",
-          yue: "揀一個秘密常數或者平衡函數黑盒，靠相位反衝，只需要一次量子查詢就可以百分百分辨。",
-        },
-        biggerIdea: {
-          summary: "A classical helper must check both 0 and 1 to tell if a rule is constant or balanced. Quantum phase kickback evaluates both inputs in superposition and reads their difference in one shot.",
-          formula: "U_f(|+⟩|−⟩) = ((-1)^{f(0)}|0⟩ + (-1)^{f(1)}|1⟩)/√2 ⊗ |−⟩  →  H maps to |f(0)⊕f(1)⟩",
-          note: "Measured q₀ is deterministically |0⟩ for constant f(0)=f(1) and |1⟩ for balanced f(0)≠f(1).",
-        },
-        mount: mountDeutschOracle,
-      },
-      {
-        id: "grover-amplitude-amp",
-        tier: "phd",
-        icon: "🔍",
-        title: "Grover Search Amplification",
-        prompt: "Flip the secret item's sign with the Oracle, then reflect everyone around the mean μ to tower toward 100%!",
-        speech: {
-          en: "Flip the marked item upside down with the oracle, then reflect every bar across the mean to amplify the target in square root of N steps.",
-          fr: "Inverse le signe de l'élément caché avec l'oracle, puis reflète toutes les barres autour de la moyenne pour amplifier la cible.",
-          zh: "先用神谕把目标振幅翻负，再围绕平均值做扩散反射，在根号 N 步内把目标概率放大到接近百分百。",
-          yue: "先用神諭將目標振幅反轉為負，再圍繞平均值做擴散反射，喺開方 N 步內將目標概率放大到接近百分百。",
-        },
-        biggerIdea: {
-          summary: "Flipping one bar upside down pulls the average down just a hair—so reflecting every bar over that lowered average vaults the marked item high into the sky!",
-          formula: "G = (2|s⟩⟨s| − I) O,  k_opt ≈ (π/4)√N  (100% at k=1 for N=4; 94.5% at k=2 for N=8)",
-          note: "Amplitude amplification achieves the provably optimal O(√N) quadratic speedup over unstructured O(N) classical search.",
-        },
-        mount: mountGroverSearch,
-      },
-      {
-        id: "bit-flip-error-code",
-        tier: "phd",
-        icon: "🛡️",
-        title: "3-Qubit Bit-Flip Error Code",
-        prompt: "Spread one qubit across three rails, zap any rail with noise, and fix it using parity checks without peeking!",
-        speech: {
-          en: "Encode one qubit across three rails, flip any qubit with noise, check the Z parity syndrome, and heal the state without collapsing it.",
-          fr: "Encode un qubit sur trois rails, simule une erreur, mesure le syndrome de parité et corrige le bit sans détruire la superposition.",
-          zh: "把一个量子比特编码成三量子比特，给任意一条轨道加翻转噪声，测量奇偶伴随子并完美纠错，同时不破坏叠加态。",
-          yue: "將一個量子位元編碼成三個量子位元，喺任何一條軌加翻轉雜訊，測量奇偶伴隨子並完美糾錯，唔會破壞疊加態。",
-        },
-        biggerIdea: {
-          summary: "We must never look directly at α or β, or the wave collapses. Instead, we ask neighbors 'Do you match?' (Z₀Z₁ and Z₁Z₂) to spot and heal the lone flipped twin!",
-          formula: "α|0⟩+β|1⟩ → α|000⟩+β|111⟩;  Syndromes (Z₀Z₁, Z₁Z₂): (+,+)=OK, (−,+)=q₀, (−,−)=q₁, (+,−)=q₂",
-          note: "Stabilizer measurements project errors onto a discrete syndrome without extracting logical information about α/β.",
-        },
-        mount: mountBitFlipCode,
-      },
-    ],
+    subtitle: "68 interactive labs from quantum toys to topological frontiers.",
+    help: "Drag handles on the stage, mix waves, explore Schrödinger packets, test Bell inequalities, and repair quantum errors across 8 units.",
+    units,
+    initialChapters: unit1Chapters,
   });
+
+  if (!hadChapterParam) {
+    try {
+      history.replaceState(history.state, "", initialUrl);
+    } catch {}
+  }
 })();
