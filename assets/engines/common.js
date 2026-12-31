@@ -126,23 +126,28 @@
     }
   }
 
-  function estimateTextWidth(text, fontSize) {
+  function estimateTextWidth(text, fontSize, fontWeight = 700) {
     const s = String(text || "");
     let units = 0;
     for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
       const code = s.charCodeAt(i);
-      if (code > 0x2e00) units += 0.98;
-      else if ("mwMW@#%&QOG".includes(s[i])) units += 0.72;
-      else if ("ijlI1.,!|:;'` ".includes(s[i])) units += 0.36;
-      else units += 0.56;
+      if (code > 0x2e00) units += 1.05;
+      else if ("mwMW@#%&QOGΔΣΩΦΨΠ".includes(ch)) units += 0.88;
+      else if (ch >= "A" && ch <= "Z") units += 0.74;
+      else if ("ijlI1.,!|:;'` ".includes(ch)) units += 0.42;
+      else if (code >= 0x0370 || "−±×÷≈≠≤≥∞√∫∂∇∈∉∪∩→←↔°′″".includes(ch)) units += 0.72;
+      else units += 0.62;
     }
-    return Math.max(fontSize * 1.4, units * fontSize);
+    const weightScale = fontWeight >= 700 ? 1.12 : fontWeight >= 600 ? 1.06 : 1.0;
+    return Math.max(fontSize * 1.5, units * fontSize * weightScale);
   }
 
   function callout(ctx, parent, x, y, text, opts = {}) {
     const cleanText = sanitizeText(text, "");
     const fontSize = clamp(opts.fontSize ?? 12, 9, 24);
-    const padX = clamp(opts.padX ?? 9, 4, 24);
+    const fontWeight = opts.fontWeight ?? 700;
+    const padX = clamp(opts.padX ?? 10, 5, 24);
     const padY = clamp(opts.padY ?? 5, 2, 16);
     const bounds = opts.bounds || { minX: 10, maxX: 630, minY: 14, maxY: 386 };
     const minX = Number.isFinite(bounds.minX) ? bounds.minX : 10;
@@ -151,29 +156,31 @@
     const maxY = Number.isFinite(bounds.maxY) ? bounds.maxY : 386;
 
     const maxAllowedW = Math.max(36, maxX - minX);
-    const rawW = estimateTextWidth(cleanText, fontSize) + padX * 2;
-    const w = clamp(rawW, 30, maxAllowedW);
-    const h = clamp(fontSize * 1.35 + padY * 2, 20, maxY - minY);
+    const rawW = estimateTextWidth(cleanText, fontSize, fontWeight) + padX * 2;
+    let w = clamp(rawW, 30, maxAllowedW);
+    let h = clamp(fontSize * 1.35 + padY * 2, 20, maxY - minY);
 
-    let bx;
     const anchor = opts.anchor || "center";
-    if (anchor === "start" || anchor === "left") bx = (Number.isFinite(x) ? x : minX) + (opts.dx || 0);
-    else if (anchor === "end" || anchor === "right") bx = (Number.isFinite(x) ? x : maxX) - w + (opts.dx || 0);
-    else bx = (Number.isFinite(x) ? x : (minX + maxX) * 0.5) - w * 0.5 + (opts.dx || 0);
+    function computeBx(boxW) {
+      let raw;
+      if (anchor === "start" || anchor === "left") raw = (Number.isFinite(x) ? x : minX) + (opts.dx || 0);
+      else if (anchor === "end" || anchor === "right") raw = (Number.isFinite(x) ? x : maxX) - boxW + (opts.dx || 0);
+      else raw = (Number.isFinite(x) ? x : (minX + maxX) * 0.5) - boxW * 0.5 + (opts.dx || 0);
+      return clamp(raw, minX, maxX - boxW);
+    }
 
-    let by = (Number.isFinite(y) ? y : (minY + maxY) * 0.5) - h * 0.5 + (opts.dy || 0);
-    bx = clamp(bx, minX, maxX - w);
-    by = clamp(by, minY, maxY - h);
+    let bx = computeBx(w);
+    let by = clamp((Number.isFinite(y) ? y : (minY + maxY) * 0.5) - h * 0.5 + (opts.dy || 0), minY, maxY - h);
 
     // Trim displayed text if box was forced narrower than measured string
     let display = cleanText;
     const innerMaxW = w - padX * 2;
-    if (estimateTextWidth(display, fontSize) > innerMaxW && display.length > 4) {
+    if (estimateTextWidth(display, fontSize, fontWeight) > innerMaxW && display.length > 4) {
       let lo = 1;
       let hi = display.length;
       while (lo < hi) {
         const mid = Math.ceil((lo + hi) / 2);
-        if (estimateTextWidth(display.slice(0, mid) + "…", fontSize) <= innerMaxW) lo = mid;
+        if (estimateTextWidth(display.slice(0, mid) + "…", fontSize, fontWeight) <= innerMaxW) lo = mid;
         else hi = mid - 1;
       }
       display = display.slice(0, Math.max(1, lo)) + "…";
@@ -205,12 +212,45 @@
         y: fmt(by + h * 0.5 + fontSize * 0.35, 1),
         "text-anchor": "middle",
         "font-size": fontSize,
-        "font-weight": opts.fontWeight ?? 700,
+        "font-weight": fontWeight,
         fill: opts.color || "var(--ink)",
         "pointer-events": "none",
       },
       display,
     );
+
+    // Live SVG BBox measurement & auto-widening so bold/Unicode/math glyphs never overflow rect
+    try {
+      if (typeof label.getBBox === "function") {
+        const bbox = label.getBBox();
+        if (bbox && Number.isFinite(bbox.width) && bbox.width > 0) {
+          const neededW = Math.ceil(bbox.width + padX * 2);
+          if (neededW > w) {
+            w = clamp(neededW, 30, maxAllowedW);
+            const maxInner = w - padX * 2;
+            if (bbox.width > maxInner && display.length > 4) {
+              const ratio = Math.max(0.15, (maxInner - fontSize) / bbox.width);
+              display = display.slice(0, Math.max(1, Math.floor(display.length * ratio))) + "…";
+              label.textContent = display;
+            }
+            bx = computeBx(w);
+            rect.setAttribute("x", fmt(bx, 1));
+            rect.setAttribute("width", fmt(w, 1));
+            label.setAttribute("x", fmt(bx + w * 0.5, 1));
+          }
+          if (Number.isFinite(bbox.height) && bbox.height > 0) {
+            const neededH = Math.ceil(bbox.height + padY * 2);
+            if (neededH > h) {
+              h = clamp(neededH, 20, maxY - minY);
+              by = clamp((Number.isFinite(y) ? y : (minY + maxY) * 0.5) - h * 0.5 + (opts.dy || 0), minY, maxY - h);
+              rect.setAttribute("y", fmt(by, 1));
+              rect.setAttribute("height", fmt(h, 1));
+              label.setAttribute("y", fmt(by + h * 0.5 + fontSize * 0.35, 1));
+            }
+          }
+        }
+      }
+    } catch {}
 
     return { g, rect, label, x: bx, y: by, width: w, height: h, cx: bx + w * 0.5, cy: by + h * 0.5 };
   }
