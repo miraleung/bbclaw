@@ -497,3 +497,327 @@
   .mastery-readout {font-size:15px;padding:7px 10px}
   .mastery-slots>span,.mastery-choices button {padding:6px 5px;font-size:13px;min-height:40px}
 }
+
+/* Algorithm & CS Systems Visualizers (GM3 tokens, >= 4.5:1 WCAG AA contrast) */
+:root {
+  --algo-ink: #17211E;
+  --algo-muted: #45544F;
+  --algo-green: #0F6B3A;
+  --algo-green-fill: #D4F3E0;
+  --algo-blue: #094E82;
+  --algo-blue-fill: #D9EFFD;
+  --algo-amber: #7C3B00;
+  --algo-amber-fill: #FDE9C6;
+  --algo-coral: #9C2E14;
+  --algo-coral-fill: #FFE2D2;
+  --algo-violet: #5B21B6;
+  --algo-violet-fill: #EDE6FE;
+  --algo-primary-on: #FFFFFF;
+}
+:root[data-theme="dark"] {
+  --algo-ink: #F1F5F7;
+  --algo-muted: #9CB0C3;
+  --algo-green: #6EE7B7;
+  --algo-green-fill: #10382B;
+  --algo-blue: #93C5FD;
+  --algo-blue-fill: #103046;
+  --algo-amber: #FDE68A;
+  --algo-amber-fill: #3D2B10;
+  --algo-coral: #FDBA74;
+  --algo-coral-fill: #3E2112;
+  --algo-violet: #DDD6FE;
+  --algo-violet-fill: #2B214A;
+  --algo-primary-on: #0F172A;
+}
+.game-board:has(.algo-svg, .algo-controls, .algo-grid, .algo-meter, .algo-dp-table) {
+  min-width: 0;
+  max-width: 100%;
+  gap: 8px;
+}
+.algo-svg,
+.game-board .algo-svg {
+  width: 100%;
+  height: min(35dvh, 220px);
+  display: block;
+  max-width: 100%;
+  background: var(--surface-low, var(--soft));
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md, 14px);
+  color: var(--algo-ink);
+}
+.algo-svg [role="button"] { cursor: pointer; }
+.algo-svg [role="button"]:focus-visible { outline: 2px solid var(--algo-blue); }
+.algo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.algo-controls button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md, 14px);
+  font-weight: 700;
+  max-width: 100%;
+}
+.algo-btn[aria-pressed="true"],
+.algo-btn[aria-pressed="true"]:hover,
+.algo-controls button[aria-pressed="true"],
+.algo-controls button[aria-pressed="true"]:hover {
+  background: var(--algo-blue-fill);
+  color: var(--algo-blue);
+  border-color: var(--algo-blue);
+}
+.algo-btn.primary,
+.algo-controls button.primary {
+  background: var(--accent);
+  color: var(--algo-primary-on);
+  border-color: transparent;
+}
+.algo-btn.primary:hover,
+.algo-controls button.primary:hover,
+.algo-btn.primary[aria-pressed="true"],
+.algo-btn.primary[aria-pressed="true"]:hover,
+.algo-controls button.primary[aria-pressed="true"],
+.algo-controls button.primary[aria-pressed="true"]:hover {
+  background: var(--accent-hover);
+  color: var(--algo-primary-on);
+  border-color: transparent;
+}
+.algo-token-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.algo-controls select,
+.algo-controls input {
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+}
+.algo-meter {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  padding: 8px 12px;
+  background: var(--surface-low, var(--soft));
+  color: var(--algo-ink);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md, 14px);
+  font-size: clamp(13px, 1.8vw, 15px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.algo-meter:has(.algo-meter-bar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  white-space: normal;
+}
+.algo-meter.is-done,
+.algo-meter.matched {
+  background: var(--algo-green-fill);
+  color: var(--algo-green);
+  border-color: var(--algo-green);
+}
+.algo-meter.is-warn {
+  background: var(--algo-coral-fill);
+  color: var(--algo-coral);
+  border-color: var(--algo-coral);
+}
+.algo-meter-bar {
+  flex: 1 1 120px;
+  height: 12px;
+  background: var(--surface-container, var(--surface));
+  border-radius: var(--radius-pill, 9999px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.algo-meter-bar > i,
+.algo-meter-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--algo-green);
+  transition: width .2s ease;
+}
+.algo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(72px, 100%), 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.algo-grid > *,
+.algo-cell {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm, 10px);
+  background: var(--surface-low, var(--soft));
+  color: var(--algo-ink);
+  border: 1.5px solid var(--line);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 2px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.algo-cell.is-active,
+.algo-grid > [aria-pressed="true"],
+.algo-grid > [aria-current="true"] {
+  background: var(--algo-blue-fill);
+  color: var(--algo-blue);
+  border-color: var(--algo-blue);
+}
+.algo-cell.is-pivot,
+.algo-cell.is-amber {
+  background: var(--algo-amber-fill);
+  color: var(--algo-amber);
+  border-color: var(--algo-amber);
+}
+.algo-cell.is-done,
+.algo-cell.is-green {
+  background: var(--algo-green-fill);
+  color: var(--algo-green);
+  border-color: var(--algo-green);
+}
+.algo-cell.is-warn,
+.algo-cell.is-coral {
+  background: var(--algo-coral-fill);
+  color: var(--algo-coral);
+  border-color: var(--algo-coral);
+}
+.algo-cell.is-violet {
+  background: var(--algo-violet-fill);
+  color: var(--algo-violet);
+  border-color: var(--algo-violet);
+}
+.algo-dp-table {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow-x: auto;
+  background: var(--surface-low, var(--soft));
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md, 14px);
+  padding: 4px;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(12px, 1.8vw, 14px);
+}
+table.algo-dp-table {
+  display: block;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+.algo-dp-table table {
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+.algo-dp-table th,
+.algo-dp-table td {
+  min-width: 30px;
+  height: 30px;
+  padding: 3px 6px;
+  text-align: center;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-lowest, var(--surface));
+  color: var(--algo-ink);
+  font-weight: 700;
+}
+.algo-dp-table th {
+  background: var(--surface-container, var(--surface-low));
+  color: var(--algo-muted);
+}
+.algo-dp-table td.is-active,
+.algo-dp-table td[aria-current="true"] {
+  background: var(--algo-amber-fill);
+  color: var(--algo-amber);
+  border-color: var(--algo-amber);
+}
+.algo-dp-table td.is-done,
+.algo-dp-table td.is-path {
+  background: var(--algo-green-fill);
+  color: var(--algo-green);
+  border-color: var(--algo-green);
+}
+.algo-dp-table td.is-blue {
+  background: var(--algo-blue-fill);
+  color: var(--algo-blue);
+  border-color: var(--algo-blue);
+}
+.algo-dp-table button {
+  min-width: 30px;
+  min-height: 30px;
+  width: 100%;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.algo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.algo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--surface-low, var(--soft));
+  color: var(--algo-ink);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 700;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.algo-pill.is-green { background: var(--algo-green-fill); color: var(--algo-green); border-color: var(--algo-green); }
+.algo-pill.is-blue { background: var(--algo-blue-fill); color: var(--algo-blue); border-color: var(--algo-blue); }
+.algo-pill.is-amber { background: var(--algo-amber-fill); color: var(--algo-amber); border-color: var(--algo-amber); }
+.algo-pill.is-coral { background: var(--algo-coral-fill); color: var(--algo-coral); border-color: var(--algo-coral); }
+.algo-pill.is-violet { background: var(--algo-violet-fill); color: var(--algo-violet); border-color: var(--algo-violet); }
+@media (max-width: 620px) {
+  .game-board:has(.algo-svg, .algo-controls, .algo-grid, .algo-meter, .algo-dp-table) {
+    padding: 10px 8px;
+    gap: 6px;
+  }
+  .algo-svg,
+  .game-board .algo-svg {
+    height: min(35dvh, 220px);
+  }
+}
+@media (min-width: 700px) and (max-height: 680px) {
+  .game-board:has(.algo-svg, .algo-controls, .algo-grid, .algo-meter, .algo-dp-table) {
+    gap: 4px;
+    padding: 6px 10px;
+  }
+  .algo-svg,
+  .game-board .algo-svg {
+    height: min(35dvh, 220px);
+  }
+  .algo-meter { padding: 5px 10px; font-size: 13px; }
+  .algo-grid { gap: 4px; }
+  .algo-grid > *,
+  .algo-cell { padding: 4px 6px; }
+  .algo-dp-table th,
+  .algo-dp-table td { min-width: 26px; height: 26px; padding: 2px 4px; font-size: 12px; }
+}

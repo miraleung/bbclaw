@@ -43,6 +43,29 @@ const newChapters = [
   ["vision", "Convolution kernel: detect the edge"],
   ["mandarin", "成语故事（一）"],
   ["mandarin", "自然科学小发现"],
+  // Milestone 9: 22 CS & Algorithms visualizers
+  ["algorithms", "Sorting studio: Bubble, Insertion, Merge & Quick"],
+  ["algorithms", "Binary search: bisect sorted cards"],
+  ["algorithms", "BFS ripples vs DFS maze explorer"],
+  ["algorithms", "Recursion call tree & memoization cache"],
+  ["algorithms", "Min-Heap priority queue: sift up & pop"],
+  ["algorithms", "Balanced BST & AVL tree rotations"],
+  ["algorithms", "Prefix Trie autocomplete engine"],
+  ["algorithms", "Topological sort: Kahn's DAG scheduler"],
+  ["algorithms", "String matching: KMP prefix vs naive slide"],
+  ["algorithms", "Edit distance (Levenshtein) DP matrix"],
+  ["algorithms", "Union-Find: path compression & Kruskal"],
+  ["algorithms", "Big-O complexity race"],
+  ["backend", "Hash table collisions: chaining vs probing"],
+  ["algorithms", "LZ77 sliding-window compression"],
+  ["computation", "Interactive DFA & Regex state runner"],
+  ["computation", "Lexer & recursive-descent AST builder"],
+  ["computation", "P vs NP: 3-SAT to Vertex Cover gadget"],
+  ["internet", "RSA public-key lockbox (mᵉ mod n)"],
+  ["internet", "Merkle tree tamper-proof audit"],
+  ["systems", "Concurrency race & Mutex fix"],
+  ["systems", "Mark-and-Sweep garbage collector"],
+  ["distributed", "Raft leader election & split-vote recovery"],
 ];
 
 (async () => {
@@ -147,6 +170,62 @@ const newChapters = [
     await board.getByRole("button", { name: /I · C Major/ }).click();
     assert.match(await page.locator(".feedback").textContent(), /^★/);
 
+    // Milestone 9: Binary search (bisect sorted cards via middle probe)
+    await page.goto(base + "/play/index.html?" + new URLSearchParams({ app: "algorithms", chapter: "Binary search: bisect sorted cards" }));
+    for (let step = 0; step < 4; step++) {
+      const midBtn = board.locator('button[aria-label$=" middle"]');
+      if ((await midBtn.count()) === 0) break;
+      await midBtn.click();
+    }
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+
+    // Milestone 9: Topological sort (Kahn's DAG scheduler)
+    await page.goto(base + "/play/index.html?" + new URLSearchParams({ app: "algorithms", chapter: "Topological sort: Kahn's DAG scheduler" }));
+    for (const task of ["Wake", "Socks", "Shirt", "Shoes", "Jacket", "Go Out"]) {
+      await board.locator(`[aria-label^="Task ${task} "]`).click();
+    }
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+
+    // Milestone 9: Balanced BST & AVL tree rotations (RR -> Rotate Left)
+    await page.goto(base + "/play/index.html?" + new URLSearchParams({ app: "algorithms", chapter: "Balanced BST & AVL tree rotations" }));
+    await board.getByRole("button", { name: "RR [10,20,30]" }).click();
+    await board.getByRole("button", { name: "[Rotate Left]" }).click();
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+
+    // Milestone 9: RSA public-key lockbox (wrong key trap + unlock)
+    await page.goto(base + "/play/index.html?" + new URLSearchParams({ app: "internet", chapter: "RSA public-key lockbox (mᵉ mod n)" }));
+    await board.getByRole("button", { name: /Lock \(mᵉ mod n\)/ }).click();
+    await board.getByRole("button", { name: /Wrong d'=5/ }).click();
+    assert.doesNotMatch(await page.locator(".feedback").textContent(), /^★/);
+    await board.getByRole("button", { name: /Unlock \(cᵈ mod n\)/ }).click();
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+
+    // Milestone 9: Merkle tree tamper-proof audit (tamper leaf + restore)
+    await page.goto(base + "/play/index.html?" + new URLSearchParams({ app: "internet", chapter: "Merkle tree tamper-proof audit" }));
+    await board.getByRole("button", { name: 'Edit "Pay $5"' }).click();
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+    await board.getByRole("button", { name: "Fix Pay $5" }).click();
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+
+    // Milestone 9: Concurrency race & Mutex fix (trigger lost update, then serialize with Mutex)
+    await page.goto(base + "/play/index.html?" + new URLSearchParams({ app: "systems", chapter: "Concurrency race & Mutex fix" }));
+    await board.getByRole("button", { name: /Step A \(LOAD\)/ }).click();
+    await board.getByRole("button", { name: /Step B \(LOAD\)/ }).click();
+    await board.getByRole("button", { name: /Step A \(ADD\)/ }).click();
+    await board.getByRole("button", { name: /Step B \(ADD\)/ }).click();
+    await board.getByRole("button", { name: /Step A \(STORE\)/ }).click();
+    await board.getByRole("button", { name: /Step B \(STORE\)/ }).click();
+    assert.doesNotMatch(await page.locator(".feedback").textContent(), /^★/);
+    await board.getByRole("button", { name: /Mutex Lock OFF/ }).click();
+    await board.getByRole("button", { name: /Step A \(LOAD\)/ }).click();
+    await board.getByRole("button", { name: /Step B \(LOAD\)/ }).click();
+    await board.getByRole("button", { name: /Step A \(ADD\)/ }).click();
+    await board.getByRole("button", { name: /Step A \(STORE\)/ }).click();
+    await board.getByRole("button", { name: /Step B \(LOAD\)/ }).click();
+    await board.getByRole("button", { name: /Step B \(ADD\)/ }).click();
+    await board.getByRole("button", { name: /Step B \(STORE\)/ }).click();
+    assert.match(await page.locator(".feedback").textContent(), /^★/);
+
     // Multi-age tier filter: persistent inline strip synced with Chapters dialog (not reset on modal open)
     await page.goto(base + "/play/index.html?app=learning");
     await page.locator('.tier-strip [data-tier="deep"]').click();
@@ -171,7 +250,7 @@ const newChapters = [
 
     assert.deepEqual(errors, []);
     console.log(
-      `PASS ${newChapters.length} new deep curriculum chapters at 1024x768 & 800x600, 11 interactive solves, and multi-age tier filter`,
+      `PASS ${newChapters.length} new deep curriculum chapters at 1024x768 & 800x600, 17 interactive solves, and multi-age tier filter`,
     );
   } finally {
     await browser.close();

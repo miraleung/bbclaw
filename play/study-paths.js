@@ -54,6 +54,12 @@ window.StudyPaths = {
       "QUIC & HTTP/3: zero head-of-line blocking",
       "BBR congestion control: bottleneck probing",
     ],
+    [
+      "Cryptography & data integrity (HS → PhD)",
+      "Diffie-Hellman secret paint mixing",
+      "RSA public-key lockbox (mᵉ mod n)",
+      "Merkle tree tamper-proof audit",
+    ],
   ],
   algorithms: [
     [
@@ -94,6 +100,25 @@ window.StudyPaths = {
       "Max-Flow Min-Cut & Ford-Fulkerson residual graph",
       "Randomized skip lists & Treaps",
     ],
+    [
+      "Core algorithms studio (3–6 → HS)",
+      "Sorting studio: Bubble, Insertion, Merge & Quick",
+      "Binary search: bisect sorted cards",
+      "BFS ripples vs DFS maze explorer",
+      "Recursion call tree & memoization cache",
+      "Big-O complexity race",
+    ],
+    [
+      "Trees, strings & graph engines (UG → PhD)",
+      "Min-Heap priority queue: sift up & pop",
+      "Balanced BST & AVL tree rotations",
+      "Prefix Trie autocomplete engine",
+      "Topological sort: Kahn's DAG scheduler",
+      "String matching: KMP prefix vs naive slide",
+      "Edit distance (Levenshtein) DP matrix",
+      "Union-Find: path compression & Kruskal",
+      "LZ77 sliding-window compression",
+    ],
   ],
   distributed: [
     [
@@ -131,6 +156,12 @@ window.StudyPaths = {
       "Place replicas in different rooms",
       "CAP theorem: pick 2 during a network split",
       "Chandy-Lamport consistent global snapshot",
+      "Byzantine Fault Tolerance (PBFT 3f+1)",
+    ],
+    [
+      "Leader election & replicated state (UG → PhD)",
+      "Majorities",
+      "Raft leader election & split-vote recovery",
       "Byzantine Fault Tolerance (PBFT 3f+1)",
     ],
   ],
@@ -200,6 +231,13 @@ window.StudyPaths = {
       "Shannon entropy: maximize coin surprise",
       "3-SAT solver: satisfy all 3 Boolean clauses",
       "Gödel’s First Incompleteness Theorem",
+    ],
+    [
+      "Automata, parsing & complexity studio (HS → PhD)",
+      "Interactive DFA & Regex state runner",
+      "Lexer & recursive-descent AST builder",
+      "3-SAT solver: satisfy all 3 Boolean clauses",
+      "P vs NP: 3-SAT to Vertex Cover gadget",
     ],
   ],
   vision: [
@@ -354,6 +392,13 @@ window.StudyPaths = {
       "Copy-on-Write (CoW) fork()",
       "eBPF in-kernel safe bytecode verifier",
     ],
+    [
+      "Concurrency & runtime memory studio (UG → PhD)",
+      "Test an atomic increment",
+      "Concurrency race & Mutex fix",
+      "Mark-and-Sweep garbage collector",
+      "Copy-on-Write (CoW) fork()",
+    ],
   ],
   civil: [
     [
@@ -480,6 +525,13 @@ window.StudyPaths = {
       "ACID database transaction guarantees",
       "CQRS & event sourcing log",
       "Distributed tracing & OpenTelemetry spans",
+    ],
+    [
+      "Hashing & storage engines (7–12 → UG)",
+      "Index",
+      "Hash table collisions: chaining vs probing",
+      "Database B-tree index: height & disk seeks",
+      "ACID database transaction guarantees",
     ],
   ],
   linux: [

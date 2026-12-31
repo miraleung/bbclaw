@@ -24,6 +24,8 @@ const CORE = [
   "./play/experiments.js",
   "./play/matrix.js",
   "./play/cs-engines.js",
+  "./play/algo-visualizers.js",
+  "./play/cs-systems-visualizers.js",
   "./play/stem-humanities-engines.js",
   "./play/mastery-labs.js",
   "./play/routes.js",
