@@ -38,34 +38,57 @@
       title: "Trace the Chinese word",
     });
   const pillDefs = [
-    ["en", "EN", "en-CA"],
-    ["fr", "FR", "fr-CA"],
+    ["en", "English", "en-CA"],
+    ["fr", "Français", "fr-CA"],
     ["zh", "普通话", "zh-CN"],
-    ["yue", "粤语", "zh-HK"],
+    ["yue", "粵語", "zh-HK"],
   ];
-  const pillMap = {};
+  const pillMap = {},
+    pillWordMap = {};
+  let pillZhPinyin = null;
   for (const [code, label, locale] of pillDefs) {
-    const btn = E("button", {
-      type: "button",
-      class: "lang-pill",
-      "data-lang-code": code,
-      ...(code === "zh" || code === "yue" ? { "data-own-reading": "" } : {}),
-      text: label,
-      onclick: () => {
-        if (!selected) return;
-        const spokenText = code === "yue" ? selected.yue || selected.zh : selected[code];
-        if (!spokenText) return;
-        B.stop();
-        B.speak(spokenText, locale);
-      },
+    const isCjk = code === "zh" || code === "yue";
+    const wordEl = E("strong", {
+      class: "pill-word",
+      ...(isCjk ? { "data-own-reading": "" } : {}),
     });
+    const pyEl =
+      code === "zh"
+        ? E("span", { class: "pill-pinyin", "data-own-reading": "" })
+        : null;
+    if (pyEl) pillZhPinyin = pyEl;
+    const langEl = E("span", {
+      class: "pill-lang",
+      ...(isCjk ? { "data-own-reading": "" } : {}),
+      text: label,
+    });
+    const btn = E(
+      "button",
+      {
+        type: "button",
+        class: "lang-pill",
+        "data-lang-code": code,
+        ...(isCjk ? { "data-own-reading": "" } : {}),
+        onclick: () => {
+          if (!selected) return;
+          const spokenText =
+            code === "yue" ? selected.yue || selected.zh : selected[code];
+          if (!spokenText) return;
+          B.stop();
+          B.speak(spokenText, locale);
+        },
+      },
+      pyEl ? [wordEl, pyEl, langEl] : [wordEl, langEl],
+    );
     pillMap[code] = btn;
+    pillWordMap[code] = wordEl;
     langPills.append(btn);
   }
   const activeLangCode = (tag) => {
     const t = String(tag || "").replaceAll("_", "-").toLowerCase();
     if (!t) return "";
-    if (/^(?:yue|zh-(?:yue|(?:hant-)?(?:hk|mo)))(?:-|$)/.test(t)) return "yue";
+    if (/^(?:yue|zhy|zh-(?:yue|(?:han[st]-)?(?:hk|mo)))(?:-|$)/.test(t))
+      return "yue";
     if (/^(?:zh|cmn)(?:-|$)/.test(t)) return "zh";
     if (t.startsWith("fr")) return "fr";
     if (t.startsWith("en")) return "en";
@@ -78,6 +101,7 @@
       btn.setAttribute("aria-current", k === code ? "true" : "false");
     }
   });
+  other.setAttribute("data-own-reading", "");
   const hero = E(
     "section",
     { class: "panel picture-hero", "aria-label": "Selected picture" },
@@ -118,81 +142,54 @@
     B.stop();
     return B.speakMultilingual(w, lang.value);
   }
-  // Crisp inline SVG art for Unicode 12-15 emojis that older tablets/Safari miss (keyed by emoji)
-  const svgIcon = (body) =>
-    `<svg class="icon-art" viewBox="0 0 64 64" width="1em" height="1em" aria-hidden="true">${body}</svg>`;
-  const customArt = {
-    "🪥": svgIcon('<rect x="10" y="34" width="44" height="9" rx="4.5" transform="rotate(-32 32 38)" fill="#3b97c4"/><rect x="37" y="13" width="16" height="11" rx="3" transform="rotate(-32 45 18)" fill="#ffffff" stroke="#85bfd6" stroke-width="2"/><path d="M40 16l4 7M44 13l4 7M48 11l4 7" stroke="#5cc4e8" stroke-width="2" stroke-linecap="round"/><circle cx="48" cy="11" r="4" fill="#a8e6ff" opacity=".85"/>'),
-    "🧈": svgIcon('<ellipse cx="32" cy="46" rx="26" ry="9" fill="#e2ecf2" stroke="#9eb5c2" stroke-width="2"/><rect x="14" y="24" width="28" height="18" rx="3" fill="#ffe066" stroke="#d9a726" stroke-width="2"/><polygon points="14,24 22,17 50,17 42,24" fill="#fff099" stroke="#d9a726" stroke-width="2"/><polygon points="42,24 50,17 50,35 42,42" fill="#f3c63d" stroke="#d9a726" stroke-width="2"/>'),
-    "🧼": svgIcon('<rect x="10" y="24" width="44" height="24" rx="12" fill="#f7a8c4" stroke="#d97398" stroke-width="2"/><circle cx="20" cy="18" r="5" fill="#d9f4ff" stroke="#7cc6e8" stroke-width="1.5"/><circle cx="32" cy="14" r="6" fill="#d9f4ff" stroke="#7cc6e8" stroke-width="1.5"/><circle cx="46" cy="20" r="4" fill="#d9f4ff" stroke="#7cc6e8" stroke-width="1.5"/>'),
-    "🪞": svgIcon('<rect x="16" y="8" width="32" height="48" rx="16" fill="#d79b4b" stroke="#9c6a24" stroke-width="2"/><rect x="21" y="13" width="22" height="38" rx="11" fill="#cfefff"/><path d="M25 22l12-6M25 32l14-7" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>'),
-    "🛝": svgIcon('<path d="M14 54V18M24 54V18M14 28h10M14 38h10M14 48h10" stroke="#c85a32" stroke-width="4" stroke-linecap="round"/><path d="M24 18c10 0 12 24 28 32" fill="none" stroke="#f59e0b" stroke-width="9" stroke-linecap="round"/><path d="M24 18c10 0 12 24 28 32" fill="none" stroke="#fde047" stroke-width="4" stroke-linecap="round"/>'),
-    "🛞": svgIcon('<circle cx="32" cy="32" r="24" fill="#334155" stroke="#1e293b" stroke-width="3"/><circle cx="32" cy="32" r="13" fill="#cbd5e1"/><circle cx="32" cy="32" r="5" fill="#475569"/><path d="M32 19v26M19 32h26M23 23l18 18M41 23L23 41" stroke="#64748b" stroke-width="2.5"/>'),
-    "🧇": svgIcon('<circle cx="32" cy="32" r="24" fill="#f5b942" stroke="#c98416" stroke-width="2.5"/><path d="M16 24h32M14 32h36M16 40h32M24 16v32M32 14v36M40 16v32" stroke="#c98416" stroke-width="2.5"/><rect x="26" y="25" width="12" height="10" rx="2" fill="#fff3b0"/>'),
-    "🧄": svgIcon('<path d="M32 10c2 6 16 10 18 24 1 11-7 18-18 18s-19-7-18-18c2-14 16-18 18-24z" fill="#f5efe6" stroke="#cbbba8" stroke-width="2"/><path d="M32 14v38M23 22c-3 10-2 22 2 28M41 22c3 10 2 22-2 28" fill="none" stroke="#d9cab8" stroke-width="2"/>'),
-    "🧅": svgIcon('<path d="M32 10c4 7 18 12 18 26 0 11-8 17-18 17s-18-6-18-17c0-14 14-19 18-26z" fill="#d9915b" stroke="#9e5a28" stroke-width="2"/><path d="M32 14v39M22 22c-3 10-2 20 3 28M42 22c3 10 2 20-3 28" fill="none" stroke="#b9703c" stroke-width="2"/>'),
-    "🪀": svgIcon('<circle cx="32" cy="34" r="20" fill="#ef4444" stroke="#b91c1c" stroke-width="2.5"/><circle cx="32" cy="34" r="10" fill="#fde047"/><path d="M32 14C34 6 44 6 48 12" fill="none" stroke="#475569" stroke-width="3" stroke-linecap="round"/>'),
-    "🪁": svgIcon('<polygon points="32,8 50,26 32,44 14,26" fill="#0ea5e9" stroke="#0369a1" stroke-width="2"/><polygon points="32,8 50,26 32,26" fill="#facc15"/><polygon points="14,26 32,26 32,44" fill="#f43f5e"/><path d="M32 44c2 6-5 10 2 15" fill="none" stroke="#64748b" stroke-width="2.5" stroke-linecap="round"/>'),
-    "🪴": svgIcon('<polygon points="20,38 44,38 40,56 24,56" fill="#c86d42" stroke="#9a4b26" stroke-width="2"/><rect x="17" y="34" width="30" height="6" rx="2" fill="#dc7f52"/><path d="M32 34c-2-12-14-16-16-10 4 4 10 6 16 10zm0 0c2-14 14-18 16-11-4 5-10 7-16 11zm0 0c0-14-5-22 0-26 5 4 0 12 0 26z" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>'),
-    "🪨": svgIcon('<path d="M12 46l6-22 16-10 16 8 4 24-10 6H20z" fill="#94a3b8" stroke="#475569" stroke-width="2.5"/><path d="M18 24l14 6 18-8M32 30l-4 22" stroke="#cbd5e1" stroke-width="2" fill="none"/>'),
-    "🪵": svgIcon('<rect x="10" y="24" width="36" height="22" rx="10" fill="#8b5a2b" stroke="#5c3a19" stroke-width="2"/><ellipse cx="46" cy="35" rx="8" ry="11" fill="#deb887" stroke="#5c3a19" stroke-width="2"/><ellipse cx="46" cy="35" rx="4" ry="6" fill="none" stroke="#a67c52" stroke-width="1.5"/>'),
-    "🪶": svgIcon('<path d="M14 52C20 30 34 14 52 10c-2 18-14 34-34 40z" fill="#38bdf8" stroke="#0284c7" stroke-width="2"/><path d="M12 54L46 16" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>'),
-    "🫧": svgIcon('<circle cx="24" cy="36" r="14" fill="#e0f2fe" stroke="#38bdf8" stroke-width="2.5"/><circle cx="44" cy="24" r="10" fill="#ede9fe" stroke="#a78bfa" stroke-width="2.5"/><circle cx="43" cy="45" r="7" fill="#fce7f3" stroke="#f472b6" stroke-width="2"/><circle cx="19" cy="31" r="3" fill="#fff"/><circle cx="40" cy="20" r="2.2" fill="#fff"/>'),
-    "🫀": svgIcon('<path d="M32 54C16 44 12 30 16 20c3-7 11-9 16-4 5-5 13-3 16 4 4 10 0 24-16 34z" fill="#dc2626" stroke="#991b1b" stroke-width="2"/><path d="M26 16V8h6v8M36 17l5-7 5 3-5 7" fill="#ef4444" stroke="#991b1b" stroke-width="1.8"/>'),
-    "🫁": svgIcon('<path d="M32 10v20M32 24l-8 8M32 24l8 8" stroke="#64748b" stroke-width="4" stroke-linecap="round"/><path d="M26 20c-10 0-16 14-14 28 1 6 10 6 14 2V20zM38 20c10 0 16 14 14 28-1 6-10 6-14 2V20z" fill="#f472b6" stroke="#db2777" stroke-width="2"/>'),
-    "🩷": svgIcon('<path d="M32 54C14 42 8 30 12 20c3-8 13-9 20-1 7-8 17-7 20 1 4 10-2 22-20 34z" fill="#f472b6" stroke="#db2777" stroke-width="2"/>'),
-    "🩶": svgIcon('<path d="M32 54C14 42 8 30 12 20c3-8 13-9 20-1 7-8 17-7 20 1 4 10-2 22-20 34z" fill="#94a3b8" stroke="#64748b" stroke-width="2"/>'),
-    "🪟": svgIcon('<rect x="10" y="10" width="44" height="44" rx="4" fill="#bae6fd" stroke="#92400e" stroke-width="4"/><path d="M32 10v44M10 32h44" stroke="#92400e" stroke-width="4"/><circle cx="22" cy="20" r="4" fill="#fde047"/>'),
-    "🪣": svgIcon('<polygon points="16,22 48,22 43,54 21,54" fill="#38bdf8" stroke="#0284c7" stroke-width="2.5"/><path d="M18 22c0-10 28-10 28 0" fill="none" stroke="#64748b" stroke-width="3"/>'),
-    "🪜": svgIcon('<path d="M22 10l-4 44M42 10l4 44M21 19h22M20 29h24M19 39h26M18 49h28" stroke="#b45309" stroke-width="4" stroke-linecap="round"/>'),
-    "🫖": svgIcon('<ellipse cx="32" cy="38" rx="18" ry="14" fill="#14b8a6" stroke="#0f766e" stroke-width="2"/><path d="M14 36c-6-2-8-8-4-10M50 32c7 0 8 10 0 12" fill="none" stroke="#0f766e" stroke-width="4" stroke-linecap="round"/><ellipse cx="32" cy="24" rx="10" ry="4" fill="#2dd4bf" stroke="#0f766e" stroke-width="2"/><circle cx="32" cy="18" r="3.5" fill="#0f766e"/>'),
-    "🫐": svgIcon('<circle cx="24" cy="38" r="13" fill="#4f46e5" stroke="#312e81" stroke-width="2"/><circle cx="41" cy="35" r="12" fill="#4338ca" stroke="#312e81" stroke-width="2"/><circle cx="32" cy="24" r="11" fill="#6366f1" stroke="#312e81" stroke-width="2"/><circle cx="21" cy="34" r="3" fill="#a5b4fc"/>'),
-    "🫛": svgIcon('<path d="M10 40c8-16 30-26 44-16-4 18-24 28-44 16z" fill="#4ade80" stroke="#15803d" stroke-width="2.5"/><circle cx="23" cy="35" r="5" fill="#86efac" stroke="#15803d" stroke-width="1.5"/><circle cx="34" cy="30" r="5" fill="#86efac" stroke="#15803d" stroke-width="1.5"/><circle cx="44" cy="26" r="4.5" fill="#86efac" stroke="#15803d" stroke-width="1.5"/>'),
-    "🫒": svgIcon('<ellipse cx="32" cy="34" rx="15" ry="19" fill="#65a30d" stroke="#3f6212" stroke-width="2.5"/><circle cx="32" cy="22" r="5" fill="#ef4444"/><path d="M32 10c6 0 12 4 14 10" fill="none" stroke="#3f6212" stroke-width="3" stroke-linecap="round"/>'),
-    "🫑": svgIcon('<path d="M32 18c-12 0-18 8-16 22 1 10 8 14 16 12 8 2 15-2 16-12 2-14-4-22-16-22z" fill="#22c55e" stroke="#15803d" stroke-width="2.5"/><path d="M32 18c0-5 3-8 7-8" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>'),
-    "🫘": svgIcon('<ellipse cx="23" cy="34" rx="10" ry="14" transform="rotate(-22 23 34)" fill="#b45309" stroke="#78350f" stroke-width="2"/><ellipse cx="41" cy="32" rx="10" ry="14" transform="rotate(20 41 32)" fill="#d97706" stroke="#78350f" stroke-width="2"/>'),
-    "🫚": svgIcon('<path d="M16 42c-4-8 4-16 12-14 2-10 14-14 18-6 6 2 8 12 0 18-4 8-22 10-30 2z" fill="#d4a373" stroke="#8d5524" stroke-width="2.5"/>'),
-    "🫔": svgIcon('<polygon points="10,40 28,16 54,28 36,52" fill="#e9d8a6" stroke="#b08968" stroke-width="2"/><rect x="23" y="24" width="18" height="18" rx="4" transform="rotate(-24 32 33)" fill="#f4a261" stroke="#c85a32" stroke-width="2"/>'),
-    "🪼": svgIcon('<path d="M14 32c0-14 36-14 36 0z" fill="#f472b6" stroke="#db2777" stroke-width="2"/><path d="M20 32c-2 8 3 14-1 22M28 32c2 9-2 15 1 23M36 32c-2 9 2 15-1 23M44 32c2 8-3 14 1 22" fill="none" stroke="#ec4899" stroke-width="3" stroke-linecap="round"/>'),
-    "🦫": svgIcon('<ellipse cx="30" cy="38" rx="16" ry="13" fill="#92400e"/><circle cx="22" cy="24" r="10" fill="#b45309"/><ellipse cx="49" cy="44" rx="9" ry="5" fill="#475569"/><rect x="19" y="29" width="6" height="5" rx="1" fill="#fff"/><circle cx="19" cy="22" r="2" fill="#1e293b"/>'),
-    "🦣": svgIcon('<ellipse cx="34" cy="36" rx="18" ry="14" fill="#78350f"/><circle cx="22" cy="28" r="11" fill="#92400e"/><path d="M16 32c-6 8-6 18 2 20" fill="none" stroke="#fef3c7" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="25" r="2" fill="#1e293b"/>'),
-    "🦤": svgIcon('<ellipse cx="34" cy="38" rx="16" ry="13" fill="#94a3b8"/><circle cx="22" cy="22" r="9" fill="#64748b"/><path d="M14 22c-6 1-8 6-4 8 4 0 8-2 8-6z" fill="#f59e0b"/><circle cx="20" cy="20" r="2" fill="#1e293b"/>'),
-    "🦭": svgIcon('<ellipse cx="32" cy="40" rx="20" ry="13" fill="#94a3b8"/><circle cx="22" cy="26" r="10" fill="#cbd5e1"/><circle cx="19" cy="24" r="2" fill="#1e293b"/><ellipse cx="16" cy="29" rx="3" ry="2" fill="#334155"/>'),
-    "🦬": svgIcon('<ellipse cx="34" cy="36" rx="18" ry="13" fill="#5c3a21"/><circle cx="20" cy="30" r="11" fill="#3f2512"/><path d="M14 20c-3-4 0-8 4-7M26 20c3-4 0-8-4-7" fill="none" stroke="#fef3c7" stroke-width="3" stroke-linecap="round"/>'),
-    "🫏": svgIcon('<ellipse cx="36" cy="38" rx="15" ry="11" fill="#94a3b8"/><circle cx="22" cy="28" r="9" fill="#94a3b8"/><ellipse cx="18" cy="14" rx="3" ry="8" fill="#64748b"/><ellipse cx="25" cy="14" rx="3" ry="8" fill="#64748b"/><circle cx="19" cy="27" r="2" fill="#1e293b"/>'),
-    "🫎": svgIcon('<circle cx="32" cy="38" r="14" fill="#78350f"/><path d="M22 26c-8-4-12-10-10-16 4 4 8 4 10 8M42 26c8-4 12-10 10-16-4 4-8 4-10 8" fill="none" stroke="#d97706" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="36" r="2.2" fill="#1e293b"/><circle cx="37" cy="36" r="2.2" fill="#1e293b"/>'),
-    "🪿": svgIcon('<ellipse cx="36" cy="42" rx="15" ry="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/><path d="M24 40c-2-10 0-20 4-24" fill="none" stroke="#f8fafc" stroke-width="7" stroke-linecap="round"/><circle cx="28" cy="16" r="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/><polygon points="22,16 14,19 22,21" fill="#f97316"/>'),
-    "🪱": svgIcon('<path d="M12 42c6-12 16-12 20 0s14 12 20-4" fill="none" stroke="#f472b6" stroke-width="10" stroke-linecap="round"/><circle cx="51" cy="36" r="2" fill="#1e293b"/>'),
-    "🪲": svgIcon('<ellipse cx="32" cy="36" rx="16" ry="18" fill="#16a34a" stroke="#14532d" stroke-width="2"/><circle cx="32" cy="16" r="8" fill="#15803d"/><path d="M32 22v32M16 30l-7-4M48 30l7-4M16 42l-7 4M48 42l7 4" stroke="#14532d" stroke-width="2.5" stroke-linecap="round"/>'),
-    "🪰": svgIcon('<ellipse cx="32" cy="36" rx="10" ry="14" fill="#334155"/><ellipse cx="20" cy="28" rx="10" ry="6" transform="rotate(-25 20 28)" fill="#bae6fd" opacity=".8"/><ellipse cx="44" cy="28" rx="10" ry="6" transform="rotate(25 44 28)" fill="#bae6fd" opacity=".8"/><circle cx="29" cy="24" r="3" fill="#ef4444"/><circle cx="35" cy="24" r="3" fill="#ef4444"/>'),
-    "🪸": svgIcon('<path d="M32 54V28M32 38l-14-12M32 34l14-14M18 26v-12M46 20v-10M32 28l-6-14M32 28l6-14" fill="none" stroke="#fb7185" stroke-width="6" stroke-linecap="round"/>'),
-    "🪺": svgIcon('<ellipse cx="32" cy="40" rx="22" ry="12" fill="#a16207" stroke="#713f12" stroke-width="2.5"/><ellipse cx="26" cy="35" rx="5" ry="7" fill="#7dd3fc"/><ellipse cx="38" cy="35" rx="5" ry="7" fill="#7dd3fc"/>'),
-    "🩻": svgIcon('<rect x="12" y="8" width="40" height="48" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/><path d="M32 16v32M22 22h20M20 30h24M22 38h20M25 46h14" stroke="#bae6fd" stroke-width="3.5" stroke-linecap="round"/>'),
-    "🪮": svgIcon('<rect x="10" y="20" width="44" height="10" rx="5" fill="#ec4899"/><path d="M16 30v16M22 30v16M28 30v16M34 30v16M40 30v16M46 30v16" stroke="#ec4899" stroke-width="3" stroke-linecap="round"/>'),
-    "🪡": svgIcon('<path d="M48 12L14 52" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/><path d="M42 18c8 4 10 18-4 24-10 4-14 12-4 14" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>'),
-    "🪢": svgIcon('<path d="M12 36c8-16 24-16 32 0s12 0 8-12c-4-12-20-12-28 4s-12 16-12 8z" fill="none" stroke="#d97706" stroke-width="6" stroke-linecap="round"/>'),
-    "🪙": svgIcon('<circle cx="32" cy="32" r="22" fill="#facc15" stroke="#ca8a04" stroke-width="3"/><circle cx="32" cy="32" r="15" fill="none" stroke="#eab308" stroke-width="2"/><path d="M32 21v22M26 27c0-3 12-3 12 0s-12 4-12 8 12 4 12 0" fill="none" stroke="#a16207" stroke-width="3" stroke-linecap="round"/>'),
-    "🧊": svgIcon('<rect x="14" y="14" width="36" height="36" rx="8" fill="#bae6fd" stroke="#38bdf8" stroke-width="3"/><path d="M22 22h10M22 28h6" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'),
-    "🪑": svgIcon('<path d="M20 12v42M44 32v22M20 32h24M20 18h20" stroke="#b45309" stroke-width="5" stroke-linecap="round"/>'),
-    "🫷": svgIcon('<rect x="16" y="18" width="28" height="28" rx="10" fill="#fbbf24" stroke="#d97706" stroke-width="2"/><path d="M12 32H6m6-8H8m4 16H8" stroke="#0ea5e9" stroke-width="3" stroke-linecap="round"/>'),
-    "🫣": svgIcon('<circle cx="32" cy="32" r="22" fill="#fde047" stroke="#eab308" stroke-width="2"/><circle cx="24" cy="28" r="3" fill="#1e293b"/><rect x="14" y="32" width="36" height="14" rx="6" fill="#fb923c" stroke="#c2410c" stroke-width="2"/>'),
-    "🫴": svgIcon('<path d="M12 36c6 8 24 10 38 2 4-2 4-8-2-8H26c-4 0-8-4-14 6z" fill="#fbbf24" stroke="#d97706" stroke-width="2"/>'),
-    "🦦": svgIcon('<ellipse cx="34" cy="40" rx="18" ry="12" fill="#92400e"/><circle cx="22" cy="24" r="10" fill="#b45309"/><circle cx="19" cy="22" r="2" fill="#1e293b"/><ellipse cx="16" cy="26" rx="3" ry="2" fill="#1e293b"/><ellipse cx="34" cy="42" rx="10" ry="6" fill="#deb887"/>'),
-    "🦩": svgIcon('<ellipse cx="36" cy="32" rx="12" ry="9" fill="#fb7185"/><path d="M26 30c-4-10-4-18 2-18s6 4 2 8" fill="none" stroke="#fb7185" stroke-width="5" stroke-linecap="round"/><path d="M36 41v15M36 41l-8 10h8" fill="none" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/><polygon points="24,13 18,16 24,18" fill="#1e293b"/>'),
-    "🦥": svgIcon('<path d="M8 20h48" stroke="#8b5a2b" stroke-width="5" stroke-linecap="round"/><ellipse cx="34" cy="36" rx="16" ry="12" fill="#a8a29e"/><circle cx="22" cy="32" r="9" fill="#d6d3d1"/><path d="M22 20v10M42 20v12" stroke="#78716c" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="31" r="2" fill="#1e293b"/><circle cx="25" cy="31" r="2" fill="#1e293b"/>'),
-    "🧃": svgIcon('<rect x="18" y="20" width="28" height="36" rx="4" fill="#fb923c" stroke="#c2410c" stroke-width="2"/><path d="M38 20V10h10" fill="none" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="38" r="8" fill="#fde047"/>'),
-    "🧍": svgIcon('<circle cx="32" cy="14" r="7" fill="#fbbf24"/><rect x="24" y="23" width="16" height="18" rx="6" fill="#3b82f6"/><path d="M27 41v15M37 41v15M24 27l-6 10M40 27l6 10" stroke="#1e293b" stroke-width="4" stroke-linecap="round"/>'),
-    "🦨": svgIcon('<ellipse cx="32" cy="40" rx="16" ry="11" fill="#1e293b"/><path d="M44 36c8-12 6-22-4-20-6 2-4 10 0 14" fill="none" stroke="#1e293b" stroke-width="9" stroke-linecap="round"/><path d="M20 34c8-2 16-2 24 0" fill="none" stroke="#f8fafc" stroke-width="4" stroke-linecap="round"/><circle cx="19" cy="38" r="2" fill="#fff"/>'),
-    "🦧": svgIcon('<ellipse cx="32" cy="40" rx="16" ry="14" fill="#ea580c"/><circle cx="32" cy="22" r="11" fill="#ea580c"/><ellipse cx="32" cy="24" rx="7" ry="6" fill="#fdba74"/><circle cx="29" cy="22" r="2" fill="#1e293b"/><circle cx="35" cy="22" r="2" fill="#1e293b"/>'),
-    "🦪": svgIcon('<ellipse cx="32" cy="36" rx="22" ry="16" fill="#cbd5e1" stroke="#64748b" stroke-width="2.5"/><ellipse cx="32" cy="38" rx="16" ry="10" fill="#f1f5f9"/><circle cx="32" cy="38" r="6" fill="#fef9c3" stroke="#eab308" stroke-width="1.5"/>'),
-    "🥱": svgIcon('<circle cx="32" cy="32" r="22" fill="#fde047" stroke="#eab308" stroke-width="2"/><path d="M20 26c3-3 6-3 8 0M36 26c3-3 6-3 8 0" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="32" cy="40" rx="7" ry="9" fill="#991b1b"/><circle cx="42" cy="44" r="7" fill="#fbbf24" stroke="#d97706" stroke-width="1.5"/>'),
-    "🥶": svgIcon('<circle cx="32" cy="32" r="22" fill="#7dd3fc" stroke="#0284c7" stroke-width="2"/><circle cx="24" cy="26" r="3" fill="#0f172a"/><circle cx="40" cy="26" r="3" fill="#0f172a"/><rect x="20" y="36" width="24" height="9" rx="4" fill="#fff" stroke="#0284c7" stroke-width="2"/><path d="M26 36v9M32 36v9M38 36v9" stroke="#0284c7" stroke-width="1.5"/>'),
-    "🥵": svgIcon('<circle cx="32" cy="32" r="22" fill="#fb7185" stroke="#e11d48" stroke-width="2"/><circle cx="24" cy="26" r="3" fill="#1e293b"/><circle cx="40" cy="26" r="3" fill="#1e293b"/><path d="M24 38c4 4 12 4 16 0" fill="none" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/><path d="M46 18c3 5 3 9 0 9s-3-4 0-9z" fill="#38bdf8"/>'),
-  };
+  // Authentic Google Noto Color Emoji SVGs extracted from noto-color-emoji.woff2
+  const EMOJI_SVG_SET = new Set([
+    "1f6dd", "1f6de", "1f912", "1f914", "1f915", "1f916", "1f917", "1f91d",
+    "1f929", "1f92b", "1f932", "1f938", "1f93e", "1f941", "1f944", "1f950",
+    "1f951", "1f952", "1f954", "1f955", "1f956", "1f957", "1f958", "1f95a",
+    "1f95b", "1f95c", "1f95d", "1f95e", "1f95f", "1f960", "1f963", "1f964",
+    "1f965", "1f966", "1f967", "1f968", "1f96a", "1f96c", "1f96d", "1f96f",
+    "1f970", "1f971", "1f975", "1f976", "1f980", "1f981", "1f982", "1f983",
+    "1f984", "1f985", "1f986", "1f987", "1f988", "1f989", "1f98a", "1f98c",
+    "1f98d", "1f98e", "1f98f", "1f990", "1f991", "1f992", "1f993", "1f994",
+    "1f995", "1f997", "1f998", "1f999", "1f99a", "1f99b", "1f99c", "1f99d",
+    "1f99e", "1f99f", "1f9a1", "1f9a2", "1f9a3", "1f9a4", "1f9a5", "1f9a6",
+    "1f9a7", "1f9a8", "1f9a9", "1f9aa", "1f9ab", "1f9ac", "1f9ad", "1f9b4",
+    "1f9b5", "1f9b6", "1f9b7", "1f9c0", "1f9c1", "1f9c2", "1f9c3", "1f9c4",
+    "1f9c5", "1f9c7", "1f9c8", "1f9ca", "1f9cd", "1f9d1-200d-1f33e",
+    "1f9d1-200d-1f373", "1f9d1-200d-1f3a8", "1f9d1-200d-1f3eb",
+    "1f9d1-200d-1f527", "1f9d1-200d-1f52c", "1f9d1-200d-1f680",
+    "1f9d1-200d-1f692", "1f9d1-200d-1f91d-200d-1f9d1", "1f9d1-200d-2695",
+    "1f9d1-200d-2708", "1f9d7", "1f9e0", "1f9e2", "1f9e3", "1f9e4", "1f9e5",
+    "1f9e6", "1f9e7", "1f9e9", "1f9ef", "1f9f1", "1f9f2", "1f9f4", "1f9f5",
+    "1f9f7", "1f9f8", "1f9f9", "1f9fa", "1f9fb", "1f9fc", "1f9fd", "1fa76",
+    "1fa77", "1fa7b", "1fa80", "1fa81", "1fa91", "1fa99", "1fa9c", "1fa9e",
+    "1fa9f", "1faa1", "1faa2", "1faa3", "1faa5", "1faa8", "1faae", "1fab0",
+    "1fab1", "1fab2", "1fab4", "1fab5", "1fab6", "1fab8", "1faba", "1fabc",
+    "1fabf", "1fac0", "1fac1", "1face", "1facf", "1fad0", "1fad1", "1fad2",
+    "1fad4", "1fad6", "1fad8", "1fada", "1fadb", "1fae3", "1fae7", "1faf4",
+    "1faf7",
+  ]);
+  const emojiHex = (emoji) =>
+    [...emoji]
+      .map((c) => c.codePointAt(0))
+      .filter((cp) => cp !== 0xfe0f)
+      .map((cp) => cp.toString(16))
+      .join("-");
   function renderIcon(node, w) {
-    const artSvg = customArt[w.emoji] || customArt[w.en];
-    if (artSvg) node.innerHTML = artSvg;
-    else node.textContent = w.emoji;
+    const hex = emojiHex(w.emoji);
+    if (EMOJI_SVG_SET.has(hex)) {
+      node.replaceChildren(
+        E("img", {
+          class: "icon-art",
+          src: "../assets/emoji/" + hex + ".svg",
+          alt: "",
+          decoding: "async",
+        }),
+      );
+    } else {
+      node.textContent = w.emoji;
+    }
   }
   function show(w, speak = true) {
     selected = w;
@@ -204,13 +201,16 @@
     word.textContent = w[lang.value];
     word.toggleAttribute("data-own-reading", lang.value === "zh");
     pinyin.textContent = lang.value === "zh" ? V.pinyin(w.zh) : "";
+    pillWordMap.en.textContent = w.en;
+    pillWordMap.fr.textContent = w.fr;
+    pillWordMap.zh.textContent = w.zh;
+    if (pillZhPinyin) pillZhPinyin.textContent = V.pinyin(w.zh);
+    pillWordMap.yue.textContent = w.yue || w.zh;
     pillMap.en.setAttribute("aria-label", "English: " + w.en);
     pillMap.fr.setAttribute("aria-label", "Français: " + w.fr);
     pillMap.zh.setAttribute("aria-label", "Mandarin: " + w.zh);
     pillMap.yue.setAttribute("aria-label", "Cantonese: " + (w.yue || w.zh));
-    other.textContent = [w.en, w.fr, w.zh]
-      .filter((t) => t !== w[lang.value])
-      .join(" · ");
+    other.textContent = "✏️ Trace " + w.zh;
     other.href =
       "../play/index.html?" + new URLSearchParams({ app: "hanzi", word: w.zh });
     other.setAttribute(
@@ -257,7 +257,7 @@
     );
     grid.replaceChildren(
       ...list.map((w) => {
-        const glyph = E("span", { "aria-hidden": "true" });
+        const glyph = E("span", { class: "tile-emoji", "aria-hidden": "true" });
         renderIcon(glyph, w);
         return E(
           "button",
@@ -350,7 +350,7 @@
       const w = V.lookup(token)[0] || V.lookupPinyin(token)[0];
       if (w) {
         known++;
-        const glyph = E("span", { "aria-hidden": "true" });
+        const glyph = E("span", { class: "tile-emoji", "aria-hidden": "true" });
         renderIcon(glyph, w);
         result.append(
           E("button", { class: "picture-tile", onclick: () => show(w) }, [
@@ -519,7 +519,7 @@
     quizPrompt.textContent = "Find: " + challenge[lang.value];
     choices.replaceChildren(
       ...sample.map((w) => {
-        const glyph = E("span", { "aria-hidden": "true" });
+        const glyph = E("span", { class: "tile-emoji", "aria-hidden": "true" });
         renderIcon(glyph, w);
         return E(
           "button",

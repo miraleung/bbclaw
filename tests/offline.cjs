@@ -420,12 +420,20 @@ function checkStaticOfflineCoverage() {
       fullSrv.state.offline = true;
       await fullCtx.setOffline(true);
 
-      // 2a. Verify emoji font serves 200 OK from cache offline
+      // 2a. Verify emoji font & Noto emoji SVGs serve 200 OK from cache offline
       const fontOk = await page.evaluate(async () => {
         const res = await fetch("assets/vendor/emoji/noto-color-emoji.woff2");
         return res.ok && (await res.arrayBuffer()).byteLength > 1_000_000;
       });
       assert.equal(fontOk, true, "emoji font cached offline");
+      for (const hex of ["1f9a3", "1f9a4", "1fabf", "1faa5"]) {
+        const svgOk = await page.evaluate(async (h) => {
+          const r = await fetch(`assets/emoji/${h}.svg`);
+          const t = await r.text();
+          return r.ok && t.includes("<svg");
+        }, hex);
+        assert.equal(svgOk, true, `assets/emoji/${hex}.svg cached offline`);
+      }
 
       // 2b. Verify ALL 33 standalone baby_* apps load offline with zero errors
       for (const app of ALL_BABY_APPS) {

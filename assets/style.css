@@ -978,7 +978,9 @@ body:has(#locked) {background:#fff}
 .app-main .tile-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:8px 0}
 .app-main .picture-tile {padding:6px;min-width:0;overflow-wrap:anywhere}
 .picture-pager {margin:4px}
-.icon-art {width:1em;height:1em;vertical-align:-.12em}
+.icon-art,
+.big-emoji img.icon-art,
+.tile-emoji img.icon-art {width:1em;height:1em;vertical-align:-.12em;display:inline-block;object-fit:contain;pointer-events:none}
 .home-main .app-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .home-main .app-card {min-height:0;padding:16px;border-radius:20px}
 .home-main .app-card h2 {font-size:21px;margin:2px}
@@ -1186,7 +1188,7 @@ body {font-family:var(--font-sans)}
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  font-size:clamp(76px,11dvh,118px);
+  font-size:clamp(68px,10dvh,108px);
   line-height:1.05;
   cursor:pointer;
   transform-origin:50% 65%;
@@ -1225,11 +1227,13 @@ body {font-family:var(--font-sans)}
   75% { transform:rotate(7deg) translateY(-2px); }
 }
 .app-main .picture-workspace .picture-hero .word-display {
-  font-size:clamp(24px,3.2vw,34px);
+  font-size:clamp(19px,2.3vw,25px);
+  line-height:1.2;
   margin:0;
 }
 .app-main .picture-workspace .picture-hero .pinyin {
-  font-size:16px;
+  font-size:13.5px;
+  line-height:1.2;
   margin:0;
 }
 .app-main .picture-workspace .picture-hero .controls {
@@ -1243,37 +1247,76 @@ body {font-family:var(--font-sans)}
   font-size:14px;
 }
 .lang-pills {
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:center;
-  gap:6px;
-  margin:2px 0;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  width:100%;
+  margin:4px 0;
 }
 .app-main .lang-pill {
   min-width:44px;
-  min-height:44px;
-  padding:4px 11px;
-  border-radius:var(--radius-pill);
-  font-size:13px;
-  font-weight:800;
+  min-height:62px;
+  padding:8px 10px;
+  border-radius:var(--radius-lg);
   background:var(--surface-low);
-  color:var(--muted);
+  color:var(--ink);
   border:1.5px solid var(--line);
-  display:inline-flex;
+  display:flex;
+  flex-direction:column;
   align-items:center;
   justify-content:center;
-  transition:background .18s,color .18s,border-color .18s,transform .18s,box-shadow .18s;
+  gap:2px;
+  text-align:center;
+  transition:background .18s,color .18s,border-color .18s,transform .18s var(--ease-spring),box-shadow .18s;
+}
+.app-main .lang-pill .pill-word {
+  font-size:clamp(16px,2vw,21px);
+  font-weight:800;
+  line-height:1.2;
+  color:var(--ink);
+  overflow-wrap:anywhere;
+  max-width:100%;
+}
+.app-main .lang-pill .pill-pinyin {
+  font-size:11.5px;
+  font-weight:600;
+  line-height:1.15;
+  color:var(--muted);
+  overflow-wrap:anywhere;
+}
+:root[data-pinyin="off"] .pill-pinyin,
+.pill-pinyin:empty {
+  display:none;
+}
+.app-main .lang-pill .pill-lang {
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.02em;
+  line-height:1.15;
+  color:var(--muted);
 }
 .app-main .lang-pill:hover {
-  color:var(--accent);
   border-color:var(--accent);
+  background:color-mix(in srgb,var(--soft) 55%,var(--surface-lowest));
+}
+.app-main .lang-pill:hover .pill-word,
+.app-main .lang-pill:hover .pill-lang {
+  color:var(--accent);
 }
 .app-main .lang-pill.speaking {
   background:var(--accent);
   color:var(--accent-on);
   border-color:var(--accent);
-  transform:scale(1.07);
+  transform:scale(1.03);
   box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 26%,transparent);
+}
+.app-main .lang-pill.speaking .pill-word,
+.app-main .lang-pill.speaking .pill-pinyin,
+.app-main .lang-pill.speaking .pill-lang {
+  color:var(--accent-on);
+}
+.app-main .lang-pill.speaking .pill-lang {
+  opacity:.92;
 }
 .hero-trace-link {
   display:inline-flex;
@@ -1378,10 +1421,32 @@ body {font-family:var(--font-sans)}
     gap:3px;
   }
   .app-main .picture-workspace .picture-hero .big-emoji {
-    font-size:clamp(54px,9.5dvh,84px);
+    font-size:clamp(50px,8.5dvh,72px);
   }
   .app-main .picture-workspace .picture-hero .word-display {
-    font-size:24px;
+    font-size:18px;
+  }
+  .app-main .picture-workspace .picture-hero .controls button {
+    font-size:13px;
+    padding:5px 9px;
+  }
+  .app-main .lang-pills {
+    gap:6px;
+    margin:2px 0;
+  }
+  .app-main .lang-pill {
+    min-width:44px;
+    min-height:52px;
+    padding:5px 8px;
+  }
+  .app-main .lang-pill .pill-word {
+    font-size:15px;
+  }
+  .app-main .lang-pill .pill-pinyin {
+    font-size:10.5px;
+  }
+  .app-main .lang-pill .pill-lang {
+    font-size:10px;
   }
   .app-main .picture-workspace .tile-grid {
     gap:7px;
@@ -1416,12 +1481,6 @@ body {font-family:var(--font-sans)}
     min-height:44px;
     padding:4px;
     font-size:17px;
-  }
-  .app-main .lang-pill {
-    min-width:44px;
-    min-height:44px;
-    padding:4px 10px;
-    font-size:12px;
   }
 }
 

@@ -435,8 +435,13 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.ok(swRaw.includes("Promise.allSettled"), "sw.js uses resilient Promise.allSettled caching");
     assert.ok(swRaw.includes("baby-apps-v36"), "sw.js cache version bumped");
 
-    // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang pills, customArt SVG, and emoji-wiggle animation
-    for (const vp of [{ width: 1024, height: 768 }, { width: 800, height: 600 }]) {
+    // 21. Verify Emoji Safari & Picture Words: .picture-workspace split, 4-lang spotlight cards, Noto SVG <img>, and emoji-wiggle animation
+    for (const vp of [
+      { width: 1024, height: 768 },
+      { width: 1180, height: 820 },
+      { width: 768, height: 1024 },
+      { width: 800, height: 600 },
+    ]) {
       await page.setViewportSize(vp);
       for (const appPath of ["/baby_emoji/index.html", "/baby_pictogram/index.html"]) {
         await page.goto(base + appPath);
@@ -465,14 +470,33 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         assert.equal(layout.pills, 4, `${appPath} displays 4 language pills`);
       }
     }
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const appPath of ["/baby_emoji/index.html", "/baby_pictogram/index.html"]) {
+      await page.goto(base + appPath);
+      await page.waitForSelector(".picture-tile");
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2),
+        true,
+        `${appPath} zero horizontal overflow at 390x844`,
+      );
+    }
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto(base + "/baby_emoji/index.html");
-    // Search toothbrush & butter and verify inline SVG customArt + wiggle
-    for (const term of ["toothbrush", "butter", "slide", "mirror"]) {
+    // Search Noto SVG words (including mammoth, dodo, goose) and verify <img class="icon-art"> loads + wiggles
+    for (const term of ["toothbrush", "butter", "slide", "mirror", "mammoth", "dodo", "goose"]) {
       await page.getByRole("searchbox").fill(term);
-      await page.waitForSelector(".picture-hero .big-emoji svg");
+      await page.waitForSelector(".picture-hero .big-emoji img.icon-art");
+      const ok = await page.locator(".picture-hero .big-emoji img.icon-art").evaluate(
+        (img) =>
+          new Promise((resolve) => {
+            if (img.complete && img.naturalWidth > 0) return resolve(true);
+            img.onload = () => resolve(img.naturalWidth > 0);
+            img.onerror = () => resolve(false);
+          }),
+      );
+      assert.equal(ok, true, `${term} Noto SVG img.icon-art loaded with naturalWidth > 0`);
       const anim = await page.locator(".picture-hero .big-emoji").evaluate((el) => getComputedStyle(el).animationName);
-      assert.match(anim, /emoji-wiggle/, `${term} SVG customArt wiggles`);
+      assert.match(anim, /emoji-wiggle/, `${term} Noto SVG img.icon-art wiggles`);
     }
     // Tap single language pill (FR, then 粤语) and verify single-language playback + babyspeechactive highlight
     await page.evaluate(() => {
@@ -489,14 +513,45 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await page.locator('.lang-pill[data-lang-code="yue"]').click();
     await page.waitForFunction(() => window.__activeSpeech.length === 1, null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => window.__activeSpeech[0].lang), "zh-HK");
-    // Verify babyspeechactive event toggles .speaking on the matching pill
+    // Verify babyspeechactive event toggles .speaking on the matching pill and highlights BOTH .pill-word and .pill-lang
     await page.evaluate(() => {
-      document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: { lang: "zh-CN", text: "镜子" } }));
+      document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: { lang: "zh-CN", text: "鹅" } }));
     });
-    assert.equal(
-      await page.locator('.lang-pill[data-lang-code="zh"]').evaluate((el) => el.classList.contains("speaking")),
-      true,
-    );
+    const zhHighlight = await page.evaluate(() => {
+      const zh = document.querySelector('.lang-pill[data-lang-code="zh"]');
+      const en = document.querySelector('.lang-pill[data-lang-code="en"]');
+      const yue = document.querySelector('.lang-pill[data-lang-code="yue"]');
+      return {
+        speaking: zh.classList.contains("speaking"),
+        current: zh.getAttribute("aria-current"),
+        zhBg: getComputedStyle(zh).backgroundColor,
+        enBg: getComputedStyle(en).backgroundColor,
+        zhWordColor: getComputedStyle(zh.querySelector(".pill-word")).color,
+        enWordColor: getComputedStyle(en.querySelector(".pill-word")).color,
+        zhLangColor: getComputedStyle(zh.querySelector(".pill-lang")).color,
+        enLangColor: getComputedStyle(en.querySelector(".pill-lang")).color,
+        zhNoRuby: !zh.querySelector(".pill-lang").hasAttribute("data-reading"),
+        yueNoRuby: !yue.querySelector(".pill-lang").hasAttribute("data-reading"),
+      };
+    });
+    assert.equal(zhHighlight.speaking, true);
+    assert.equal(zhHighlight.current, "true");
+    assert.notEqual(zhHighlight.zhBg, zhHighlight.enBg, "active pill background highlights");
+    assert.notEqual(zhHighlight.zhWordColor, zhHighlight.enWordColor, "active .pill-word highlights");
+    assert.notEqual(zhHighlight.zhLangColor, zhHighlight.enLangColor, "active .pill-lang highlights");
+    assert.equal(zhHighlight.zhNoRuby, true, "普通话 label has no pinyin-guide ruby");
+    assert.equal(zhHighlight.yueNoRuby, true, "粵語 label has no pinyin-guide ruby");
+    // Verify zhy and zh-Hans-HK resolve to yue pill
+    for (const yueTag of ["zhy", "zh-Hans-HK"]) {
+      await page.evaluate((tag) => {
+        document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: { lang: tag, text: "鵝" } }));
+      }, yueTag);
+      assert.equal(
+        await page.locator('.lang-pill[data-lang-code="yue"]').evaluate((el) => el.classList.contains("speaking")),
+        true,
+        `${yueTag} highlights yue pill`,
+      );
+    }
     await page.evaluate(() => {
       document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: null }));
     });
