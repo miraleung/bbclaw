@@ -28,6 +28,7 @@ const NEW_APPS = [
   { id: "linear_algebra", dir: "baby_linear_algebra", title: "Linear Algebra · Shape Machine", group: "Numbers", practice: "linear_algebra", dragChapter: "shape-machine" },
   { id: "statistics", dir: "baby_statistics", title: "Statistics · Data Garden", group: "Numbers", practice: "statistics", dragChapter: "outlier-mean-median" },
   { id: "physics", dir: "baby_physics", title: "Physics · Motion Lab", group: "Science", practice: "physics", dragChapter: "sled-ramp-friction" },
+  { id: "math", dir: "baby_math", title: "Number Playground", group: "Numbers", practice: "math", dragChapter: "number-line-jumps" },
 ];
 
 const ALL_STEM_SUBJECTS = [
@@ -68,6 +69,7 @@ async function checkStaticInvariants() {
     "baby_linear_algebra/style.css",
     "baby_statistics/style.css",
     "baby_physics/style.css",
+    "baby_math/style.css",
     ...NEW_APPS.flatMap((a) => [`${a.dir}/index.html`, `${a.dir}/app.js`]),
   ];
   for (const file of filesToCheck) {
@@ -97,6 +99,7 @@ async function checkStaticInvariants() {
     "./baby_linear_algebra/style.css",
     "./baby_statistics/style.css",
     "./baby_physics/style.css",
+    "./baby_math/style.css",
     ...NEW_APPS.flatMap((a) => [`./${a.dir}/index.html`, `./${a.dir}/app.js`]),
   ]) {
     assert.ok(swRaw.includes(required), `sw.js CORE includes ${required}`);
