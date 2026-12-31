@@ -419,6 +419,37 @@
       });
     }
 
+    const xLabelText = opts.xLabel ? sanitizeText(opts.xLabel, "x") : "";
+    const xLabelPosY = clamp(axisY - 6, r.y + 14, r.y + r.h - 18);
+    let xLabelLeftEdge = r.x + r.w;
+    if (xLabelText) {
+      const estW = estimateTextWidth(xLabelText, 11.5, 800);
+      xLabelLeftEdge = r.x + r.w - 8 - estW - 14;
+      const xLabelNode = svgEl(
+        ctx,
+        g,
+        "text",
+        {
+          x: fmt(r.x + r.w - 8, 1),
+          y: fmt(xLabelPosY, 1),
+          "text-anchor": "end",
+          "font-size": 11.5,
+          "font-weight": 800,
+          fill: "var(--ink)",
+          "pointer-events": "none",
+        },
+        xLabelText,
+      );
+      try {
+        if (typeof xLabelNode.getBBox === "function") {
+          const xb = xLabelNode.getBBox();
+          if (xb && Number.isFinite(xb.width) && xb.width > 0) {
+            xLabelLeftEdge = Math.min(xLabelLeftEdge, xb.x - 10);
+          }
+        }
+      } catch {}
+    }
+
     if (opts.ticks !== false) {
       // Place x tick labels inside bottom edge of rect or just below zero axis, clamped inside [r.y + 12, r.y + r.h - 4]
       const xLabelY = clamp(
@@ -426,9 +457,13 @@
         r.y + 12,
         r.y + r.h - 4,
       );
+      const nearXLabelVert = Boolean(xLabelText) && Math.abs(xLabelPosY - xLabelY) < 18;
       for (const tx of xTicks) {
         if (zeroXIn && zeroYIn && Math.abs(tx) < xStep * 1e-5) continue;
+        const tickStr = opts.xTickFmt ? opts.xTickFmt(tx) : fmt(tx, xDecimals);
         const sx = clamp(toSvgX(tx), r.x + 14, r.x + r.w - 14);
+        const tickHalfW = estimateTextWidth(tickStr, 10.5, 700) * 0.5 + 4;
+        if (nearXLabelVert && sx + tickHalfW > xLabelLeftEdge) continue;
         svgEl(
           ctx,
           g,
@@ -442,17 +477,19 @@
             fill: "var(--muted)",
             "pointer-events": "none",
           },
-          opts.xTickFmt ? opts.xTickFmt(tx) : fmt(tx, xDecimals),
+          tickStr,
         );
       }
 
       const yAnchorLeft = zeroXIn && axisX - 30 > r.x + 6;
       const yLabelX = yAnchorLeft ? axisX - 6 : r.x + 6;
       const yTextAnchor = yAnchorLeft ? "end" : "start";
+      let topYTickRightEdge = 0;
       for (const ty of yTicks) {
         if (zeroXIn && zeroYIn && Math.abs(ty) < yStep * 1e-5) continue;
+        const tickStr = opts.yTickFmt ? opts.yTickFmt(ty) : fmt(ty, yDecimals);
         const sy = clamp(toSvgY(ty) + 3.5, r.y + 12, r.y + r.h - 6);
-        svgEl(
+        const yNode = svgEl(
           ctx,
           g,
           "text",
@@ -465,30 +502,44 @@
             fill: "var(--muted)",
             "pointer-events": "none",
           },
-          opts.yTickFmt ? opts.yTickFmt(ty) : fmt(ty, yDecimals),
+          tickStr,
+        );
+        if (!yAnchorLeft && sy < r.y + 34) {
+          let rightEdge = yLabelX + estimateTextWidth(tickStr, 10.5, 700) + 8;
+          try {
+            if (typeof yNode.getBBox === "function") {
+              const yb = yNode.getBBox();
+              if (yb && Number.isFinite(yb.width) && yb.width > 0) {
+                rightEdge = Math.max(rightEdge, yb.x + yb.width + 8);
+              }
+            }
+          } catch {}
+          topYTickRightEdge = Math.max(topYTickRightEdge, rightEdge);
+        }
+      }
+      if (opts.yLabel) {
+        const yTitleX = clamp(
+          Math.max(axisX + 8, topYTickRightEdge),
+          r.x + 8,
+          r.x + r.w - 40,
+        );
+        svgEl(
+          ctx,
+          g,
+          "text",
+          {
+            x: fmt(yTitleX, 1),
+            y: fmt(r.y + 15, 1),
+            "text-anchor": "start",
+            "font-size": 11.5,
+            "font-weight": 800,
+            fill: "var(--ink)",
+            "pointer-events": "none",
+          },
+          sanitizeText(opts.yLabel, "y"),
         );
       }
-    }
-
-    if (opts.xLabel) {
-      svgEl(
-        ctx,
-        g,
-        "text",
-        {
-          x: fmt(r.x + r.w - 8, 1),
-          y: fmt(clamp(axisY - 6, r.y + 14, r.y + r.h - 16), 1),
-          "text-anchor": "end",
-          "font-size": 11.5,
-          "font-weight": 800,
-          fill: "var(--ink)",
-          "pointer-events": "none",
-        },
-        sanitizeText(opts.xLabel, "x"),
-      );
-    }
-
-    if (opts.yLabel) {
+    } else if (opts.yLabel) {
       svgEl(
         ctx,
         g,

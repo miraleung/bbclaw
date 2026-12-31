@@ -135,6 +135,31 @@
       }
       if (!changed) break;
     }
+    const negEdges = [];
+    for (const e of edges || []) {
+      const w = Number.isFinite(e.w) ? e.w : 1;
+      if (Number.isFinite(dist[e.u]) && dist[e.u] + w < dist[e.v]) {
+        negEdges.push(e);
+      }
+    }
+    if (negEdges.length) {
+      frames.push({
+        active: negEdges[0].v,
+        from: negEdges[0].u,
+        dist: { ...dist },
+        parent: { ...parent },
+        negCycle: true,
+        negEdges,
+        note: "Negative-weight cycle detected!",
+      });
+    } else {
+      frames.push({
+        dist: { ...dist },
+        parent: { ...parent },
+        negCycle: false,
+        note: "Shortest paths converged (no negative cycle)",
+      });
+    }
     return frames;
   }
 
@@ -690,6 +715,7 @@
         const pos = new Map(state.nodes.map((n) => [n.id, n]));
         const visSet = new Set(frame.visited || []);
         const mstSet = new Set((frame.mstEdges || []).map((e) => `${e.u}-${e.v}`));
+        const negSet = new Set((frame.negEdges || []).map((e) => `${e.u}-${e.v}`));
         const directed = Boolean(config.directed || state.algo === "bellman");
         const markerId = "algo-arrow-" + Math.random().toString(36).slice(2, 7);
         if (directed) {
@@ -710,9 +736,14 @@
           const u = pos.get(e.u);
           const v = pos.get(e.v);
           if (!u || !v) continue;
+          const isNeg = negSet.has(`${e.u}-${e.v}`);
           const isMst = mstSet.has(`${e.u}-${e.v}`);
           const isTree = frame.parent && (frame.parent[e.v] === e.u || (!directed && frame.parent[e.u] === e.v));
-          const stroke = isMst || isTree ? "var(--accent)" : "var(--line-strong, var(--line))";
+          const stroke = isNeg
+            ? "var(--coral, #DC5434)"
+            : isMst || isTree
+              ? "var(--accent)"
+              : "var(--line-strong, var(--line))";
           let x2 = v.x;
           let y2 = v.y;
           if (directed) {
@@ -729,7 +760,7 @@
             x2: C.fmt(x2, 1),
             y2: C.fmt(y2, 1),
             stroke,
-            "stroke-width": isMst || isTree ? 4 : 2,
+            "stroke-width": isNeg ? 4.5 : isMst || isTree ? 4 : 2,
             "marker-end": directed ? `url(#${markerId})` : null,
           });
           C.callout(ctx, layer, 0.5 * (u.x + v.x), 0.5 * (u.y + v.y), String(e.w ?? 1), {
