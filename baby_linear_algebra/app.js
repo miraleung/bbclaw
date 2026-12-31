@@ -803,6 +803,271 @@
     render();
   }
 
+  // 6b. HS: Matrix Composition Machine (AB vs BA)
+  function mountMatrixComposeMachine(ctx) {
+    const svg = ctx.svg("Matrix composition AB versus BA order comparison", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let A = [1.0, 0.8, 0.0, 1.0]; // Shear right
+    let B = [0.0, -1.0, 1.0, 0.0]; // Rotate 90 deg CCW
+    let order = "both"; // BA | AB | both
+    let editTarget = "A"; // A | B
+
+    const ox = 320;
+    const oy = 204;
+    const sc = 44;
+    const toPx = (x) => ox + x * sc;
+    const toPy = (y) => oy - y * sc;
+
+    // Asymmetric house with right-side chimney so rotations vs reflections are unmistakable
+    const house = [
+      [0, 0],
+      [1.15, 0],
+      [1.15, 0.72],
+      [0.82, 0.72],
+      [0.82, 1.08],
+      [0.54, 1.18],
+      [0, 0.76],
+    ];
+
+    function mulMat(M2, M1) {
+      return [
+        M2[0] * M1[0] + M2[1] * M1[2],
+        M2[0] * M1[1] + M2[1] * M1[3],
+        M2[2] * M1[0] + M2[3] * M1[2],
+        M2[2] * M1[1] + M2[3] * M1[3],
+      ];
+    }
+
+    function applyMat(M, pts) {
+      return pts.map(([x, y]) => [
+        clamp(M[0] * x + M[1] * y, -6.2, 6.2),
+        clamp(M[2] * x + M[3] * y, -3.8, 3.8),
+      ]);
+    }
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    function activeMat() {
+      return editTarget === "A" ? A : B;
+    }
+
+    const h1 = ctx.handle(handleLayer, toPx(A[0]), toPy(A[2]), {
+      color: "var(--la-svg-blue)",
+      r: 12,
+      hitR: 26,
+      label: "e₁",
+      pulse: true,
+      attrs: { "aria-label": "Drag first column e1 of active matrix" },
+      onDrag: {
+        onMove: (px, py) => {
+          const nx = clamp(Math.round(((px - ox) / sc) * 10) / 10, -1.5, 1.5);
+          const ny = clamp(Math.round(((oy - py) / sc) * 10) / 10, -1.5, 1.5);
+          const M = activeMat();
+          M[0] = nx;
+          M[2] = ny;
+          ctx.sfx.tone(240 + Math.hypot(nx, ny) * 65, 0.05);
+          render();
+        },
+      },
+    });
+
+    const h2 = ctx.handle(handleLayer, toPx(A[1]), toPy(A[3]), {
+      color: "var(--la-svg-amber)",
+      r: 12,
+      hitR: 26,
+      label: "e₂",
+      pulse: true,
+      attrs: { "aria-label": "Drag second column e2 of active matrix" },
+      onDrag: {
+        onMove: (px, py) => {
+          const nx = clamp(Math.round(((px - ox) / sc) * 10) / 10, -1.5, 1.5);
+          const ny = clamp(Math.round(((oy - py) / sc) * 10) / 10, -1.5, 1.5);
+          const M = activeMat();
+          M[1] = nx;
+          M[3] = ny;
+          ctx.sfx.tone(260 + Math.hypot(nx, ny) * 65, 0.05);
+          render();
+        },
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+
+      // Grid
+      for (let i = -5; i <= 5; i++) {
+        ctx.shape(drawLayer, "line", { x1: toPx(i), y1: 36, x2: toPx(i), y2: 368, stroke: "var(--la-svg-grid)", "stroke-width": 1 });
+      }
+      for (let i = -3; i <= 3; i++) {
+        ctx.shape(drawLayer, "line", { x1: 64, y1: toPy(i), x2: 576, y2: toPy(i), stroke: "var(--la-svg-grid)", "stroke-width": 1 });
+      }
+      ctx.shape(drawLayer, "line", { x1: 64, y1: oy, x2: 576, y2: oy, stroke: "var(--la-svg-muted)", "stroke-width": 1.8 });
+      ctx.shape(drawLayer, "line", { x1: ox, y1: 36, x2: ox, y2: 368, stroke: "var(--la-svg-muted)", "stroke-width": 1.8 });
+
+      // Ghost original house
+      ctx.shape(drawLayer, "polygon", {
+        points: house.map(([x, y]) => `${toPx(x).toFixed(1)},${toPy(y).toFixed(1)}`).join(" "),
+        fill: "none",
+        stroke: "var(--la-svg-muted)",
+        "stroke-width": 2,
+        "stroke-dasharray": "5 4",
+      });
+
+      const BA = mulMat(B, A); // A then B
+      const AB = mulMat(A, B); // B then A
+      const diff = Math.hypot(AB[0] - BA[0], AB[1] - BA[1], AB[2] - BA[2], AB[3] - BA[3]);
+      const commutes = diff < 0.05;
+
+      const ptsBA = applyMat(BA, house);
+      const ptsAB = applyMat(AB, house);
+
+      if (order === "BA") {
+        // Show subtle intermediate A(house)
+        const midA = applyMat(A, house);
+        ctx.shape(drawLayer, "polygon", {
+          points: midA.map(([x, y]) => `${toPx(x).toFixed(1)},${toPy(y).toFixed(1)}`).join(" "),
+          fill: "none",
+          stroke: "var(--la-svg-blue)",
+          "stroke-width": 2,
+          "stroke-dasharray": "4 4",
+          opacity: 0.7,
+        });
+        ctx.shape(drawLayer, "polygon", {
+          points: ptsBA.map(([x, y]) => `${toPx(x).toFixed(1)},${toPy(y).toFixed(1)}`).join(" "),
+          fill: "var(--la-svg-mint-fill)",
+          stroke: "var(--la-svg-mint)",
+          "stroke-width": 3.5,
+        });
+      } else if (order === "AB") {
+        const midB = applyMat(B, house);
+        ctx.shape(drawLayer, "polygon", {
+          points: midB.map(([x, y]) => `${toPx(x).toFixed(1)},${toPy(y).toFixed(1)}`).join(" "),
+          fill: "none",
+          stroke: "var(--la-svg-blue)",
+          "stroke-width": 2,
+          "stroke-dasharray": "4 4",
+          opacity: 0.7,
+        });
+        ctx.shape(drawLayer, "polygon", {
+          points: ptsAB.map(([x, y]) => `${toPx(x).toFixed(1)},${toPy(y).toFixed(1)}`).join(" "),
+          fill: "var(--la-svg-amber-fill)",
+          stroke: "var(--la-svg-amber)",
+          "stroke-width": 3.5,
+        });
+      } else {
+        // Compare Both: solid BA + dashed ghost AB
+        ctx.shape(drawLayer, "polygon", {
+          points: ptsBA.map(([x, y]) => `${toPx(x).toFixed(1)},${toPy(y).toFixed(1)}`).join(" "),
+          fill: "var(--la-svg-mint-fill)",
+          stroke: "var(--la-svg-mint)",
+          "stroke-width": 3.5,
+        });
+        ctx.shape(drawLayer, "polygon", {
+          points: ptsAB.map(([x, y]) => `${toPx(x).toFixed(1)},${toPy(y).toFixed(1)}`).join(" "),
+          fill: "var(--la-svg-amber-fill)",
+          stroke: "var(--la-svg-amber)",
+          "stroke-width": 3,
+          "stroke-dasharray": "7 5",
+        });
+      }
+
+      // Active edited matrix basis arrows
+      const M = activeMat();
+      ctx.shape(drawLayer, "line", { x1: ox, y1: oy, x2: toPx(M[0]), y2: toPy(M[2]), stroke: "var(--la-svg-blue)", "stroke-width": 3.5, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "line", { x1: ox, y1: oy, x2: toPx(M[1]), y2: toPy(M[3]), stroke: "var(--la-svg-amber)", "stroke-width": 3.5, "stroke-linecap": "round" });
+      moveHandle(h1, toPx(M[0]), toPy(M[2]));
+      moveHandle(h2, toPx(M[1]), toPy(M[3]));
+
+      // Clean legend cards top-left & top-right
+      ctx.shape(drawLayer, "rect", { x: 22, y: 18, width: 198, height: 52, rx: 12, fill: "var(--la-svg-panel)", stroke: "var(--la-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(drawLayer, "text", { x: 34, y: 39, "font-size": 12.5, "font-weight": 900, fill: "var(--la-svg-mint)" }, "■ A then B = B·A");
+      ctx.shape(drawLayer, "text", { x: 34, y: 58, "font-size": 12.5, "font-weight": 900, fill: "var(--la-svg-amber)" }, "┄ B then A = A·B");
+
+      ctx.shape(drawLayer, "rect", { x: 422, y: 18, width: 196, height: 52, rx: 12, fill: "var(--la-svg-panel)", stroke: "var(--la-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(drawLayer, "text", { x: 434, y: 39, "font-size": 12, "font-weight": 800, fill: "var(--la-svg-ink)" }, `Editing ${editTarget}: drag e₁, e₂`);
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: 434, y: 58, "font-size": 12, "font-weight": 800, fill: commutes ? "var(--la-svg-mint)" : "var(--la-svg-coral)" },
+        commutes ? "AB = BA (Commutes!)" : `‖AB − BA‖ = ${fmt(diff, 2)}`,
+      );
+
+      ctx.status(
+        commutes
+          ? "✨ AB = BA here! Order gave the exact same house."
+          : order === "both"
+            ? "Solid B·A vs dashed A·B — order changes the shape!"
+            : order === "BA"
+              ? "A warps first (dotted), then B finishes B·A (mint)!"
+              : "B warps first (dotted), then A finishes A·B (amber)!",
+        commutes ? "good" : "",
+      );
+
+      const activeProd = order === "AB" ? AB : BA;
+      addReadout(ctx, [
+        ["Matrix A", `[${fmt(A[0], 1)}, ${fmt(A[1], 1)}; ${fmt(A[2], 1)}, ${fmt(A[3], 1)}]`, "var(--la-svg-blue)"],
+        ["Matrix B", `[${fmt(B[0], 1)}, ${fmt(B[1], 1)}; ${fmt(B[2], 1)}, ${fmt(B[3], 1)}]`, "var(--la-svg-violet)"],
+        [order === "AB" ? "Product AB" : "Product BA", `[${fmt(activeProd[0], 2)}, ${fmt(activeProd[1], 2)}; ${fmt(activeProd[2], 2)}, ${fmt(activeProd[3], 2)}]`, "var(--la-svg-mint)"],
+        ["Gap ‖AB−BA‖", commutes ? "0.00 (Same!)" : fmt(diff, 2), commutes ? "var(--la-svg-mint)" : "var(--la-svg-coral)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "BA", label: "A→B (BA)" },
+          { value: "AB", label: "B→A (AB)" },
+          { value: "both", label: "Compare" },
+        ],
+        order,
+        (v) => {
+          order = v;
+          ctx.sfx.whoosh();
+          render();
+        },
+      ),
+    ]);
+
+    const editGroup = ctx.chipGroup(
+      [
+        { value: "A", label: "Drag A" },
+        { value: "B", label: "Drag B" },
+      ],
+      editTarget,
+      (v) => {
+        editTarget = v;
+        render();
+      },
+    );
+    ctrlRow(ctx, [editGroup]);
+
+    ctrlRow(ctx, [
+      ctx.btn("Shear + 90°", () => {
+        A = [1.0, 0.8, 0.0, 1.0];
+        B = [0.0, -1.0, 1.0, 0.0];
+        ctx.sfx.chime();
+        render();
+      }, { className: "la-btn-mint" }),
+      ctx.btn("Stretch + Mirror", () => {
+        A = [1.4, 0.0, 0.0, 0.7];
+        B = [0.0, 1.0, 1.0, 0.0];
+        ctx.sfx.chime();
+        render();
+      }, { className: "la-btn-amber" }),
+      ctx.btn("Commute Pair", () => {
+        const s = 0.7071;
+        A = [1.2, 0.0, 0.0, 1.2];
+        B = [s, -s, s, s];
+        ctx.sfx.win();
+        render();
+      }, { className: "la-btn-sky" }),
+    ]);
+
+    render();
+  }
+
   // 7. UG: Eigenvector Hunt (Av = λv)
   function mountEigenvectorHunt(ctx) {
     const svg = ctx.svg("Eigenvector hunt finding directions where Av aligns with v", "0 0 640 400");
@@ -1166,6 +1431,267 @@
     render();
   }
 
+  // 10b. MS: Householder Mirror & QR R-Zeroing
+  function mountQrHouseholder(ctx) {
+    const svg = ctx.svg("Householder reflection hyperplane zeroing subdiagonal entry for QR factorization", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let x = [1.5, 1.4];
+    const yCol = [0.7, 1.7]; // fixed 2nd column of A = [x y] to illustrate QR upper triangle
+    let targetSign = 1; // +1 for +||x||e1, -1 for -||x||e1
+    let autoMirror = true;
+    let mirrorLineAng = Math.PI / 4; // angle of mirror hyperplane line when free-dragged
+    let showV = true;
+
+    const ox = 208;
+    const oy = 204;
+    const sc = 56;
+    const toPx = (vx) => ox + vx * sc;
+    const toPy = (vy) => oy - vy * sc;
+
+    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    function clampX(nx, ny) {
+      let cx = clamp(Math.round(nx * 10) / 10, -2.0, 2.0);
+      let cy = clamp(Math.round(ny * 10) / 10, -1.8, 1.8);
+      const len = Math.hypot(cx, cy);
+      if (len < 0.4) {
+        const ang = len > 1e-6 ? Math.atan2(cy, cx) : Math.PI / 4;
+        cx = Math.round(0.4 * Math.cos(ang) * 10) / 10;
+        cy = Math.round(0.4 * Math.sin(ang) * 10) / 10;
+        if (Math.hypot(cx, cy) < 0.4) cx = cx >= 0 ? 0.4 : -0.4;
+      }
+      return [cx, cy];
+    }
+
+    const xHandle = ctx.handle(handleLayer, toPx(x[0]), toPy(x[1]), {
+      color: "var(--la-svg-blue)",
+      r: 13,
+      hitR: 26,
+      label: "x",
+      pulse: true,
+      attrs: { "aria-label": "Drag input vector x" },
+      onDrag: {
+        onMove: (px, py) => {
+          x = clampX((px - ox) / sc, (oy - py) / sc);
+          ctx.sfx.tone(240 + Math.hypot(x[0], x[1]) * 65, 0.05);
+          render();
+        },
+      },
+    });
+
+    const mHandle = ctx.handle(handleLayer, ox + 100, oy - 60, {
+      color: "var(--la-svg-violet)",
+      r: 11,
+      hitR: 24,
+      label: "m",
+      attrs: { "aria-label": "Drag reflection mirror hyperplane" },
+      onDrag: {
+        onMove: (px, py) => {
+          autoMirror = false;
+          mirrorLineAng = Math.atan2(oy - py, px - ox);
+          ctx.sfx.tone(330, 0.04);
+          render();
+        },
+      },
+    });
+
+    function render() {
+      plotLayer.replaceChildren();
+      const normX = Math.max(0.4, Math.hypot(x[0], x[1]));
+      const target = [targetSign * normX, 0];
+
+      // Compute mirror normal u and Householder matrix H = I - 2uu^T
+      let v = [x[0] - target[0], x[1] - target[1]];
+      let u = [0, 0];
+      let vNorm = Math.hypot(v[0], v[1]);
+      let H = [
+        [1, 0],
+        [0, 1],
+      ];
+
+      if (autoMirror) {
+        if (vNorm >= 1e-6) {
+          u = [v[0] / vNorm, v[1] / vNorm];
+          H = [
+            [1 - 2 * u[0] * u[0], -2 * u[0] * u[1]],
+            [-2 * u[0] * u[1], 1 - 2 * u[1] * u[1]],
+          ];
+          mirrorLineAng = Math.atan2(u[0], -u[1]);
+        } else {
+          // x already equals target: mirror is along x1-axis (u = [0, 1]) and H = I
+          u = [0, 1];
+          mirrorLineAng = 0;
+        }
+      } else {
+        // Free mirror angle: unit normal is perpendicular to mirror line
+        u = [-Math.sin(mirrorLineAng), Math.cos(mirrorLineAng)];
+        H = [
+          [1 - 2 * u[0] * u[0], -2 * u[0] * u[1]],
+          [-2 * u[0] * u[1], 1 - 2 * u[1] * u[1]],
+        ];
+        v = [u[0], u[1]];
+        vNorm = 1;
+      }
+
+      const hx = [H[0][0] * x[0] + H[0][1] * x[1], H[1][0] * x[0] + H[1][1] * x[1]];
+      const hy = [H[0][0] * yCol[0] + H[0][1] * yCol[1], H[1][0] * yCol[0] + H[1][1] * yCol[1]];
+      const zeroed = Math.abs(hx[1]) < 0.03;
+
+      // Left plane frame & axes
+      ctx.shape(plotLayer, "rect", { x: 26, y: 26, width: 368, height: 348, rx: 18, fill: "var(--la-svg-panel)", stroke: "var(--la-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(plotLayer, "line", { x1: 44, y1: oy, x2: 376, y2: oy, stroke: "var(--la-svg-grid)", "stroke-width": 1.8 });
+      ctx.shape(plotLayer, "line", { x1: ox, y1: 42, x2: ox, y2: 360, stroke: "var(--la-svg-grid)", "stroke-width": 1.8 });
+
+      // Norm preservation circle (radius ||x||, clamped inside plane)
+      ctx.shape(plotLayer, "circle", { cx: ox, cy: oy, r: Math.min(156, normX * sc), fill: "none", stroke: "var(--la-svg-grid)", "stroke-width": 1.8, "stroke-dasharray": "5 5" });
+
+      // Reflection hyperplane mirror line (clipped cleanly to radius 2.55)
+      const mRad = 2.55;
+      const mx = Math.cos(mirrorLineAng) * mRad;
+      const my = Math.sin(mirrorLineAng) * mRad;
+      ctx.shape(plotLayer, "line", {
+        x1: clamp(toPx(-mx), 42, 378),
+        y1: clamp(toPy(-my), 40, 360),
+        x2: clamp(toPx(mx), 42, 378),
+        y2: clamp(toPy(my), 40, 360),
+        stroke: "var(--la-svg-violet)",
+        "stroke-width": 4,
+        "stroke-dasharray": "8 5",
+      });
+
+      // Target slot on x1 axis
+      ctx.shape(plotLayer, "circle", { cx: toPx(target[0]), cy: toPy(0), r: 6.5, fill: "none", stroke: "var(--la-svg-mint)", "stroke-width": 2.5 });
+
+      // Optional difference vector v = x - target & reflection bounce line x -> Hx
+      if (showV && vNorm >= 1e-6 && autoMirror) {
+        ctx.shape(plotLayer, "line", {
+          x1: toPx(target[0]),
+          y1: toPy(target[1]),
+          x2: toPx(x[0]),
+          y2: toPy(x[1]),
+          stroke: "var(--la-svg-amber)",
+          "stroke-width": 2.5,
+          "stroke-dasharray": "5 4",
+        });
+      }
+      ctx.shape(plotLayer, "line", {
+        x1: toPx(x[0]),
+        y1: toPy(x[1]),
+        x2: toPx(hx[0]),
+        y2: toPy(hx[1]),
+        stroke: "var(--la-svg-muted)",
+        "stroke-width": 1.8,
+        "stroke-dasharray": "3 3",
+      });
+
+      // Vectors x (blue) and Hx (mint)
+      ctx.shape(plotLayer, "line", { x1: ox, y1: oy, x2: toPx(x[0]), y2: toPy(x[1]), stroke: "var(--la-svg-blue)", "stroke-width": 4.5, "stroke-linecap": "round" });
+      ctx.shape(plotLayer, "line", { x1: ox, y1: oy, x2: toPx(hx[0]), y2: toPy(hx[1]), stroke: "var(--la-svg-mint)", "stroke-width": 5, "stroke-linecap": "round" });
+      ctx.shape(plotLayer, "circle", { cx: toPx(hx[0]), cy: toPy(hx[1]), r: 6, fill: "var(--la-svg-mint)" });
+
+      // Labels for Hx and Mirror
+      const hx1Clean = Math.abs(hx[1]) < 1e-6 ? 0 : hx[1];
+      const hxLblX = clamp(toPx(hx[0]), 66, 352);
+      const hxLblY = clamp(toPy(hx1Clean) + (hx1Clean >= 0 ? 22 : -14), 52, 354);
+      ctx.shape(plotLayer, "text", { x: hxLblX, y: hxLblY, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--la-svg-mint)" }, `Hx = (${fmt(hx[0], 1)}, ${fmt(hx1Clean, 1)})`);
+
+      const mHandleX = clamp(toPx(Math.cos(mirrorLineAng) * 1.9), 50, 370);
+      const mHandleY = clamp(toPy(Math.sin(mirrorLineAng) * 1.9), 48, 352);
+      moveHandle(xHandle, toPx(x[0]), toPy(x[1]));
+      moveHandle(mHandle, mHandleX, mHandleY);
+
+      // Right card: H matrix & R = H*[x y] subdiagonal zeroing
+      ctx.shape(plotLayer, "rect", { x: 406, y: 26, width: 208, height: 348, rx: 18, fill: "var(--la-svg-panel)", stroke: "var(--la-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(plotLayer, "text", { x: 510, y: 54, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--la-svg-ink)" }, "H = I − 2vvᵀ / ‖v‖²");
+
+      const hCells = [
+        [H[0][0], 462, 102],
+        [H[0][1], 558, 102],
+        [H[1][0], 462, 150],
+        [H[1][1], 558, 150],
+      ];
+      for (const [val, cx, cy] of hCells) {
+        ctx.shape(plotLayer, "rect", { x: cx - 38, y: cy - 22, width: 76, height: 38, rx: 9, fill: "var(--la-svg-violet-fill)" });
+        ctx.shape(plotLayer, "text", { x: cx, y: cy + 3, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--la-svg-ink)" }, fmt(val, 2));
+      }
+
+      ctx.shape(plotLayer, "text", { x: 510, y: 208, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--la-svg-ink)" }, "R = H · [ x   y ]");
+      const rCells = [
+        [hx[0], 462, 256, "var(--la-svg-mint-fill)", "var(--la-svg-mint-ink)"],
+        [hy[0], 558, 256, "var(--la-svg-blue-fill)", "var(--la-svg-ink)"],
+        [hx1Clean, 462, 304, zeroed ? "var(--la-svg-mint-fill)" : "var(--la-svg-coral-fill)", zeroed ? "var(--la-svg-mint-ink)" : "var(--la-svg-coral-ink)"],
+        [hy[1], 558, 304, "var(--la-svg-blue-fill)", "var(--la-svg-ink)"],
+      ];
+      for (const [val, cx, cy, bg, fg] of rCells) {
+        ctx.shape(plotLayer, "rect", { x: cx - 38, y: cy - 22, width: 76, height: 38, rx: 9, fill: bg });
+        ctx.shape(plotLayer, "text", { x: cx, y: cy + 3, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: fg }, fmt(val, 2));
+      }
+
+      ctx.shape(
+        plotLayer,
+        "text",
+        { x: 510, y: 356, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: zeroed ? "var(--la-svg-mint)" : "var(--la-svg-coral)" },
+        zeroed ? "✓ Subdiagonal R₂₁ = 0.00!" : "R₂₁ ≠ 0 (tilt mirror to aim!)",
+      );
+
+      const isZeroV = autoMirror && vNorm < 1e-6;
+      ctx.status(
+        isZeroV
+          ? "‖v‖ = 0: x is on target, so H = I cleanly (no 0/0)!"
+          : zeroed
+            ? `💎 Mirror maps x to (${fmt(hx[0], 1)}, 0) — R₂₁ = 0.00!`
+            : `Free mirror: R₂₁ = ${fmt(hx[1], 2)}. Tap Snap Householder v!`,
+        zeroed ? "good" : "warn",
+      );
+
+      addReadout(ctx, [
+        ["Input x (‖x‖≥0.4)", `(${fmt(x[0], 1)}, ${fmt(x[1], 1)}) · ‖x‖=${fmt(normX, 2)}`, "var(--la-svg-blue)"],
+        ["Reflected Hx", `(${fmt(hx[0], 2)}, ${fmt(hx[1], 2)})`, zeroed ? "var(--la-svg-mint)" : "var(--la-svg-coral)"],
+        ["Mirror Mode", autoMirror ? (isZeroV ? "H = I (‖v‖=0)" : "Householder v") : "Free Tilt (m)", "var(--la-svg-violet)"],
+      ]);
+    }
+
+    const signGroup = ctx.chipGroup(
+      [
+        { value: "1", label: "Target +‖x‖e₁" },
+        { value: "-1", label: "Target −‖x‖e₁" },
+      ],
+      String(targetSign),
+      (val) => {
+        targetSign = Number(val);
+        autoMirror = true;
+        ctx.sfx.win();
+        render();
+      },
+    );
+    ctrlRow(ctx, [signGroup]);
+
+    ctrlRow(ctx, [
+      ctx.btn("Snap Householder v", () => {
+        autoMirror = true;
+        ctx.sfx.win();
+        render();
+      }, { primary: true }),
+      ctx.btn("Toggle v", () => {
+        showV = !showV;
+        ctx.sfx.pop();
+        render();
+      }, { className: "la-btn-amber" }),
+      ctx.btn("Test ‖v‖→0", () => {
+        x = [1.6, 0.0];
+        targetSign = 1;
+        signGroup.setValue("1");
+        autoMirror = true;
+        ctx.sfx.chime();
+        render();
+      }, { className: "la-btn-violet" }),
+    ]);
+
+    render();
+  }
+
   // 11. PhD: PCA Variance Ellipsoid
   function mountPcaEllipsoid(ctx) {
     const svg = ctx.svg("Principal Component Analysis projection maximizing variance", "0 0 640 400");
@@ -1511,6 +2037,26 @@
         mount: (ctx) => mountRankNullspace(wrapCtx(ctx)),
       },
       {
+        id: "matrix-compose-machine",
+        tier: "hs",
+        icon: "⚙️",
+        title: "Matrix Composition: AB vs BA",
+        prompt: "Flip the order between A then B and B then A — watch the little house land in two different places!",
+        speech: {
+          en: "Run the little house through machine A then B, and compare it with B then A! Order changes everything!",
+          fr: "Passe la petite maison dans la machine A puis B, et compare avec B puis A : l'ordre change tout !",
+          zh: "让小房子先经过矩阵 A 再经过 B，和先 B 再 A 比一比，矩阵乘法顺序不同结果也不一样！",
+          yue: "等間屋仔先經過矩陣 A 再經過 B，同先 B 再 A 比較下，次序唔同結果都唔同！",
+        },
+        biggerIdea: {
+          summary:
+            "Composing two geometric moves means multiplying their matrices right-to-left: A first then B is B·A, while B first then A is A·B. Unlike regular numbers, usually AB ≠ BA!",
+          formula: "B(A x) = (B·A) x,   in general  AB ≠ BA",
+          note: "Try 'Compare' mode with Shear + 90° Turn, or click 'Commute Pair' to see special matrices where AB = BA!",
+        },
+        mount: (ctx) => mountMatrixComposeMachine(wrapCtx(ctx)),
+      },
+      {
         id: "eigenvector-hunt",
         tier: "ug",
         icon: "🧭",
@@ -1589,6 +2135,26 @@
           note: "SVD works for rectangular, singular, and noisy data matrices alike!",
         },
         mount: (ctx) => mountSvdMorph(wrapCtx(ctx)),
+      },
+      {
+        id: "qr-householder-reflector",
+        tier: "ms",
+        icon: "💎",
+        title: "Householder Mirror & QR R-Zeroing",
+        prompt: "Drag vector x and aim the violet mirror — bounce x cleanly onto the horizontal axis to zero out R₂₁!",
+        speech: {
+          en: "Drag arrow x and bounce it across the Householder mirror straight onto the flat axis to zero out the bottom entry!",
+          fr: "Déplace le vecteur x et reflète-le dans le miroir de Householder sur l'axe horizontal pour annuler R₂₁ !",
+          zh: "拖动列向量 x，通过豪斯霍尔德镜面反射把它折到横轴上，把矩阵下对角元素精确清零！",
+          yue: "拖動列向量 x，經豪斯霍爾德鏡面反射將佢摺落橫軸，將矩陣下對角元素精確清零！",
+        },
+        biggerIdea: {
+          summary:
+            "A Householder reflector H = I − 2vvᵀ/‖v‖² acts like an exact crystal mirror across the hyperplane v⊥. Choosing v = x − (±‖x‖e₁) bounces all of x onto the first axis, carving upper-triangular R in QR factorization without losing length or orthogonality!",
+          formula: "v = x − (±‖x‖ e₁),   H = I − 2 v vᵀ / ‖v‖²,   H x = (±‖x‖, 0)ᵀ",
+          note: "In numerical linear algebra, choosing sign −sign(x₁) avoids catastrophic cancellation when x is nearly aligned with +e₁; if ‖v‖ = 0 we cleanly return H = I.",
+        },
+        mount: (ctx) => mountQrHouseholder(wrapCtx(ctx)),
       },
       {
         id: "pca-variance",

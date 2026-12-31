@@ -1,3 +1,47 @@
+:root {
+  --stat-svg-ink: #19221f;
+  --stat-svg-muted: #475569;
+  --stat-svg-panel: #ffffff;
+  --stat-svg-panel-stroke: #cbd5e1;
+  --stat-svg-grid: #cbd5e1;
+  --stat-svg-mint: #0f6e56;
+  --stat-svg-mint-fill: rgba(15, 110, 86, 0.20);
+  --stat-svg-blue: #0369a1;
+  --stat-svg-blue-fill: rgba(3, 105, 161, 0.18);
+  --stat-svg-amber: #b45309;
+  --stat-svg-amber-fill: rgba(180, 83, 9, 0.20);
+  --stat-svg-coral: #b91c1c;
+  --stat-svg-coral-fill: rgba(185, 28, 28, 0.18);
+  --stat-svg-violet: #6d28d9;
+  --stat-svg-tp-fill: #059669;
+  --stat-svg-fn-fill: #7c3aed;
+  --stat-svg-fp-fill: #d97706;
+  --stat-svg-tn-fill: #cbd5e1;
+  --stat-svg-track: #e2e8f0;
+}
+
+:root[data-theme="dark"] {
+  --stat-svg-ink: #f1f5f9;
+  --stat-svg-muted: #cbd5e1;
+  --stat-svg-panel: #15212c;
+  --stat-svg-panel-stroke: #3e556b;
+  --stat-svg-grid: #334155;
+  --stat-svg-mint: #6ee7b7;
+  --stat-svg-mint-fill: rgba(110, 231, 183, 0.22);
+  --stat-svg-blue: #7dd3fc;
+  --stat-svg-blue-fill: rgba(125, 211, 252, 0.20);
+  --stat-svg-amber: #fcd34d;
+  --stat-svg-amber-fill: rgba(252, 211, 77, 0.22);
+  --stat-svg-coral: #fda4af;
+  --stat-svg-coral-fill: rgba(253, 164, 175, 0.22);
+  --stat-svg-violet: #ddd6fe;
+  --stat-svg-tp-fill: #34d399;
+  --stat-svg-fn-fill: #a78bfa;
+  --stat-svg-fp-fill: #fbbf24;
+  --stat-svg-tn-fill: #293848;
+  --stat-svg-track: #293848;
+}
+
 /* Statistics · Data Garden — Probability, Inference & Bayesian Workbench */
 
 .stem-app[data-stem-id="statistics"] {

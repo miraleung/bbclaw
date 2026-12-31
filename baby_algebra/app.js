@@ -794,6 +794,398 @@
     render();
   }
 
+  // 4b. 7-12: Exponent Laws & Radical Tiles
+  function mountExponentLawsLab(ctx) {
+    const svg = ctx.svg("Exponent laws and radical factor tiles workbench", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let mode = "prod"; // prod | quot | pow | neg | root
+    let base = 2;
+    let m = 3;
+    let n = 2;
+
+    const sceneLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const clickLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const mX0 = 84;
+    const mW = 192; // m in 1..5
+    const nX0 = 364;
+    const nW = 192; // n in 1..4 (or 2..4 in root mode)
+    const trackY = 334;
+
+    const toMx = (val) => mX0 + ((val - 1) / 4) * mW;
+    const toNx = (val) => {
+      const minN = mode === "root" ? 2 : 1;
+      const span = mode === "root" ? 2 : 3;
+      return nX0 + ((val - minN) / span) * nW;
+    };
+
+    const mHandle = ctx.handle(handleLayer, toMx(m), trackY, {
+      color: "var(--alg-ink-teal)",
+      r: 13,
+      hitR: 24,
+      label: "m",
+      pulse: true,
+      attrs: { "aria-label": "Drag first exponent m" },
+      onDrag: {
+        onMove: (px) => {
+          if (mode === "neg" || mode === "root") return;
+          const next = clamp(Math.round(((px - mX0) / mW) * 4) + 1, 1, 5);
+          if (next !== m) {
+            m = next;
+            ctx.sfx.tone(240 + m * 38, 0.06);
+            render();
+          }
+        },
+      },
+    });
+
+    const nHandle = ctx.handle(handleLayer, toNx(n), trackY, {
+      color: "var(--alg-ink-blue)",
+      r: 13,
+      hitR: 24,
+      label: "n",
+      attrs: { "aria-label": "Drag second exponent or root index n" },
+      onDrag: {
+        onMove: (px) => {
+          const minN = mode === "root" ? 2 : 1;
+          const maxN = 4;
+          const span = maxN - minN;
+          const next = clamp(Math.round(((px - nX0) / nW) * span) + minN, minN, maxN);
+          if (next !== n) {
+            n = next;
+            ctx.sfx.tone(280 + n * 42, 0.06);
+            render();
+          }
+        },
+      },
+    });
+
+    function drawTile(x, y, w, h, label, bg, fg, stroke, crossed = false) {
+      ctx.shape(sceneLayer, "rect", {
+        x,
+        y,
+        width: w,
+        height: h,
+        rx: 10,
+        fill: bg,
+        stroke,
+        "stroke-width": 2.2,
+        opacity: crossed ? 0.45 : 1,
+      });
+      ctx.shape(
+        sceneLayer,
+        "text",
+        {
+          x: x + w / 2,
+          y: y + h / 2 + 6,
+          "text-anchor": "middle",
+          "font-size": w < 38 ? 14 : 17,
+          "font-weight": 900,
+          fill: fg,
+        },
+        label,
+      );
+      if (crossed) {
+        ctx.shape(sceneLayer, "line", {
+          x1: x + 5,
+          y1: y + h - 5,
+          x2: x + w - 5,
+          y2: y + 5,
+          stroke: "var(--alg-ink-crimson)",
+          "stroke-width": 3,
+          "stroke-linecap": "round",
+        });
+      }
+    }
+
+    function renderTrack(x0, w, minV, maxV, curVal, title, color, disabled, onPick) {
+      ctx.shape(sceneLayer, "line", {
+        x1: x0,
+        y1: trackY,
+        x2: x0 + w,
+        y2: trackY,
+        stroke: disabled ? "var(--alg-line)" : "var(--alg-line-strong)",
+        "stroke-width": 4,
+        "stroke-linecap": "round",
+      });
+      ctx.shape(
+        sceneLayer,
+        "text",
+        {
+          x: x0 + w / 2,
+          y: trackY - 22,
+          "text-anchor": "middle",
+          "font-size": 12.5,
+          "font-weight": 800,
+          fill: disabled ? "var(--alg-muted)" : color,
+        },
+        disabled ? `${title} (unused here)` : `${title} = ${curVal}`,
+      );
+      const span = Math.max(1, maxV - minV);
+      for (let v = minV; v <= maxV; v++) {
+        const tx = x0 + ((v - minV) / span) * w;
+        const g = ctx.shape(clickLayer, "g", {
+          class: disabled ? "" : "alg-svg-btn",
+          role: disabled ? null : "button",
+          tabindex: disabled ? null : 0,
+          "aria-label": disabled ? null : `Set ${title} to ${v}`,
+        });
+        ctx.shape(g, "circle", {
+          cx: tx,
+          cy: trackY,
+          r: 10,
+          fill: v === curVal && !disabled ? color : "var(--alg-panel)",
+          stroke: disabled ? "var(--alg-line)" : color,
+          "stroke-width": 2,
+          opacity: disabled ? 0.45 : 1,
+        });
+        ctx.shape(
+          g,
+          "text",
+          {
+            x: tx,
+            y: trackY + 28,
+            "text-anchor": "middle",
+            "font-size": 12.5,
+            "font-weight": v === curVal && !disabled ? 900 : 700,
+            fill: disabled ? "var(--alg-muted)" : v === curVal ? color : "var(--alg-ink)",
+            "pointer-events": "none",
+          },
+          String(v),
+        );
+        if (!disabled) {
+          g.addEventListener("click", () => {
+            onPick(v);
+          });
+        }
+      }
+    }
+
+    function render() {
+      sceneLayer.replaceChildren();
+      clickLayer.replaceChildren();
+
+      if (mode === "root" && n < 2) n = 2;
+
+      // Top Stage Card [40..600, y: 26..292]
+      ctx.shape(sceneLayer, "rect", {
+        x: 36,
+        y: 26,
+        width: 568,
+        height: 264,
+        rx: 20,
+        fill: "var(--alg-panel)",
+        stroke: "var(--alg-line)",
+        "stroke-width": 1.8,
+      });
+
+      const sup = (k) => String(k).replace(/-/g, "⁻").replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
+      let lawTitle = "";
+      let expandedStr = "";
+      let valueStr = "";
+
+      if (mode === "prod") {
+        const total = m + n;
+        const val = Math.pow(base, total);
+        lawTitle = `${base}${sup(m)} · ${base}${sup(n)} = ${base}${sup(m)}+${sup(n)} = ${base}${sup(total)} = ${val}`;
+        expandedStr = `${Array(m).fill(base).join("×")} · ${Array(n).fill(base).join("×")}`;
+        valueStr = String(val);
+
+        const tileW = Math.min(42, Math.floor(460 / Math.max(1, total)) - 12);
+        const gap = 12;
+        const stepX = tileW + gap;
+        const startX = 320 - ((total * stepX - gap) / 2);
+        ctx.shape(sceneLayer, "text", { x: 320, y: 112, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--alg-muted)" }, `Merge ${m} mint factors + ${n} sky factors → ${total} factors in all!`);
+        for (let i = 0; i < total; i++) {
+          const isM = i < m;
+          drawTile(
+            startX + i * stepX,
+            142,
+            tileW,
+            52,
+            String(base),
+            isM ? "var(--alg-mint-bg)" : "var(--alg-sky-bg)",
+            isM ? "var(--alg-mint-fg)" : "var(--alg-sky-fg)",
+            isM ? "var(--alg-ink-teal)" : "var(--alg-ink-blue)",
+          );
+          if (i < total - 1) {
+            ctx.shape(sceneLayer, "text", { x: startX + i * stepX + tileW + gap / 2, y: 174, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--alg-muted)" }, i === m - 1 ? "·" : "×");
+          }
+        }
+        ctx.shape(sceneLayer, "rect", { x: startX - 4, y: 212, width: m * stepX - gap + 8, height: 24, rx: 8, fill: "var(--alg-mint-bg)" });
+        ctx.shape(sceneLayer, "text", { x: startX - 4 + (m * stepX - gap + 8) / 2, y: 229, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--alg-mint-fg)" }, `${base}${sup(m)}`);
+        ctx.shape(sceneLayer, "rect", { x: startX + m * stepX - 4, y: 212, width: n * stepX - gap + 8, height: 24, rx: 8, fill: "var(--alg-sky-bg)" });
+        ctx.shape(sceneLayer, "text", { x: startX + m * stepX - 4 + (n * stepX - gap + 8) / 2, y: 229, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--alg-sky-fg)" }, `${base}${sup(n)}`);
+      } else if (mode === "quot") {
+        const diff = m - n;
+        const cancelCount = Math.min(m, n);
+        const val = Math.pow(base, diff);
+        lawTitle =
+          diff > 0
+            ? `${base}${sup(m)} ÷ ${base}${sup(n)} = ${base}${sup(diff)} = ${val}`
+            : diff === 0
+              ? `${base}${sup(m)} ÷ ${base}${sup(n)} = ${base}⁰ = 1`
+              : `${base}${sup(m)} ÷ ${base}${sup(n)} = 1 / ${base}${sup(-diff)} = 1/${Math.pow(base, -diff)}`;
+        expandedStr = `${cancelCount} pairs cancel → ${diff >= 0 ? `${diff} left on top` : `${-diff} left below`}`;
+        valueStr = diff >= 0 ? String(val) : `1/${Math.pow(base, -diff)}`;
+
+        const cols = Math.max(m, n);
+        const tileW = 46;
+        const gap = 10;
+        const startX = 320 - ((cols * (tileW + gap) - gap) / 2);
+        // Numerator row
+        for (let i = 0; i < m; i++) {
+          drawTile(startX + i * (tileW + gap), 104, tileW, 44, String(base), "var(--alg-mint-bg)", "var(--alg-mint-fg)", "var(--alg-ink-teal)", i < cancelCount);
+        }
+        // Fraction bar
+        ctx.shape(sceneLayer, "line", { x1: Math.min(180, startX - 18), y1: 164, x2: Math.max(460, startX + cols * (tileW + gap) + 12), y2: 164, stroke: "var(--alg-ink)", "stroke-width": 3.5, "stroke-linecap": "round" });
+        // Denominator row
+        for (let j = 0; j < n; j++) {
+          drawTile(startX + j * (tileW + gap), 178, tileW, 44, String(base), "var(--alg-sky-bg)", "var(--alg-sky-fg)", "var(--alg-ink-blue)", j < cancelCount);
+        }
+        ctx.shape(sceneLayer, "text", { x: 320, y: 256, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: diff === 0 ? "var(--alg-ink-amber)" : "var(--alg-ink-teal)" }, diff === 0 ? `Every factor cancelled! Anything nonzero to the 0 power equals 1.` : `${cancelCount} top-bottom pair${cancelCount > 1 ? "s" : ""} cancel (${base}/${base} = 1).`);
+      } else if (mode === "pow") {
+        const prod = m * n;
+        const val = Math.pow(base, prod);
+        lawTitle = `(${base}${sup(m)})${sup(n)} = ${base}${sup(m)}·${sup(n)} = ${base}${sup(prod)} = ${val}`;
+        expandedStr = `${n} groups of ${base}${sup(m)} = ${prod} factors`;
+        valueStr = val >= 1e7 ? val.toExponential(2) : String(val);
+
+        const trayH = 38;
+        const trayGap = 7;
+        const totalH = n * trayH + (n - 1) * trayGap;
+        const topY = 176 - totalH / 2;
+        const tileW = Math.min(44, Math.floor(420 / m) - 8);
+        const rowW = m * (tileW + 8) + 12;
+        const trayX = 320 - rowW / 2;
+
+        for (let r = 0; r < n; r++) {
+          const ry = topY + r * (trayH + trayGap);
+          ctx.shape(sceneLayer, "rect", { x: trayX, y: ry, width: rowW, height: trayH, rx: 10, fill: "var(--alg-amber-bg)", stroke: "var(--alg-ink-amber)", "stroke-width": 1.6 });
+          for (let c = 0; c < m; c++) {
+            drawTile(trayX + 10 + c * (tileW + 8), ry + 5, tileW, trayH - 10, String(base), "var(--alg-panel)", "var(--alg-ink)", "var(--alg-ink-amber)");
+          }
+        }
+        ctx.shape(sceneLayer, "text", { x: 320, y: 274, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--alg-ink-amber)" }, `${n} rows × ${m} tiles = ${prod} factors of ${base}`);
+      } else if (mode === "neg") {
+        const denom = Math.pow(base, n);
+        lawTitle = `${base}${sup(-n)} = 1 / ${base}${sup(n)} = 1/${denom}`;
+        expandedStr = `Flip ${n} time${n > 1 ? "s" : ""} across 1: ÷ ${base}`;
+        valueStr = `1/${denom} (${fmt(1 / denom, 4)})`;
+
+        ctx.shape(sceneLayer, "text", { x: 148, y: 146, "text-anchor": "middle", "font-size": 24, "font-weight": 900, fill: "var(--alg-ink-crimson)" }, `${base}${sup(-n)}`);
+        ctx.shape(sceneLayer, "text", { x: 148, y: 176, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--alg-muted)" }, `Reciprocal`);
+        ctx.shape(sceneLayer, "text", { x: 266, y: 168, "text-anchor": "middle", "font-size": 26, "font-weight": 900, fill: "var(--alg-ink)" }, "=");
+
+        // Numerator 1
+        drawTile(410, 102, 52, 42, "1", "var(--alg-amber-bg)", "var(--alg-amber-fg)", "var(--alg-ink-amber)");
+        ctx.shape(sceneLayer, "line", { x1: 322, y1: 158, x2: 550, y2: 158, stroke: "var(--alg-ink)", "stroke-width": 3.5, "stroke-linecap": "round" });
+        const stepX = 52;
+        const startX = 436 - ((n * stepX - 8) / 2);
+        for (let i = 0; i < n; i++) {
+          drawTile(startX + i * stepX, 174, 44, 44, String(base), "var(--alg-violet-bg)", "var(--alg-violet-fg)", "var(--alg-ink-violet)");
+        }
+        ctx.shape(sceneLayer, "text", { x: 320, y: 256, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--alg-ink-violet)" }, `Each step down: ${base}² → ${base}¹ → ${base}⁰=1 → ${base}⁻¹=1/${base} → ${base}⁻ⁿ=1/${denom}`);
+      } else {
+        // root: fractional exponent V^(1/n) = root_n(a^n) = a
+        const rad = Math.pow(base, n);
+        lawTitle = `${rad}^(1/${n}) = ${n === 2 ? "√" : `${sup(n)}√`}${rad} = ${base}`;
+        expandedStr = `${rad} splits into ${n} equal ×${base} boxes`;
+        valueStr = `${base} (since ${base}${sup(n)} = ${rad})`;
+
+        ctx.shape(sceneLayer, "text", { x: 320, y: 112, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--alg-muted)" }, `Split ${rad} into ${n} equal multiplying boxes — 1 box is the ${n}th root!`);
+        const boxW = 64;
+        const gap = 16;
+        const startX = 320 - ((n * (boxW + gap) - gap) / 2);
+        for (let i = 0; i < n; i++) {
+          drawTile(
+            startX + i * (boxW + gap),
+            142,
+            boxW,
+            64,
+            String(base),
+            i === 0 ? "var(--alg-mint-bg)" : "var(--alg-sky-bg)",
+            i === 0 ? "var(--alg-mint-fg)" : "var(--alg-sky-fg)",
+            i === 0 ? "var(--alg-ink-teal)" : "var(--alg-ink-blue)",
+          );
+          if (i < n - 1) {
+            ctx.shape(sceneLayer, "text", { x: startX + i * (boxW + gap) + boxW + gap / 2, y: 180, "text-anchor": "middle", "font-size": 18, "font-weight": 900, fill: "var(--alg-ink)" }, "×");
+          }
+        }
+        ctx.shape(sceneLayer, "text", { x: startX + boxW / 2, y: 234, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--alg-ink-teal)" }, `1 of ${n} equal factors = ${base}`);
+      }
+
+      // Top headline equation inside SVG card
+      ctx.shape(sceneLayer, "rect", { x: 64, y: 40, width: 512, height: 42, rx: 12, fill: "var(--alg-panel-alt)", stroke: "var(--alg-line)" });
+      ctx.shape(sceneLayer, "text", { x: 320, y: 67, "text-anchor": "middle", "font-size": 17, "font-weight": 900, fill: "var(--alg-ink)" }, lawTitle);
+
+      // Bottom interactive handle tracks for m and n
+      const mDisabled = mode === "neg" || mode === "root";
+      renderTrack(mX0, mW, 1, 5, m, "m", "var(--alg-ink-teal)", mDisabled, (v) => {
+        m = v;
+        ctx.sfx.pop();
+        render();
+      });
+      renderTrack(nX0, nW, mode === "root" ? 2 : 1, 4, n, mode === "root" ? "root n" : "n", "var(--alg-ink-blue)", false, (v) => {
+        n = v;
+        ctx.sfx.pop();
+        render();
+      });
+
+      mHandle.style.display = mDisabled ? "none" : "";
+      moveHandle(mHandle, toMx(m), trackY);
+      moveHandle(nHandle, toNx(n), trackY);
+
+      ctx.status(
+        mode === "root"
+          ? `Splitting ${Math.pow(base, n)} into ${n} equal factor boxes gives ${base}!`
+          : `Exponent rule: ${lawTitle}`,
+      );
+      addReadout(ctx, [
+        ["Rule", lawTitle],
+        ["Factors", expandedStr, "var(--alg-ink-blue)"],
+        ["Result", valueStr, "var(--alg-ink-teal)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "prod", label: "aᵐ·aⁿ" },
+          { value: "quot", label: "aᵐ÷aⁿ" },
+          { value: "pow", label: "(aᵐ)ⁿ" },
+          { value: "neg", label: "a⁻ⁿ" },
+          { value: "root", label: "a¹/ⁿ" },
+        ],
+        mode,
+        (v) => {
+          mode = v;
+          ctx.sfx.chime();
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "2", label: "Base 2" },
+          { value: "3", label: "Base 3" },
+          { value: "5", label: "Base 5" },
+        ],
+        String(base),
+        (v) => {
+          base = Number(v);
+          ctx.sfx.pop();
+          render();
+        },
+      ),
+    ]);
+
+    render();
+  }
+
   // 5. HS: 2x2 Systems Intersection Lab (dragChapter)
   function mountSystemsIntersection(ctx) {
     const svg = ctx.svg("2x2 linear systems intersection lab", "0 0 640 400");
@@ -1047,6 +1439,464 @@
       ctx.btn("Cycle c (−2..+4)", () => {
         c = c >= 4 ? -2 : c + 1;
         ctx.sfx.pop();
+        render();
+      }, { className: "alg-btn-sky" }),
+    ]);
+
+    render();
+  }
+
+  // 6b. HS: Log Laws & Slide-Rule Adder
+  function mountLogSlideRule(ctx) {
+    const svg = ctx.svg("Logarithmic slide rule adding lengths for multiplication and division", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let mode = "prod"; // prod | quot | pow
+    let a = 2.0;
+    let b = 3.0;
+    let p = 2.0;
+
+    const scaleLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    // 3-decade D-scale [0.1 .. 100]: log10 in [-1, 2]
+    const x0 = 56;
+    const W = 528;
+    const decW = W / 3; // 176 px per decade
+    const toRawDx = (v) => x0 + ((Math.log10(Math.max(0.05, v)) + 1) / 3) * W;
+    const toDx = (v) => {
+      const safe = Math.max(0.1, Math.min(100, v));
+      return x0 + ((Math.log10(safe) + 1) / 3) * W;
+    };
+    const fromDx = (px) => {
+      const u = clamp((px - x0) / W, 0, 1);
+      return Math.pow(10, -1 + u * 3);
+    };
+
+    const cBarY = 178;
+    const dBarY = 244;
+
+    const aHandle = ctx.handle(handleLayer, toDx(a), 144, {
+      color: "var(--alg-ink-teal)",
+      r: 13,
+      hitR: 24,
+      label: "a",
+      pulse: true,
+      attrs: { "aria-label": "Drag first log number a" },
+      onDrag: {
+        onMove: (px) => {
+          const raw = clamp(fromDx(px), 1.0, 9.5);
+          const next = Math.round(raw * 4) / 4;
+          if (next !== a) {
+            a = clamp(next, 1.0, 9.5);
+            ctx.sfx.tone(240 + Math.log10(a) * 260, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    const bHandle = ctx.handle(handleLayer, toDx(a * b), 332, {
+      color: "var(--alg-ink-amber)",
+      r: 13,
+      hitR: 24,
+      label: mode === "pow" ? "p" : "b",
+      attrs: { "aria-label": "Drag second log number b or power p" },
+      onDrag: {
+        onMove: (px) => {
+          if (mode === "pow") {
+            const denomPx = Math.max(12, Math.log10(Math.max(1.15, a)) * decW);
+            const pTarget = clamp((px - toDx(1)) / denomPx, 0.5, 2.5);
+            const nextP = Math.round(pTarget * 4) / 4;
+            if (nextP !== p) {
+              p = clamp(nextP, 0.5, 2.5);
+              ctx.sfx.tone(280 + p * 80, 0.05);
+              render();
+            }
+          } else if (mode === "prod") {
+            const targetVal = clamp(fromDx(px), a, 95);
+            const nextB = clamp(Math.round((targetVal / a) * 4) / 4, 1.0, 9.5);
+            if (nextB !== b) {
+              b = nextB;
+              ctx.sfx.tone(260 + Math.log10(b) * 240, 0.05);
+              render();
+            }
+          } else {
+            // quot: bHandle tracks result a / b at C=1 monotonically
+            const minRes = a / 9.5;
+            const maxRes = a;
+            const targetRes = clamp(fromDx(px), minRes, maxRes);
+            const nextB = clamp(Math.round((a / targetRes) * 4) / 4, 1.0, 9.5);
+            if (nextB !== b) {
+              b = nextB;
+              ctx.sfx.tone(260 + Math.log10(b) * 240, 0.05);
+              render();
+            }
+          }
+        },
+      },
+    });
+
+    function render() {
+      scaleLayer.replaceChildren();
+
+      const safeA = Math.max(1.0, a);
+      const safeB = Math.max(1.0, b);
+      const safeP = Math.max(0.5, p);
+
+      const logA = Math.log10(safeA);
+      const logB = Math.log10(safeB);
+      const result =
+        mode === "prod"
+          ? safeA * safeB
+          : mode === "quot"
+            ? safeA / safeB
+            : Math.pow(safeA, safeP);
+      const logRes = Math.log10(Math.max(0.05, result));
+      const offScale = result > 100.01;
+
+      ctx.shape(scaleLayer, "rect", { x: 34, y: 22, width: 572, height: 344, rx: 20, fill: "var(--alg-panel)", stroke: "var(--alg-line)", "stroke-width": 1.8 });
+
+      // Top visual length bars [y: 50..88]
+      const unit1X = toDx(1);
+      const barY = 52;
+      ctx.shape(scaleLayer, "line", { x1: unit1X, y1: 48, x2: unit1X, y2: 296, stroke: "var(--alg-line-strong)", "stroke-width": 1.5, "stroke-dasharray": "4 4" });
+      ctx.shape(scaleLayer, "text", { x: unit1X, y: 42, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--alg-muted)" }, "0 = log₁₀(1)");
+
+      if (mode === "prod") {
+        const wA = logA * decW;
+        const wB = logB * decW;
+        ctx.shape(scaleLayer, "rect", { x: unit1X, y: barY, width: Math.max(4, wA), height: 24, rx: 6, fill: "var(--alg-mint-bg)", stroke: "var(--alg-ink-teal)", "stroke-width": 1.8 });
+        if (wA >= 44) ctx.shape(scaleLayer, "text", { x: unit1X + wA / 2, y: barY + 16, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--alg-mint-fg)" }, `log ${fmt(safeA, 1)}`);
+        ctx.shape(scaleLayer, "rect", { x: unit1X + wA, y: barY, width: Math.max(4, wB), height: 24, rx: 6, fill: "var(--alg-amber-bg)", stroke: "var(--alg-ink-amber)", "stroke-width": 1.8 });
+        if (wB >= 48) ctx.shape(scaleLayer, "text", { x: unit1X + wA + wB / 2, y: barY + 16, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--alg-amber-fg)" }, `+log ${fmt(safeB, 1)}`);
+      } else if (mode === "quot") {
+        const wA = logA * decW;
+        const wB = logB * decW;
+        const xRes = toDx(result);
+        ctx.shape(scaleLayer, "rect", { x: unit1X, y: barY, width: Math.max(4, wA), height: 22, rx: 6, fill: "var(--alg-mint-bg)", stroke: "var(--alg-ink-teal)", "stroke-width": 1.8 });
+        if (wA >= 44) ctx.shape(scaleLayer, "text", { x: unit1X + wA / 2, y: barY + 15, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--alg-mint-fg)" }, `log ${fmt(safeA, 1)}`);
+        ctx.shape(scaleLayer, "rect", { x: xRes, y: barY + 25, width: Math.max(4, wB), height: 18, rx: 6, fill: "var(--alg-rose-bg)", stroke: "var(--alg-ink-crimson)", "stroke-width": 1.8 });
+        if (wB >= 50) ctx.shape(scaleLayer, "text", { x: xRes + wB / 2, y: barY + 38, "text-anchor": "middle", "font-size": 10.5, "font-weight": 900, fill: "var(--alg-rose-fg)" }, `−log ${fmt(safeB, 1)}`);
+      } else {
+        const wA = Math.max(4, logA * decW);
+        const wTotal = Math.max(4, logRes * decW);
+        const barW = Math.min(340, wTotal);
+        ctx.shape(scaleLayer, "rect", { x: unit1X, y: barY, width: barW, height: 24, rx: 6, fill: "var(--alg-violet-bg)", stroke: "var(--alg-ink-violet)", "stroke-width": 1.8 });
+        if (barW >= 62) ctx.shape(scaleLayer, "text", { x: unit1X + barW / 2, y: barY + 16, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--alg-violet-fg)" }, `${fmt(safeP, 1)}×log ${fmt(safeA, 1)}`);
+        ctx.shape(scaleLayer, "rect", { x: unit1X, y: barY + 27, width: wA, height: 12, rx: 4, fill: "var(--alg-mint-bg)", stroke: "var(--alg-ink-teal)", "stroke-width": 1.5 });
+      }
+
+      // Sliding Upper C-Scale [1..10]
+      const cStartX = mode === "prod" ? toDx(safeA) : mode === "quot" ? toDx(safeA / safeB) : unit1X;
+      const cWidth = mode === "pow" ? clamp(logRes * decW + 24, decW, 352) : decW;
+      ctx.shape(scaleLayer, "rect", { x: cStartX - 10, y: cBarY, width: cWidth + 20, height: 48, rx: 10, fill: "var(--alg-sky-bg)", stroke: "var(--alg-ink-blue)", "stroke-width": 2 });
+      ctx.shape(scaleLayer, "text", { x: cStartX - 4, y: cBarY - 6, "font-size": 11.5, "font-weight": 900, fill: "var(--alg-ink-blue)" }, mode === "pow" ? "Power Scale" : "Sliding C-Scale");
+
+      if (mode !== "pow") {
+        for (const t of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+          const tx = cStartX + Math.log10(t) * decW;
+          ctx.shape(scaleLayer, "line", { x1: tx, y1: cBarY + 32, x2: tx, y2: cBarY + 48, stroke: "var(--alg-ink-blue)", "stroke-width": t === 1 || t === 10 ? 2.5 : 1.5 });
+          if (t <= 6 || t === 8 || t === 10) {
+            ctx.shape(scaleLayer, "text", { x: tx, y: cBarY + 24, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--alg-sky-fg)" }, String(t));
+          }
+        }
+      } else {
+        ctx.shape(scaleLayer, "text", { x: cStartX + 12, y: cBarY + 29, "font-size": 13, "font-weight": 900, fill: "var(--alg-sky-fg)" }, `${fmt(safeA, 2)}^${fmt(safeP, 2)} = ${fmt(result, 2)}`);
+      }
+
+      // Fixed Lower D-Scale [0.1..100]
+      ctx.shape(scaleLayer, "rect", { x: x0 - 10, y: dBarY, width: W + 20, height: 50, rx: 10, fill: "var(--alg-panel-alt)", stroke: "var(--alg-line-strong)", "stroke-width": 2 });
+      ctx.shape(scaleLayer, "text", { x: x0, y: dBarY + 42, "font-size": 11, "font-weight": 900, fill: "var(--alg-muted)" }, "Fixed D-Scale (log₁₀)");
+
+      const dTicks = [0.1, 0.2, 0.5, 1, 2, 3, 4, 5, 6, 8, 10, 20, 30, 50, 100];
+      for (const t of dTicks) {
+        const tx = toDx(t);
+        const major = t === 0.1 || t === 1 || t === 10 || t === 100;
+        ctx.shape(scaleLayer, "line", { x1: tx, y1: dBarY, x2: tx, y2: dBarY + (major ? 18 : 12), stroke: major ? "var(--alg-ink)" : "var(--alg-line-strong)", "stroke-width": major ? 2.4 : 1.4 });
+        ctx.shape(scaleLayer, "text", { x: tx, y: dBarY + 30, "text-anchor": "middle", "font-size": major ? 12 : 10.5, "font-weight": major ? 900 : 700, fill: "var(--alg-ink)" }, String(t));
+      }
+
+      // Bottom slider guide track for bHandle at y=332
+      ctx.shape(scaleLayer, "line", { x1: x0, y1: 332, x2: x0 + W, y2: 332, stroke: "var(--alg-line)", "stroke-width": 3, "stroke-linecap": "round" });
+
+      // Vertical readout hairline & result pill (above scales at y=98..122, zero handle overlap!)
+      const rawResX = toRawDx(result);
+      const resX = clamp(rawResX, x0, x0 + W);
+
+      if (offScale) {
+        // Off-scale right (> 100): show arrow past 100 instead of falsely pinning hairline onto tick 100
+        ctx.shape(scaleLayer, "line", { x1: 548, y1: dBarY + 24, x2: 594, y2: dBarY + 24, stroke: "var(--alg-ink-amber)", "stroke-width": 3, "stroke-dasharray": "5 4" });
+        ctx.shape(scaleLayer, "rect", { x: 432, y: 98, width: 158, height: 24, rx: 8, fill: "var(--alg-amber-bg)", stroke: "var(--alg-ink-amber)", "stroke-width": 1.6 });
+        ctx.shape(scaleLayer, "text", { x: 511, y: 114, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--alg-amber-fg)" }, `> 100 (${fmt(result, 2)}) →`);
+      } else {
+        ctx.shape(scaleLayer, "line", { x1: resX, y1: 122, x2: resX, y2: 332, stroke: "var(--alg-ink-amber)", "stroke-width": 2.8 });
+        ctx.shape(scaleLayer, "rect", { x: clamp(resX - 44, 48, 504), y: 98, width: 88, height: 24, rx: 8, fill: "var(--alg-amber-bg)", stroke: "var(--alg-ink-amber)", "stroke-width": 1.6 });
+        ctx.shape(scaleLayer, "text", { x: clamp(resX, 92, 548), y: 114, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--alg-amber-fg)" }, `= ${fmt(result, 2)}`);
+      }
+
+      // Handle positions (zero overlap with result badge at y=98..122)
+      moveHandle(aHandle, toDx(safeA), 144);
+      moveHandle(bHandle, clamp(resX, 60, 580), 332);
+      const bLbl = bHandle.querySelector("text");
+      if (bLbl) bLbl.textContent = mode === "pow" ? "p" : "b";
+
+      const eqStr =
+        mode === "prod"
+          ? `log(${fmt(safeA, 2)}) + log(${fmt(safeB, 2)}) = log(${fmt(result, 2)})`
+          : mode === "quot"
+            ? `log(${fmt(safeA, 2)}) − log(${fmt(safeB, 2)}) = log(${fmt(result, 2)})`
+            : `${fmt(safeP, 2)}·log(${fmt(safeA, 2)}) = log(${fmt(result, 2)})`;
+
+      ctx.status(
+        mode === "prod"
+          ? `Align C=1 over ${fmt(safeA, 2)}: reading under ${fmt(safeB, 2)} lands on ${fmt(result, 2)}!`
+          : mode === "quot"
+            ? `Align C=${fmt(safeB, 2)} over ${fmt(safeA, 2)}: reading under C=1 gives ${fmt(result, 2)}!`
+            : `Scaling log₁₀(${fmt(safeA, 2)}) by ${fmt(safeP, 2)} reaches ${fmt(result, 2)}!`,
+      );
+      addReadout(ctx, [
+        ["Slide Rule Law", eqStr],
+        ["Log Sum", `${fmt(logA, 3)} ${mode === "quot" ? "−" : mode === "prod" ? "+" : "×"} ${fmt(mode === "pow" ? safeP : logB, 3)} = ${fmt(logRes, 3)}`, "var(--alg-ink-blue)"],
+        ["Answer", mode === "prod" ? `${fmt(safeA, 2)} × ${fmt(safeB, 2)} = ${fmt(result, 2)}` : mode === "quot" ? `${fmt(safeA, 2)} ÷ ${fmt(safeB, 2)} = ${fmt(result, 2)}` : `${fmt(safeA, 2)}^${fmt(safeP, 2)} = ${fmt(result, 2)}`, "var(--alg-ink-amber)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "prod", label: "a × b" },
+          { value: "quot", label: "a ÷ b" },
+          { value: "pow", label: "aᵖ" },
+        ],
+        mode,
+        (v) => {
+          mode = v;
+          ctx.sfx.chime();
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("2 × 3 = 6", () => {
+        mode = "prod";
+        a = 2;
+        b = 3;
+        ctx.sfx.pop();
+        render();
+      }, { className: "alg-btn-mint" }),
+      ctx.btn("8 ÷ 2 = 4", () => {
+        mode = "quot";
+        a = 8;
+        b = 2;
+        ctx.sfx.pop();
+        render();
+      }, { className: "alg-btn-sky" }),
+      ctx.btn("3² = 9", () => {
+        mode = "pow";
+        a = 3;
+        p = 2;
+        ctx.sfx.pop();
+        render();
+      }, { className: "alg-btn-amber" }),
+    ]);
+
+    render();
+  }
+
+  // 6c. HS: Quadratic Discriminant & Roots (Real + Complex Conjugate Inset)
+  function mountQuadraticDiscriminant(ctx) {
+    const svg = ctx.svg("Quadratic parabola and discriminant splitting into real or complex roots", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let a = 1.0;
+    let h = 0.5;
+    let k = -2.25;
+
+    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    // Left parabola plane [38..388], center (213, 200), scale 34
+    const ox = 213;
+    const oy = 200;
+    const sc = 34;
+    const toPx = (x, y) => [ox + x * sc, oy - y * sc];
+
+    const vHandle = ctx.handle(handleLayer, ...toPx(h, k), {
+      color: "var(--alg-ink-teal)",
+      r: 13,
+      hitR: 24,
+      label: "V",
+      pulse: true,
+      attrs: { "aria-label": "Drag parabola vertex (h, k)" },
+      onDrag: {
+        onMove: (px, py) => {
+          const nh = clamp(Math.round(((px - ox) / sc) * 4) / 4, -2.5, 2.5);
+          let nk = clamp(Math.round(((oy - py) / sc) * 4) / 4, -4.0, 4.0);
+          if (Math.abs(nk) <= 0.16) nk = 0; // easy kiss snap
+          if (nh !== h || nk !== k) {
+            h = nh;
+            k = nk;
+            if (k === 0) ctx.sfx.win();
+            else ctx.sfx.tone(240 + (4 - k) * 28, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    const aHandle = ctx.handle(handleLayer, ...toPx(h + 1, k + a), {
+      color: "var(--alg-ink-amber)",
+      r: 12,
+      hitR: 24,
+      label: "a",
+      attrs: { "aria-label": "Drag curvature handle a" },
+      onDrag: {
+        onMove: (_px, py) => {
+          const yAt = (oy - py) / sc;
+          let nextA = Math.round((yAt - k) * 4) / 4;
+          if (Math.abs(nextA) < 0.25) nextA = nextA >= 0 ? 0.25 : -0.25;
+          nextA = clamp(nextA, -2.0, 2.0);
+          if (nextA !== a) {
+            a = nextA;
+            ctx.sfx.tone(300 + a * 60, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      plotLayer.replaceChildren();
+
+      // Guard |a| >= 0.25
+      if (Math.abs(a) < 0.25) a = a >= 0 ? 0.25 : -0.25;
+
+      const b = -2 * a * h;
+      const c = a * h * h + k;
+      const disc = b * b - 4 * a * c; // equals -4*a*k
+
+      // Left graph panel
+      ctx.shape(plotLayer, "rect", { x: 34, y: 36, width: 358, height: 328, rx: 18, fill: "var(--alg-panel)", stroke: "var(--alg-line)", "stroke-width": 1.8 });
+      for (let g = -4; g <= 4; g++) {
+        const [gx] = toPx(g, 0);
+        const [, gy] = toPx(0, g);
+        ctx.shape(plotLayer, "line", { x1: gx, y1: 46, x2: gx, y2: 354, stroke: g === 0 ? "var(--alg-line-strong)" : "var(--alg-line)", "stroke-width": g === 0 ? 1.8 : 1 });
+        ctx.shape(plotLayer, "line", { x1: 44, y1: gy, x2: 382, y2: gy, stroke: g === 0 ? "var(--alg-ink)" : "var(--alg-line)", "stroke-width": g === 0 ? 2 : 1 });
+      }
+
+      // Parabola curve clipped cleanly inside [44..382, 46..354]
+      const pts = [];
+      for (let xx = -4.6; xx <= 4.6; xx += 0.08) {
+        const yy = a * (xx - h) * (xx - h) + k;
+        if (yy >= -4.5 && yy <= 4.5) pts.push(toPx(xx, yy));
+      }
+      if (pts.length >= 2) {
+        ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "var(--alg-ink-teal)", "stroke-width": 4, "stroke-linecap": "round" });
+      }
+
+      // Roots calculation
+      let rootDesc = "";
+      let re1 = h;
+      let re2 = h;
+      let im = 0;
+
+      if (disc > 1e-4) {
+        const sq = Math.sqrt(disc) / (2 * Math.abs(a));
+        re1 = h - sq;
+        re2 = h + sq;
+        rootDesc = `x = ${fmt(re1, 2)}, ${fmt(re2, 2)}`;
+        for (const rx of [re1, re2]) {
+          if (rx >= -4.6 && rx <= 4.6) {
+            const [rpx, rpy] = toPx(rx, 0);
+            ctx.shape(plotLayer, "circle", { cx: rpx, cy: rpy, r: 7.5, fill: "var(--alg-ink-green)", stroke: "var(--alg-panel)", "stroke-width": 2 });
+          }
+        }
+      } else if (Math.abs(disc) <= 1e-4) {
+        rootDesc = `Double x = ${fmt(h, 2)}`;
+        const [rpx, rpy] = toPx(h, 0);
+        ctx.shape(plotLayer, "circle", { cx: rpx, cy: rpy, r: 8.5, fill: "var(--alg-ink-amber)", stroke: "var(--alg-panel)", "stroke-width": 2 });
+      } else {
+        im = Math.sqrt(Math.abs(disc)) / (2 * Math.abs(a));
+        rootDesc = `${fmt(h, 2)} ± ${fmt(im, 2)}i`;
+      }
+
+      // Right inset: Discriminant & Argand Complex Plane [406..606]
+      const cx0 = 506;
+      const cy0 = 236;
+      const cSc = 22;
+      ctx.shape(plotLayer, "rect", { x: 406, y: 36, width: 200, height: 328, rx: 18, fill: "var(--alg-panel)", stroke: "var(--alg-line)", "stroke-width": 1.8 });
+      ctx.shape(plotLayer, "rect", { x: 418, y: 48, width: 176, height: 64, rx: 12, fill: disc > 1e-4 ? "var(--alg-mint-bg)" : Math.abs(disc) <= 1e-4 ? "var(--alg-amber-bg)" : "var(--alg-violet-bg)" });
+      ctx.shape(plotLayer, "text", { x: 506, y: 74, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: disc > 1e-4 ? "var(--alg-mint-fg)" : Math.abs(disc) <= 1e-4 ? "var(--alg-amber-fg)" : "var(--alg-violet-fg)" }, `Δ = ${fmt(disc, 2)}`);
+      ctx.shape(plotLayer, "text", { x: 506, y: 98, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: disc > 1e-4 ? "var(--alg-mint-fg)" : Math.abs(disc) <= 1e-4 ? "var(--alg-amber-fg)" : "var(--alg-violet-fg)" }, disc > 1e-4 ? "2 Real Roots (Δ > 0)" : Math.abs(disc) <= 1e-4 ? "1 Double Root (Δ = 0)" : "2 Complex Roots (Δ < 0)");
+
+      // Argand axes inside inset
+      ctx.shape(plotLayer, "text", { x: 506, y: 136, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--alg-muted)" }, "Root Map in ℂ (Re vs Im)");
+      ctx.shape(plotLayer, "line", { x1: 422, y1: cy0, x2: 590, y2: cy0, stroke: "var(--alg-line-strong)", "stroke-width": 1.6 });
+      ctx.shape(plotLayer, "line", { x1: cx0, y1: 146, x2: cx0, y2: 326, stroke: "var(--alg-line-strong)", "stroke-width": 1.6 });
+      ctx.shape(plotLayer, "text", { x: 586, y: cy0 - 6, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, fill: "var(--alg-muted)" }, "Re");
+      ctx.shape(plotLayer, "text", { x: cx0 + 6, y: 156, "font-size": 10.5, "font-weight": 700, fill: "var(--alg-muted)" }, "Im");
+
+      if (disc >= -1e-4) {
+        const px1 = clamp(cx0 + re1 * cSc, 428, 584);
+        const px2 = clamp(cx0 + re2 * cSc, 428, 584);
+        ctx.shape(plotLayer, "circle", { cx: px1, cy: cy0, r: 7, fill: Math.abs(disc) <= 1e-4 ? "var(--alg-ink-amber)" : "var(--alg-ink-green)" });
+        ctx.shape(plotLayer, "circle", { cx: px2, cy: cy0, r: 7, fill: Math.abs(disc) <= 1e-4 ? "var(--alg-ink-amber)" : "var(--alg-ink-green)" });
+      } else {
+        const px = clamp(cx0 + h * cSc, 430, 582);
+        const pyTop = clamp(cy0 - im * cSc, 154, cy0 - 8);
+        const pyBot = clamp(cy0 + im * cSc, cy0 + 8, 318);
+        ctx.shape(plotLayer, "line", { x1: px, y1: pyTop, x2: px, y2: pyBot, stroke: "var(--alg-ink-violet)", "stroke-width": 2, "stroke-dasharray": "4 4" });
+        ctx.shape(plotLayer, "circle", { cx: px, cy: pyTop, r: 7, fill: "var(--alg-ink-violet)" });
+        ctx.shape(plotLayer, "circle", { cx: px, cy: pyBot, r: 7, fill: "var(--alg-ink-violet)" });
+      }
+      ctx.shape(plotLayer, "text", { x: 506, y: 348, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--alg-ink)" }, rootDesc);
+
+      moveHandle(vHandle, ...toPx(h, clamp(k, -4.0, 4.0)));
+      moveHandle(aHandle, ...toPx(h + 1, clamp(k + a, -4.0, 4.0)));
+
+      ctx.status(
+        disc > 1e-4
+          ? `Δ = ${fmt(disc, 2)} > 0: parabola crosses the x-axis twice!`
+          : Math.abs(disc) <= 1e-4
+            ? `✨ Δ = 0: vertex kisses the x-axis at a single double root x = ${fmt(h, 2)}!`
+            : `Δ = ${fmt(disc, 2)} < 0: parabola lifts off — roots split into complex pair ${rootDesc}!`,
+        Math.abs(disc) <= 1e-4 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Equation", `${fmt(a, 2)}x² ${b >= 0 ? "+" : "−"} ${fmt(Math.abs(b), 2)}x ${c >= 0 ? "+" : "−"} ${fmt(Math.abs(c), 2)}`],
+        ["Discriminant Δ", fmt(disc, 2), disc > 1e-4 ? "var(--alg-ink-green)" : Math.abs(disc) <= 1e-4 ? "var(--alg-ink-amber)" : "var(--alg-ink-violet)"],
+        ["Roots", rootDesc],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("2 Real Roots", () => {
+        a = 1.0;
+        h = 0.5;
+        k = -2.25;
+        ctx.sfx.pop();
+        render();
+      }, { className: "alg-btn-mint" }),
+      ctx.btn("Kiss (Δ=0)", () => {
+        a = 1.0;
+        h = 1.0;
+        k = 0;
+        ctx.sfx.win();
+        render();
+      }, { className: "alg-btn-amber" }),
+      ctx.btn("Complex (Δ<0)", () => {
+        a = 1.0;
+        h = 0.5;
+        k = 2.0;
+        ctx.sfx.chime();
+        render();
+      }, { className: "alg-btn-violet" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("Flip Curve (a ↔ −a)", () => {
+        a = -a;
+        ctx.sfx.whoosh();
         render();
       }, { className: "alg-btn-sky" }),
     ]);
@@ -1308,6 +2158,210 @@
         ctx.sfx.pop();
         render();
       }),
+    ]);
+
+    render();
+  }
+
+  // 8b. UG: Box Factoring & Vieta's Roots
+  function mountPolynomialFactorGrid(ctx) {
+    const svg = ctx.svg("Interactive factoring area box and Vieta's roots parabola", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let mode = "box"; // box: (x+p)(x+q) | root: (x-r)(x-s)
+    let r = 2.0;
+    let s = -1.0;
+    let selectedTile = "const";
+
+    const boxLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const clickLayer = ctx.shape(svg, "g", {});
+    const graphLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    // Right parabola plot [336..604], origin (470, 224), scale x=30, y=14
+    const gx0 = 470;
+    const gy0 = 224;
+    const gsx = 30;
+    const gsy = 14;
+    const toGx = (x) => gx0 + x * gsx;
+    const toGy = (y) => gy0 - y * gsy;
+
+    const rHandle = ctx.handle(handleLayer, toGx(r), gy0, {
+      color: "var(--alg-ink-teal)",
+      r: 13,
+      hitR: 24,
+      label: "r",
+      pulse: true,
+      attrs: { "aria-label": "Drag first root r" },
+      onDrag: {
+        onMove: (px) => {
+          const next = clamp(Math.round(((px - gx0) / gsx) * 2) / 2, -3.5, 3.5);
+          if (next !== r) {
+            r = next;
+            ctx.sfx.tone(240 + (r + 3.5) * 35, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    const sHandle = ctx.handle(handleLayer, toGx(s), gy0, {
+      color: "var(--alg-ink-blue)",
+      r: 13,
+      hitR: 24,
+      label: "s",
+      attrs: { "aria-label": "Drag second root s" },
+      onDrag: {
+        onMove: (px) => {
+          const next = clamp(Math.round(((px - gx0) / gsx) * 2) / 2, -3.5, 3.5);
+          if (next !== s) {
+            s = next;
+            ctx.sfx.tone(280 + (s + 3.5) * 35, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      boxLayer.replaceChildren();
+      clickLayer.replaceChildren();
+      graphLayer.replaceChildren();
+
+      // Coefficients of (x - r)(x - s) = x^2 + b*x + c
+      const p = -r; // factor shift in (x + p)
+      const q = -s; // factor shift in (x + q)
+      const b = -(r + s);
+      const c = r * s;
+
+      // Left Area Box Card [32..314, y: 40..358]
+      ctx.shape(boxLayer, "rect", { x: 32, y: 40, width: 282, height: 318, rx: 18, fill: "var(--alg-panel)", stroke: "var(--alg-line)", "stroke-width": 1.8 });
+      const topExpr =
+        mode === "box"
+          ? `(x ${p >= 0 ? `+ ${fmt(p, 1)}` : `− ${fmt(-p, 1)}`})(x ${q >= 0 ? `+ ${fmt(q, 1)}` : `− ${fmt(-q, 1)}`})`
+          : `(x ${r >= 0 ? `− ${fmt(r, 1)}` : `+ ${fmt(-r, 1)}`})(x ${s >= 0 ? `− ${fmt(s, 1)}` : `+ ${fmt(-s, 1)}`})`;
+      ctx.shape(boxLayer, "text", { x: 173, y: 66, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--alg-ink)" }, topExpr);
+
+      const bx = 86;
+      const by = 104;
+      const w1 = 104;
+      const w2 = clamp(56 + Math.abs(p) * 14, 48, 102);
+      const h1 = 104;
+      const h2 = clamp(56 + Math.abs(q) * 14, 48, 102);
+
+      // Column & row headers
+      ctx.shape(boxLayer, "text", { x: bx + w1 / 2, y: by - 10, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--alg-ink-teal)" }, "x");
+      ctx.shape(boxLayer, "text", { x: bx + w1 + 4 + w2 / 2, y: by - 10, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: p >= 0 ? "var(--alg-ink-teal)" : "var(--alg-ink-crimson)" }, p >= 0 ? `+${fmt(p, 1)}` : `−${fmt(-p, 1)}`);
+      ctx.shape(boxLayer, "text", { x: bx - 14, y: by + h1 / 2 + 5, "text-anchor": "end", "font-size": 14, "font-weight": 900, fill: "var(--alg-ink-blue)" }, "x");
+      ctx.shape(boxLayer, "text", { x: bx - 14, y: by + h1 + 4 + h2 / 2 + 5, "text-anchor": "end", "font-size": 13.5, "font-weight": 900, fill: q >= 0 ? "var(--alg-ink-blue)" : "var(--alg-ink-crimson)" }, q >= 0 ? `+${fmt(q, 1)}` : `−${fmt(-q, 1)}`);
+
+      const tiles = [
+        { id: "x2", x: bx, y: by, w: w1, h: h1, lbl: "x²", bg: "var(--alg-sky-bg)", fg: "var(--alg-sky-fg)", stroke: "var(--alg-ink-blue)", note: "x · x = x² (top-left square)" },
+        { id: "px", x: bx + w1 + 4, y: by, w: w2, h: h1, lbl: `${p >= 0 ? "+" : "−"}${fmt(Math.abs(p), 1)}x`, bg: p >= 0 ? "var(--alg-mint-bg)" : "var(--alg-rose-bg)", fg: p >= 0 ? "var(--alg-mint-fg)" : "var(--alg-rose-fg)", stroke: p >= 0 ? "var(--alg-ink-teal)" : "var(--alg-ink-crimson)", note: `Linear wing: (${fmt(p, 1)})x` },
+        { id: "qx", x: bx, y: by + h1 + 4, w: w1, h: h2, lbl: `${q >= 0 ? "+" : "−"}${fmt(Math.abs(q), 1)}x`, bg: q >= 0 ? "var(--alg-mint-bg)" : "var(--alg-rose-bg)", fg: q >= 0 ? "var(--alg-mint-fg)" : "var(--alg-rose-fg)", stroke: q >= 0 ? "var(--alg-ink-teal)" : "var(--alg-ink-crimson)", note: `Linear wing: (${fmt(q, 1)})x` },
+        { id: "const", x: bx + w1 + 4, y: by + h1 + 4, w: w2, h: h2, lbl: `${c >= 0 ? "+" : "−"}${fmt(Math.abs(c), 2)}`, bg: c >= 0 ? "var(--alg-amber-bg)" : "var(--alg-rose-bg)", fg: c >= 0 ? "var(--alg-amber-fg)" : "var(--alg-rose-fg)", stroke: c >= 0 ? "var(--alg-ink-amber)" : "var(--alg-ink-crimson)", note: `Corner product: (${fmt(p, 1)})(${fmt(q, 1)}) = r·s = ${fmt(c, 2)}` },
+      ];
+
+      for (const t of tiles) {
+        const isSel = selectedTile === t.id;
+        const g = ctx.shape(clickLayer, "g", {
+          class: "alg-svg-btn",
+          role: "button",
+          tabindex: 0,
+          "aria-label": `Inspect tile ${t.lbl}`,
+        });
+        ctx.shape(g, "rect", {
+          x: t.x,
+          y: t.y,
+          width: t.w,
+          height: t.h,
+          rx: 10,
+          fill: t.bg,
+          stroke: isSel ? "var(--alg-ink)" : t.stroke,
+          "stroke-width": isSel ? 3 : 1.8,
+        });
+        ctx.shape(g, "text", { x: t.x + t.w / 2, y: t.y + t.h / 2 + 5, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: t.fg, "pointer-events": "none" }, t.lbl);
+        g.addEventListener("click", () => {
+          selectedTile = t.id;
+          ctx.sfx.pop();
+          ctx.status(t.note);
+          render();
+        });
+      }
+
+      const activeInfo = tiles.find((t) => t.id === selectedTile) || tiles[3];
+      ctx.shape(boxLayer, "text", { x: 173, y: 340, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--alg-muted)" }, activeInfo.note);
+
+      // Right Parabola Card [332..608, y: 40..358]
+      ctx.shape(graphLayer, "rect", { x: 332, y: 40, width: 276, height: 318, rx: 18, fill: "var(--alg-panel)", stroke: "var(--alg-line)", "stroke-width": 1.8 });
+      ctx.shape(graphLayer, "line", { x1: 346, y1: gy0, x2: 594, y2: gy0, stroke: "var(--alg-ink)", "stroke-width": 1.8 });
+      ctx.shape(graphLayer, "line", { x1: gx0, y1: 68, x2: gx0, y2: 336, stroke: "var(--alg-line-strong)", "stroke-width": 1.4 });
+      ctx.shape(graphLayer, "text", { x: 470, y: 64, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--alg-muted)" }, "Drag roots r & s on the x-axis");
+
+      const pts = [];
+      for (let xx = -4.0; xx <= 4.0; xx += 0.1) {
+        const yy = (xx - r) * (xx - s);
+        if (yy >= -7.2 && yy <= 10.5) pts.push([toGx(xx), toGy(yy)]);
+      }
+      if (pts.length >= 2) {
+        ctx.shape(graphLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "var(--alg-ink-teal)", "stroke-width": 3.8, "stroke-linecap": "round" });
+      }
+      // y-intercept marker (0, c)
+      if (c >= -7.2 && c <= 10.5) {
+        ctx.shape(graphLayer, "circle", { cx: gx0, cy: toGy(c), r: 6, fill: "var(--alg-ink-amber)", stroke: "var(--alg-panel)", "stroke-width": 2 });
+      }
+
+      const coincide = Math.abs(r - s) < 0.25;
+      const rY = coincide ? gy0 - 17 : gy0;
+      const sY = coincide ? gy0 + 17 : gy0;
+      if (coincide) {
+        ctx.shape(graphLayer, "line", { x1: toGx(r), y1: rY, x2: toGx(r), y2: sY, stroke: "var(--alg-line-strong)", "stroke-width": 2 });
+      }
+      moveHandle(rHandle, toGx(r), rY);
+      moveHandle(sHandle, toGx(s), sY);
+
+      const polyStr = `x² ${b >= 0 ? "+" : "−"} ${fmt(Math.abs(b), 1)}x ${c >= 0 ? "+" : "−"} ${fmt(Math.abs(c), 2)}`;
+      ctx.status(`Vieta's Link: r + s = ${fmt(r + s, 1)} (= −b),  r·s = ${fmt(c, 2)} (= c)!`);
+      addReadout(ctx, [
+        ["Expanded", polyStr],
+        ["Sum r + s = −b", `${fmt(r, 1)} + ${fmt(s, 1)} = ${fmt(r + s, 1)}`, "var(--alg-ink-teal)"],
+        ["Product r·s = c", `${fmt(r, 1)} × ${fmt(s, 1)} = ${fmt(c, 2)}`, "var(--alg-ink-amber)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "box", label: "(x+p)(x+q)" },
+          { value: "root", label: "(x−r)(x−s)" },
+        ],
+        mode,
+        (v) => {
+          mode = v;
+          ctx.sfx.pop();
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("Sum=0 (x²−4)", () => {
+        r = 2;
+        s = -2;
+        ctx.sfx.chime();
+        render();
+      }, { className: "alg-btn-sky" }),
+      ctx.btn("Double (x−2)²", () => {
+        r = 2;
+        s = 2;
+        ctx.sfx.chime();
+        render();
+      }, { className: "alg-btn-mint" }),
+      ctx.btn("Vieta (2, 3)", () => {
+        r = 2;
+        s = 3;
+        ctx.sfx.pop();
+        render();
+      }, { className: "alg-btn-amber" }),
     ]);
 
     render();
@@ -1831,6 +2885,26 @@
         mount: (ctx) => mountInequalityLine(wrapCtx(ctx)),
       },
       {
+        id: "exponent-laws-lab",
+        tier: "7-12",
+        icon: "⚡",
+        title: "Exponent Laws & Radical Tiles",
+        prompt: "Drag m and n (or tap any tick) to watch factor tiles merge, cancel, flip upside-down, or split into equal roots!",
+        speech: {
+          en: "Watch exponent tiles snap together when multiplying, cancel out when dividing, and flip into fractions for negative powers!",
+          fr: "Regarde les tuiles d'exposants se rassembler, s'annuler ou s'inverser en fractions !",
+          zh: "拖动指数手柄 m 和 n，看乘方积木合并、相消、翻成分数，还能拆成相等的方根组！",
+          yue: "拉動指數手柄 m 同 n，睇住乘方積木合併、相消、反轉變分數，仲可以拆成等份方根！",
+        },
+        biggerIdea: {
+          summary:
+            "Exponents are shorthand for repeated multiplying. When you multiply matching bases, their tile rows join up; when you divide, matching top and bottom tiles cancel straight to 1.",
+          formula: "aᵐ·aⁿ = aᵐ⁺ⁿ,   aᵐ÷aⁿ = aᵐ⁻ⁿ,   (aᵐ)ⁿ = aᵐⁿ,   a⁻ⁿ = 1/aⁿ,   (aⁿ)^(1/n) = a",
+          note: "Try setting m = n in Quotient mode to watch every tile cancel and prove a⁰ = 1!",
+        },
+        mount: (ctx) => mountExponentLawsLab(wrapCtx(ctx)),
+      },
+      {
         id: "systems-intersection",
         tier: "hs",
         icon: "🎯",
@@ -1871,6 +2945,46 @@
         mount: (ctx) => mountCompletingSquare(wrapCtx(ctx)),
       },
       {
+        id: "log-slide-rule",
+        tier: "hs",
+        icon: "📏",
+        title: "Log Laws & Slide-Rule Adder",
+        prompt: "Slide the top ruler to multiply and divide just by adding and subtracting ruler lengths!",
+        speech: {
+          en: "Slide the logarithmic C-scale over 2, read under 3, and watch addition turn into multiplication!",
+          fr: "Fais glisser la règle logarithmique pour multiplier rien qu'en additionnant des longueurs !",
+          zh: "滑动对数计算尺，把长度相加变成乘法，把长度相减变成除法！",
+          yue: "滑動對數計算尺，將長度相加變做乘法，長度相減變做除法！",
+        },
+        biggerIdea: {
+          summary:
+            "Logarithms turn multiplication into plain addition. On a slide rule, spacing numbers by log₁₀(x) lets two sliding rulers multiply and divide with zero buttons—just lengths!",
+          formula: "log₁₀(ab) = log₁₀(a) + log₁₀(b),   log₁₀(a/b) = log₁₀(a) − log₁₀(b),   log₁₀(aᵖ) = p·log₁₀(a)",
+          note: "Notice 1 sits at log₁₀(1) = 0, and every tenfold jump (1 → 10 → 100) has the exact same width!",
+        },
+        mount: (ctx) => mountLogSlideRule(wrapCtx(ctx)),
+      },
+      {
+        id: "quadratic-discriminant-roots",
+        tier: "hs",
+        icon: "🎯",
+        title: "Quadratic Discriminant & Roots",
+        prompt: "Lift or lower the parabola vertex V and watch two real roots kiss and leap into the complex plane!",
+        speech: {
+          en: "Lift the parabola above the axis and watch its two roots bounce into a mirror pair of complex numbers!",
+          fr: "Soulève la parabole au-dessus de l'axe et observe les racines devenir des nombres complexes conjugués !",
+          zh: "上下拖动抛物线顶点，看两个实根碰在一起，再跃入复平面变成共轭复根！",
+          yue: "上下拖動拋物線頂點，睇住兩個實根撞埋一齊，再跳入複平面變做共軛複根！",
+        },
+        biggerIdea: {
+          summary:
+            "The discriminant Δ = b² − 4ac tells a parabola's story at a glance: positive Δ cuts the x-axis twice, zero Δ kisses it once, and negative Δ lifts the curve clear off the ground into imaginary roots.",
+          formula: "x = (−b ± √Δ) / (2a),   Δ = b² − 4ac = −4ak",
+          note: "When Δ < 0, the Argand inset shows h ± i√(|Δ|)/(2|a|) lifting symmetrically off the real line.",
+        },
+        mount: (ctx) => mountQuadraticDiscriminant(wrapCtx(ctx)),
+      },
+      {
         id: "polynomial-multiplicity",
         tier: "ug",
         icon: "🏀",
@@ -1909,6 +3023,26 @@
           note: "Tap any colored corner or use the control buttons to compose symmetries.",
         },
         mount: (ctx) => mountDihedralD4(wrapCtx(ctx)),
+      },
+      {
+        id: "polynomial-factor-grid",
+        tier: "ug",
+        icon: "🧩",
+        title: "Box Factoring & Vieta's Roots",
+        prompt: "Drag roots r and s on the graph and tap the 4 area tiles to link box area to Vieta's sum & product!",
+        speech: {
+          en: "Slide the two roots and see how the four area box tiles always add up to the middle coefficient and multiply to the corner!",
+          fr: "Déplace les deux racines et observe comment les quatre carreaux de la boîte donnent la somme et le produit de Viète !",
+          zh: "拖动抛物线的两个根，在四格面积方块里一眼看穿韦达定理的和与积！",
+          yue: "拉動拋物線嘅兩個根，喺四格面積方塊入面一眼睇穿韋達定理嘅和同積！",
+        },
+        biggerIdea: {
+          summary:
+            "Multiplying (x − r)(x − s) fills a cozy four-room rectangle: x², two side wings −rx and −sx, and a corner tile rs. That is why the roots always sum to −b and multiply to c!",
+          formula: "(x − r)(x − s) = x² − (r + s)x + r·s   ⇒   r + s = −b,  r·s = c",
+          note: "Toggle between (x + p)(x + q) box form and (x − r)(x − s) root form to compare signs.",
+        },
+        mount: (ctx) => mountPolynomialFactorGrid(wrapCtx(ctx)),
       },
       {
         id: "fta-argand",

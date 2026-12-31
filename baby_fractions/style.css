@@ -12,6 +12,34 @@
   --fr-amber-ink: #662d04;
   --fr-violet: #ede6fe;
   --fr-violet-ink: #4c1d95;
+  --fr-svg-panel: #f4efe4;
+  --fr-svg-card: #ffffff;
+  --fr-svg-bar-empty: #e8e1d3;
+  --fr-svg-discount: #fde68a;
+  --fr-svg-discount-ink: #78350f;
+  --fr-svg-discount-stroke: #b45309;
+  --fr-svg-tax: #fed7aa;
+  --fr-svg-tax-ink: #7c2d12;
+  --fr-svg-tax-stroke: #c2410c;
+  --fr-svg-pay: #a7f3d0;
+  --fr-svg-pay-ink: #064e3b;
+  --fr-svg-pay-stroke: #047857;
+  --fr-svg-trap: #fecaca;
+  --fr-svg-trap-ink: #7f1d1d;
+  --fr-svg-trap-stroke: #b91c1c;
+  --fr-svg-whole: #bae6fd;
+  --fr-svg-whole-ink: #0c4a6e;
+  --fr-svg-whole-stroke: #0369a1;
+  --fr-svg-phi: #92400e;
+  --fr-svg-sqrt2: #0369a1;
+  --fr-svg-conv: #047857;
+  --fr-fib-0: #bfdbfe;
+  --fr-fib-1: #fde68a;
+  --fr-fib-2: #bbf7d0;
+  --fr-fib-3: #ddd6fe;
+  --fr-fib-4: #fbcfe8;
+  --fr-fib-5: #fed7aa;
+  --fr-fib-ink: #0f172a;
 }
 
 :root[data-theme="dark"] .stem-app[data-stem-id="fractions"] {
@@ -26,6 +54,34 @@
   --fr-amber-ink: #fde68a;
   --fr-violet: #2b214a;
   --fr-violet-ink: #ddd6fe;
+  --fr-svg-panel: #17222d;
+  --fr-svg-card: #1b2836;
+  --fr-svg-bar-empty: #243445;
+  --fr-svg-discount: #452f0c;
+  --fr-svg-discount-ink: #fde68a;
+  --fr-svg-discount-stroke: #fbbf24;
+  --fr-svg-tax: #4a2511;
+  --fr-svg-tax-ink: #fed7aa;
+  --fr-svg-tax-stroke: #fb923c;
+  --fr-svg-pay: #0e3a2b;
+  --fr-svg-pay-ink: #a7f3d0;
+  --fr-svg-pay-stroke: #34d399;
+  --fr-svg-trap: #4c1818;
+  --fr-svg-trap-ink: #fecaca;
+  --fr-svg-trap-stroke: #f87171;
+  --fr-svg-whole: #103046;
+  --fr-svg-whole-ink: #bae6fd;
+  --fr-svg-whole-stroke: #38bdf8;
+  --fr-svg-phi: #fbbf24;
+  --fr-svg-sqrt2: #38bdf8;
+  --fr-svg-conv: #34d399;
+  --fr-fib-0: #1e3a5f;
+  --fr-fib-1: #453211;
+  --fr-fib-2: #123c2d;
+  --fr-fib-3: #2e2450;
+  --fr-fib-4: #471d36;
+  --fr-fib-5: #4a2614;
+  --fr-fib-ink: #f1f5f7;
 }
 
 .stem-app[data-stem-id="fractions"] .stem-stage {
@@ -51,13 +107,14 @@
 
 .fr-ctrl-row .stem-btn,
 .fr-ctrl-row .stem-chip {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
   font-size: 13px;
+  line-height: 1.15;
   border-radius: 14px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .fr-btn-mint {

@@ -1,4 +1,4 @@
-/* Fractions · Pizza Picnic — 12 interactive chapters from Ages 3–6 to PhD. */
+/* Fractions · Pizza Picnic — 14 interactive chapters from Ages 3–6 to PhD. */
 (() => {
   const S = window.StemStudio;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -958,6 +958,309 @@
     render();
   }
 
+  // 4b. 7-12: Percent, Discount & Tax Bar
+  function mountPercentDiscountBar(ctx) {
+    let mode = "trap"; // "trap" | "discount" | "whole"
+    let pct = 20;
+    let price = 100;
+
+    const svg = ctx.svg("Percent discount and tax 100-unit bar model", "0 0 640 400");
+    ctx.stage.append(svg);
+    const barLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const trackX0 = 70;
+    const trackX1 = 570;
+    const trackY = 338;
+
+    const pctHandle = ctx.handle(handleLayer, trackX0 + (pct / 90) * (trackX1 - trackX0), trackY, {
+      color: "#c2410c",
+      r: 14,
+      hitR: 24,
+      label: "🏷️",
+      pulse: true,
+      attrs: { "aria-label": "Drag percentage along bar" },
+      onDrag: {
+        onMove: (px) => {
+          const frac = clamp((px - trackX0) / (trackX1 - trackX0), 0, 1);
+          const minPct = mode === "whole" ? 10 : 0;
+          const next = clamp(Math.round(frac * 90), minPct, 90);
+          if (next !== pct) {
+            pct = next;
+            ctx.sfx.pop();
+            render();
+          }
+        },
+      },
+    });
+
+    function drawUnitTicks(x0, y, w, h, units = 100) {
+      const major = 10;
+      for (let i = 1; i < major; i++) {
+        const tx = x0 + (i / major) * w;
+        ctx.shape(barLayer, "line", {
+          x1: tx,
+          y1: y,
+          x2: tx,
+          y2: y + h,
+          stroke: "var(--ink)",
+          "stroke-opacity": 0.28,
+          "stroke-width": 1.2,
+        });
+      }
+      if (units === 100 && w >= 240) {
+        for (let u = 1; u < 100; u++) {
+          if (u % 10 === 0) continue;
+          const ux = x0 + (u / 100) * w;
+          ctx.shape(barLayer, "line", {
+            x1: ux,
+            y1: y + h - 5,
+            x2: ux,
+            y2: y + h,
+            stroke: "var(--ink)",
+            "stroke-opacity": 0.18,
+            "stroke-width": 0.8,
+          });
+        }
+      }
+    }
+
+    function render() {
+      barLayer.replaceChildren();
+
+      ctx.shape(barLayer, "rect", {
+        x: 28,
+        y: 26,
+        width: 584,
+        height: 348,
+        rx: 22,
+        fill: "var(--fr-svg-panel)",
+        stroke: "var(--line)",
+        "stroke-width": 1.6,
+      });
+
+      const minPct = mode === "whole" ? 10 : 0;
+      const safePct = clamp(pct, minPct, 90);
+      pct = safePct;
+
+      if (mode === "trap") {
+        const x0 = 54;
+        const w100 = 280; // 190% = 532px -> ends at 586
+        const h = 42;
+        const afterUpPct = 100 + safePct;
+        const finalPct = ((100 + safePct) * (100 - safePct)) / 100;
+        const upPrice = price * (1 + safePct / 100);
+        const finalPrice = (price * finalPct) / 100;
+        const trapLossPct = (safePct * safePct) / 100;
+
+        ctx.shape(
+          barLayer,
+          "text",
+          { x: 54, y: 58, "font-size": 15, "font-weight": 800, fill: "var(--ink)" },
+          `Sale + Tax Trap on $${price}:  +${safePct}% then −${safePct}% = ${finalPct.toFixed(1)}% ($${finalPrice.toFixed(2)})`,
+        );
+
+        // Row 1: Original 100%
+        ctx.shape(barLayer, "text", { x: x0, y: 83, "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, `1) Start: 100% ($${price.toFixed(2)})`);
+        ctx.shape(barLayer, "rect", { x: x0, y: 90, width: w100, height: h, rx: 8, fill: "var(--fr-svg-whole)", stroke: "var(--fr-svg-whole-stroke)", "stroke-width": 1.8 });
+        drawUnitTicks(x0, 90, w100, h, 100);
+        ctx.shape(barLayer, "text", { x: x0 + w100 / 2, y: 116, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--fr-svg-whole-ink)" }, `100% ($${price})`);
+
+        // Row 2: +pct%
+        const addW = (safePct / 100) * w100;
+        ctx.shape(barLayer, "text", { x: x0, y: 153, "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, `2) Add +${safePct}% of $${price} → ${afterUpPct}% ($${upPrice.toFixed(2)})`);
+        ctx.shape(barLayer, "rect", { x: x0, y: 160, width: w100, height: h, rx: 8, fill: "var(--fr-svg-whole)", stroke: "var(--fr-svg-whole-stroke)", "stroke-width": 1.5 });
+        if (addW > 0) {
+          ctx.shape(barLayer, "rect", { x: x0 + w100, y: 160, width: addW, height: h, rx: 8, fill: "var(--fr-svg-tax)", stroke: "var(--fr-svg-tax-stroke)", "stroke-width": 1.8 });
+          if (addW >= 44) {
+            ctx.shape(barLayer, "text", { x: x0 + w100 + addW / 2, y: 186, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--fr-svg-tax-ink)" }, `+${safePct}%`);
+          } else {
+            ctx.shape(barLayer, "text", { x: x0 + w100 + addW + 8, y: 186, "text-anchor": "start", "font-size": 12, "font-weight": 800, fill: "var(--ink)" }, `+${safePct}%`);
+          }
+        }
+        drawUnitTicks(x0, 160, w100, h, 100);
+
+        // Row 3: -pct% of the NEW bar
+        const finalW = (finalPct / 100) * w100;
+        const removedW = ((afterUpPct - finalPct) / 100) * w100;
+        ctx.shape(barLayer, "text", { x: x0, y: 223, "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, `3) Cut −${safePct}% of $${upPrice.toFixed(2)} (removes ${((afterUpPct * safePct) / 100).toFixed(1)} pts)`);
+        ctx.shape(barLayer, "rect", { x: x0, y: 230, width: finalW, height: h, rx: 8, fill: "var(--fr-svg-pay)", stroke: "var(--fr-svg-pay-stroke)", "stroke-width": 1.8 });
+        if (removedW > 0) {
+          ctx.shape(barLayer, "rect", { x: x0 + finalW, y: 230, width: removedW, height: h, rx: 8, fill: "var(--fr-svg-discount)", stroke: "var(--fr-svg-discount-stroke)", "stroke-width": 1.5, "stroke-dasharray": "4 3" });
+        }
+        const row3Label = `${finalPct.toFixed(1)}% ($${finalPrice.toFixed(2)})`;
+        if (finalW < 105) {
+          ctx.shape(barLayer, "text", { x: x0 + finalW + 10, y: 256, "text-anchor": "start", "font-size": 13, "font-weight": 800, fill: "var(--fr-svg-discount-ink)" }, row3Label);
+        } else {
+          ctx.shape(barLayer, "text", { x: x0 + finalW / 2, y: 256, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--fr-svg-pay-ink)" }, row3Label);
+        }
+
+        // Dashed 100% reference line across bars only (never crossing row text labels) + trap gap highlight
+        const x100 = x0 + w100;
+        ctx.shape(barLayer, "text", { x: x100, y: 83, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--muted)" }, "100%");
+        for (const [y1, y2] of [[90, 132], [160, 202], [230, 296]]) {
+          ctx.shape(barLayer, "line", { x1: x100, y1, x2: x100, y2, stroke: "var(--ink)", "stroke-width": 2, "stroke-dasharray": "5 4" });
+        }
+        if (trapLossPct > 0.05) {
+          const gapW = x100 - (x0 + finalW);
+          ctx.shape(barLayer, "rect", { x: x0 + finalW, y: 278, width: Math.max(2, gapW), height: 18, rx: 5, fill: "var(--fr-svg-trap)", stroke: "var(--fr-svg-trap-stroke)", "stroke-width": 1.3 });
+          ctx.shape(barLayer, "text", { x: x100 + 8, y: 291, "font-size": 12, "font-weight": 800, fill: "var(--fr-svg-trap-ink)" }, `Trap gap: −${trapLossPct.toFixed(1)}%`);
+        }
+
+        ctx.status(
+          safePct === 0
+            ? "Drag 🏷️ right! Watch +x% then −x% shrink below 100%!"
+            : `+${safePct}% then −${safePct}% leaves ${finalPct.toFixed(1)}% ($${finalPrice.toFixed(2)}) — ${trapLossPct.toFixed(1)}% less than $${price}!`,
+          safePct === 20 ? "good" : "",
+        );
+        addReadout(ctx, [
+          ["Percent x", `${safePct}%`, "var(--accent)"],
+          [`After +${safePct}%`, `$${upPrice.toFixed(2)} (${afterUpPct}%)`],
+          [`Then −${safePct}%`, `$${finalPrice.toFixed(2)} (${finalPct.toFixed(1)}%)`, "#c2410c"],
+          ["Net Change", `${trapLossPct > 0 ? "−" : ""}${trapLossPct.toFixed(1)}%`],
+        ]);
+      } else if (mode === "discount") {
+        const x0 = 60;
+        const w100 = 520;
+        const h = 68;
+        const payPct = 100 - safePct;
+        const saveAmt = (price * safePct) / 100;
+        const payAmt = price - saveAmt;
+        const payW = (payPct / 100) * w100;
+        const discW = w100 - payW;
+
+        ctx.shape(
+          barLayer,
+          "text",
+          { x: 60, y: 66, "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
+          `100-Unit Discount Bar: $${price} with ${safePct}% Off`,
+        );
+
+        // Full 100% reference bar
+        ctx.shape(barLayer, "text", { x: x0, y: 100, "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Original Tag = 100 units ($${price.toFixed(2)})`);
+        ctx.shape(barLayer, "rect", { x: x0, y: 108, width: w100, height: 48, rx: 10, fill: "var(--fr-svg-bar-empty)", stroke: "var(--line-strong)", "stroke-width": 1.6 });
+        drawUnitTicks(x0, 108, w100, 48, 100);
+        ctx.shape(barLayer, "text", { x: x0 + w100 / 2, y: 137, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" }, `100% = $${price.toFixed(2)}`);
+
+        // Split Pay vs Save bar
+        ctx.shape(barLayer, "text", { x: x0, y: 186, "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Pay ${payPct}% ($${payAmt.toFixed(2)})  +  Discount ${safePct}% ($${saveAmt.toFixed(2)})`);
+        if (payW > 0) {
+          ctx.shape(barLayer, "rect", { x: x0, y: 196, width: payW, height: h, rx: 10, fill: "var(--fr-svg-pay)", stroke: "var(--fr-svg-pay-stroke)", "stroke-width": 2 });
+          const payText = `Pay ${payPct}% ($${payAmt.toFixed(2)})`;
+          if (payW < 105) {
+            ctx.shape(barLayer, "text", { x: x0 + payW + 10, y: 235, "text-anchor": "start", "font-size": 13.5, "font-weight": 800, fill: "var(--fr-svg-discount-ink)" }, payText);
+          } else {
+            ctx.shape(barLayer, "text", { x: x0 + payW / 2, y: 235, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--fr-svg-pay-ink)" }, payText);
+          }
+        }
+        if (discW > 0) {
+          ctx.shape(barLayer, "rect", { x: x0 + payW, y: 196, width: discW, height: h, rx: 10, fill: "var(--fr-svg-discount)", stroke: "var(--fr-svg-discount-stroke)", "stroke-width": 2 });
+          const discText = `−${safePct}% ($${saveAmt.toFixed(2)})`;
+          if (discW >= 105) {
+            ctx.shape(barLayer, "text", { x: x0 + payW + discW / 2, y: 235, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--fr-svg-discount-ink)" }, discText);
+          } else if (payW >= 240) {
+            ctx.shape(barLayer, "text", { x: x0 + payW - 10, y: 235, "text-anchor": "end", "font-size": 13, "font-weight": 800, fill: "var(--fr-svg-pay-ink)" }, discText);
+          }
+        }
+        drawUnitTicks(x0, 196, w100, h, 100);
+
+        ctx.status(`${safePct}% off $${price} saves $${saveAmt.toFixed(2)} — you pay ${payPct}% = $${payAmt.toFixed(2)}!`, "good");
+        addReadout(ctx, [
+          ["Original (100%)", `$${price.toFixed(2)}`],
+          [`Save (${safePct}%)`, `−$${saveAmt.toFixed(2)}`, "#c2410c"],
+          [`Pay (${payPct}%)`, `$${payAmt.toFixed(2)}`, "#0f6e56"],
+        ]);
+      } else {
+        // Find Whole from Part: Part = $price is safePct% of Whole
+        const x0 = 60;
+        const w100 = 520;
+        const h = 64;
+        const whole = price / (safePct / 100);
+        const scale = 100 / safePct;
+        const partW = (safePct / 100) * w100;
+
+        ctx.shape(
+          barLayer,
+          "text",
+          { x: 60, y: 66, "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
+          `Find the Whole: If ${safePct}% is $${price}, then 100% is $${whole.toFixed(2)}!`,
+        );
+
+        ctx.shape(barLayer, "text", { x: x0, y: 102, "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Known Part (${safePct} of 100 units) = $${price.toFixed(2)}`);
+        ctx.shape(barLayer, "rect", { x: x0, y: 112, width: partW, height: 52, rx: 10, fill: "var(--fr-svg-whole)", stroke: "var(--fr-svg-whole-stroke)", "stroke-width": 2 });
+        const partText = `${safePct}% = $${price}`;
+        if (partW < 105) {
+          ctx.shape(barLayer, "text", { x: x0 + partW + 10, y: 143, "text-anchor": "start", "font-size": 14, "font-weight": 800, fill: "var(--ink)" }, partText);
+        } else {
+          ctx.shape(barLayer, "text", { x: x0 + partW / 2, y: 143, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--fr-svg-whole-ink)" }, partText);
+        }
+
+        ctx.shape(barLayer, "text", { x: x0, y: 194, "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Scale up ×(100 ÷ ${safePct}) = ${scale.toFixed(2)}× to fill 100%:`);
+        ctx.shape(barLayer, "rect", { x: x0, y: 204, width: w100, height: h, rx: 10, fill: "var(--fr-svg-pay)", stroke: "var(--fr-svg-pay-stroke)", "stroke-width": 2 });
+        ctx.shape(barLayer, "rect", { x: x0, y: 204, width: partW, height: h, rx: 10, fill: "var(--fr-svg-whole)", stroke: "var(--fr-svg-whole-stroke)", "stroke-width": 2 });
+        drawUnitTicks(x0, 204, w100, h, 100);
+        const wholeText = `Whole 100% = $${whole.toFixed(2)}`;
+        const wholeX = w100 - partW >= 180 ? x0 + partW + (w100 - partW) / 2 : x0 + w100 / 2;
+        ctx.shape(barLayer, "text", { x: wholeX, y: 242, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, wholeText);
+
+        ctx.status(`$${price} ÷ (${safePct}/100) = $${whole.toFixed(2)}! (${scale.toFixed(2)} copies of the ${safePct}% block)`, "good");
+        addReadout(ctx, [
+          [`Part (${safePct}%)`, `$${price.toFixed(2)}`, "#0284c7"],
+          ["Multiplier", `${scale.toFixed(2)}×`],
+          ["Whole (100%)", `$${whole.toFixed(2)}`, "#0f6e56"],
+        ]);
+      }
+
+      // Interactive 0..90% track with clickable 10% ticks
+      ctx.shape(barLayer, "line", { x1: trackX0, y1: trackY, x2: trackX1, y2: trackY, stroke: "var(--line-strong)", "stroke-width": 6, "stroke-linecap": "round" });
+      const hx = trackX0 + (safePct / 90) * (trackX1 - trackX0);
+      ctx.shape(barLayer, "line", { x1: trackX0, y1: trackY, x2: hx, y2: trackY, stroke: "var(--accent)", "stroke-width": 6, "stroke-linecap": "round" });
+
+      for (let t = minPct; t <= 90; t += 10) {
+        const tx = trackX0 + (t / 90) * (trackX1 - trackX0);
+        const tickG = ctx.shape(barLayer, "g", { class: "fr-clickable" });
+        ctx.shape(tickG, "circle", { cx: tx, cy: trackY, r: 14, fill: "transparent" });
+        ctx.shape(tickG, "circle", { cx: tx, cy: trackY, r: 4.5, fill: t === safePct ? "var(--accent)" : "var(--muted)" });
+        ctx.shape(tickG, "text", { x: tx, y: trackY + 24, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--muted)" }, `${t}%`);
+        tickG.onclick = () => {
+          pct = t;
+          ctx.sfx.pop();
+          render();
+        };
+      }
+      moveHandle(pctHandle, hx, trackY);
+    }
+
+    const modeChips = ctx.chipGroup(
+      [
+        { value: "trap", label: "Sale + Tax Trap" },
+        { value: "discount", label: "Single Discount" },
+        { value: "whole", label: "Find Whole from Part" },
+      ],
+      mode,
+      (val) => {
+        mode = val;
+        if (mode === "whole" && pct < 10) pct = 20;
+        render();
+      },
+    );
+    ctx.controls.append(modeChips);
+
+    ctrlRow(ctx, [
+      ctx.btn("$50", () => { price = 50; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
+      ctx.btn("$100", () => { price = 100; ctx.sfx.pop(); render(); }, { className: "fr-btn-mint" }),
+      ctx.btn("$120", () => { price = 120; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("−5%", () => { pct = clamp(pct - 5, mode === "whole" ? 10 : 0, 90); ctx.sfx.pop(); render(); }),
+      ctx.btn("−1%", () => { pct = clamp(pct - 1, mode === "whole" ? 10 : 0, 90); ctx.sfx.pop(); render(); }),
+      ctx.btn("+1%", () => { pct = clamp(pct + 1, mode === "whole" ? 10 : 0, 90); ctx.sfx.pop(); render(); }),
+      ctx.btn("+5%", () => { pct = clamp(pct + 5, mode === "whole" ? 10 : 0, 90); ctx.sfx.pop(); render(); }),
+    ]);
+
+    render();
+  }
+
   // 5. HS: Rational Function Asymptotes & Holes (dragChapter!)
   function mountRationalAsymptotes(ctx) {
     let z = 1.5;
@@ -1786,6 +2089,339 @@
     render();
   }
 
+  // 10b. MS: Continued Fractions & Golden Ratio φ
+  function mountGoldenRatioStaircase(ctx) {
+    let depth = 5; // 1..8
+    let mode = "phi"; // "phi" | "sqrt2" | "compare"
+    let showSpiral = true;
+
+    const PHI = (1 + Math.sqrt(5)) / 2;
+    const SQRT2 = Math.SQRT2;
+
+    const svg = ctx.svg("Continued fractions golden ratio rectangle and convergent plot", "0 0 640 400");
+    ctx.stage.append(svg);
+    const leftLayer = ctx.shape(svg, "g", {});
+    const plotLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const trackX0 = 66;
+    const trackX1 = 574;
+    const trackY = 342;
+
+    const depthHandle = ctx.handle(handleLayer, trackX0 + ((depth - 1) / 7) * (trackX1 - trackX0), trackY, {
+      color: "#d97706",
+      r: 14,
+      hitR: 24,
+      label: "🐚",
+      pulse: true,
+      attrs: { "aria-label": "Drag continued fraction step depth k" },
+      onDrag: {
+        onMove: (px) => {
+          const frac = clamp((px - trackX0) / (trackX1 - trackX0), 0, 1);
+          const next = clamp(Math.round(1 + frac * 7), 1, 8);
+          if (next !== depth) {
+            depth = next;
+            ctx.sfx.pop();
+            render();
+          }
+        },
+      },
+    });
+
+    function getConvergents(terms, maxK) {
+      let pPrev = 1, pCur = terms[0];
+      let qPrev = 0, qCur = 1;
+      const out = [{ p: pCur, q: qCur, val: pCur / qCur }];
+      for (let i = 1; i < maxK; i++) {
+        const a = terms[i];
+        const pNext = a * pCur + pPrev;
+        const qNext = a * qCur + qPrev;
+        out.push({ p: pNext, q: qNext, val: pNext / qNext });
+        pPrev = pCur; pCur = pNext;
+        qPrev = qCur; qCur = qNext;
+      }
+      return out;
+    }
+
+    function render() {
+      leftLayer.replaceChildren();
+      plotLayer.replaceChildren();
+
+      const phiTerms = Array(8).fill(1);
+      const sq2Terms = [1, 2, 2, 2, 2, 2, 2, 2];
+      const phiConvs = getConvergents(phiTerms, depth);
+      const sq2Convs = getConvergents(sq2Terms, depth);
+
+      // Left nested Fibonacci / continued-fraction rectangle peeling card
+      ctx.shape(leftLayer, "rect", {
+        x: 28,
+        y: 26,
+        width: 288,
+        height: 290,
+        rx: 20,
+        fill: "var(--fr-svg-panel)",
+        stroke: "var(--line)",
+        "stroke-width": 1.6,
+      });
+
+      const activeTerms = mode === "sqrt2" ? sq2Terms : phiTerms;
+      const activeConvs = mode === "sqrt2" ? sq2Convs : phiConvs;
+      const curConv = activeConvs[activeConvs.length - 1];
+      const targetName = mode === "sqrt2" ? "√2" : "φ";
+      const targetVal = mode === "sqrt2" ? SQRT2 : PHI;
+
+      ctx.shape(
+        leftLayer,
+        "text",
+        { x: 172, y: 50, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" },
+        `${targetName} Rectangle · ${curConv.p}/${curConv.q} (${curConv.val.toFixed(4)})`,
+      );
+
+      const boxW = 248;
+      const aspect = Math.max(1, curConv.val);
+      const rectW = boxW;
+      const rectH = Math.min(220, rectW / aspect);
+      const ox = 48;
+      const oy = 68 + (226 - rectH) / 2;
+
+      ctx.shape(leftLayer, "rect", {
+        x: ox,
+        y: oy,
+        width: rectW,
+        height: rectH,
+        fill: "var(--fr-svg-card)",
+        stroke: "var(--ink)",
+        "stroke-width": 2,
+      });
+
+      // Peel off squares step-by-step from largest to smallest (L -> T -> R -> B)
+      let rx = ox, ry = oy, rw = rectW, rh = rectH;
+      let spiralD = "";
+      let dir = 0; // 0: left, 1: top, 2: right, 3: bottom
+      for (let i = 0; i < depth; i++) {
+        const count = activeTerms[i];
+        const fillVar = `var(--fr-fib-${i % 6})`;
+        for (let c = 0; c < count; c++) {
+          const s = Math.min(rw, rh);
+          if (s < 1.5) break;
+          let sx = rx, sy = ry;
+          let x1, y1, x2, y2;
+          if (dir === 0) {
+            sx = rx; sy = ry;
+            x1 = sx; y1 = sy + s;
+            x2 = sx + s; y2 = sy;
+            rx += s; rw -= s;
+          } else if (dir === 1) {
+            sx = rx; sy = ry;
+            x1 = sx; y1 = sy;
+            x2 = sx + s; y2 = sy + s;
+            ry += s; rh -= s;
+          } else if (dir === 2) {
+            sx = rx + rw - s; sy = ry;
+            x1 = sx + s; y1 = sy;
+            x2 = sx; y2 = sy + s;
+            rw -= s;
+          } else {
+            sx = rx; sy = ry + rh - s;
+            x1 = sx + s; y1 = sy + s;
+            x2 = sx; y2 = sy;
+            rh -= s;
+          }
+          ctx.shape(leftLayer, "rect", {
+            x: sx,
+            y: sy,
+            width: s,
+            height: s,
+            fill: fillVar,
+            stroke: "var(--ink)",
+            "stroke-width": 1.2,
+          });
+          if (s >= 22) {
+            const labelNum = activeConvs[depth - 1 - i] ? activeConvs[depth - 1 - i].q : 1;
+            ctx.shape(
+              leftLayer,
+              "text",
+              { x: sx + s / 2, y: sy + s / 2 + 4, "text-anchor": "middle", "font-size": s > 44 ? 12 : 10, "font-weight": 800, fill: "var(--fr-fib-ink)" },
+              `${labelNum}×${labelNum}`,
+            );
+          }
+          if (showSpiral && s >= 4) {
+            spiralD += (spiralD ? ` L${x1.toFixed(1)} ${y1.toFixed(1)}` : `M${x1.toFixed(1)} ${y1.toFixed(1)}`) + ` A${s.toFixed(1)} ${s.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+          }
+        }
+        dir = (dir + 1) % 4;
+      }
+      if (showSpiral && spiralD) {
+        ctx.shape(leftLayer, "path", { d: spiralD, fill: "none", stroke: "var(--fr-svg-phi)", "stroke-width": 2.6, "stroke-linecap": "round" });
+      }
+
+      // Right convergent zigzag plot
+      ctx.shape(plotLayer, "rect", {
+        x: 326,
+        y: 26,
+        width: 286,
+        height: 290,
+        rx: 20,
+        fill: "var(--fr-svg-panel)",
+        stroke: "var(--line)",
+        "stroke-width": 1.6,
+      });
+
+      ctx.shape(
+        plotLayer,
+        "text",
+        { x: 469, y: 50, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" },
+        mode === "compare" ? "Convergents: φ vs √2" : `Convergent Zigzag → ${targetName}`,
+      );
+
+      const gx0 = 368, gx1 = 592, gy0 = 72, gy1 = 290;
+      const yMin = 0.84, yMax = 2.12;
+      const toX = (stepIdx) => gx0 + (stepIdx / 7) * (gx1 - gx0);
+      const toY = (val) => gy1 - ((clamp(val, yMin, yMax) - yMin) / (yMax - yMin)) * (gy1 - gy0);
+
+      // Axes & guide lines
+      ctx.shape(plotLayer, "line", { x1: gx0, y1: gy1, x2: gx1, y2: gy1, stroke: "var(--ink)", "stroke-width": 1.8 });
+      ctx.shape(plotLayer, "line", { x1: gx0, y1: gy0, x2: gx0, y2: gy1, stroke: "var(--ink)", "stroke-width": 1.8 });
+
+      for (const yTick of [1.0, 1.5, 2.0]) {
+        const yy = toY(yTick);
+        ctx.shape(plotLayer, "line", { x1: gx0 - 4, y1: yy, x2: gx1, y2: yy, stroke: "var(--line)", "stroke-width": 1 });
+        ctx.shape(plotLayer, "text", { x: gx0 - 7, y: yy + 4, "text-anchor": "end", "font-size": 11, "font-weight": 700, fill: "var(--muted)" }, yTick.toFixed(1));
+      }
+
+      if (mode !== "sqrt2") {
+        const yPhi = toY(PHI);
+        ctx.shape(plotLayer, "line", { x1: gx0, y1: yPhi, x2: gx1, y2: yPhi, stroke: "var(--fr-svg-phi)", "stroke-width": 2, "stroke-dasharray": "5 4" });
+        ctx.shape(plotLayer, "text", { x: gx1 - 2, y: yPhi - 5, "text-anchor": "end", "font-size": 11, "font-weight": 800, fill: "var(--fr-svg-phi)" }, "φ ≈ 1.618");
+      }
+      if (mode !== "phi") {
+        const ySq2 = toY(SQRT2);
+        ctx.shape(plotLayer, "line", { x1: gx0, y1: ySq2, x2: gx1, y2: ySq2, stroke: "var(--fr-svg-sqrt2)", "stroke-width": 2, "stroke-dasharray": "5 4" });
+        ctx.shape(plotLayer, "text", { x: gx1 - 2, y: ySq2 + 13, "text-anchor": "end", "font-size": 11, "font-weight": 800, fill: "var(--fr-svg-sqrt2)" }, "√2 ≈ 1.414");
+      }
+
+      function drawSeries(convs, color, showLabels) {
+        let dStr = "";
+        convs.forEach((pt, idx) => {
+          const px = toX(idx);
+          const py = toY(pt.val);
+          dStr += (idx === 0 ? "M" : "L") + `${px.toFixed(1)} ${py.toFixed(1)} `;
+        });
+        ctx.shape(plotLayer, "path", { d: dStr, fill: "none", stroke: color, "stroke-width": 2.6 });
+        convs.forEach((pt, idx) => {
+          const px = toX(idx);
+          const py = toY(pt.val);
+          const isCur = idx === convs.length - 1;
+          const node = ctx.shape(plotLayer, "g", { class: "fr-clickable" });
+          ctx.shape(node, "circle", { cx: px, cy: py, r: isCur ? 6.5 : 4.5, fill: color, stroke: "var(--fr-svg-card)", "stroke-width": 1.6 });
+          if (showLabels && (idx < 5 || isCur)) {
+            const above = idx === 0 || pt.val >= (mode === "sqrt2" ? SQRT2 : PHI);
+            ctx.shape(
+              node,
+              "text",
+              {
+                x: px,
+                y: above ? py - 10 : py + 16,
+                "text-anchor": "middle",
+                "font-size": 10.5,
+                "font-weight": 800,
+                fill: color,
+              },
+              pt.q === 1 ? String(pt.p) : `${pt.p}/${pt.q}`,
+            );
+          }
+          node.onclick = () => {
+            depth = idx + 1;
+            ctx.sfx.pop();
+            render();
+          };
+        });
+      }
+
+      if (mode === "phi") drawSeries(phiConvs, "var(--fr-svg-phi)", true);
+      else if (mode === "sqrt2") drawSeries(sq2Convs, "var(--fr-svg-sqrt2)", true);
+      else {
+        drawSeries(phiConvs, "var(--fr-svg-phi)", true);
+        drawSeries(sq2Convs, "var(--fr-svg-sqrt2)", false);
+      }
+
+      // Bottom k = 1..8 scrubber bar
+      ctx.shape(plotLayer, "rect", { x: 28, y: 322, width: 584, height: 64, rx: 16, fill: "var(--fr-svg-panel)", stroke: "var(--line)", "stroke-width": 1.5 });
+      ctx.shape(plotLayer, "line", { x1: trackX0, y1: trackY, x2: trackX1, y2: trackY, stroke: "var(--line-strong)", "stroke-width": 5, "stroke-linecap": "round" });
+      const hx = toX(depth - 1) ? trackX0 + ((depth - 1) / 7) * (trackX1 - trackX0) : trackX0;
+      ctx.shape(plotLayer, "line", { x1: trackX0, y1: trackY, x2: hx, y2: trackY, stroke: "var(--fr-svg-phi)", "stroke-width": 5, "stroke-linecap": "round" });
+
+      for (let stepK = 1; stepK <= 8; stepK++) {
+        const tx = trackX0 + ((stepK - 1) / 7) * (trackX1 - trackX0);
+        const tick = ctx.shape(plotLayer, "g", { class: "fr-clickable" });
+        ctx.shape(tick, "circle", { cx: tx, cy: trackY, r: 15, fill: "transparent" });
+        ctx.shape(tick, "circle", { cx: tx, cy: trackY, r: 5, fill: stepK <= depth ? "var(--fr-svg-phi)" : "var(--muted)" });
+        ctx.shape(tick, "text", { x: tx, y: trackY + 34, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--ink)" }, `k=${stepK}`);
+        tick.onclick = () => {
+          depth = stepK;
+          ctx.sfx.pop();
+          render();
+        };
+      }
+      moveHandle(depthHandle, hx, trackY);
+
+      const err = Math.abs(curConv.val - targetVal);
+      const cfStr = `[${activeTerms[0]}${depth > 1 ? "; " + activeTerms.slice(1, depth).join(", ") : ""}]`;
+      ctx.status(
+        `Depth k=${depth}: ${cfStr} = ${curConv.p}/${curConv.q} (${curConv.val.toFixed(6)}) · Gap ${err.toExponential(2)}`,
+        depth >= 6 ? "good" : "",
+      );
+
+      if (mode === "compare") {
+        const lastPhi = phiConvs[phiConvs.length - 1];
+        const lastSq2 = sq2Convs[sq2Convs.length - 1];
+        addReadout(ctx, [
+          [`φ (k=${depth})`, `${lastPhi.p}/${lastPhi.q} = ${lastPhi.val.toFixed(5)}`, "#d97706"],
+          [`√2 (k=${depth})`, `${lastSq2.p}/${lastSq2.q} = ${lastSq2.val.toFixed(5)}`, "#0284c7"],
+          ["|φ − Fₙ₊₁/Fₙ|", Math.abs(lastPhi.val - PHI).toExponential(2)],
+          ["|√2 − p/q|", Math.abs(lastSq2.val - SQRT2).toExponential(2)],
+        ]);
+      } else {
+        addReadout(ctx, [
+          ["CF Terms", cfStr],
+          ["Convergent", `${curConv.p}/${curConv.q} = ${curConv.val.toFixed(6)}`, "#0f6e56"],
+          [`Exact ${targetName}`, targetVal.toFixed(6)],
+          [`Gap |${targetName} − p/q|`, err.toExponential(2)],
+        ]);
+      }
+    }
+
+    const modeChips = ctx.chipGroup(
+      [
+        { value: "phi", label: "φ = [1;1,1…]" },
+        { value: "sqrt2", label: "√2 = [1;2,2…]" },
+        { value: "compare", label: "Compare φ vs √2" },
+      ],
+      mode,
+      (val) => {
+        mode = val;
+        render();
+      },
+    );
+    ctx.controls.append(modeChips);
+
+    ctrlRow(ctx, [
+      ctx.btn("− Step", () => { depth = clamp(depth - 1, 1, 8); ctx.sfx.pop(); render(); }),
+      ctx.btn("+ Peel Square", () => {
+        depth = clamp(depth + 1, 1, 8);
+        if (depth === 8) ctx.sfx.win();
+        else ctx.sfx.pop();
+        render();
+      }, { primary: true }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("🌀 Toggle Spiral", () => { showSpiral = !showSpiral; ctx.sfx.chime(); render(); }, { className: "fr-btn-amber" }),
+      ctx.btn("↺ k = 1", () => { depth = 1; ctx.sfx.whoosh(); render(); }),
+    ]);
+
+    render();
+  }
+
   // 11. PhD: p-adic Valuation & Ultrametric Balls
   function mountPAdicUltrametric(ctx) {
     let p = 2;
@@ -2173,6 +2809,26 @@
         mount: (ctx) => mountFractionOperationsGrid(wrapCtx(ctx)),
       },
       {
+        id: "percent-discount-bar",
+        tier: "7-12",
+        icon: "🏷️",
+        title: "Percent, Discount & Tax Bar",
+        prompt: "Drag 🏷️ along the 100-unit bar! Watch how +20% followed by −20% sneaks down to 96%!",
+        speech: {
+          en: "Drag the tag along the hundred-unit bar to explore discounts, wholes, and the percent hike-and-cut trap!",
+          fr: "Déplace l'étiquette sur la barre de cent pour explorer rabais, tout et le piège des pourcentages !",
+          zh: "沿着百格条拖动标签，试试单次折扣、由部分求整体，以及先涨后跌百分之二十为什么变成百分之九十六！",
+          yue: "沿住百格條拖動標籤，試下單次折扣、由部分搵整體，同埋先加後減百分之二十點解會變咗百分之九十六！",
+        },
+        biggerIdea: {
+          summary:
+            "Percents always multiply the CURRENT amount, not yesterday's price! When a $100 coat rises by 20% to $120 and then goes 20% off, you take 20% off the bigger $120 bar — losing $24 and landing at $96 (96%).",
+          formula: "(1 + r)(1 − r) = 1 − r²   ·   Whole = Part / (p / 100)",
+          note: "Switch to Find Whole from Part and drag 🏷️ to see how scaling reverses a percentage!",
+        },
+        mount: (ctx) => mountPercentDiscountBar(wrapCtx(ctx)),
+      },
+      {
         id: "rational-asymptotes-holes",
         tier: "hs",
         icon: "🕳️",
@@ -2291,6 +2947,26 @@
           note: "Switch between φ − 1, √2 − 1, and π − 3 to compare green dots above the dashed bound.",
         },
         mount: (ctx) => mountDiophantineHurwitz(wrapCtx(ctx)),
+      },
+      {
+        id: "golden-ratio-staircase",
+        tier: "ms",
+        icon: "🐚",
+        title: "Continued Fractions & Golden Ratio φ",
+        prompt: "Peel square after square! Watch 1, 2, 3/2, 5/3, 8/5… zigzag closer to the golden ratio φ!",
+        speech: {
+          en: "Peel off squares step by step and watch Fibonacci ratios zigzag toward the golden ratio!",
+          fr: "Détache carré après carré et observe les rapports de Fibonacci converger en zigzag vers φ !",
+          zh: "一步步切出正方形，看看斐波那契比值怎样在黄金比例 φ 上下摆动并越来越逼近！",
+          yue: "一步步切出正方形，睇下費波那契比值點樣喺黃金比例 φ 上下擺動越嚟越逼近！",
+        },
+        biggerIdea: {
+          summary:
+            "Every time you peel a square from a golden rectangle, the leftover strip has the exact same proportions! Its continued fraction [1; 1, 1, …] produces Fibonacci ratios Fₙ₊₁/Fₙ that alternate above and below φ ≈ 1.618034.",
+          formula: "φ = [1; 1, 1, …] = (1 + √5)/2 ≈ 1.618034   ·   √2 = [1; 2, 2, …]",
+          note: "Switch to Compare φ vs √2 to see why √2 = [1; 2, 2, …] converges faster than φ!",
+        },
+        mount: (ctx) => mountGoldenRatioStaircase(wrapCtx(ctx)),
       },
       {
         id: "p-adic-ultrametric",

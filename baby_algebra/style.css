@@ -1,5 +1,55 @@
 /* Algebra · Mystery Balance — Algebra I, II & Abstract Algebra Workbench */
 
+:root {
+  --alg-ink: #19221f;
+  --alg-muted: #4e5c57;
+  --alg-ink-teal: #0f6e56;
+  --alg-ink-blue: #0369a1;
+  --alg-ink-amber: #b45309;
+  --alg-ink-violet: #6d28d9;
+  --alg-ink-crimson: #b91c1c;
+  --alg-ink-green: #15803d;
+  --alg-panel: #ffffff;
+  --alg-panel-alt: #f4efe4;
+  --alg-line: #ddd4c2;
+  --alg-line-strong: #6b7280;
+  --alg-mint-bg: #d4f3e5;
+  --alg-mint-fg: #0a4634;
+  --alg-sky-bg: #d9effd;
+  --alg-sky-fg: #0b4166;
+  --alg-amber-bg: #fde9c6;
+  --alg-amber-fg: #662d04;
+  --alg-violet-bg: #ede6fe;
+  --alg-violet-fg: #4c1d95;
+  --alg-rose-bg: #fee2e2;
+  --alg-rose-fg: #7f1d1d;
+}
+
+:root[data-theme="dark"] {
+  --alg-ink: #f1f5f7;
+  --alg-muted: #a9bacb;
+  --alg-ink-teal: #4ad9a4;
+  --alg-ink-blue: #38bdf8;
+  --alg-ink-amber: #fbbf24;
+  --alg-ink-violet: #c4b5fd;
+  --alg-ink-crimson: #fca5a5;
+  --alg-ink-green: #4ade80;
+  --alg-panel: #121b24;
+  --alg-panel-alt: #17222d;
+  --alg-line: #2b3d4f;
+  --alg-line-strong: #738da6;
+  --alg-mint-bg: #10382b;
+  --alg-mint-fg: #a7f3d0;
+  --alg-sky-bg: #103046;
+  --alg-sky-fg: #bae6fd;
+  --alg-amber-bg: #3d2b10;
+  --alg-amber-fg: #fde68a;
+  --alg-violet-bg: #2b214a;
+  --alg-violet-fg: #ddd6fe;
+  --alg-rose-bg: #451a1a;
+  --alg-rose-fg: #fecaca;
+}
+
 .stem-app[data-stem-id="algebra"] {
   --alg-stage-a: #fbf8f1;
   --alg-stage-b: #eff4f9;
@@ -51,13 +101,13 @@
 
 .alg-ctrl-row .stem-btn,
 .alg-ctrl-row .stem-chip {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
   font-size: 13px;
   border-radius: 14px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .alg-btn-mint {

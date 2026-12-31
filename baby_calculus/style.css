@@ -1,5 +1,55 @@
 /* Calculus · Change Playground — Derivatives, Integrals, Series & Analysis Workbench */
 
+:root {
+  --calc-ink: #19221f;
+  --calc-muted: #4e5c57;
+  --calc-ink-teal: #0f6e56;
+  --calc-ink-blue: #0369a1;
+  --calc-ink-amber: #b45309;
+  --calc-ink-violet: #6d28d9;
+  --calc-ink-crimson: #b91c1c;
+  --calc-ink-green: #15803d;
+  --calc-panel: #ffffff;
+  --calc-panel-alt: #f4efe4;
+  --calc-line: #ddd4c2;
+  --calc-line-strong: #6b7280;
+  --calc-mint-bg: #d4f3e5;
+  --calc-mint-fg: #0a4634;
+  --calc-sky-bg: #d9effd;
+  --calc-sky-fg: #0b4166;
+  --calc-amber-bg: #fde9c6;
+  --calc-amber-fg: #662d04;
+  --calc-violet-bg: #ede6fe;
+  --calc-violet-fg: #4c1d95;
+  --calc-rose-bg: #fee2e2;
+  --calc-rose-fg: #7f1d1d;
+}
+
+:root[data-theme="dark"] {
+  --calc-ink: #f1f5f7;
+  --calc-muted: #a9bacb;
+  --calc-ink-teal: #4ad9a4;
+  --calc-ink-blue: #38bdf8;
+  --calc-ink-amber: #fbbf24;
+  --calc-ink-violet: #c4b5fd;
+  --calc-ink-crimson: #fca5a5;
+  --calc-ink-green: #4ade80;
+  --calc-panel: #121b24;
+  --calc-panel-alt: #17222d;
+  --calc-line: #2b3d4f;
+  --calc-line-strong: #738da6;
+  --calc-mint-bg: #10382b;
+  --calc-mint-fg: #a7f3d0;
+  --calc-sky-bg: #103046;
+  --calc-sky-fg: #bae6fd;
+  --calc-amber-bg: #3d2b10;
+  --calc-amber-fg: #fde68a;
+  --calc-violet-bg: #2b214a;
+  --calc-violet-fg: #ddd6fe;
+  --calc-rose-bg: #451a1a;
+  --calc-rose-fg: #fecaca;
+}
+
 .stem-app[data-stem-id="calculus"] {
   --calc-stage-a: #fbf8f1;
   --calc-stage-b: #eef5f9;
@@ -51,13 +101,13 @@
 
 .calc-ctrl-row .stem-btn,
 .calc-ctrl-row .stem-chip {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
   font-size: 13px;
   border-radius: 14px;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .calc-btn-mint {

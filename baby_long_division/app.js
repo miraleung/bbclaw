@@ -1,4 +1,4 @@
-/* Long Division · Sharing Factory — 12 interactive chapters from Ages 3–6 to PhD. */
+/* Long Division · Sharing Factory — 14 interactive chapters from Ages 3–6 to PhD. */
 (() => {
   const S = window.StemStudio;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -1323,6 +1323,456 @@
     ]);
 
     init();
+  }
+
+  // 4b. 7-12: Prime Factor Tree, GCD & LCM
+  function mountPrimeFactorTree(ctx) {
+    const pairs = [
+      { a: 12, b: 18 },
+      { a: 24, b: 36 },
+      { a: 30, b: 42 },
+      { a: 48, b: 60 },
+    ];
+    let pIdx = 0;
+    let view = "tree"; // "tree" | "venn"
+    let overlap = 1; // 0 (separated) .. 1 (overlapped Venn)
+    let treeA = null;
+    let treeB = null;
+    let idSeq = 1;
+
+    const svg = ctx.svg("Prime factor tree and Venn GCD LCM explorer", "0 0 640 400");
+    ctx.stage.append(svg);
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const vennTrackX0 = 368;
+    const vennTrackX1 = 468;
+    const vennHandle = ctx.handle(handleLayer, vennTrackX0, 326, {
+      color: "#0369a1",
+      r: 13,
+      hitR: 24,
+      label: "⭕",
+      pulse: true,
+      attrs: { "aria-label": "Drag Venn circle B to overlap or separate" },
+      onDrag: {
+        onMove: (px) => {
+          if (view !== "venn") return;
+          const next = clamp((vennTrackX1 - px) / (vennTrackX1 - vennTrackX0), 0, 1);
+          const snapped = next > 0.72 ? 1 : next < 0.2 ? 0 : Math.round(next * 20) / 20;
+          if (snapped !== overlap) {
+            const wasMerged = overlap >= 0.65;
+            overlap = snapped;
+            if (!wasMerged && overlap >= 0.65) ctx.sfx.win();
+            else ctx.sfx.pop();
+            render();
+          }
+        },
+      },
+    });
+
+    function bestFactorPair(n) {
+      if (n < 4) return null;
+      const root = Math.floor(Math.sqrt(n));
+      for (let d = root; d >= 2; d--) {
+        if (n % d === 0) return [d, n / d];
+      }
+      return null;
+    }
+
+    function primeFactors(n) {
+      const res = [];
+      let x = Math.max(2, Math.trunc(n));
+      let d = 2;
+      while (d * d <= x) {
+        while (x % d === 0) {
+          res.push(d);
+          x /= d;
+        }
+        d++;
+      }
+      if (x > 1) res.push(x);
+      return res;
+    }
+
+    function makeNode(val) {
+      return { id: idSeq++, val, left: null, right: null };
+    }
+
+    function resetTrees() {
+      const pair = pairs[pIdx];
+      treeA = makeNode(pair.a);
+      treeB = makeNode(pair.b);
+      render();
+    }
+
+    function splitNode(node) {
+      if (!node || node.left) return false;
+      const fp = bestFactorPair(node.val);
+      if (!fp) return false;
+      node.left = makeNode(fp[0]);
+      node.right = makeNode(fp[1]);
+      return true;
+    }
+
+    function findFirstComposite(node) {
+      if (!node) return null;
+      if (!node.left) return bestFactorPair(node.val) ? node : null;
+      return findFirstComposite(node.left) || findFirstComposite(node.right);
+    }
+
+    function splitAll(node) {
+      if (!node) return;
+      if (!node.left && bestFactorPair(node.val)) splitNode(node);
+      if (node.left) {
+        splitAll(node.left);
+        splitAll(node.right);
+      }
+    }
+
+    function collectLeaves(node, out = []) {
+      if (!node) return out;
+      if (!node.left) out.push(node.val);
+      else {
+        collectLeaves(node.left, out);
+        collectLeaves(node.right, out);
+      }
+      return out;
+    }
+
+    function leafCount(node) {
+      if (!node) return 0;
+      if (!node.left) return 1;
+      return leafCount(node.left) + leafCount(node.right);
+    }
+
+    function computeTreeLayout(node, x0, x1, depth, outNodes, outEdges) {
+      const cx = (x0 + x1) / 2;
+      const cy = 84 + depth * 68;
+      const isComposite = !node.left && bestFactorPair(node.val) !== null;
+      const isPrimeLeaf = !node.left && bestFactorPair(node.val) === null;
+      outNodes.push({ node, cx, cy, isComposite, isPrimeLeaf });
+      if (node.left && node.right) {
+        const lCount = leafCount(node.left);
+        const rCount = leafCount(node.right);
+        const splitX = x0 + ((x1 - x0) * lCount) / (lCount + rCount);
+        const childY = 84 + (depth + 1) * 68;
+        outEdges.push({ x1: cx, y1: cy, x2: (x0 + splitX) / 2, y2: childY });
+        outEdges.push({ x1: cx, y1: cy, x2: (splitX + x1) / 2, y2: childY });
+        computeTreeLayout(node.left, x0, splitX, depth + 1, outNodes, outEdges);
+        computeTreeLayout(node.right, splitX, x1, depth + 1, outNodes, outEdges);
+      }
+    }
+
+    function computeVennParts(a, b) {
+      const fa = primeFactors(a);
+      const fb = primeFactors(b);
+      const shared = [];
+      const onlyA = [];
+      const usedB = new Set();
+      for (const p of fa) {
+        const idx = fb.findIndex((q, j) => q === p && !usedB.has(j));
+        if (idx >= 0) {
+          usedB.add(idx);
+          shared.push(p);
+        } else {
+          onlyA.push(p);
+        }
+      }
+      const onlyB = fb.filter((_, j) => !usedB.has(j));
+      const g = shared.reduce((acc, v) => acc * v, 1);
+      const l = (a * b) / g;
+      return { fa, fb, shared, onlyA, onlyB, g, l };
+    }
+
+    function drawPrimeBadge(x, y, val, tone = "prime") {
+      const bg = tone === "shared" ? "var(--ld-svg-prime-bg)" : tone === "a" ? "var(--ld-sky)" : "var(--ld-amber)";
+      const stroke = tone === "shared" ? "var(--ld-svg-prime-stroke)" : tone === "a" ? "var(--ld-svg-venn-a-stroke)" : "var(--ld-svg-venn-b-stroke)";
+      const ink = tone === "shared" ? "var(--ld-svg-prime-ink)" : tone === "a" ? "var(--ld-svg-venn-a-ink)" : "var(--ld-svg-venn-b-ink)";
+      ctx.shape(drawLayer, "circle", { cx: x, cy: y, r: 16, fill: bg, stroke, "stroke-width": 2.2 });
+      ctx.shape(drawLayer, "text", { x, y: y + 5, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: ink }, String(val));
+    }
+
+    function render() {
+      drawLayer.replaceChildren();
+      const pair = pairs[pIdx];
+      const { fa, fb, shared, onlyA, onlyB, g, l } = computeVennParts(pair.a, pair.b);
+
+      if (view === "tree") {
+        handleLayer.style.display = "none";
+
+        ctx.shape(drawLayer, "rect", {
+          x: 26,
+          y: 26,
+          width: 286,
+          height: 300,
+          rx: 20,
+          fill: "var(--ld-svg-panel)",
+          stroke: "var(--line)",
+          "stroke-width": 1.6,
+        });
+        ctx.shape(drawLayer, "rect", {
+          x: 328,
+          y: 26,
+          width: 286,
+          height: 300,
+          rx: 20,
+          fill: "var(--ld-svg-panel)",
+          stroke: "var(--line)",
+          "stroke-width": 1.6,
+        });
+
+        ctx.shape(drawLayer, "text", { x: 169, y: 50, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ld-svg-sky-ink)" }, `Tree A = ${pair.a}`);
+        ctx.shape(drawLayer, "text", { x: 471, y: 50, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ld-svg-warn-ink)" }, `Tree B = ${pair.b}`);
+
+        const renderTree = (root, x0, x1) => {
+          const nodes = [];
+          const edges = [];
+          computeTreeLayout(root, x0, x1, 0, nodes, edges);
+
+          for (const e of edges) {
+            ctx.shape(drawLayer, "line", { x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, stroke: "var(--muted)", "stroke-width": 2.4 });
+          }
+
+          for (const item of nodes) {
+            const { node, cx, cy, isComposite, isPrimeLeaf } = item;
+            if (isPrimeLeaf) {
+              ctx.shape(drawLayer, "circle", { cx, cy, r: 23, fill: "var(--ld-svg-prime-stroke)", opacity: 0.2 });
+            }
+            const gNode = ctx.shape(drawLayer, "g", {
+              class: isComposite ? "ld-clickable" : "",
+              ...(isComposite ? { role: "button", tabindex: "0", "aria-label": `Split factor ${node.val}` } : {}),
+            });
+            if (isComposite) {
+              ctx.shape(gNode, "circle", { cx, cy, r: 24, fill: "transparent" });
+            }
+            ctx.shape(gNode, "circle", {
+              cx,
+              cy,
+              r: 18,
+              fill: isPrimeLeaf ? "var(--ld-svg-prime-bg)" : isComposite ? "var(--ld-svg-comp-bg)" : "var(--ld-svg-card)",
+              stroke: isPrimeLeaf ? "var(--ld-svg-prime-stroke)" : isComposite ? "var(--ld-svg-comp-stroke)" : "var(--line-strong)",
+              "stroke-width": isComposite ? 2.6 : 2,
+              "stroke-dasharray": isComposite ? "4 2" : null,
+            });
+            ctx.shape(
+              gNode,
+              "text",
+              {
+                x: cx,
+                y: cy + 5,
+                "text-anchor": "middle",
+                "font-size": 14,
+                "font-weight": 800,
+                fill: isPrimeLeaf ? "var(--ld-svg-prime-ink)" : isComposite ? "var(--ld-svg-comp-ink)" : "var(--ink)",
+                "pointer-events": "none",
+              },
+              String(node.val),
+            );
+            if (isComposite) {
+              const doSplit = () => {
+                splitNode(node);
+                const doneNow = !findFirstComposite(treeA) && !findFirstComposite(treeB);
+                if (doneNow) ctx.sfx.win();
+                else ctx.sfx.pop();
+                render();
+              };
+              gNode.onclick = doSplit;
+              gNode.onkeydown = (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  doSplit();
+                }
+              };
+            }
+          }
+        };
+
+        renderTree(treeA, 40, 298);
+        renderTree(treeB, 342, 600);
+
+        const leavesA = collectLeaves(treeA).sort((x, y) => x - y);
+        const leavesB = collectLeaves(treeB).sort((x, y) => x - y);
+        const allSplit = !findFirstComposite(treeA) && !findFirstComposite(treeB);
+
+        ctx.shape(drawLayer, "rect", {
+          x: 26,
+          y: 334,
+          width: 588,
+          height: 44,
+          rx: 14,
+          fill: allSplit ? "var(--ld-svg-prime-bg)" : "var(--ld-svg-panel)",
+          stroke: allSplit ? "var(--ld-svg-prime-stroke)" : "var(--line)",
+          "stroke-width": 1.6,
+        });
+        ctx.shape(
+          drawLayer,
+          "text",
+          {
+            x: 320,
+            y: 361,
+            "text-anchor": "middle",
+            "font-size": 13.5,
+            "font-weight": 800,
+            fill: allSplit ? "var(--ld-svg-prime-ink)" : "var(--ink)",
+          },
+          allSplit
+            ? `${pair.a} = ${leavesA.join("×")}   ·   ${pair.b} = ${leavesB.join("×")}   ·   GCD = ${g},  LCM = ${l}`
+            : `Tap dashed amber nodes on the trees to crack them into prime leaves!`,
+        );
+
+        ctx.status(
+          allSplit
+            ? `🌟 Prime leaves ready! Switch to Venn GCD & LCM.`
+            : `Tap amber composite nodes to split into primes!`,
+          allSplit ? "good" : "",
+        );
+        addReadout(ctx, [
+          [`${pair.a} factors`, leavesA.join(" × ")],
+          [`${pair.b} factors`, leavesB.join(" × ")],
+          ["GCD", allSplit ? `${shared.join(" × ") || "1"} = ${g}` : "Split trees…", "var(--accent)"],
+          ["LCM", allSplit ? String(l) : "…"],
+        ]);
+      } else {
+        handleLayer.style.display = "";
+
+        ctx.shape(drawLayer, "rect", {
+          x: 26,
+          y: 26,
+          width: 588,
+          height: 352,
+          rx: 22,
+          fill: "var(--ld-svg-panel)",
+          stroke: "var(--line)",
+          "stroke-width": 1.6,
+        });
+
+        const cxA = 228;
+        const cxB = vennTrackX1 - overlap * (vennTrackX1 - vennTrackX0); // 468 -> 368
+        const cy = 180;
+        const r = 114;
+        const merged = overlap >= 0.65;
+
+        ctx.shape(
+          drawLayer,
+          "text",
+          { x: 320, y: 52, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" },
+          merged
+            ? `Venn Overlap: Intersection = GCD (${g})  ·  Union = LCM (${l})`
+            : `Drag ⭕ left to merge Circle B (${pair.b}) with Circle A (${pair.a})!`,
+        );
+
+        ctx.shape(drawLayer, "circle", { cx: cxA, cy, r, fill: "var(--ld-svg-venn-a)", stroke: "var(--ld-svg-venn-a-stroke)", "stroke-width": 2.4 });
+        ctx.shape(drawLayer, "circle", { cx: cxB, cy, r, fill: "var(--ld-svg-venn-b)", stroke: "var(--ld-svg-venn-b-stroke)", "stroke-width": 2.4 });
+
+        ctx.shape(drawLayer, "text", { x: cxA - 52, y: 90, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--ld-svg-venn-a-ink)" }, `A = ${pair.a}`);
+        ctx.shape(drawLayer, "text", { x: cxB + 52, y: 90, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--ld-svg-venn-b-ink)" }, `B = ${pair.b}`);
+
+        if (merged) {
+          const midX = (cxA + cxB) / 2;
+          ctx.shape(drawLayer, "text", { x: midX, y: 112, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--ld-svg-prime-ink)" }, "GCD");
+          shared.forEach((p, idx) => {
+            drawPrimeBadge(midX, 144 + idx * 38, p, "shared");
+          });
+          onlyA.forEach((p, idx) => {
+            drawPrimeBadge(cxA - 52, 134 + idx * 40, p, "a");
+          });
+          onlyB.forEach((p, idx) => {
+            drawPrimeBadge(cxB + 52, 134 + idx * 40, p, "b");
+          });
+        } else {
+          fa.forEach((p, idx) => {
+            drawPrimeBadge(cxA - 24 + (idx % 2) * 44, 132 + Math.floor(idx / 2) * 42, p, "a");
+          });
+          fb.forEach((p, idx) => {
+            drawPrimeBadge(cxB - 24 + (idx % 2) * 44, 132 + Math.floor(idx / 2) * 42, p, "b");
+          });
+        }
+
+        // Track for Venn handle
+        ctx.shape(drawLayer, "line", { x1: vennTrackX0, y1: 326, x2: vennTrackX1, y2: 326, stroke: "var(--line-strong)", "stroke-width": 5, "stroke-linecap": "round" });
+        moveHandle(vennHandle, cxB, 326);
+
+        ctx.shape(
+          drawLayer,
+          "text",
+          { x: 196, y: 332, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--ld-svg-accent-ink)" },
+          `GCD = ${shared.join("×") || 1} = ${g}   ·   LCM = ${l}`,
+        );
+        ctx.shape(
+          drawLayer,
+          "text",
+          { x: 320, y: 364, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" },
+          `Check: A × B = ${pair.a} × ${pair.b} = ${pair.a * pair.b}  =  GCD × LCM = ${g} × ${l}`,
+        );
+
+        ctx.status(
+          merged
+            ? `🌟 GCD = ${g} (overlap); LCM = ${l} (all primes).`
+            : `Drag ⭕ left to overlap circles for GCD & LCM!`,
+          merged ? "good" : "",
+        );
+        addReadout(ctx, [
+          ["Shared (GCD)", `${shared.join(" × ") || "1"} = ${g}`, "var(--accent)"],
+          ["Union (LCM)", `${[...onlyA, ...shared, ...onlyB].join(" × ")} = ${l}`],
+          ["A × B = GCD × LCM", `${pair.a * pair.b} = ${g * l}`],
+        ]);
+      }
+    }
+
+    const modeChips = ctx.chipGroup(
+      [
+        { value: "tree", label: "🌲 Factor Trees" },
+        { value: "venn", label: "⭕ Venn GCD & LCM" },
+      ],
+      view,
+      (val) => {
+        view = val;
+        if (view === "venn") {
+          splitAll(treeA);
+          splitAll(treeB);
+          overlap = 1;
+        }
+        render();
+      },
+    );
+    ctx.controls.append(modeChips);
+
+    ctrlRow(
+      ctx,
+      pairs.map((p, idx) =>
+        ctx.btn(`${p.a} & ${p.b}`, () => {
+          pIdx = idx;
+          ctx.sfx.pop();
+          resetTrees();
+        }, { className: idx % 2 === 0 ? "ld-btn-sky" : "ld-btn-amber" }),
+      ),
+    );
+    ctrlRow(ctx, [
+      ctx.btn("Split Next", () => {
+        view = "tree";
+        modeChips.setValue("tree");
+        const target = findFirstComposite(treeA) || findFirstComposite(treeB);
+        if (target) {
+          splitNode(target);
+          const doneNow = !findFirstComposite(treeA) && !findFirstComposite(treeB);
+          if (doneNow) ctx.sfx.win();
+          else ctx.sfx.pop();
+          render();
+        }
+      }, { primary: true }),
+      ctx.btn("Split All", () => {
+        splitAll(treeA);
+        splitAll(treeB);
+        ctx.sfx.win();
+        render();
+      }, { className: "ld-btn-mint" }),
+      ctx.btn("↺ Reset", () => {
+        ctx.sfx.whoosh();
+        resetTrees();
+      }),
+    ]);
+
+    resetTrees();
   }
 
   // 5. HS: Polynomial Long Division Stepper
@@ -3031,6 +3481,338 @@
     render();
   }
 
+  // 12b. PhD: Fermat Cycles, Euler Totient & Toy RSA
+  function mountFermatTotientRsa(ctx) {
+    const primePairs = [
+      { p: 3, q: 5, e: 3 },
+      { p: 3, q: 7, e: 5 },
+      { p: 3, q: 11, e: 3 },
+      { p: 5, q: 7, e: 5 },
+    ];
+    let pairIdx = 0;
+    let m = 2;
+    let k = 1;
+    let rsaStage = 0; // 0: ready, 1: encrypted, 2: decrypted
+
+    const svg = ctx.svg("Fermat modular power wheel and toy RSA lockbox", "0 0 640 400");
+    ctx.stage.append(svg);
+    const wheelLayer = ctx.shape(svg, "g", {});
+    const rsaLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const trackX0 = 98;
+    const trackX1 = 330;
+    const trackY = 354;
+
+    function modPowBig(base, exp, mod) {
+      const modBig = BigInt(mod);
+      if (modBig <= 1n) return 0;
+      let b = ((BigInt(base) % modBig) + modBig) % modBig;
+      let e = BigInt(exp);
+      let res = 1n;
+      while (e > 0n) {
+        if (e & 1n) res = (res * b) % modBig;
+        b = (b * b) % modBig;
+        e >>= 1n;
+      }
+      return Number(res);
+    }
+
+    const mHandle = ctx.handle(handleLayer, trackX0, trackY, {
+      color: "#0f6e56",
+      r: 13,
+      hitR: 24,
+      label: "m",
+      pulse: true,
+      attrs: { "aria-label": "Drag message m" },
+      onDrag: {
+        onMove: (px) => {
+          const { p, q } = primePairs[pairIdx];
+          const n = p * q;
+          const frac = clamp((px - trackX0) / (trackX1 - trackX0), 0, 1);
+          const next = clamp(Math.round(2 + frac * (n - 3)), 2, n - 1);
+          if (next !== m) {
+            m = next;
+            rsaStage = 0;
+            ctx.sfx.pop();
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      wheelLayer.replaceChildren();
+      rsaLayer.replaceChildren();
+
+      const { p, q, e } = primePairs[pairIdx];
+      const n = p * q;
+      const phi = (p - 1) * (q - 1);
+      const d = modInv(e, phi) || e;
+      m = clamp(m, 2, n - 1);
+      k = clamp(k, 1, p - 1);
+
+      const mModP = m % p;
+      const coprimeP = mModP !== 0;
+      const coprimeN = gcd(m, n) === 1;
+
+      // Left panel: Fermat's Little Theorem Modular Power Wheel (mod p)
+      ctx.shape(wheelLayer, "rect", {
+        x: 26,
+        y: 26,
+        width: 332,
+        height: 348,
+        rx: 20,
+        fill: "var(--ld-svg-panel)",
+        stroke: "var(--line)",
+        "stroke-width": 1.6,
+      });
+      ctx.shape(
+        wheelLayer,
+        "text",
+        { x: 192, y: 50, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" },
+        `Fermat Wheel: m^k mod p  (p = ${p})`,
+      );
+
+      const cx = 192;
+      const cy = 176;
+      const rad = 92;
+      const coords = Array.from({ length: p }, (_, r) => {
+        const ang = (r / p) * 2 * Math.PI - Math.PI / 2;
+        return [cx + rad * Math.cos(ang), cy + rad * Math.sin(ang)];
+      });
+
+      // Compute orbit values m^1 .. m^k mod p
+      const orbit = [];
+      for (let step = 1; step <= k; step++) {
+        orbit.push(modPowBig(m, step, p));
+      }
+
+      // Draw orbit segments 1 -> m^1 -> ... -> m^k
+      let prevCoord = coords[1];
+      for (let i = 0; i < orbit.length; i++) {
+        const nextCoord = coords[orbit[i]];
+        if (prevCoord[0] !== nextCoord[0] || prevCoord[1] !== nextCoord[1]) {
+          ctx.shape(wheelLayer, "line", {
+            x1: prevCoord[0],
+            y1: prevCoord[1],
+            x2: nextCoord[0],
+            y2: nextCoord[1],
+            stroke: "var(--ld-svg-orbit)",
+            "stroke-width": i === orbit.length - 1 ? 3.4 : 2.2,
+            opacity: i === orbit.length - 1 ? 1 : 0.65,
+          });
+        }
+        prevCoord = nextCoord;
+      }
+
+      const currentVal = orbit[orbit.length - 1];
+      const fermatSnap = coprimeP && k === p - 1 && currentVal === 1;
+
+      // Center badge on wheel
+      ctx.shape(wheelLayer, "circle", {
+        cx,
+        cy,
+        r: 42,
+        fill: fermatSnap ? "var(--ld-svg-prime-bg)" : "var(--ld-svg-card)",
+        stroke: fermatSnap ? "var(--ld-svg-prime-stroke)" : "var(--line-strong)",
+        "stroke-width": 2,
+      });
+      ctx.shape(
+        wheelLayer,
+        "text",
+        { x: cx, y: cy - 4, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: fermatSnap ? "var(--ld-svg-prime-ink)" : "var(--ink)" },
+        `${m}^${k} mod ${p}`,
+      );
+      ctx.shape(
+        wheelLayer,
+        "text",
+        { x: cx, y: cy + 16, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: fermatSnap ? "var(--ld-svg-prime-ink)" : "var(--ld-svg-accent-ink)" },
+        `≡ ${currentVal}`,
+      );
+
+      // Residue nodes 0 .. p-1
+      coords.forEach(([nx, ny], r) => {
+        const isCurrent = r === currentVal;
+        const isOne = r === 1;
+        const nodeG = ctx.shape(wheelLayer, "g", { class: "ld-clickable" });
+        ctx.shape(nodeG, "circle", {
+          cx: nx,
+          cy: ny,
+          r: isCurrent ? 22 : 18,
+          fill: isCurrent
+            ? "var(--ld-svg-wheel-active)"
+            : isOne && coprimeP
+              ? "var(--ld-svg-comp-bg)"
+              : "var(--ld-svg-wheel-node)",
+          stroke: isCurrent ? "var(--ink)" : isOne ? "var(--ld-svg-comp-stroke)" : "var(--line-strong)",
+          "stroke-width": isCurrent ? 2.6 : 1.6,
+        });
+        ctx.shape(
+          nodeG,
+          "text",
+          {
+            x: nx,
+            y: ny + 5,
+            "text-anchor": "middle",
+            "font-size": 14,
+            "font-weight": 800,
+            fill: isCurrent ? "var(--ld-svg-wheel-active-ink)" : isOne && coprimeP ? "var(--ld-svg-comp-ink)" : "var(--ink)",
+          },
+          String(r),
+        );
+        nodeG.onclick = () => {
+          const cand = r < 2 ? r + p : r;
+          if (cand >= 2 && cand < n) {
+            m = cand;
+            rsaStage = 0;
+            ctx.sfx.pop();
+            render();
+          }
+        };
+      });
+
+      ctx.shape(
+        wheelLayer,
+        "text",
+        { x: 192, y: 312, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: coprimeP ? (fermatSnap ? "var(--ld-svg-prime-ink)" : "var(--muted)") : "var(--ld-svg-warn-ink)" },
+        coprimeP
+          ? fermatSnap
+            ? `✓ Fermat snap! ${m}^${p - 1} ≡ 1 (mod ${p})`
+            : `Step k → ${p - 1} to snap back to 1 (mod ${p})`
+          : `m=${m} is divisible by p=${p} (m ≡ 0 mod ${p})`,
+      );
+
+      // Draggable message m slider rail
+      ctx.shape(wheelLayer, "text", { x: 38, y: 358, "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" }, `m=${m}`);
+      ctx.shape(wheelLayer, "line", { x1: trackX0, y1: trackY, x2: trackX1, y2: trackY, stroke: "var(--line-strong)", "stroke-width": 5, "stroke-linecap": "round" });
+      const hx = trackX0 + ((m - 2) / Math.max(1, n - 3)) * (trackX1 - trackX0);
+      moveHandle(mHandle, hx, trackY);
+
+      // Right panel: Totient & Toy RSA Lockbox
+      ctx.shape(rsaLayer, "rect", {
+        x: 370,
+        y: 26,
+        width: 244,
+        height: 348,
+        rx: 20,
+        fill: "var(--ld-svg-panel)",
+        stroke: "var(--line)",
+        "stroke-width": 1.6,
+      });
+      ctx.shape(rsaLayer, "text", { x: 492, y: 50, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" }, "Toy RSA & Totient φ(n)");
+
+      // Key params card
+      ctx.shape(rsaLayer, "rect", { x: 386, y: 64, width: 212, height: 74, rx: 14, fill: "var(--ld-svg-card)", stroke: "var(--line)", "stroke-width": 1.4 });
+      ctx.shape(rsaLayer, "text", { x: 492, y: 86, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ld-svg-sky-ink)" }, `p=${p}, q=${q}  →  n = ${n}`);
+      ctx.shape(rsaLayer, "text", { x: 492, y: 106, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ld-svg-violet-ink)" }, `φ(n) = (${p}−1)(${q}−1) = ${phi}`);
+      ctx.shape(rsaLayer, "text", { x: 492, y: 126, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--muted)" }, `e=${e}, d=${d}  (ed ≡ ${(e * d) % phi} mod ${phi})`);
+
+      const cipher = modPowBig(m, e, n);
+      const plain = modPowBig(cipher, d, n);
+      const eulerVal = modPowBig(m, phi, n);
+
+      // Step 1: Plaintext m
+      ctx.shape(rsaLayer, "rect", { x: 386, y: 150, width: 212, height: 54, rx: 14, fill: "var(--ld-svg-card)", stroke: "var(--ld-svg-accent-ink)", "stroke-width": 1.8 });
+      ctx.shape(rsaLayer, "text", { x: 492, y: 172, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--ink)" }, `1. Message m = ${m}`);
+      ctx.shape(rsaLayer, "text", { x: 492, y: 192, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--muted)" }, coprimeN ? `m^φ(n) = ${m}^${phi} ≡ ${eulerVal} (mod ${n})` : `gcd(${m}, ${n}) = ${gcd(m, n)} > 1`);
+
+      // Step 2: Encrypt
+      ctx.shape(rsaLayer, "rect", {
+        x: 386,
+        y: 216,
+        width: 212,
+        height: 58,
+        rx: 14,
+        fill: rsaStage >= 1 ? "var(--ld-svg-comp-bg)" : "var(--ld-svg-card)",
+        stroke: rsaStage >= 1 ? "var(--ld-svg-comp-stroke)" : "var(--line)",
+        "stroke-width": rsaStage >= 1 ? 2 : 1.4,
+      });
+      ctx.shape(rsaLayer, "text", { x: 492, y: 239, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: rsaStage >= 1 ? "var(--ld-svg-comp-ink)" : "var(--ink)" }, `2. Encrypt: c = m^e mod n`);
+      ctx.shape(
+        rsaLayer,
+        "text",
+        { x: 492, y: 260, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: rsaStage >= 1 ? "var(--ld-svg-comp-ink)" : "var(--muted)" },
+        rsaStage >= 1 ? `🔒 ${m}^${e} mod ${n} = ${cipher}` : `Tap 🔒 Encrypt to lock`,
+      );
+
+      // Step 3: Decrypt
+      ctx.shape(rsaLayer, "rect", {
+        x: 386,
+        y: 286,
+        width: 212,
+        height: 62,
+        rx: 14,
+        fill: rsaStage >= 2 ? "var(--ld-svg-prime-bg)" : "var(--ld-svg-card)",
+        stroke: rsaStage >= 2 ? "var(--ld-svg-prime-stroke)" : "var(--line)",
+        "stroke-width": rsaStage >= 2 ? 2.2 : 1.4,
+      });
+      ctx.shape(rsaLayer, "text", { x: 492, y: 309, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: rsaStage >= 2 ? "var(--ld-svg-prime-ink)" : "var(--ink)" }, `3. Decrypt: c^d mod n`);
+      ctx.shape(
+        rsaLayer,
+        "text",
+        { x: 492, y: 332, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: rsaStage >= 2 ? "var(--ld-svg-prime-ink)" : "var(--muted)" },
+        rsaStage >= 2 ? `🔓 ${cipher}^${d} mod ${n} = ${plain} ✓` : `Tap 🔓 Decrypt to unlock`,
+      );
+
+      ctx.status(
+        rsaStage >= 2
+          ? `🌟 Unlocked! (${m}^${e})^${d} ≡ ${plain} (mod ${n})!`
+          : fermatSnap
+            ? `🌟 Fermat snap: ${m}^${p - 1} ≡ 1 (mod ${p}). Try RSA!`
+            : `Drag m, step k mod ${p}, or test Toy RSA (n=${n}).`,
+        rsaStage >= 2 || fermatSnap ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Primes (p, q)", `(${p}, ${q}) · n = ${n}, φ = ${phi}`],
+        [`${m}^${k} mod ${p}`, String(currentVal), "var(--accent)"],
+        ["Cipher c", rsaStage >= 1 ? `${cipher} (mod ${n})` : "Ready"],
+        ["Recovered", rsaStage >= 2 ? `${plain} (= m)` : "…"],
+      ]);
+    }
+
+    ctrlRow(
+      ctx,
+      primePairs.map((item, idx) =>
+        ctx.btn(`(${item.p}, ${item.q})`, () => {
+          pairIdx = idx;
+          m = clamp(m, 2, item.p * item.q - 1);
+          k = 1;
+          rsaStage = 0;
+          ctx.sfx.pop();
+          render();
+        }, { className: idx % 3 === 0 ? "ld-btn-sky" : idx % 3 === 1 ? "ld-btn-amber" : "ld-btn-mint" }),
+      ),
+    );
+    ctrlRow(ctx, [
+      ctx.btn("Step k →", () => {
+        const { p } = primePairs[pairIdx];
+        k = k >= p - 1 ? 1 : k + 1;
+        if (k === p - 1 && m % p !== 0) ctx.sfx.win();
+        else ctx.sfx.pop();
+        render();
+      }, { className: "ld-btn-violet" }),
+      ctx.btn("🔒 Encrypt", () => {
+        rsaStage = 1;
+        ctx.sfx.chime();
+        render();
+      }, { className: "ld-btn-amber" }),
+      ctx.btn("🔓 Decrypt", () => {
+        rsaStage = 2;
+        ctx.sfx.win();
+        render();
+      }, { primary: true }),
+      ctx.btn("↺", () => {
+        k = 1;
+        rsaStage = 0;
+        ctx.sfx.whoosh();
+        render();
+      }, { ariaLabel: "Reset Fermat and RSA" }),
+    ]);
+
+    render();
+  }
+
   S.create({
     id: "long_division",
     title: "Sharing Factory",
@@ -3117,6 +3899,26 @@
           note: "Compare 1 ÷ 7 (period 6) with 3 ÷ 8 (terminates at 0.375)!",
         },
         mount: (ctx) => mountDecimalRepeatingLab(wrapCtx(ctx)),
+      },
+      {
+        id: "prime-factor-tree",
+        tier: "7-12",
+        icon: "🌲",
+        title: "Prime Factor Tree, GCD & LCM",
+        prompt: "Tap dashed composite branches to crack them into prime leaves, then overlap Venn rings for GCD & LCM!",
+        speech: {
+          en: "Tap composite branches until glowing prime leaves remain, then slide the Venn rings to see GCD and LCM!",
+          fr: "Touche les branches composées jusqu'aux feuilles premières, puis superpose les cercles de Venn !",
+          zh: "点击合数树枝把它们拆成发光的质数叶子，再拉动维恩图圆环找出最大公约数和最小公倍数！",
+          yue: "撳合數樹枝將佢哋拆做發光嘅質數葉仔，再拉動溫氏圖圓環搵出最大公因數同最小公倍數！",
+        },
+        biggerIdea: {
+          summary:
+            "Every whole number breaks down into one unique multiset of prime building blocks! Overlapping those primes in a Venn diagram puts shared twins in the middle for GCD and everything inside the two rings for LCM.",
+          formula: "A = ∏ pᵢ^{aᵢ},  B = ∏ pᵢ^{bᵢ}   ·   GCD = ∏ pᵢ^{min(aᵢ,bᵢ)}   ·   LCM = ∏ pᵢ^{max(aᵢ,bᵢ)}",
+          note: "Check that A × B always equals GCD × LCM!",
+        },
+        mount: (ctx) => mountPrimeFactorTree(wrapCtx(ctx)),
       },
       {
         id: "polynomial-long-division",
@@ -3277,6 +4079,26 @@
           note: "Every Euclidean domain is automatically a Principal Ideal Domain and a Unique Factorization Domain.",
         },
         mount: (ctx) => mountGaussianNorm(wrapCtx(ctx)),
+      },
+      {
+        id: "fermat-totient-rsa",
+        tier: "phd",
+        icon: "🔐",
+        title: "Fermat Cycles, Totient & Toy RSA",
+        prompt: "Drag m around the modular power wheel to watch orbits snap to 1 at p−1, then lock and unlock Toy RSA!",
+        speech: {
+          en: "Spin powers around the prime clock to see Fermat's Little Theorem snap to one, then encrypt and decrypt with toy RSA!",
+          fr: "Fais tourner les puissances sur l'horloge première pour voir le petit théorème de Fermat revenir à un, puis chiffre en RSA !",
+          zh: "在素数模时钟上步进幂次，看费马小定理在 p 减 1 步跳回 1，再用玩具 RSA 加密和解密！",
+          yue: "喺質數模時鐘上面行次方，睇費馬小定理點樣喺 p 減 1 步跳返去 1，再用玩具 RSA 加密同解密！",
+        },
+        biggerIdea: {
+          summary:
+            "Fermat's Little Theorem says multiplying m by itself p−1 times mod prime p always snaps back to 1 (when p ∤ m). Euler extended this to n = pq with totient φ(n) = (p−1)(q−1), letting public key e and private key d undo each other!",
+          formula: "m^{p−1} ≡ 1 (mod p)   ·   φ(pq) = (p−1)(q−1)   ·   (m^e)^d ≡ m (mod pq)",
+          note: "All modular powers run in BigInt arithmetic so exponents never overflow.",
+        },
+        mount: (ctx) => mountFermatTotientRsa(wrapCtx(ctx)),
       },
     ],
   });

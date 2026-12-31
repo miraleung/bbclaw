@@ -716,6 +716,197 @@
     render();
   }
 
+  // 6b. HS: Compound Growth & Euler's e
+  function mountEulerCompoundE(ctx) {
+    const svg = ctx.svg("Compound interest jar converging to e and exponential tangent slope equal to height", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let nVal = "4"; // "1" | "2" | "4" | "12" | "52" | "365" | "inf"
+    let x = 1.0;
+
+    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    // Right plot [276..604], x in [-1.4, 1.6], y in [0, 5.2]
+    const toPx = (xv) => 296 + ((xv + 1.4) / 3.0) * 290;
+    const toPy = (yv) => 332 - (yv / 5.2) * 264;
+
+    const xHandle = ctx.handle(handleLayer, toPx(x), toPy(Math.exp(x)), {
+      color: "var(--calc-ink-amber)",
+      r: 13,
+      hitR: 24,
+      label: "x",
+      pulse: true,
+      attrs: { "aria-label": "Drag x along y = e^x" },
+      onDrag: {
+        onMove: (px) => {
+          const next = clamp(Math.round((((px - 296) / 290) * 3.0 - 1.4) * 10) / 10, -1.2, 1.5);
+          if (next !== x) {
+            x = next;
+            ctx.sfx.tone(220 + Math.exp(x) * 65, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    function compoundAmount(nKey) {
+      if (nKey === "inf") return Math.E;
+      const n = Math.max(1, Number(nKey) || 1);
+      return Math.pow(1 + 1 / n, n);
+    }
+
+    function render() {
+      plotLayer.replaceChildren();
+
+      const amount = compoundAmount(nVal);
+      const isInf = nVal === "inf";
+      const nNum = isInf ? Infinity : Number(nVal);
+
+      // Left Card: 100% Growth Jar + Discrete Compounding Staircase [32..256, y: 36..362]
+      ctx.shape(plotLayer, "rect", { x: 32, y: 36, width: 224, height: 326, rx: 18, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.8 });
+      ctx.shape(plotLayer, "text", { x: 144, y: 62, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--calc-ink)" }, isInf ? "Continuous Growth (∞)" : `Compound n = ${nVal}× / yr`);
+
+      // Jar bar [x: 78..210, y base 322, max height 216 for y=3.0]
+      const jarX = 88;
+      const jarW = 112;
+      const jarBaseY = 322;
+      const jarHScale = 72; // 1 unit = 72px -> 3.0 = 216px -> top at 106
+      ctx.shape(plotLayer, "rect", { x: jarX, y: 102, width: jarW, height: 220, rx: 12, fill: "var(--calc-panel-alt)", stroke: "var(--calc-line-strong)", "stroke-width": 2 });
+
+      // e target dashed line
+      const eY = jarBaseY - Math.E * jarHScale;
+      ctx.shape(plotLayer, "line", { x1: jarX - 10, y1: eY, x2: jarX + jarW + 10, y2: eY, stroke: "var(--calc-ink-teal)", "stroke-width": 2.2, "stroke-dasharray": "5 4" });
+      ctx.shape(plotLayer, "text", { x: jarX + jarW + 14, y: eY + 4, "font-size": 11.5, "font-weight": 900, fill: "var(--calc-ink-teal)" }, "e");
+
+      // Principal $1.00 base
+      ctx.shape(plotLayer, "rect", { x: jarX + 4, y: jarBaseY - jarHScale, width: jarW - 8, height: jarHScale, rx: 6, fill: "var(--calc-sky-bg)", stroke: "var(--calc-ink-blue)", "stroke-width": 1.5 });
+      ctx.shape(plotLayer, "text", { x: jarX + jarW / 2, y: jarBaseY - jarHScale / 2 + 5, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--calc-sky-fg)" }, "Start: 1.00");
+
+      // Compounding steps stacked above 1.00
+      const stepsToDraw = isInf ? 24 : Math.min(24, nNum);
+      let prevV = 1.0;
+      for (let k = 1; k <= stepsToDraw; k++) {
+        const nextV = isInf ? Math.exp(k / stepsToDraw) : Math.pow(1 + 1 / nNum, (k / stepsToDraw) * nNum);
+        const yBot = jarBaseY - prevV * jarHScale;
+        const yTop = jarBaseY - nextV * jarHScale;
+        const segH = Math.max(1.5, yBot - yTop);
+        ctx.shape(plotLayer, "rect", {
+          x: jarX + 4,
+          y: yTop,
+          width: jarW - 8,
+          height: segH,
+          fill: isInf ? "var(--calc-mint-bg)" : k % 2 === 0 ? "var(--calc-mint-bg)" : "var(--calc-amber-bg)",
+          stroke: isInf ? "none" : "var(--calc-panel)",
+          "stroke-width": isInf ? 0 : 1,
+        });
+        prevV = nextV;
+      }
+      ctx.shape(plotLayer, "text", { x: 144, y: 88, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: isInf ? "var(--calc-ink-teal)" : "var(--calc-ink-blue)" }, `≈ ${amount.toFixed(5)}`);
+      ctx.shape(plotLayer, "text", { x: 144, y: 346, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--calc-muted)" }, isInf ? "e = 2.71828..." : `(1 + 1/${nVal})^${nVal}`);
+
+      // Right Card: y = e^x and live slope = height triangle [274..606, y: 36..362]
+      ctx.shape(plotLayer, "rect", { x: 274, y: 36, width: 332, height: 326, rx: 18, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.8 });
+      ctx.shape(plotLayer, "line", { x1: 292, y1: toPy(0), x2: 590, y2: toPy(0), stroke: "var(--calc-ink)", "stroke-width": 1.8 });
+      ctx.shape(plotLayer, "line", { x1: toPx(0), y1: 58, x2: toPx(0), y2: 340, stroke: "var(--calc-line-strong)", "stroke-width": 1.5 });
+      ctx.shape(plotLayer, "text", { x: 440, y: 62, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--calc-ink)" }, "y = eˣ : Slope = Height!");
+
+      // Discrete staircase vs e^x on [0, 1] when finite
+      if (!isInf && nNum <= 12) {
+        const stairPts = [];
+        for (let k = 0; k < nNum; k++) {
+          const xL = k / nNum;
+          const xR = (k + 1) / nNum;
+          const yStep = Math.pow(1 + 1 / nNum, k);
+          stairPts.push([toPx(xL), toPy(yStep)], [toPx(xR), toPy(yStep)]);
+        }
+        ctx.shape(plotLayer, "path", { d: pathFromPoints(stairPts), fill: "none", stroke: "var(--calc-ink-blue)", "stroke-width": 2.4 });
+      }
+
+      // Curve y = e^x
+      const pts = [];
+      for (let i = 0; i <= 80; i++) {
+        const xv = -1.35 + (i / 80) * 2.9;
+        const yv = Math.exp(xv);
+        if (yv <= 5.05) pts.push([toPx(xv), toPy(yv)]);
+      }
+      ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "var(--calc-ink-teal)", "stroke-width": 4, "stroke-linecap": "round" });
+
+      // Marker at x=1 showing (1 + 1/n)^n approaching e
+      ctx.shape(plotLayer, "circle", { cx: toPx(1), cy: toPy(amount), r: 6, fill: "var(--calc-ink-blue)", stroke: "var(--calc-panel)", "stroke-width": 2 });
+
+      // Live tangent & height bar at x
+      const yx = Math.exp(x);
+      const px = toPx(x);
+      const py = toPy(yx);
+      ctx.shape(plotLayer, "line", { x1: px, y1: toPy(0), x2: px, y2: py, stroke: "var(--calc-ink-teal)", "stroke-width": 3, "stroke-dasharray": "4 3" });
+
+      // Tangent segment with slope yx
+      const dxSpan = 0.55;
+      const x1 = clamp(x - dxSpan, -1.35, 1.55);
+      const x2 = clamp(x + dxSpan, -1.35, 1.55);
+      ctx.shape(plotLayer, "line", {
+        x1: toPx(x1),
+        y1: clamp(toPy(yx + yx * (x1 - x)), 56, 336),
+        x2: toPx(x2),
+        y2: clamp(toPy(yx + yx * (x2 - x)), 56, 336),
+        stroke: "var(--calc-ink-amber)",
+        "stroke-width": 4,
+        "stroke-linecap": "round",
+      });
+      ctx.shape(plotLayer, "text", { x: 440, y: 350, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--calc-ink-amber)" }, `At x=${fmt(x, 1)}: height = ${fmt(yx, 3)}, slope = ${fmt(yx, 3)}`);
+
+      moveHandle(xHandle, px, clamp(py, 58, 330));
+
+      ctx.status(
+        isInf
+          ? `Continuous compounding hits e ≈ 2.71828 — and on y = eˣ, height (${fmt(yx, 2)}) ALWAYS equals slope!`
+          : `At n = ${nVal}, (1 + 1/${nVal})^${nVal} = ${amount.toFixed(5)} climbing toward e ≈ 2.71828!`,
+        isInf ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["(1 + 1/n)ⁿ", `${amount.toFixed(5)}`, isInf ? "var(--calc-ink-teal)" : "var(--calc-ink-blue)"],
+        ["Height eˣ", fmt(yx, 3), "var(--calc-ink-teal)"],
+        ["Slope d/dx(eˣ)", fmt(yx, 3), "var(--calc-ink-amber)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "1", label: "n=1" },
+          { value: "2", label: "2" },
+          { value: "4", label: "4" },
+          { value: "12", label: "12" },
+          { value: "52", label: "52" },
+          { value: "365", label: "365" },
+          { value: "inf", label: "∞ (e)" },
+        ],
+        nVal,
+        (v) => {
+          nVal = v;
+          if (v === "inf") ctx.sfx.win();
+          else ctx.sfx.chime();
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("x = 0 (slope 1)", () => {
+        x = 0;
+        ctx.sfx.pop();
+        render();
+      }, { className: "calc-btn-sky" }),
+      ctx.btn("x = 1 (slope e)", () => {
+        x = 1;
+        ctx.sfx.chime();
+        render();
+      }, { className: "calc-btn-mint" }),
+    ]);
+
+    render();
+  }
+
   // 7. UG: Fundamental Theorem of Calculus (F(x) = ∫_0^x f(t) dt)
   function mountFundamentalTheorem(ctx) {
     const svg = ctx.svg("Fundamental Theorem of Calculus syncing area f(t) and slope F'(x)", "0 0 640 400");
@@ -965,6 +1156,227 @@
     render();
   }
 
+  // 8b. UG: Mean Value Theorem Hunter
+  function mountMeanValueTheoremCar(ctx) {
+    const svg = ctx.svg("Mean Value Theorem matching tangent slope f'(c) to secant slope", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let curveKey = "hill"; // hill | cubic | wave
+    let a = 0.8;
+    let b = 4.2;
+    let c = 1.8;
+
+    const curves = {
+      hill: {
+        name: "Arch Hill",
+        f: (x) => -0.36 * (x - 2.5) * (x - 2.5) + 3.6,
+        df: (x) => -0.72 * (x - 2.5),
+      },
+      cubic: {
+        name: "Cubic S-Bend",
+        f: (x) => 0.24 * Math.pow(x - 2.5, 3) - 0.65 * (x - 2.5) + 2.3,
+        df: (x) => 0.72 * Math.pow(x - 2.5, 2) - 0.65,
+      },
+      wave: {
+        name: "Sine Canyon",
+        f: (x) => 2.3 + 1.15 * Math.sin(1.25 * x),
+        df: (x) => 1.15 * 1.25 * Math.cos(1.25 * x),
+      },
+    };
+
+    const toPx = (x) => 68 + (x / 5.0) * 504;
+    const toPy = (y) => 332 - (y / 4.4) * 268;
+
+    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    function findExactMvtPoint() {
+      const sp = curves[curveKey];
+      const mSec = (sp.f(b) - sp.f(a)) / Math.max(0.1, b - a);
+      let bestC = (a + b) / 2;
+      let bestErr = Infinity;
+      const steps = 400;
+      for (let i = 1; i < steps; i++) {
+        const xc = a + (i / steps) * (b - a);
+        const err = Math.abs(sp.df(xc) - mSec);
+        if (err < bestErr) {
+          bestErr = err;
+          bestC = xc;
+        }
+      }
+      return clamp(bestC, a + 0.08, b - 0.08);
+    }
+
+    const aHandle = ctx.handle(handleLayer, toPx(a), toPy(curves[curveKey].f(a)), {
+      color: "var(--calc-ink-teal)",
+      r: 12,
+      hitR: 24,
+      label: "a",
+      attrs: { "aria-label": "Drag left endpoint a" },
+      onDrag: {
+        onMove: (px) => {
+          const nextA = clamp(Math.round(((px - 68) / 504) * 5.0 * 20) / 20, 0.3, b - 0.8);
+          if (nextA !== a) {
+            a = nextA;
+            c = clamp(c, a + 0.08, b - 0.08);
+            ctx.sfx.tone(240 + a * 35, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    const bHandle = ctx.handle(handleLayer, toPx(b), toPy(curves[curveKey].f(b)), {
+      color: "var(--calc-ink-blue)",
+      r: 12,
+      hitR: 24,
+      label: "b",
+      attrs: { "aria-label": "Drag right endpoint b" },
+      onDrag: {
+        onMove: (px) => {
+          const nextB = clamp(Math.round(((px - 68) / 504) * 5.0 * 20) / 20, a + 0.8, 4.7);
+          if (nextB !== b) {
+            b = nextB;
+            c = clamp(c, a + 0.08, b - 0.08);
+            ctx.sfx.tone(240 + b * 35, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    const cHandle = ctx.handle(handleLayer, toPx(c), toPy(curves[curveKey].f(c)), {
+      color: "var(--calc-ink-amber)",
+      r: 14,
+      hitR: 24,
+      label: "c",
+      pulse: true,
+      attrs: { "aria-label": "Drag tangent point c between a and b" },
+      onDrag: {
+        onMove: (px) => {
+          const nextC = clamp(Math.round(((px - 68) / 504) * 5.0 * 40) / 40, a + 0.08, b - 0.08);
+          if (nextC !== c) {
+            c = nextC;
+            const sp = curves[curveKey];
+            const mSec = (sp.f(b) - sp.f(a)) / Math.max(0.1, b - a);
+            if (Math.abs(sp.df(c) - mSec) <= 0.06) ctx.sfx.win();
+            else ctx.sfx.tone(320 - Math.min(180, Math.abs(sp.df(c) - mSec) * 80), 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      plotLayer.replaceChildren();
+      const sp = curves[curveKey];
+      ctx.shape(plotLayer, "rect", { x: 42, y: 38, width: 556, height: 320, rx: 18, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.8 });
+      ctx.shape(plotLayer, "line", { x1: 62, y1: toPy(0), x2: 580, y2: toPy(0), stroke: "var(--calc-line-strong)", "stroke-width": 1.6 });
+
+      // Shaded interval [a, b]
+      ctx.shape(plotLayer, "rect", { x: toPx(a), y: 52, width: Math.max(8, toPx(b) - toPx(a)), height: toPy(0) - 52, fill: "var(--calc-sky-bg)", opacity: 0.35 });
+
+      // Curve
+      const pts = [];
+      for (let i = 0; i <= 100; i++) {
+        const xv = (i / 100) * 5.0;
+        pts.push([toPx(xv), clamp(toPy(sp.f(xv)), 48, 344)]);
+      }
+      ctx.shape(plotLayer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "var(--calc-ink-teal)", "stroke-width": 4.2, "stroke-linecap": "round" });
+
+      const fa = sp.f(a);
+      const fb = sp.f(b);
+      const fc = sp.f(c);
+      const mSec = (fb - fa) / Math.max(0.1, b - a);
+      const mTan = sp.df(c);
+      const diff = Math.abs(mTan - mSec);
+      const parallel = diff <= 0.06;
+
+      // Secant chord (extended slightly)
+      ctx.shape(plotLayer, "line", {
+        x1: toPx(a),
+        y1: clamp(toPy(fa), 48, 344),
+        x2: toPx(b),
+        y2: clamp(toPy(fb), 48, 344),
+        stroke: "var(--calc-ink-blue)",
+        "stroke-width": 3.5,
+        "stroke-dasharray": "7 5",
+      });
+
+      // Tangent line at c
+      const tSpan = 0.85;
+      const tx1 = clamp(c - tSpan, 0.1, 4.9);
+      const tx2 = clamp(c + tSpan, 0.1, 4.9);
+      ctx.shape(plotLayer, "line", {
+        x1: toPx(tx1),
+        y1: clamp(toPy(fc + mTan * (tx1 - c)), 48, 344),
+        x2: toPx(tx2),
+        y2: clamp(toPy(fc + mTan * (tx2 - c)), 48, 344),
+        stroke: parallel ? "var(--calc-ink-green)" : "var(--calc-ink-amber)",
+        "stroke-width": 4.5,
+        "stroke-linecap": "round",
+      });
+
+      // Car icon riding at c
+      const cx = toPx(c);
+      const cy = clamp(toPy(fc), 54, 336);
+      ctx.shape(plotLayer, "text", { x: cx, y: clamp(cy - 18, 66, 320), "text-anchor": "middle", "font-size": 21 }, parallel ? "🌟" : "🚗");
+
+      // Top match meter pill inside SVG
+      ctx.shape(plotLayer, "rect", { x: 186, y: 48, width: 268, height: 30, rx: 14, fill: parallel ? "var(--calc-mint-bg)" : "var(--calc-amber-bg)", stroke: parallel ? "var(--calc-ink-green)" : "var(--calc-ink-amber)", "stroke-width": 1.6 });
+      ctx.shape(plotLayer, "text", { x: 320, y: 68, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: parallel ? "var(--calc-mint-fg)" : "var(--calc-amber-fg)" }, parallel ? "✨ PARALLEL LOCKED! f'(c) = Secant" : `Slope Gap |f'(c) − Secant| = ${fmt(diff, 2)}`);
+
+      moveHandle(aHandle, toPx(a), clamp(toPy(fa), 54, 336));
+      moveHandle(bHandle, toPx(b), clamp(toPy(fb), 54, 336));
+      moveHandle(cHandle, cx, cy, parallel ? "var(--calc-ink-green)" : "var(--calc-ink-amber)");
+
+      ctx.status(
+        parallel
+          ? `✨ MVT Match at c = ${fmt(c, 2)}: f'(c) = ${fmt(mTan, 2)}!`
+          : `Drag car c until tangent matches secant (${fmt(mSec, 2)})!`,
+        parallel ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Average Slope", fmt(mSec, 3), "var(--calc-ink-blue)"],
+        ["Tangent f'(c)", fmt(mTan, 3), parallel ? "var(--calc-ink-green)" : "var(--calc-ink-amber)"],
+        ["Point c ∈ (a,b)", `${fmt(c, 2)} in (${fmt(a, 1)}, ${fmt(b, 1)})`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "hill", label: "Arch Hill" },
+          { value: "cubic", label: "Cubic S" },
+          { value: "wave", label: "Sine Wave" },
+        ],
+        curveKey,
+        (v) => {
+          curveKey = v;
+          ctx.sfx.pop();
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("🎯 Snap MVT Point c", () => {
+        c = findExactMvtPoint();
+        ctx.sfx.win();
+        render();
+      }, { className: "calc-btn-mint" }),
+      ctx.btn("⚖️ Rolle's Level (f(a)=f(b))", () => {
+        curveKey = "hill";
+        a = 1.0;
+        b = 4.0;
+        c = 1.6;
+        ctx.sfx.chime();
+        render();
+      }, { className: "calc-btn-sky" }),
+    ]);
+
+    render();
+  }
+
   // 9. MS: Integration by Parts Rectangle Swap (∫ u dv = uv - ∫ v du)
   function mountIntegrationByParts(ctx) {
     const svg = ctx.svg("Integration by parts rectangle area swap u dv and v du", "0 0 640 400");
@@ -1185,6 +1597,197 @@
         ctx.sfx.pop();
         render();
       }, { className: "calc-btn-sky" }),
+    ]);
+
+    render();
+  }
+
+  // 10b. MS: Disk & Washer Solids of Revolution
+  function mountDiskWasherRevolution(ctx) {
+    const svg = ctx.svg("3D isometric disk and washer solids of revolution", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let mode = "disk"; // disk | washer
+    let N = 8;
+    let probeX = 1.65;
+
+    // Outer radius R(x) and inner radius r(x) on [0, 3], strictly R(x) > r(x) >= 0
+    const Rfn = (x) => 0.72 + 0.42 * x;
+    const rfn = (x) => (mode === "washer" ? 0.34 + 0.18 * x : 0);
+
+    const solidLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    // Axis along x in [0, 3]: tilted slightly for 3D depth
+    const ox = 112;
+    const oy = 232;
+    const xPx = 136; // 3 units -> 408px
+    const yTilt = -12; // slight upward perspective
+    const rScale = 52; // 1 radius unit -> 52px vertical semi-axis
+    const ellipX = 0.34; // foreshortening ratio for horizontal radius of ellipse
+
+    const axisPt = (x) => [ox + x * xPx, oy + x * yTilt];
+
+    const xHandle = ctx.handle(handleLayer, ...axisPt(probeX), {
+      color: "var(--calc-ink-amber)",
+      r: 13,
+      hitR: 24,
+      label: "x",
+      pulse: true,
+      attrs: { "aria-label": "Drag slice position x along the axis of revolution" },
+      onDrag: {
+        onMove: (px) => {
+          const next = clamp(Math.round(((px - ox) / xPx) * 20) / 20, 0.1, 2.9);
+          if (next !== probeX) {
+            probeX = next;
+            ctx.sfx.tone(220 + probeX * 70, 0.05);
+            render();
+          }
+        },
+      },
+    });
+
+    function exactVolume() {
+      // Exact integral of pi*(R(x)^2 - r(x)^2) on [0, 3] via fine Simpson
+      const steps = 120;
+      const h = 3.0 / steps;
+      let sum = 0;
+      for (let i = 0; i <= steps; i++) {
+        const xv = i * h;
+        const w = i === 0 || i === steps ? 1 : i % 2 === 1 ? 4 : 2;
+        const val = Math.PI * (Math.pow(Rfn(xv), 2) - Math.pow(rfn(xv), 2));
+        sum += w * val;
+      }
+      return (h / 3) * sum;
+    }
+
+    function render() {
+      solidLayer.replaceChildren();
+
+      ctx.shape(solidLayer, "rect", { x: 32, y: 34, width: 576, height: 330, rx: 18, fill: "var(--calc-panel)", stroke: "var(--calc-line)", "stroke-width": 1.8 });
+
+      // Central revolution axis line
+      const [ax0, ay0] = axisPt(-0.2);
+      const [ax1, ay1] = axisPt(3.2);
+      ctx.shape(solidLayer, "line", { x1: ax0, y1: ay0, x2: ax1, y2: ay1, stroke: "var(--calc-line-strong)", "stroke-width": 2, "stroke-dasharray": "6 4" });
+
+      const dx = 3.0 / N;
+      const activeIdx = clamp(Math.floor(probeX / dx), 0, N - 1);
+      let riemannVol = 0;
+
+      for (let i = 0; i < N; i++) {
+        const xLeft = i * dx;
+        const xMid = (i + 0.5) * dx;
+        const xRight = (i + 1) * dx;
+        const R = Rfn(xMid);
+        const r = rfn(xMid);
+        riemannVol += Math.PI * Math.max(0, R * R - r * r) * dx;
+
+        const isSel = i === activeIdx;
+        const [cxL, cyL] = axisPt(xLeft);
+        const [cxR, cyR] = axisPt(xRight);
+        const ry = Math.max(4, R * rScale);
+        const rx = Math.max(2, ry * ellipX);
+
+        const bodyFill = isSel ? "var(--calc-amber-bg)" : i % 2 === 0 ? "var(--calc-sky-bg)" : "var(--calc-mint-bg)";
+        const rimStroke = isSel ? "var(--calc-ink-amber)" : "var(--calc-ink-blue)";
+
+        // Cylinder side shell connecting left & right ellipse top/bottom tangents
+        ctx.shape(solidLayer, "polygon", {
+          points: `${cxL},${cyL - ry} ${cxR},${cyR - ry} ${cxR},${cyR + ry} ${cxL},${cyL + ry}`,
+          fill: bodyFill,
+          "fill-opacity": isSel ? 0.92 : 0.65,
+          stroke: rimStroke,
+          "stroke-width": isSel ? 2 : 1.1,
+        });
+
+        // Front cap ellipse at xRight
+        ctx.shape(solidLayer, "ellipse", {
+          cx: cxR,
+          cy: cyR,
+          rx,
+          ry,
+          fill: isSel ? "var(--calc-amber-bg)" : "var(--calc-sky-bg)",
+          "fill-opacity": isSel ? 0.95 : 0.72,
+          stroke: rimStroke,
+          "stroke-width": isSel ? 2.4 : 1.3,
+        });
+
+        // Inner hole ellipse in Washer mode
+        if (mode === "washer" && r > 0.02) {
+          const iry = Math.max(2, r * rScale);
+          const irx = Math.max(1.5, iry * ellipX);
+          ctx.shape(solidLayer, "ellipse", {
+            cx: cxR,
+            cy: cyR,
+            rx: irx,
+            ry: iry,
+            fill: "var(--calc-panel)",
+            stroke: isSel ? "var(--calc-ink-crimson)" : "var(--calc-ink-violet)",
+            "stroke-width": isSel ? 2 : 1.2,
+          });
+        }
+      }
+
+      // Highlight R and r radius indicators on active slice
+      const midSel = (activeIdx + 0.5) * dx;
+      const Rsel = Rfn(midSel);
+      const rsel = rfn(midSel);
+      const [sx, sy] = axisPt((activeIdx + 1) * dx);
+      ctx.shape(solidLayer, "line", { x1: sx, y1: sy, x2: sx, y2: sy - Rsel * rScale, stroke: "var(--calc-ink-teal)", "stroke-width": 3 });
+      ctx.shape(solidLayer, "text", { x: sx + 8, y: sy - Rsel * rScale * 0.65, "font-size": 12.5, "font-weight": 900, fill: "var(--calc-ink-teal)" }, `R=${fmt(Rsel, 2)}`);
+      if (mode === "washer") {
+        ctx.shape(solidLayer, "line", { x1: sx - 5, y1: sy, x2: sx - 5, y2: sy - rsel * rScale, stroke: "var(--calc-ink-crimson)", "stroke-width": 2.8 });
+        ctx.shape(solidLayer, "text", { x: sx - 44, y: sy - rsel * rScale * 0.55, "font-size": 12, "font-weight": 900, fill: "var(--calc-ink-crimson)" }, `r=${fmt(rsel, 2)}`);
+      }
+
+      const sliceVol = Math.PI * Math.max(0, Rsel * Rsel - rsel * rsel) * dx;
+      const exactVol = exactVolume();
+      ctx.shape(solidLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--calc-ink)" }, mode === "disk" ? `Disk Method: Σ π·R(x)² Δx  (${N} slices)` : `Washer Method: Σ π·(R(x)² − r(x)²) Δx  (${N} slices)`);
+
+      moveHandle(xHandle, ...axisPt(probeX));
+
+      ctx.status(
+        mode === "disk"
+          ? `${N} solid disks sum to ${fmt(riemannVol, 2)} (exact cone frustum ${fmt(exactVol, 2)})!`
+          : `${N} hollow washers subtract πr² out of each slice → sum ${fmt(riemannVol, 2)} (exact ${fmt(exactVol, 2)})!`,
+      );
+      addReadout(ctx, [
+        ["Active Slice ΔV", fmt(sliceVol, 3), "var(--calc-ink-amber)"],
+        [`Sum (${N} slices)`, fmt(riemannVol, 3), "var(--calc-ink-blue)"],
+        ["Exact ∫ π(R²−r²)dx", fmt(exactVol, 3), "var(--calc-ink-teal)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "disk", label: "Disk (y=0)" },
+          { value: "washer", label: "Washer (Hole)" },
+        ],
+        mode,
+        (v) => {
+          mode = v;
+          ctx.sfx.whoosh();
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "4", label: "4 Slices" },
+          { value: "8", label: "8" },
+          { value: "16", label: "16" },
+          { value: "32", label: "32" },
+        ],
+        String(N),
+        (v) => {
+          N = Number(v);
+          ctx.sfx.chime();
+          render();
+        },
+      ),
     ]);
 
     render();
@@ -1593,6 +2196,26 @@
         mount: (ctx) => mountOptimizationArena(wrapCtx(ctx)),
       },
       {
+        id: "euler-compound-e",
+        tier: "hs",
+        icon: "🌱",
+        title: "Compound Growth & Euler's e",
+        prompt: "Step compounding periods n → ∞ on the 100% growth jar and drag x on y = eˣ!",
+        speech: {
+          en: "Compound your growth faster and faster until it settles at Euler's number e, where height always equals slope!",
+          fr: "Compose la croissance de plus en plus souvent jusqu'à découvrir le nombre e d'Euler, où la pente égale la hauteur !",
+          zh: "把复利次数不断调细，见证增长率趋近欧拉常数 e，而且曲线高度永远等于斜率！",
+          yue: "將複利次數越分越細，睇住增長逼近歐拉常數 e，而且曲線高度永遠等於斜率！",
+        },
+        biggerIdea: {
+          summary:
+            "Doubling your money once a year gives 2, but splitting that 100% interest into smaller and smaller moments climbs smoothly toward e ≈ 2.71828 — the unique base whose curve grows at its own height.",
+          formula: "e = lim_{n→∞} (1 + 1/n)ⁿ ≈ 2.71828,   d/dx (eˣ) = eˣ",
+          note: "Drag x along y = eˣ to check that the amber tangent slope always matches the teal height!",
+        },
+        mount: (ctx) => mountEulerCompoundE(wrapCtx(ctx)),
+      },
+      {
         id: "ftc-live",
         tier: "ug",
         icon: "🔗",
@@ -1633,6 +2256,26 @@
         mount: (ctx) => mountQuadratureComparator(wrapCtx(ctx)),
       },
       {
+        id: "mean-value-theorem-car",
+        tier: "ug",
+        icon: "🚗",
+        title: "Mean Value Theorem Hunter",
+        prompt: "Drive car c along the road between a and b until its tangent matches the average secant slope!",
+        speech: {
+          en: "Slide the car along the smooth hill until its speedometer slope runs perfectly parallel to the secant line!",
+          fr: "Déplace la voiture sur la courbe jusqu'à ce que sa tangente soit parallèle à la sécante !",
+          zh: "在端点之间移动小汽车，找到瞬间斜率恰好等于平均斜率的中值点！",
+          yue: "喺兩個端點之間推郁架車仔，搵出瞬時斜率啱啱等於平均斜率嘅中值點！",
+        },
+        biggerIdea: {
+          summary:
+            "If you drive smoothly from a to b with some average speed, at least one moment c in between MUST have your exact speedometer reading equal to that average speed.",
+          formula: "∃ c ∈ (a, b) :  f'(c) = [f(b) − f(a)] / (b − a)",
+          note: "Try Rolle's Level on the Arch Hill: when f(a) = f(b), the car finds a flat peak where f'(c) = 0!",
+        },
+        mount: (ctx) => mountMeanValueTheoremCar(wrapCtx(ctx)),
+      },
+      {
         id: "integration-by-parts",
         tier: "ms",
         icon: "🧩",
@@ -1671,6 +2314,26 @@
           note: "Notice how alternating terms bounce above and below ln 2 in tightening brackets!",
         },
         mount: (ctx) => mountInfiniteSeries(wrapCtx(ctx)),
+      },
+      {
+        id: "disk-washer-revolution",
+        tier: "ms",
+        icon: "🥣",
+        title: "Disk & Washer Solids of Revolution",
+        prompt: "Spin a curve into 3D disks or hollow washers — drag x to inspect a slice and add more slices!",
+        speech: {
+          en: "Spin the curves around the axis to build 3D disks and hollow washers, then sum every slice's volume!",
+          fr: "Fais tourner les courbes autour de l'axe pour empiler des disques ou des rondelles et calculer le volume !",
+          zh: "把曲线绕轴旋转成三维圆盘和空心垫圈，累加切片体积逼近旋转体体积！",
+          yue: "將曲線圍住軸心轉出立體圓盤同空心墊圈，將每一片體積加埋逼近旋轉體體積！",
+        },
+        biggerIdea: {
+          summary:
+            "Spinning a curve around an axis turns every thin vertical strip into a flat coin (a disk) or a ring with a hole (a washer). Adding up π(R² − r²)Δx slices gives the full 3D volume!",
+          formula: "V = ∫₀³ π (R(x)² − r(x)²) dx",
+          note: "Increase N from 4 to 32 slices to watch the stepped stack smooth out toward the exact integral!",
+        },
+        mount: (ctx) => mountDiskWasherRevolution(wrapCtx(ctx)),
       },
       {
         id: "riemann-vs-lebesgue",

@@ -1240,6 +1240,272 @@
     render();
   }
 
+  // 6b. HS: Bayes' Theorem 1000-Person Grid & Medical Tree
+  function mountBayesMedicalTree(ctx) {
+    const svg = ctx.svg("Bayes Theorem 1000-person block grid, probability tree, and positive predictive value", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let prevalence = 0.01; // 0.005 .. 0.20 (default 1%)
+    let fpr = 0.05; // 0.01 .. 0.25 (default 5%)
+    let sensitivity = 0.95; // 0.85 | 0.95 | 0.99
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const pTrackX0 = 50;
+    const pTrackX1 = 290;
+    const pTrackY = 356;
+
+    const fTrackX0 = 350;
+    const fTrackX1 = 590;
+    const fTrackY = 356;
+
+    const prevToPx = (p) => pTrackX0 + ((p - 0.005) / (0.20 - 0.005)) * (pTrackX1 - pTrackX0);
+    const pxToPrev = (px) => {
+      const raw = 0.005 + ((px - pTrackX0) / (pTrackX1 - pTrackX0)) * (0.20 - 0.005);
+      return clamp(Math.round(raw * 200) / 200, 0.005, 0.20);
+    };
+
+    const fprToPx = (f) => fTrackX0 + ((f - 0.01) / (0.25 - 0.01)) * (fTrackX1 - fTrackX0);
+    const pxToFpr = (px) => {
+      const raw = 0.01 + ((px - fTrackX0) / (fTrackX1 - fTrackX0)) * (0.25 - 0.01);
+      return clamp(Math.round(raw * 100) / 100, 0.01, 0.25);
+    };
+
+    const prevHandle = ctx.handle(handleLayer, prevToPx(prevalence), pTrackY, {
+      color: "var(--stat-svg-mint)",
+      r: 12,
+      hitR: 26,
+      label: "P",
+      pulse: true,
+      attrs: { "aria-label": "Drag base rate prevalence percentage" },
+      onDrag: {
+        onMove: (px) => {
+          const next = pxToPrev(px);
+          if (next !== prevalence) {
+            prevalence = next;
+            ctx.sfx.tone(240 + prevalence * 1200, 0.04);
+            render();
+          }
+        },
+      },
+    });
+
+    const fprHandle = ctx.handle(handleLayer, fprToPx(fpr), fTrackY, {
+      color: "var(--stat-svg-amber)",
+      r: 12,
+      hitR: 26,
+      label: "FP",
+      pulse: true,
+      attrs: { "aria-label": "Drag false-positive rate percentage" },
+      onDrag: {
+        onMove: (px) => {
+          const next = pxToFpr(px);
+          if (next !== fpr) {
+            fpr = next;
+            ctx.sfx.tone(220 + fpr * 900, 0.04);
+            render();
+          }
+        },
+      },
+    });
+
+    function allocateBlocks(counts) {
+      // Allocate 100 blocks (each block = 10 people) cleanly using Hamilton rounding
+      const exact = counts.map((c) => c / 10);
+      const floors = exact.map((v) => Math.floor(v));
+      let rem = 100 - floors.reduce((a, b) => a + b, 0);
+      const order = exact
+        .map((v, i) => ({ i, frac: v - floors[i] }))
+        .sort((a, b) => b.frac - a.frac);
+      for (let k = 0; k < rem; k++) floors[order[k].i]++;
+      // Ensure at least 1 visible block for TP if TP >= 1 person
+      if (counts[0] >= 1 && floors[0] === 0 && floors[3] > 0) {
+        floors[0] = 1;
+        floors[3] -= 1;
+      }
+      return floors;
+    }
+
+    function render() {
+      drawLayer.replaceChildren();
+
+      const nTrait = 1000 * prevalence;
+      const nNoTrait = 1000 - nTrait;
+      const tp = nTrait * sensitivity;
+      const fn = nTrait * (1 - sensitivity);
+      const fp = nNoTrait * fpr;
+      const tn = nNoTrait * (1 - fpr);
+      const posTotal = tp + fp;
+      const ppv = posTotal > 1e-9 ? tp / posTotal : 0;
+
+      // Left panel: 10x10 Grid (100 blocks = 1,000 people)
+      ctx.shape(drawLayer, "rect", { x: 24, y: 20, width: 282, height: 292, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(drawLayer, "text", { x: 165, y: 42, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "100 Blocks = 1,000 People (10 each)");
+
+      const blocks = allocateBlocks([tp, fn, fp, tn]);
+      const cellColors = [
+        "var(--stat-svg-tp-fill)",
+        "var(--stat-svg-fn-fill)",
+        "var(--stat-svg-fp-fill)",
+        "var(--stat-svg-tn-fill)",
+      ];
+
+      let cursor = 0;
+      const gX0 = 42;
+      const gY0 = 54;
+      const pitch = 25;
+      for (let idx = 0; idx < 100; idx++) {
+        while (cursor < 3 && idx >= blocks.slice(0, cursor + 1).reduce((a, b) => a + b, 0)) {
+          cursor++;
+        }
+        const row = Math.floor(idx / 10);
+        const col = idx % 10;
+        ctx.shape(drawLayer, "rect", {
+          x: gX0 + col * pitch,
+          y: gY0 + row * pitch,
+          width: 21,
+          height: 21,
+          rx: 5,
+          fill: cellColors[cursor],
+        });
+      }
+
+      // Right panel: Probability Tree + Positive Test Breakdown
+      ctx.shape(drawLayer, "rect", { x: 318, y: 20, width: 298, height: 292, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(drawLayer, "text", { x: 467, y: 42, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "1,000-Person Probability Tree");
+
+      // Tree nodes
+      const rootX = 340;
+      const rootY = 114;
+      const midX = 436;
+      const topY = 74;
+      const botY = 154;
+      const leafX = 532;
+
+      // Tree branches (clear of mid text centered at midX = 436)
+      ctx.shape(drawLayer, "line", { x1: rootX + 20, y1: rootY - 6, x2: 386, y2: topY, stroke: "var(--stat-svg-mint)", "stroke-width": 2.5 });
+      ctx.shape(drawLayer, "line", { x1: rootX + 20, y1: rootY + 6, x2: 386, y2: botY, stroke: "var(--stat-svg-muted)", "stroke-width": 2.5 });
+
+      ctx.shape(drawLayer, "line", { x1: 486, y1: topY - 4, x2: leafX - 20, y2: 64, stroke: "var(--stat-svg-mint)", "stroke-width": 2.5 });
+      ctx.shape(drawLayer, "line", { x1: 486, y1: topY + 6, x2: leafX - 20, y2: 96, stroke: "var(--stat-svg-violet)", "stroke-width": 2 });
+      ctx.shape(drawLayer, "line", { x1: 486, y1: botY - 6, x2: leafX - 20, y2: 134, stroke: "var(--stat-svg-amber)", "stroke-width": 2.5 });
+      ctx.shape(drawLayer, "line", { x1: 486, y1: botY + 4, x2: leafX - 20, y2: 168, stroke: "var(--stat-svg-muted)", "stroke-width": 2 });
+
+      // Root badge
+      ctx.shape(drawLayer, "rect", { x: rootX - 18, y: rootY - 14, width: 42, height: 28, rx: 8, fill: "var(--stat-svg-blue-fill)", stroke: "var(--stat-svg-blue)", "stroke-width": 1.5 });
+      ctx.shape(drawLayer, "text", { x: rootX + 3, y: rootY + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--stat-svg-blue)" }, "1,000");
+
+      // Branch mid badges
+      ctx.shape(drawLayer, "text", { x: midX, y: topY - 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--stat-svg-mint)" }, `Trait (${fmt(nTrait, 0)})`);
+      ctx.shape(drawLayer, "text", { x: midX, y: topY + 11, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--stat-svg-muted)" }, `${fmt(prevalence * 100, 1)}%`);
+
+      ctx.shape(drawLayer, "text", { x: midX, y: botY - 2, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--stat-svg-ink)" }, `No Trait (${fmt(nNoTrait, 0)})`);
+      ctx.shape(drawLayer, "text", { x: midX, y: botY + 13, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--stat-svg-muted)" }, `${fmt((1 - prevalence) * 100, 1)}%`);
+
+      // Leaf counts
+      ctx.shape(drawLayer, "text", { x: leafX - 14, y: 68, "font-size": 11.5, "font-weight": 900, fill: "var(--stat-svg-mint)" }, `+ TP: ${fmt(tp, 1)}`);
+      ctx.shape(drawLayer, "text", { x: leafX - 14, y: 100, "font-size": 11, "font-weight": 800, fill: "var(--stat-svg-violet)" }, `− FN: ${fmt(fn, 1)}`);
+      ctx.shape(drawLayer, "text", { x: leafX - 14, y: 138, "font-size": 11.5, "font-weight": 900, fill: "var(--stat-svg-amber)" }, `+ FP: ${fmt(fp, 1)}`);
+      ctx.shape(drawLayer, "text", { x: leafX - 14, y: 172, "font-size": 11, "font-weight": 800, fill: "var(--stat-svg-muted)" }, `− TN: ${fmt(tn, 0)}`);
+
+      // Positive test breakdown bar (bottom half of right card)
+      ctx.shape(drawLayer, "line", { x1: 336, y1: 192, x2: 598, y2: 192, stroke: "var(--stat-svg-grid)", "stroke-width": 1.5 });
+      ctx.shape(drawLayer, "text", { x: 467, y: 214, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--stat-svg-ink)" }, `All Positive Tests (+): ${fmt(posTotal, 1)} people`);
+
+      const barX = 338;
+      const barW = 258;
+      const tpW = barW * ppv;
+      ctx.shape(drawLayer, "rect", { x: barX, y: 224, width: barW, height: 28, rx: 8, fill: "var(--stat-svg-fp-fill)" });
+      if (tpW > 1) {
+        ctx.shape(drawLayer, "rect", { x: barX, y: 224, width: Math.max(4, tpW), height: 28, rx: 8, fill: "var(--stat-svg-tp-fill)" });
+      }
+
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: 467, y: 276, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: ppv >= 0.5 ? "var(--stat-svg-mint)" : "var(--stat-svg-coral)" },
+        `P(Trait | +) = ${fmt(ppv * 100, 1)}%`,
+      );
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: 467, y: 296, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "var(--stat-svg-muted)" },
+        `${fmt(tp, 1)} true ÷ (${fmt(tp, 1)} + ${fmt(fp, 1)}) positives`,
+      );
+
+      // Bottom slider-free SVG drag tracks
+      ctx.shape(drawLayer, "rect", { x: 24, y: 320, width: 282, height: 64, rx: 14, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(drawLayer, "text", { x: 165, y: 338, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--stat-svg-mint)" }, `Base Rate Prevalence: ${fmt(prevalence * 100, 1)}%`);
+      ctx.shape(drawLayer, "rect", { x: pTrackX0, y: pTrackY - 5, width: pTrackX1 - pTrackX0, height: 10, rx: 5, fill: "var(--stat-svg-track)" });
+      ctx.shape(drawLayer, "rect", { x: pTrackX0, y: pTrackY - 5, width: Math.max(8, prevToPx(prevalence) - pTrackX0), height: 10, rx: 5, fill: "var(--stat-svg-tp-fill)" });
+
+      ctx.shape(drawLayer, "rect", { x: 318, y: 320, width: 298, height: 64, rx: 14, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(drawLayer, "text", { x: 467, y: 338, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--stat-svg-amber)" }, `False-Positive Rate: ${Math.round(fpr * 100)}%`);
+      ctx.shape(drawLayer, "rect", { x: fTrackX0, y: fTrackY - 5, width: fTrackX1 - fTrackX0, height: 10, rx: 5, fill: "var(--stat-svg-track)" });
+      ctx.shape(drawLayer, "rect", { x: fTrackX0, y: fTrackY - 5, width: Math.max(8, fprToPx(fpr) - fTrackX0), height: 10, rx: 5, fill: "var(--stat-svg-fp-fill)" });
+
+      moveHandle(prevHandle, prevToPx(prevalence), pTrackY);
+      moveHandle(fprHandle, fprToPx(fpr), fTrackY);
+
+      ctx.status(
+        ppv < 0.25
+          ? `PPV ${fmt(ppv * 100, 1)}%: ${fmt(tp, 1)} true vs ${fmt(fp, 1)} false alarms`
+          : `PPV P(Trait|+) = ${fmt(ppv * 100, 1)}% (${fmt(tp, 1)} / ${fmt(posTotal, 1)} pos)`,
+        ppv >= 0.5 ? "good" : "warn",
+      );
+
+      addReadout(ctx, [
+        ["Base Rate P(Trait)", `${fmt(prevalence * 100, 1)}% (${fmt(nTrait, 0)}/1000)`, "var(--stat-svg-mint)"],
+        ["True / False Pos", `${fmt(tp, 1)} TP · ${fmt(fp, 1)} FP`, "var(--stat-svg-amber)"],
+        ["Posterior P(Trait|+)", `${fmt(ppv * 100, 1)}%`, ppv >= 0.5 ? "var(--stat-svg-mint)" : "var(--stat-svg-coral)"],
+      ]);
+    }
+
+    const sensGroup = ctx.chipGroup(
+      [
+        { value: "0.85", label: "Sens 85%" },
+        { value: "0.95", label: "Sens 95%" },
+        { value: "0.99", label: "Sens 99%" },
+      ],
+      String(sensitivity),
+      (v) => {
+        sensitivity = Number(v);
+        render();
+      },
+    );
+    ctrlRow(ctx, [sensGroup]);
+
+    ctrlRow(ctx, [
+      ctx.btn("Rare 1% / 5% FP", () => {
+        prevalence = 0.01;
+        fpr = 0.05;
+        sensitivity = 0.95;
+        sensGroup.setValue("0.95");
+        ctx.sfx.chime();
+        render();
+      }, { className: "stat-btn-amber" }),
+      ctx.btn("Common 15%", () => {
+        prevalence = 0.15;
+        fpr = 0.05;
+        sensitivity = 0.95;
+        sensGroup.setValue("0.95");
+        ctx.sfx.win();
+        render();
+      }, { className: "stat-btn-mint" }),
+      ctx.btn("Sharp 1% FP", () => {
+        prevalence = 0.01;
+        fpr = 0.01;
+        sensitivity = 0.99;
+        sensGroup.setValue("0.99");
+        ctx.sfx.win();
+        render();
+      }, { className: "stat-btn-sky" }),
+    ]);
+
+    render();
+  }
+
   // 7. UG: Central Limit Theorem Live Sampler
   function mountCltSampler(ctx) {
     const svg = ctx.svg("Central Limit Theorem live sampler with source urn inset and sample-mean histogram", "0 0 640 400");
@@ -1527,6 +1793,266 @@
     ]);
 
     dropIntervals(20);
+  }
+
+  // 8b. UG: Birthday Paradox & Law of Large Numbers
+  function mountBirthdayParadoxLln(ctx) {
+    const svg = ctx.svg("Birthday paradox theoretical probability curve and live room collision simulator", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    function birthdayProb(k) {
+      let pNo = 1;
+      for (let i = 0; i < k; i++) pNo *= (365 - i) / 365;
+      return 1 - pNo;
+    }
+
+    const theo = [];
+    for (let k = 0; k <= 60; k++) theo.push(k < 2 ? 0 : birthdayProb(k));
+
+    let n = 23;
+    let trials = 0;
+    let hits = 0;
+    let lastRoom = []; // [{ day, dup }]
+    let lastMatchCount = 0;
+    let history = []; // bounded <= 60 points for LLN trace
+
+    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const cX0 = 64;
+    const cX1 = 398;
+    const cY0 = 50;
+    const cY1 = 324;
+    const toPx = (k) => cX0 + ((k - 2) / 58) * (cX1 - cX0);
+    const toPy = (p) => cY1 - clamp(p, 0, 1) * (cY1 - cY0);
+    const pxToN = (px) => clamp(Math.round(2 + ((px - cX0) / (cX1 - cX0)) * 58), 2, 60);
+
+    function runTrials(count) {
+      const counts = new Int16Array(365);
+      let latestDays = null;
+      let latestMatched = null;
+      for (let t = 0; t < count; t++) {
+        counts.fill(0);
+        let hasMatch = false;
+        const days = t === count - 1 ? new Array(n) : null;
+        for (let g = 0; g < n; g++) {
+          const d = Math.floor(Math.random() * 365);
+          counts[d]++;
+          if (counts[d] >= 2) hasMatch = true;
+          if (days) days[g] = d;
+        }
+        trials++;
+        if (hasMatch) hits++;
+        if (days) {
+          latestDays = days;
+          latestMatched = new Set();
+          for (let g = 0; g < n; g++) {
+            if (counts[days[g]] >= 2) latestMatched.add(days[g]);
+          }
+        }
+        if (trials <= 25 || t === count - 1 || trials % Math.max(1, Math.floor(count / 12)) === 0) {
+          history.push(hits / trials);
+          if (history.length > 60) history = history.slice(-60);
+        }
+      }
+      if (latestDays) {
+        lastRoom = latestDays.map((d) => ({ day: d, dup: latestMatched.has(d) }));
+        lastMatchCount = latestMatched.size;
+      }
+    }
+
+    const nHandle = ctx.handle(handleLayer, toPx(n), toPy(theo[n]), {
+      color: "var(--stat-svg-blue)",
+      r: 12,
+      hitR: 26,
+      label: "n",
+      pulse: true,
+      attrs: { "aria-label": "Drag party size n from 2 to 60 along the probability curve" },
+      onDrag: {
+        onMove: (px) => {
+          const next = pxToN(px);
+          if (next !== n) {
+            n = next;
+            trials = 0;
+            hits = 0;
+            lastRoom = [];
+            lastMatchCount = 0;
+            history = [];
+            ctx.sfx.tone(240 + theo[n] * 320, 0.04);
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      plotLayer.replaceChildren();
+
+      // Left probability curve panel
+      ctx.shape(plotLayer, "rect", { x: 24, y: 20, width: 390, height: 356, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(plotLayer, "text", { x: 222, y: 39, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "P(≥ 1 Shared Birthday) = 1 − Π (365−k)/365");
+
+      // Axes & 50% marker
+      ctx.shape(plotLayer, "line", { x1: cX0, y1: cY1, x2: cX1, y2: cY1, stroke: "var(--stat-svg-ink)", "stroke-width": 2 });
+      ctx.shape(plotLayer, "line", { x1: cX0, y1: cY0, x2: cX0, y2: cY1, stroke: "var(--stat-svg-ink)", "stroke-width": 2 });
+
+      for (const pct of [0, 25, 50, 75, 100]) {
+        const py = toPy(pct / 100);
+        ctx.shape(plotLayer, "line", {
+          x1: cX0,
+          y1: py,
+          x2: cX1,
+          y2: py,
+          stroke: pct === 50 ? "var(--stat-svg-amber)" : "var(--stat-svg-grid)",
+          "stroke-width": pct === 50 ? 1.8 : 1,
+          "stroke-dasharray": pct === 50 ? "5 4" : null,
+        });
+        ctx.shape(plotLayer, "text", { x: cX0 - 8, y: py + 4, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, fill: "var(--stat-svg-muted)" }, `${pct}%`);
+      }
+
+      for (const k of [2, 10, 23, 35, 50, 60]) {
+        const px = toPx(k);
+        ctx.shape(plotLayer, "text", {
+          x: px,
+          y: cY1 + 18,
+          "text-anchor": "middle",
+          "font-size": 11,
+          "font-weight": k === 23 ? 900 : 700,
+          fill: k === 23 ? "var(--stat-svg-amber)" : "var(--stat-svg-muted)",
+        }, k);
+      }
+      ctx.shape(plotLayer, "text", { x: 230, y: 362, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--stat-svg-muted)" }, "Party Size n (drag handle n)");
+
+      // Curve path
+      const curvePts = [];
+      for (let k = 2; k <= 60; k++) curvePts.push([toPx(k), toPy(theo[k])]);
+      ctx.shape(plotLayer, "path", { d: pathFromPoints(curvePts), fill: "none", stroke: "var(--stat-svg-blue)", "stroke-width": 3.5 });
+
+      // Vertical marker at n
+      const curX = toPx(n);
+      const theoP = theo[n];
+      ctx.shape(plotLayer, "line", { x1: curX, y1: cY0, x2: curX, y2: cY1, stroke: "var(--stat-svg-grid)", "stroke-width": 1.6, "stroke-dasharray": "4 3" });
+
+      // Live empirical marker on curve
+      const empP = trials > 0 ? hits / trials : null;
+      if (empP !== null) {
+        ctx.shape(plotLayer, "circle", { cx: curX, cy: toPy(empP), r: 6.5, fill: "var(--stat-svg-amber)", stroke: "var(--stat-svg-panel)", "stroke-width": 2 });
+      }
+
+      // Right top panel: Capped guest dot room (max 60 circles)
+      ctx.shape(plotLayer, "rect", { x: 426, y: 20, width: 190, height: 196, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(plotLayer, "text", { x: 521, y: 40, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--stat-svg-ink)" }, `Latest Room (${n} Guests)`);
+
+      const rX0 = 444;
+      const rY0 = 58;
+      for (let i = 0; i < n; i++) {
+        const col = i % 10;
+        const row = Math.floor(i / 10);
+        const guest = lastRoom[i];
+        const isDup = guest?.dup;
+        ctx.shape(plotLayer, "circle", {
+          cx: rX0 + col * 17,
+          cy: rY0 + row * 20,
+          r: isDup ? 6.5 : 5,
+          fill: guest ? (isDup ? "var(--stat-svg-coral)" : "var(--stat-svg-tp-fill)") : "var(--stat-svg-tn-fill)",
+          stroke: isDup ? "var(--stat-svg-ink)" : "none",
+          "stroke-width": isDup ? 1.5 : 0,
+        });
+      }
+
+      const pairs = (n * (n - 1)) / 2;
+      ctx.shape(
+        plotLayer,
+        "text",
+        { x: 521, y: 188, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: lastRoom.length ? (lastMatchCount > 0 ? "var(--stat-svg-coral)" : "var(--stat-svg-mint)") : "var(--stat-svg-muted)" },
+        lastRoom.length
+          ? (lastMatchCount > 0 ? `🎂 Match! (${lastMatchCount} shared date${lastMatchCount > 1 ? "s" : ""})` : "All unique birthdays")
+          : `Tap +1 or +100 Trials!`,
+      );
+      ctx.shape(plotLayer, "text", { x: 521, y: 205, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--stat-svg-muted)" }, `Guest pairs: C(${n},2) = ${pairs}`);
+
+      // Right bottom panel: LLN Convergence bars & trace
+      ctx.shape(plotLayer, "rect", { x: 426, y: 226, width: 190, height: 150, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
+      ctx.shape(plotLayer, "text", { x: 521, y: 246, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "Theory vs Live Frequency");
+
+      // Theory bar & Empirical bar
+      const bX = 442;
+      const bW = 158;
+      ctx.shape(plotLayer, "text", { x: bX, y: 266, "font-size": 10.5, "font-weight": 800, fill: "var(--stat-svg-blue)" }, `Exact Theory: ${fmt(theoP * 100, 1)}%`);
+      ctx.shape(plotLayer, "rect", { x: bX, y: 271, width: bW, height: 10, rx: 5, fill: "var(--stat-svg-track)" });
+      ctx.shape(plotLayer, "rect", { x: bX, y: 271, width: Math.max(4, bW * theoP), height: 10, rx: 5, fill: "var(--stat-svg-blue)" });
+
+      ctx.shape(
+        plotLayer,
+        "text",
+        { x: bX, y: 298, "font-size": 10.5, "font-weight": 800, fill: "var(--stat-svg-amber)" },
+        trials > 0 ? `Empirical: ${fmt(empP * 100, 1)}% (${hits}/${trials})` : "Empirical: — (0 trials)",
+      );
+      ctx.shape(plotLayer, "rect", { x: bX, y: 303, width: bW, height: 10, rx: 5, fill: "var(--stat-svg-track)" });
+      if (trials > 0) {
+        ctx.shape(plotLayer, "rect", { x: bX, y: 303, width: Math.max(3, bW * empP), height: 10, rx: 5, fill: "var(--stat-svg-amber)" });
+      }
+
+      // LLN mini sparkline (y: 324..364)
+      const sY0 = 324;
+      const sY1 = 364;
+      const theoSparkY = sY1 - theoP * (sY1 - sY0);
+      ctx.shape(plotLayer, "line", { x1: bX, y1: theoSparkY, x2: bX + bW, y2: theoSparkY, stroke: "var(--stat-svg-blue)", "stroke-width": 1.4, "stroke-dasharray": "4 3" });
+      if (history.length >= 2) {
+        const sparkPts = history.map((val, i) => [
+          bX + (i / (history.length - 1)) * bW,
+          sY1 - clamp(val, 0, 1) * (sY1 - sY0),
+        ]);
+        ctx.shape(plotLayer, "path", { d: pathFromPoints(sparkPts), fill: "none", stroke: "var(--stat-svg-amber)", "stroke-width": 2.2 });
+      }
+
+      moveHandle(nHandle, curX, toPy(theoP));
+
+      ctx.status(
+        trials === 0
+          ? `n=${n} (${pairs} pairs): ${fmt(theoP * 100, 1)}% match. Run trials!`
+          : `n=${n}, ${trials} rooms: ${fmt(empP * 100, 1)}% vs ${fmt(theoP * 100, 1)}% theory`,
+        trials >= 100 && Math.abs((empP || 0) - theoP) < 0.05 ? "good" : "",
+      );
+
+      addReadout(ctx, [
+        ["Party Size / Pairs", `n = ${n} · ${pairs} pairs`, "var(--stat-svg-blue)"],
+        ["Theory 1−Π(365−k)/365", `${fmt(theoP * 100, 1)}%`, "var(--stat-svg-blue)"],
+        ["Empirical Collisions", trials > 0 ? `${fmt(empP * 100, 1)}% (${hits}/${trials})` : "0 / 0 (—)", "var(--stat-svg-amber)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("+1 Trial", () => {
+        runTrials(1);
+        ctx.sfx.pop();
+        render();
+      }, { className: "stat-btn-sky" }),
+      ctx.btn("+100 Trials", () => {
+        runTrials(100);
+        ctx.sfx.chime();
+        render();
+      }, { primary: true }),
+    ]);
+
+    ctrlRow(ctx, [
+      ctx.btn("+1000 Trials", () => {
+        runTrials(1000);
+        ctx.sfx.win();
+        render();
+      }, { className: "stat-btn-mint" }),
+      ctx.btn("↺ Reset", () => {
+        trials = 0;
+        hits = 0;
+        lastRoom = [];
+        lastMatchCount = 0;
+        history = [];
+        ctx.sfx.pop();
+        render();
+      }, { className: "stat-btn-coral" }),
+    ]);
+
+    render();
   }
 
   // 9. MS: Hypothesis Testing, p-Value & Power
@@ -2194,6 +2720,25 @@
       mount: (ctx) => mountOlsRegression(wrapCtx(ctx)),
     },
     {
+      id: "bayes-medical-tree",
+      tier: "hs",
+      icon: "🧪",
+      title: "Bayes' Theorem 1000-Person Grid",
+      prompt: "Drag Prevalence and False-Positive handles — see why a 95% test on a rare 1% trait only means 16%!",
+      speech: {
+        en: "Drag the prevalence and false positive handles across a thousand people to see why rare traits trigger so many false alarms!",
+        fr: "Fais glisser la prévalence et les faux positifs sur mille personnes pour voir pourquoi un test à 95% ne donne que 16% sur un trait rare !",
+        zh: "拖动患病率和假阳性率手柄，在一千人的方格图里看看为什么稀有特征的阳性结果多数是虚惊一场！",
+        yue: "拖動發病率同假陽性率手柄，喺一千人方格入面睇下點解罕見情況嘅陽性多數係假警報！",
+      },
+      biggerIdea: {
+        summary: "When a trait is rare (1%, just 10 in 1,000 people), even a tiny 5% false-positive rate among the 990 unaffected people creates ~50 false alarms that outnumber the ~10 true positives!",
+        formula: "P(Trait | +) = [P(+ | Trait) · P(Trait)] / [P(+ | Trait)·P(Trait) + P(+ | No)·P(No)]",
+        note: "At 1% prevalence, 95% sensitivity, and 5% false-positive rate: P(Trait | +) = 9.5 / (9.5 + 49.5) ≈ 16.1%.",
+      },
+      mount: (ctx) => mountBayesMedicalTree(wrapCtx(ctx)),
+    },
+    {
       id: "clt-sampler",
       tier: "ug",
       icon: "🧪",
@@ -2230,6 +2775,25 @@
         note: "Quadrupling sample size n halves the interval half-width!",
       },
       mount: (ctx) => mountConfidenceIntervals(wrapCtx(ctx)),
+    },
+    {
+      id: "birthday-paradox-lln",
+      tier: "ug",
+      icon: "🎂",
+      title: "Birthday Paradox & Law of Large Numbers",
+      prompt: "Drag party size n along the curve and run +100 or +1000 rooms — watch 23 guests cross 50% matches!",
+      speech: {
+        en: "Drag party size to twenty-three and run hundreds of simulated rooms to watch collision odds converge past fifty percent!",
+        fr: "Fais glisser la taille du groupe à vingt-trois et lance cent ou mille essais pour voir la fréquence converger au-delà de cinquante pour cent !",
+        zh: "把聚会人数拖到二十三人，运行上百或上千次房间模拟，看看大数定律下生日碰撞率怎样稳稳超过百分之五十！",
+        yue: "將派對人數拉去二十三人，模擬幾百或一千個房間，睇下大數定律點樣令撞生日機會穩穩超過百分之五十！",
+      },
+      biggerIdea: {
+        summary: "Why do only 23 people give a 50.7% chance of a shared birthday? Because 23 guests create 23×22/2 = 253 pairs to check! By the Law of Large Numbers, empirical room matches converge to the exact curve as trials grow.",
+        formula: "P(match) = 1 − ∏_{k=0}^{n−1} (365 − k)/365,   Pairs = n(n−1)/2",
+        note: "At n = 23, P(match) ≈ 50.73%; by n = 50, it climbs above 97%!",
+      },
+      mount: (ctx) => mountBirthdayParadoxLln(wrapCtx(ctx)),
     },
     {
       id: "hypothesis-power",
@@ -2314,7 +2878,7 @@
     title: "Statistics · Data Garden",
     icon: "📊",
     subtitle: "From little flower tallies to Bayesian inference & MCMC.",
-    help: "Grow flower tallies, spin chance wheels, pull outliers, sample the Central Limit Theorem, and steer MCMC chains across 12 hands-on chapters from Ages 3–6 to PhD.",
+    help: "Grow flower tallies, spin chance wheels, pull outliers, explore Bayes' theorem, simulate the birthday paradox, and steer MCMC chains across 14 hands-on chapters from Ages 3–6 to PhD.",
     chapters,
   });
 })();

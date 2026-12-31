@@ -14,6 +14,28 @@
   --ld-violet-ink: #4c1d95;
   --ld-coral: #fee2e2;
   --ld-coral-ink: #7f1d1d;
+  --ld-svg-panel: #f4efe4;
+  --ld-svg-card: #ffffff;
+  --ld-svg-comp-bg: #fef3c7;
+  --ld-svg-comp-stroke: #b45309;
+  --ld-svg-comp-ink: #78350f;
+  --ld-svg-prime-bg: #d1fae5;
+  --ld-svg-prime-stroke: #047857;
+  --ld-svg-prime-ink: #064e3b;
+  --ld-svg-venn-a: rgba(2, 132, 199, 0.16);
+  --ld-svg-venn-a-stroke: #0369a1;
+  --ld-svg-venn-a-ink: #0c4a6e;
+  --ld-svg-venn-b: rgba(217, 119, 6, 0.16);
+  --ld-svg-venn-b-stroke: #b45309;
+  --ld-svg-venn-b-ink: #78350f;
+  --ld-svg-accent-ink: #0f6e56;
+  --ld-svg-warn-ink: #92400e;
+  --ld-svg-sky-ink: #0369a1;
+  --ld-svg-violet-ink: #5b21b6;
+  --ld-svg-wheel-node: #e2e8f0;
+  --ld-svg-wheel-active: #0f6e56;
+  --ld-svg-wheel-active-ink: #ffffff;
+  --ld-svg-orbit: #b45309;
 }
 
 :root[data-theme="dark"] .stem-app[data-stem-id="long_division"] {
@@ -30,6 +52,28 @@
   --ld-violet-ink: #ddd6fe;
   --ld-coral: #451a1a;
   --ld-coral-ink: #fecaca;
+  --ld-svg-panel: #17222d;
+  --ld-svg-card: #1b2836;
+  --ld-svg-comp-bg: #452f0c;
+  --ld-svg-comp-stroke: #fbbf24;
+  --ld-svg-comp-ink: #fde68a;
+  --ld-svg-prime-bg: #0e3a2b;
+  --ld-svg-prime-stroke: #34d399;
+  --ld-svg-prime-ink: #a7f3d0;
+  --ld-svg-venn-a: rgba(56, 189, 248, 0.2);
+  --ld-svg-venn-a-stroke: #38bdf8;
+  --ld-svg-venn-a-ink: #bae6fd;
+  --ld-svg-venn-b: rgba(251, 191, 36, 0.2);
+  --ld-svg-venn-b-stroke: #fbbf24;
+  --ld-svg-venn-b-ink: #fde68a;
+  --ld-svg-accent-ink: #4ad9a4;
+  --ld-svg-warn-ink: #fbbf24;
+  --ld-svg-sky-ink: #38bdf8;
+  --ld-svg-violet-ink: #c4b5fd;
+  --ld-svg-wheel-node: #243445;
+  --ld-svg-wheel-active: #4ad9a4;
+  --ld-svg-wheel-active-ink: #05261d;
+  --ld-svg-orbit: #fbbf24;
 }
 
 .stem-app[data-stem-id="long_division"] .stem-stage {
