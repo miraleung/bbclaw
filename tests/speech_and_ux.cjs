@@ -26,6 +26,10 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         { lang: "zh-HK", name: "Sinji", voiceURI: "sinji" },
       ];
       window.spoken = [];
+      window.__activeSpeech = [];
+      document.addEventListener("babyspeechactive", (e) => {
+        if (e.detail) window.__activeSpeech.push(e.detail);
+      });
       window.SpeechSynthesisUtterance = class {
         constructor(text) {
           this.text = text;
@@ -42,6 +46,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
               lang: u.lang,
               uri: u.voice?.voiceURI || null,
             });
+            u.onstart?.();
             queueMicrotask(() => u.onend?.());
           },
         },
@@ -85,18 +90,27 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.deepEqual(twFallback, { zh: "meijia", yue: "sinji" });
 
     // 4. Default "all" mode speaks all four languages in Emoji Safari, starting with selected display language
+    //    (bundled neural audio plays online for zh-CN/zh-HK 665 words, synth plays en-CA/fr-CA)
     await page.evaluate(() => {
       window.spoken.length = 0;
+      window.__activeSpeech.length = 0;
     });
     await page.getByRole("button", { name: "🔊 Listen", exact: true }).click();
-    await page.waitForFunction(() => window.spoken.length === 4);
+    await page.waitForFunction(() => window.__activeSpeech.length === 4, null, { timeout: 10000 });
+    assert.deepEqual(
+      await page.evaluate(() => window.__activeSpeech.map((e) => [e.lang, e.source])),
+      [
+        ["en-CA", "synth"],
+        ["fr-CA", "synth"],
+        ["zh-CN", "audio"],
+        ["zh-HK", "audio"],
+      ],
+    );
     assert.deepEqual(
       await page.evaluate(() => window.spoken.map((s) => [s.lang, s.uri])),
       [
         ["en-CA", "samantha"],
         ["fr-CA", "amelie"],
-        ["zh-CN", "tingting"],
-        ["zh-HK", "sinji"],
       ],
     );
 
@@ -143,17 +157,27 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       ],
     );
 
-    // 7. Word Bridge default "all" speaks all 4 languages
+    // 7. Word Bridge default "all" speaks all 4 languages (bundled audio for 蝴蝶 + synth for FR/EN)
     await page.goto(base + "/baby_translate/index.html");
     await page.evaluate(() => {
       window.spoken.length = 0;
+      window.__activeSpeech.length = 0;
     });
     await page.getByLabel("Text to translate").fill("butterfly");
     await page.getByRole("button", { name: "✨ Translate" }).click();
-    await page.waitForFunction(() => window.spoken.length === 4);
+    await page.waitForFunction(() => window.__activeSpeech.length === 4, null, { timeout: 10000 });
+    assert.deepEqual(
+      await page.evaluate(() => window.__activeSpeech.map((e) => [e.lang, e.source])),
+      [
+        ["fr-CA", "synth"],
+        ["zh-CN", "audio"],
+        ["zh-HK", "audio"],
+        ["en-CA", "synth"],
+      ],
+    );
     assert.deepEqual(
       await page.evaluate(() => window.spoken.map((s) => s.uri)),
-      ["amelie", "tingting", "sinji", "samantha"],
+      ["amelie", "samantha"],
     );
 
     // 8. Verify deep curriculum breadth + age-level selector + interactive deep labs across all 24 subjects
@@ -326,17 +350,25 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
 
     // 16. Verify baby_geometry corner tap counts aloud without deleting & cleans up is-dragging
     await page.goto(base + "/baby_geometry/index.html");
-    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.evaluate(() => {
+      window.spoken.length = 0;
+      window.__activeSpeech.length = 0;
+    });
     await page.locator("[data-corner='0']").click();
-    await page.waitForTimeout(80);
+    await page.waitForFunction(() => window.__activeSpeech.length === 4, null, { timeout: 10000 });
     assert.equal(await page.locator("[data-corner]").count(), 4);
     assert.equal(
       await page.locator(".shape-workbench").evaluate((el) => el.classList.contains("is-dragging")),
       false,
     );
     assert.deepEqual(
-      await page.evaluate(() => window.spoken.map((s) => s.lang)),
-      ["en-CA", "fr-CA", "zh-CN", "zh-HK"],
+      await page.evaluate(() => window.__activeSpeech.map((s) => [s.lang, s.source])),
+      [
+        ["en-CA", "synth"],
+        ["fr-CA", "synth"],
+        ["zh-CN", "audio"],
+        ["zh-HK", "audio"],
+      ],
     );
 
     // 17. Verify baby_music 4-octave white key width >= 48px and baby_programming expanded world + >=44px buttons
@@ -443,14 +475,20 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       assert.match(anim, /emoji-wiggle/, `${term} SVG customArt wiggles`);
     }
     // Tap single language pill (FR, then 粤语) and verify single-language playback + babyspeechactive highlight
-    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.evaluate(() => {
+      window.spoken.length = 0;
+      window.__activeSpeech.length = 0;
+    });
     await page.locator('.lang-pill[data-lang-code="fr"]').click();
     await page.waitForFunction(() => window.spoken.length === 1);
     assert.equal(await page.evaluate(() => window.spoken[0].lang), "fr-CA");
-    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.evaluate(() => {
+      window.spoken.length = 0;
+      window.__activeSpeech.length = 0;
+    });
     await page.locator('.lang-pill[data-lang-code="yue"]').click();
-    await page.waitForFunction(() => window.spoken.length === 1);
-    assert.equal(await page.evaluate(() => window.spoken[0].lang), "zh-HK");
+    await page.waitForFunction(() => window.__activeSpeech.length === 1, null, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => window.__activeSpeech[0].lang), "zh-HK");
     // Verify babyspeechactive event toggles .speaking on the matching pill
     await page.evaluate(() => {
       document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: { lang: "zh-CN", text: "镜子" } }));
@@ -659,7 +697,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
           else u.onend?.();
         });
       };
-      const retriedOk = await BabyApps.speak("你好", "zh-CN");
+      const retriedOk = await BabyApps.speak("今天天气好", "zh-CN");
       // Canceled onerror must NOT retry with local voice
       const canceledAttempts = [];
       window.speechSynthesis.speak = (u) => {
@@ -726,8 +764,8 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.match(chromeVoiceTest.afterOfflineInfo, /Samantha/);
     assert.doesNotMatch(chromeVoiceTest.afterOfflineInfo, /Google US English/);
 
-    // 26b. Verify Word Emoji clean Mandarin speech: online Google fallback to bundled audio on error
-    //      (never falling back to eSpeak!), and eSpeak-only offline/online bundled audio playback.
+    // 26b. Verify Word Emoji clean Mandarin speech: Auto mode plays bundled neural MP3 directly,
+    //      and custom Google mode falls back to bundled audio on error (never falling back to eSpeak!).
     await page.goto(base + "/baby_emoji/index.html");
     await page.waitForSelector(".picture-tile");
     const wordEmojiFallback = await page.evaluate(async () => {
@@ -737,21 +775,29 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         { lang: "cmn", name: "Chinese (Mandarin)", voiceURI: "espeak-cmn", localService: true },
         { lang: "zh-CN", name: "Google 普通话（中国大陆）", voiceURI: "google-zh", localService: false },
       ];
+      const autoSynthCalls = [];
       const synthCalls = [];
       const activeEvents = [];
       const onActive = (e) => { if (e.detail) activeEvents.push(e.detail); };
       document.addEventListener("babyspeechactive", onActive);
       window.speechSynthesis.speak = (u) => {
+        autoSynthCalls.push(u.voice?.voiceURI);
+        queueMicrotask(() => u.onerror?.({ error: "network" }));
+      };
+      const autoOk = await BabyApps.speak("狮子", "zh-CN");
+      window.speechSynthesis.speak = (u) => {
         synthCalls.push(u.voice?.voiceURI);
         queueMicrotask(() => u.onerror?.({ error: "network" }));
       };
-      const ok = await BabyApps.speak("狮子", "zh-CN");
+      const ok = await BabyApps.speak("狮子", "zh-CN", "google-zh");
       document.removeEventListener("babyspeechactive", onActive);
       window.speechSynthesis.speak = savedSpeak;
       window.testVoices = savedVoices;
-      return { ok, synthCalls, activeEvents };
+      return { autoOk, autoSynthCalls, ok, synthCalls, activeEvents };
     });
-    assert.equal(wordEmojiFallback.ok, true, "online Google network error falls back cleanly to bundled native Mandarin audio");
+    assert.equal(wordEmojiFallback.autoOk, true, "Auto mode plays bundled neural audio directly");
+    assert.deepEqual(wordEmojiFallback.autoSynthCalls, [], "Auto mode prefers bundled neural audio over synth for 665 words");
+    assert.equal(wordEmojiFallback.ok, true, "custom online Google network error falls back cleanly to bundled native Mandarin audio");
     assert.deepEqual(wordEmojiFallback.synthCalls, ["google-zh"], "never falls back to eSpeak-NG when bundled audio succeeds");
     assert.ok(
       wordEmojiFallback.activeEvents.some((e) => e.source === "audio" && e.text === "狮子"),
@@ -883,7 +929,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.equal(cantoneseAndPicker.customZhPick, "kangkang", "user voice preference honored by chooseVoice()");
     assert.equal(cantoneseAndPicker.customZhSaved, "kangkang", "user voice preference persisted");
     assert.equal(cantoneseAndPicker.testSpoken.length, 1, "Test button speaks sample phrase");
-    assert.ok(Math.abs(cantoneseAndPicker.testSpoken[0].pitch - 1.03) < 0.01, "warm educator pitch 1.03");
+    assert.ok(Math.abs(cantoneseAndPicker.testSpoken[0].pitch - 1.0) < 0.01, "neutral pitch 1.0 (no tone distortion)");
     assert.ok(Math.abs(cantoneseAndPicker.testSpoken[0].rate - 0.85) < 0.01, "warm educator rate 0.85");
     assert.equal(cantoneseAndPicker.yueManifestCount, 665, "all 665 Cantonese Word Emoji clips in manifest");
     assert.equal(cantoneseAndPicker.yueBundledOk, true, "Cantonese bundled audio plays cleanly");
@@ -927,10 +973,13 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
 
     await page.goto(base + "/baby_camera/index.html");
     await page.locator("#recognizedText").fill("| 图书馆 [túshūguǎn] w:zh ]]");
-    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.evaluate(() => {
+      window.spoken.length = 0;
+      window.__activeSpeech.length = 0;
+    });
     await page.getByRole("button", { name: "🔊 Read Chinese", exact: true }).click();
-    await page.waitForFunction(() => window.spoken.length >= 1);
-    assert.equal(await page.evaluate(() => window.spoken[0].text), "图书馆", "Camera Read Chinese cleans noisy OCR text");
+    await page.waitForFunction(() => window.__activeSpeech.length >= 1, null, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => window.__activeSpeech[0].text), "图书馆", "Camera Read Chinese cleans noisy OCR text");
 
     // (3) Story Shelf guards stale robotic localStorage readerVoice.zh so it cannot override rankVoices()
     await page.goto(base + "/baby_reader/index.html");
@@ -970,10 +1019,17 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await page.locator("#editor").fill("hello ");
     await page.waitForFunction(() => window.spoken.length >= 1);
     assert.equal(await page.evaluate(() => window.spoken[0].lang), "en-CA", "Word Garden keeps Latin English word in en-CA even when speechMode=zh");
-    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.evaluate(() => {
+      window.spoken.length = 0;
+      window.__activeSpeech.length = 0;
+    });
     await page.locator("#editor").fill("苹果 ");
-    await page.waitForFunction(() => window.spoken.length >= 1);
-    assert.equal(await page.evaluate(() => window.spoken[0].lang), "zh-CN", "Word Garden speaks Hanzi in zh-CN when speechMode=zh");
+    await page.waitForFunction(() => window.__activeSpeech.length >= 1, null, { timeout: 10000 });
+    assert.deepEqual(
+      await page.evaluate(() => [window.__activeSpeech[0].lang, window.__activeSpeech[0].text, window.__activeSpeech[0].source]),
+      ["zh-CN", "苹果", "audio"],
+      "Word Garden speaks Hanzi in zh-CN via bundled audio when speechMode=zh",
+    );
     await page.locator(".header-voice-pill").selectOption("all");
 
     // (5) STEM Studio & Robotics Lab normalize technical symbols (A* -> A星, R1·R4 -> R1乘R4) in Mandarin speech

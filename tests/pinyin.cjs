@@ -15,6 +15,10 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
         { lang: "yue-HK", name: "Cantonese", voiceURI: "yue" },
       ];
       window.spoken = [];
+      window.activeSpeech = [];
+      document.addEventListener("babyspeechactive", (e) => {
+        if (e.detail) window.activeSpeech.push(e.detail);
+      });
       window.SpeechSynthesisUtterance = class {
         constructor(text) {
           this.text = text;
@@ -86,10 +90,20 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.deepEqual(await p.evaluate(() => spoken.at(-1)), ["zh-HK", "yue"]);
     await p.goto(base + "/baby_emoji/index.html");
     await p.getByLabel("Language").selectOption("zh");
+    await p.evaluate(() => {
+      spoken.length = 0;
+      activeSpeech.length = 0;
+    });
     await p.getByRole("button", { name: "🔊 Listen", exact: true }).click();
+    await p.waitForFunction(() => spoken.length >= 2, null, { timeout: 10000 });
+    const emojiEvents = await p.evaluate(() => activeSpeech.slice());
+    assert.ok(
+      emojiEvents.some((e) => e.source === "audio" && e.lang === "zh-HK"),
+      "baby_emoji Listen plays zh-HK bundled neural audio",
+    );
     assert.deepEqual(
-      await p.evaluate(() => spoken.slice(-3).map(([locale]) => locale)),
-      ["zh-HK", "en-CA", "fr-CA"],
+      await p.evaluate(() => spoken.map(([locale]) => locale)),
+      ["en-CA", "fr-CA"],
     );
     const fallback = await p.evaluate(async () => {
       testVoices.pop();

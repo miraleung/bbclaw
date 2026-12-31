@@ -429,6 +429,9 @@ h3 {
   font-weight: 700;
   font-size: 14px;
   user-select: none;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 .voice-picker {
   display: grid;
@@ -455,7 +458,7 @@ h3 {
 .voice-test-btn {
   white-space: nowrap;
   padding: 8px 12px;
-  min-height: 40px;
+  min-height: 44px;
   font-size: 13px;
 }
 .hidden,

@@ -269,11 +269,11 @@ async function getDataPacks() {
   const books = await getBookImageUrls();
   const ocrCore = detectOcrCoreFile();
   return [
+    { key: "audio", urls: WORD_AUDIO, batchSize: 2 },
     { key: "books", urls: books, batchSize: 16 },
     { key: "hanzi", urls: HANZI_PACKS, batchSize: 12 },
     { key: "font", urls: [EMOJI_FONT], batchSize: 1 },
     { key: "mandarin", urls: [MANDARIN_WORDS], batchSize: 1 },
-    { key: "audio", urls: WORD_AUDIO, batchSize: 2 },
     { key: "ocr", urls: [ocrCore, ...OCR_LANGS], batchSize: 2 },
     { key: "dictionary", urls: DICTIONARY_PAIRS, batchSize: 2 },
   ];
@@ -600,9 +600,60 @@ self.addEventListener("fetch", (event) => {
     );
   if (!isNavigate && !isStaticAsset) return;
 
+  const isAppJs = url.pathname === ROOT_PATH + "assets/app.js";
+
   event.respondWith(
     (async () => {
       const cached = await matchFromCaches(request, url, isNavigate);
+      if (isAppJs) {
+        const online =
+          typeof self.navigator === "undefined" ||
+          self.navigator.onLine !== false;
+        if (online || !cached) {
+          const ctrl =
+            cached && typeof AbortController === "function"
+              ? new AbortController()
+              : null;
+          const timer = ctrl
+            ? setTimeout(() => {
+                try {
+                  ctrl.abort();
+                } catch {}
+              }, 2000)
+            : null;
+          try {
+            const req = new Request(request, {
+              cache: "no-cache",
+              ...(ctrl ? { signal: ctrl.signal } : {}),
+            });
+            const response = await fetch(req);
+            if (timer) clearTimeout(timer);
+            if (
+              response &&
+              response.status === 200 &&
+              response.type === "basic" &&
+              !response.redirected
+            ) {
+              const storeKey = url.origin + url.pathname;
+              const copy = response.clone();
+              event.waitUntil(
+                caches
+                  .open(CACHE)
+                  .then((cache) => cache.put(storeKey, copy))
+                  .catch(() => {}),
+              );
+              return response;
+            }
+            if (cached) return cached;
+            return response;
+          } catch (err) {
+            if (timer) clearTimeout(timer);
+            if (cached) return cached;
+            throw err;
+          }
+        }
+        return cached;
+      }
       if (cached) return cached;
       try {
         const response = await fetch(request);

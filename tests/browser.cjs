@@ -10,8 +10,12 @@ const mockSpeech = () => {
     ["zh-HK", "Cantonese"],
   ].map(([lang, name]) => ({ lang, name, voiceURI: name }));
   window.__spoken = [];
+  window.__activeSpeech = [];
   window.__pending = [];
   window.__cancelled = 0;
+  document.addEventListener("babyspeechactive", (e) => {
+    if (e.detail) window.__activeSpeech.push(e.detail);
+  });
   window.SpeechSynthesisUtterance = class {
     constructor(text) {
       this.text = text;
@@ -149,9 +153,43 @@ const mockSpeech = () => {
   await page.getByRole("button", { name: "Settings and help" }).click();
   await page.locator("#language").selectOption("zhBoth");
   await page.getByRole("button", { name: "Close settings" }).click();
+  await page.evaluate(() => {
+    window.__activeSpeech.length = 0;
+  });
   await page.locator("#editor").fill("你好 123 ");
+  await page.waitForFunction(
+    () =>
+      window.__activeSpeech.length >= 2 &&
+      window.__spoken.at(-1)?.text === "123",
+    null,
+    { timeout: 10000 },
+  );
+  assert.deepEqual(
+    await page.evaluate(() =>
+      window.__activeSpeech.slice(0, 2).map((e) => [e.text, e.lang, e.source]),
+    ),
+    [
+      ["你好", "zh-CN", "audio"],
+      ["你好", "zh-HK", "audio"],
+    ],
+  );
+  assert.deepEqual((await spoken()).at(-1), {
+    text: "123",
+    lang: "zh-CN",
+    voice: "Mandarin",
+  });
+  await finish();
+  assert.deepEqual((await spoken()).at(-1), {
+    text: "123",
+    lang: "zh-HK",
+    voice: "Cantonese",
+  });
+  await drain();
+  await page.locator("#editor").fill("");
+  await page.locator("#editor").fill("今天天气真好 ");
   const before = (await spoken()).length;
   assert.equal((await spoken()).at(-1).lang, "zh-CN");
+  assert.equal((await spoken()).at(-1).text, "今天天气真好");
   await page.waitForTimeout(1300);
   assert.equal(
     (await spoken()).length,
@@ -161,15 +199,10 @@ const mockSpeech = () => {
   await finish();
   assert.equal((await spoken()).at(-1).lang, "zh-HK");
   assert.equal((await spoken()).at(-1).voice, "Cantonese");
-  await finish();
-  assert.deepEqual((await spoken()).at(-1), {
-    text: "123",
-    lang: "zh-CN",
-    voice: "Mandarin",
-  });
   await drain();
   await page.locator("#editor").fill("");
   await page.evaluate(() => {
+    window.__activeSpeech.length = 0;
     const t = document.querySelector("#editor");
     t.dispatchEvent(new CompositionEvent("compositionstart"));
     t.value = "小猫";
@@ -183,7 +216,18 @@ const mockSpeech = () => {
     );
     t.dispatchEvent(new CompositionEvent("compositionend", { data: "小猫" }));
   });
-  assert.equal((await spoken()).at(-1).text, "小猫");
+  await page.waitForFunction(() => window.__activeSpeech.length >= 2, null, {
+    timeout: 10000,
+  });
+  assert.deepEqual(
+    await page.evaluate(() =>
+      window.__activeSpeech.map((e) => [e.text, e.lang, e.source]),
+    ),
+    [
+      ["小猫", "zh-CN", "audio"],
+      ["小猫", "zh-HK", "audio"],
+    ],
+  );
   await drain();
   console.log(
     "PASS repeated-word positions, middle insertion, speech ordering, numbers, and Chinese composition",

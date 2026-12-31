@@ -539,13 +539,7 @@
     const stored = B.load(voiceKey(), "");
     if (!stored) return null;
     const match = available.find((v) => v.voiceURI === stored);
-    if (!match) return null;
-    if (
-      B.isLowQualityVoice?.(match) &&
-      available.some((v) => !B.isLowQualityVoice?.(v))
-    ) {
-      return null;
-    }
+    if (!match || B.isLowQualityVoice?.(match)) return null;
     return match.voiceURI;
   }
   function voices() {

@@ -65,10 +65,10 @@ window.BabyApps = (() => {
       .replaceAll("_", "-")
       .toLowerCase();
   const isCantonese = (tag) =>
-    /^(?:yue|zh-(?:yue|(?:hant-)?(?:hk|mo)))(?:-|$)/.test(tag);
+    /^(?:yue|zhy|zh-(?:yue|(?:han[st]-)?(?:hk|mo)))(?:-|$)/.test(tag);
   const isCantoneseVoice = (voice) =>
     isCantonese(localeTag(voice.lang)) ||
-    /cantonese|sin-?ji|hiumaan|hiugaa?i|wanlung|tracy|danny|[粵粤][語语]|廣東話|广东话/i.test(
+    /cantonese|sin-?ji|善怡|hiumaan|hiugaa?i|wanlung|tracy|danny|[粵粤][語语]|廣東話|广东话/i.test(
       voice.name || "",
     );
   const isNonMandarinChinese = (tag) =>
@@ -79,9 +79,9 @@ window.BabyApps = (() => {
     !isCantonese(tag) &&
     !isNonMandarinChinese(tag);
   const noveltyVoice =
-    /^(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b|\b(?:eloquence|espeak|novelty|festival|flite)/i;
+    /^(?:eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|junior|kathy|organ|ralph|superstar|trinoids|whisper|wobble|zarvox|espeak)\b|(?:^|[\s(（])(?:埃迪|弗洛|奶奶|爷爷|里德|洛克|桑迪|雪莱|艾迪|芙蘿|祖母|祖父|洛可|珊蒂|雪莉)(?=$|[\s)）(（])|\b(?:eloquence|espeak|novelty|festival|flite|mbrola|ekho|pico)\b/i;
   const naturalChineseEngine =
-    /google|chrome|ting|mei|sin|xiao|yun|hui|yao|kang|yu-?shu|li-?li|shanshan|lanlan|huayan|tracy|danny|hiumaan|hiugaa?i|wanlung|siri|piper|neural|natural|premium|enhanced|microsoft|apple|android|samsung|cmn-cn-x-|cmn-tw-x-|zh-cn-x-|zh-hk-x-|zh-tw-x-|yue-hk-x-|普通话|普通話|中文|國語|国语|粵語|粤语|廣東話|广东话/i;
+    /\b(?:google|chrome\s*os|chromeos|ting(?:-?ting)?|mei(?:-?jia)?|sin-?ji|xiao\w*|yun\w*|hui(?:-?hui)?|yao(?:-?yao)?|kang(?:-?kang)?|yu-?shu|li-?li|shanshan|lanlan|huayan|tracy|danny|hiumaan|hiugaa?i|wanlung|siri|piper|neural|natural|premium|enhanced|microsoft|apple|android|samsung)\b|\b(?:cmn-cn-x-|cmn-tw-x-|zh-cn-x-|zh-hk-x-|zh-tw-x-|yue-hk-x-)|婷婷|美佳|善怡|普通话|普通話|中文|國語|国语|粵語|粤语|廣東話|广东话/i;
   function isLowQualityVoice(voice) {
     if (!voice) return false;
     const name = String(voice.name || "").trim();
@@ -90,24 +90,26 @@ window.BabyApps = (() => {
     const tag = localeTag(voice.lang);
     if (
       noveltyVoice.test(name) ||
-      /\b(?:eloquence|espeak|novelty|festival|flite)/i.test(label)
-    )
-      return true;
-    if (
-      /^chinese\s*\((?:mandarin|cantonese)(?:,\s*latin\s+as\s+(?:english|pinyin))?\)$/i.test(
-        name,
+      /\b(?:eloquence|espeak|novelty|festival|flite|mbrola|ekho|pico)\b/i.test(
+        label,
       )
     )
       return true;
     if (
+      /^chinese\s*\((?:mandarin|cantonese)\b/i.test(name) &&
+      !naturalChineseEngine.test(label)
+    )
+      return true;
+    if (
       voice.localService !== undefined &&
-      /^(?:mandarin|cantonese|cmn|zh|yue)$/i.test(name)
+      /^(?:mandarin|cantonese|cmn|zh|yue|zhy)(?:[+\s_-]|$)/i.test(name) &&
+      !naturalChineseEngine.test(label)
     )
       return true;
     if (tag === "cmn-latn-pinyin") return true;
     if (
       voice.localService === true &&
-      /^(?:cmn|zh|yue|zh-yue|zh-hk|zh-mo|yue-hk|zh-hant-hk|zh-hant-mo|yue-hant-hk)$/.test(
+      /^(?:cmn|zh|yue|zhy|zh-yue|zh-hk|zh-mo|yue-hk|zh-hant-hk|zh-hant-mo|zh-hans-hk|zh-hans-mo|yue-hant-hk|zh-cn|zh-tw|zh-sg|zh-hans|zh-hant|zh-hans-cn|zh-hant-tw|cmn-cn|cmn-tw|cmn-hans|cmn-hans-cn|cmn-hant)$/.test(
         tag,
       ) &&
       !naturalChineseEngine.test(label)
@@ -117,14 +119,14 @@ window.BabyApps = (() => {
   }
   // Warm, clear early-childhood-educator voices rank above generic natural voices.
   const educatorByLang = {
-    zh: /xiaoxiao|ting-?ting|mei-?jia|li-?li|shanshan|xiaoyi|xiaochen|hsiaochen|huayan|google\s*普通话/i,
-    yue: /hiumaan|hiugaa?i|sin-?ji|tracy|google\s*[粵粤][語语]/i,
+    zh: /xiaoxiao|ting-?ting|婷婷|mei-?jia|美佳|li-?li|shanshan|xiaoyi|xiaochen|hsiaochen|huayan|google\s*普通话/i,
+    yue: /hiumaan|hiugaa?i|sin-?ji|善怡|tracy|google\s*[粵粤][語语]/i,
     fr: /am[ée]lie|denise|sylvie|chlo[ée]|l[ée]a|audrey|google\s*fran[çc]ais/i,
     en: /samantha|ava|aria|jenny|karen|moira|tessa|allison|google\s*us\s*english/i,
   };
   const preferredByLang = {
-    zh: /ting-?ting|li-?li|yu-?shu|xiaoxiao|yunxi|xiaoyi|huihui|yaoyao|kangkang|putonghua|普通话|普通話|mei-?jia|中文|國語|国语|huayan|shanshan|lanlan|yunjian|xiaochen|hsiaochen/i,
-    yue: /sin-?ji|hiumaan|hiugaa?i|wanlung|tracy|danny|[粵粤][語语]|廣東話|广东话/i,
+    zh: /ting-?ting|婷婷|li-?li|yu-?shu|xiaoxiao|yunxi|xiaoyi|huihui|yaoyao|kangkang|putonghua|普通话|普通話|mei-?jia|美佳|中文|國語|国语|huayan|shanshan|lanlan|yunjian|xiaochen|hsiaochen/i,
+    yue: /sin-?ji|善怡|hiumaan|hiugaa?i|wanlung|tracy|danny|[粵粤][語语]|廣東話|广东话/i,
     fr: /am[ée]lie|audrey|thomas|denise|sylvie|antoine|chlo[ée]|l[ée]a|fran[çc]ais/i,
     en: /samantha|karen|moira|daniel|tessa|ava|allison|alex|aria|jenny|guy|zira|susan/i,
   };
@@ -165,7 +167,9 @@ window.BabyApps = (() => {
       if (
         available === "zh-hk" ||
         available === "yue-hk" ||
-        available === "zh-hant-hk"
+        available === "zh-hant-hk" ||
+        available === "zh-hans-hk" ||
+        available === "yue-hant-hk"
       )
         score += 45;
       else if (isCantonese(available)) score += 30;
@@ -257,8 +261,7 @@ window.BabyApps = (() => {
       Boolean(lang) &&
       online &&
       !waitedVoiceLangs.has(fam) &&
-      !hasNaturalVoice(lang) &&
-      voices.some((v) => v.localService === true);
+      !hasNaturalVoice(lang);
     if (!needColdWait && !needBetterVoice) return Promise.resolve();
     if (fam && needBetterVoice) waitedVoiceLangs.add(fam);
     return new Promise((resolve) => {
@@ -339,14 +342,19 @@ window.BabyApps = (() => {
     }
     return pack.bufferPromise;
   }
+  function bundledWordKey(text) {
+    const raw = String(text || "").trim();
+    if (!raw || raw.includes("。")) return "";
+    const key = raw.replace(/[！？，、.,!?]+$/g, "");
+    if (!key || key.length > 8 || /[，。！？；：、\s,.!?]/.test(key))
+      return "";
+    return key;
+  }
   async function playBundledWordAudio(packKey, text, rate, job, token) {
     const pack = wordAudioPacks[packKey];
     if (!pack) return { ok: false, error: "miss" };
-    const key = String(text || "")
-      .trim()
-      .replace(/[。！？，、.,!?]+$/g, "");
-    if (!key || key.length > 8 || /[，。！？；：、\s,.!?]/.test(key))
-      return { ok: false, error: "miss" };
+    const key = bundledWordKey(text);
+    if (!key) return { ok: false, error: "miss" };
     const manifest = await loadWordAudioManifest(packKey);
     if (token !== generation) return { ok: false, error: "canceled" };
     const span = manifest && manifest[key];
@@ -356,7 +364,6 @@ window.BabyApps = (() => {
     if (token !== generation) return { ok: false, error: "canceled" };
     if (!buf) return { ok: false, error: "audio-unavailable" };
     const clip = buf.slice(span[0], span[0] + span[1]);
-    const playbackRate = Math.max(0.65, Math.min(1.2, rate || 0.85));
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) {
       try {
@@ -372,7 +379,7 @@ window.BabyApps = (() => {
             let settled = false;
             const source = wordAudioCtx.createBufferSource();
             source.buffer = decoded;
-            source.playbackRate.value = playbackRate;
+            source.playbackRate.value = 1.0;
             source.connect(wordAudioCtx.destination);
             const finish = (value, error = "") => {
               if (settled) return;
@@ -392,13 +399,21 @@ window.BabyApps = (() => {
             };
             const watchdog = setTimeout(
               () => finish(false, "timeout"),
-              Math.max(8000, (decoded.duration / playbackRate) * 1000 + 6000),
+              Math.max(8000, decoded.duration * 1000 + 6000),
             );
             source.onended = () => finish(true);
             active = { source, finish: (v) => finish(v, "canceled") };
             document.dispatchEvent(
               new CustomEvent("babyspeechactive", {
-                detail: { lang: pack.lang, text: key, source: "audio" },
+                detail: {
+                  lang: pack.lang,
+                  text: key,
+                  source: "audio",
+                  voiceName: "Built-in warm voice",
+                  voiceURI: "__bundled__",
+                  localService: true,
+                  lowQuality: false,
+                },
               }),
             );
             job.start?.();
@@ -414,7 +429,7 @@ window.BabyApps = (() => {
           new Blob([clip], { type: "audio/mpeg" }),
         );
         const audio = new Audio(blobUrl);
-        audio.playbackRate = playbackRate;
+        audio.playbackRate = 1.0;
         const finish = (value, error = "") => {
           if (settled) return;
           settled = true;
@@ -441,7 +456,15 @@ window.BabyApps = (() => {
         active = { audio, finish: (v) => finish(v, "canceled") };
         document.dispatchEvent(
           new CustomEvent("babyspeechactive", {
-            detail: { lang: pack.lang, text: key, source: "audio" },
+            detail: {
+              lang: pack.lang,
+              text: key,
+              source: "audio",
+              voiceName: "Built-in warm voice",
+              voiceURI: "__bundled__",
+              localService: true,
+              lowQuality: false,
+            },
           }),
         );
         job.start?.();
@@ -531,39 +554,53 @@ window.BabyApps = (() => {
           const chosen = chooseVoice(lang, item.voiceURI);
           const savedPref = item.voiceURI == null ? voicePreference(lang) : "";
           const explicitVoice = Boolean(
-            item.voiceURI || (savedPref && savedPref !== "__bundled__"),
-          );
-          const preferBundled = Boolean(packKey && savedPref === "__bundled__");
-          const offlineBundled = Boolean(
-            packKey && !isOnline() && !explicitVoice,
+            (item.voiceURI && chosen && chosen.voiceURI === item.voiceURI) ||
+              (savedPref &&
+                savedPref !== "__bundled__" &&
+                chosen &&
+                chosen.voiceURI === savedPref),
           );
           const isRoboticChinese = Boolean(
             isChinese && !explicitVoice && chosen && isLowQualityVoice(chosen),
           );
+          const wordKey = isChinese ? bundledWordKey(text) : "";
           const t0 = Date.now();
-          if (
-            isChinese &&
-            (preferBundled || offlineBundled || !chosen || isRoboticChinese)
-          ) {
-            const bundled = await playBundledWordAudio(
-              packKey,
-              text,
-              rate,
-              job,
-              token,
-            );
-            if (token !== generation || bundled.error === "canceled") {
-              ok = false;
-              break;
+          if (isChinese && packKey && !explicitVoice) {
+            if (wordKey) {
+              const bundled = await playBundledWordAudio(
+                packKey,
+                wordKey,
+                rate,
+                job,
+                token,
+              );
+              if (token !== generation || bundled.error === "canceled") {
+                ok = false;
+                break;
+              }
+              if (bundled.ok) {
+                lastSpokenFamily = fam;
+                lastSpokenMs = Date.now() - t0;
+                continue;
+              }
             }
-            if (bundled.ok) {
-              lastSpokenFamily = fam;
-              lastSpokenMs = Date.now() - t0;
-              continue;
-            }
-            if (!chosen || (isRoboticChinese && bundled.via === "audio")) {
+            if (!chosen || isRoboticChinese) {
               ok = false;
-              if (!chosen && isMandarin) {
+              if (isRoboticChinese) {
+                const voiceLabel = chosen?.name || "eSpeak";
+                if (isMandarin) {
+                  status(
+                    `Skipped robotic Mandarin voice (${voiceLabel}). Built-in warm audio covers 665 words; install a natural Mandarin voice in device settings for full sentences.`,
+                  );
+                } else if (
+                  isYue &&
+                  (job.items.length === 1 || speechMode() === "yue")
+                ) {
+                  status(
+                    `Skipped robotic Cantonese voice (${voiceLabel}). Built-in warm audio covers 665 words; install a natural Cantonese voice in device settings for full sentences.`,
+                  );
+                }
+              } else if (!chosen && isMandarin) {
                 status(
                   "No Mandarin voice installed on this device. Install a Mandarin voice in device settings for full sentences.",
                 );
@@ -630,13 +667,21 @@ window.BabyApps = (() => {
                     ? String(voice.lang).replaceAll("_", "-")
                     : lang;
                 utterance.rate = rate;
-                utterance.pitch = 1.03;
+                utterance.pitch = 1;
                 utterance.onstart = () => {
                   started = true;
                   armWatchdog(fullMs);
                   document.dispatchEvent(
                     new CustomEvent("babyspeechactive", {
-                      detail: { lang, text, source: "synth" },
+                      detail: {
+                        lang,
+                        text,
+                        source: "synth",
+                        voiceName: voice?.name || "",
+                        voiceURI: voice?.voiceURI || "",
+                        localService: voice?.localService ?? null,
+                        lowQuality: Boolean(voice && isLowQualityVoice(voice)),
+                      },
                     }),
                   );
                   job.start?.();
@@ -832,8 +877,22 @@ window.BabyApps = (() => {
     const voiceRows = [
       { fam: "en", lang: "en-CA", label: "English voice", sample: "Hello! Look at the happy lion." },
       { fam: "fr", lang: "fr-CA", label: "Français voice", sample: "Bonjour ! Regarde le petit lion." },
-      { fam: "zh", lang: "zh-CN", label: "Mandarin 普通话 voice", sample: "你好", hasBundled: true },
-      { fam: "yue", lang: "zh-HK", label: "Cantonese 粤语 voice", sample: "你好", hasBundled: true },
+      {
+        fam: "zh",
+        lang: "zh-CN",
+        label: "Mandarin 普通话 voice",
+        sample: "你好",
+        sentenceSample: "你好，看看这只快乐的小狮子。",
+        hasBundled: true,
+      },
+      {
+        fam: "yue",
+        lang: "zh-HK",
+        label: "Cantonese 粤语 voice",
+        sample: "你好",
+        sentenceSample: "你好，睇下呢隻開心嘅獅子仔。",
+        hasBundled: true,
+      },
     ];
     const pickerList = el("div", { class: "voice-picker" });
     const pickerSelects = {};
@@ -853,7 +912,11 @@ window.BabyApps = (() => {
         text: "🔊 Test",
         onclick: () => {
           stop();
-          speak(row.sample, row.lang);
+          const testText =
+            row.hasBundled && sel.value !== "__bundled__"
+              ? row.sentenceSample
+              : row.sample;
+          speak(testText, row.lang);
         },
       });
       pickerSelects[row.fam] = sel;
@@ -988,11 +1051,36 @@ window.BabyApps = (() => {
           document.dispatchEvent(new Event("babyspeechmodechanged"));
       }
     });
+    const liveStatus = el("p", {
+      class: "muted voice-live-status",
+      role: "status",
+      hidden: "",
+    });
+    document.addEventListener("babyspeechactive", (event) => {
+      const d = event.detail;
+      if (!d) {
+        liveStatus.hidden = true;
+        liveStatus.textContent = "";
+        return;
+      }
+      const srcLabel =
+        d.source === "audio"
+          ? "Built-in warm voice"
+          : (d.voiceName || d.voiceURI || "System voice") +
+            (d.localService === false
+              ? " (online)"
+              : d.localService === true
+                ? " (local)"
+                : "");
+      liveStatus.textContent = `Speaking (${d.lang}): ${srcLabel}`;
+      liveStatus.hidden = false;
+    });
     update();
     box.append(
       el("label", { for: "speechMode", text: "Spoken voices" }),
       select,
       info,
+      liveStatus,
       pickerDetails,
     );
     return box;
@@ -1090,10 +1178,23 @@ window.BabyApps = (() => {
       quickVoice.value = speechMode();
     });
     document.addEventListener("babyspeechactive", (event) => {
-      const lang = event.detail?.lang || "";
+      const d = event.detail;
+      const lang = d?.lang || "";
       quickVoice.classList.toggle("is-speaking", Boolean(lang));
-      if (lang) quickVoice.dataset.speakingLang = lang;
-      else delete quickVoice.dataset.speakingLang;
+      if (lang) {
+        quickVoice.dataset.speakingLang = lang;
+        quickVoice.dataset.speakingSource = d.source || "";
+        quickVoice.dataset.speakingVoice = d.voiceName || "";
+        quickVoice.title =
+          d.source === "audio"
+            ? `Speaking ${lang}: Built-in warm voice`
+            : `Speaking ${lang}: ${d.voiceName || d.voiceURI || "System voice"}`;
+      } else {
+        delete quickVoice.dataset.speakingLang;
+        delete quickVoice.dataset.speakingSource;
+        delete quickVoice.dataset.speakingVoice;
+        quickVoice.removeAttribute("title");
+      }
     });
     window.addEventListener("pageshow", () => {
       quickVoice.value = speechMode();
@@ -1544,6 +1645,7 @@ window.BabyApps = (() => {
         );
       }
     });
+    const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!autoWarmSent) {
         autoWarmSent = true;
@@ -1554,6 +1656,12 @@ window.BabyApps = (() => {
           new CustomEvent("babyofflinestatus", { detail: st }),
         );
       });
+      if (hadController) {
+        document.dispatchEvent(new CustomEvent("babyappupdated"));
+        status(
+          "App updated in the background. Refresh when ready for the latest version.",
+        );
+      }
     });
     window.addEventListener("online", () => triggerBackgroundWarm());
     swRegistrationPromise = navigator.serviceWorker
