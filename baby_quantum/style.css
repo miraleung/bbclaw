@@ -1,0 +1,335 @@
+/* Quantum Physics · Quantum Garden — 12-chapter StemStudio workbench */
+
+:root {
+  --qm-ink: #17211f;
+  --qm-muted: #425257;
+  --qm-grid: #cbd5e1;
+  --qm-axis: #475569;
+  --qm-panel: #ffffff;
+  --qm-panel-alt: #f4efe4;
+  --qm-panel-stroke: #cbd5e1;
+  --qm-blue: #0369a1;
+  --qm-blue-ink: #0b4166;
+  --qm-blue-fill: rgba(3, 105, 161, 0.20);
+  --qm-gold: #9a4504;
+  --qm-gold-ink: #662d04;
+  --qm-gold-stroke: #b45309;
+  --qm-gold-fill: rgba(180, 83, 9, 0.20);
+  --qm-mint: #0a5c47;
+  --qm-mint-ink: #0a4634;
+  --qm-mint-fill: rgba(10, 92, 71, 0.18);
+  --qm-violet: #5b21b6;
+  --qm-violet-ink: #4c1d95;
+  --qm-violet-fill: rgba(91, 33, 182, 0.18);
+  --qm-coral: #be123c;
+  --qm-coral-ink: #881337;
+  --qm-coral-fill: rgba(190, 18, 60, 0.18);
+  --qm-sphere-fill: rgba(3, 105, 161, 0.11);
+  --qm-beam: #0284c7;
+}
+
+:root[data-theme="dark"] {
+  --qm-ink: #f1f5f9;
+  --qm-muted: #cbd5e1;
+  --qm-grid: #2c3e50;
+  --qm-axis: #94a3b8;
+  --qm-panel: #131c26;
+  --qm-panel-alt: #182431;
+  --qm-panel-stroke: #3e556b;
+  --qm-blue: #38bdf8;
+  --qm-blue-ink: #bae6fd;
+  --qm-blue-fill: rgba(56, 189, 248, 0.22);
+  --qm-gold: #fbbf24;
+  --qm-gold-ink: #fde68a;
+  --qm-gold-stroke: #fbbf24;
+  --qm-gold-fill: rgba(251, 191, 36, 0.22);
+  --qm-mint: #34d399;
+  --qm-mint-ink: #a7f3d0;
+  --qm-mint-fill: rgba(52, 211, 153, 0.22);
+  --qm-violet: #c4b5fd;
+  --qm-violet-ink: #ddd6fe;
+  --qm-violet-fill: rgba(196, 181, 253, 0.20);
+  --qm-coral: #fda4af;
+  --qm-coral-ink: #fecdd3;
+  --qm-coral-fill: rgba(253, 164, 175, 0.20);
+  --qm-sphere-fill: rgba(56, 189, 248, 0.15);
+  --qm-beam: #38bdf8;
+}
+
+.stem-app[data-stem-id="quantum"] {
+  --qm-stage-a: #fbf8f1;
+  --qm-stage-b: #eef5fb;
+  --qm-stage-grid: rgba(3, 105, 161, 0.07);
+  --qm-btn-mint-bg: #d4f3e5;
+  --qm-btn-mint-fg: #0a4634;
+  --qm-btn-sky-bg: #d9effd;
+  --qm-btn-sky-fg: #0b4166;
+  --qm-btn-amber-bg: #fde9c6;
+  --qm-btn-amber-fg: #662d04;
+  --qm-btn-violet-bg: #ede6fe;
+  --qm-btn-violet-fg: #4c1d95;
+  --qm-btn-coral-bg: #ffe4e6;
+  --qm-btn-coral-fg: #881337;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="quantum"] {
+  --qm-stage-a: #121b24;
+  --qm-stage-b: #162232;
+  --qm-stage-grid: rgba(56, 189, 248, 0.08);
+  --qm-btn-mint-bg: #10382b;
+  --qm-btn-mint-fg: #a7f3d0;
+  --qm-btn-sky-bg: #103046;
+  --qm-btn-sky-fg: #bae6fd;
+  --qm-btn-amber-bg: #3d2b10;
+  --qm-btn-amber-fg: #fde68a;
+  --qm-btn-violet-bg: #2b214a;
+  --qm-btn-violet-fg: #ddd6fe;
+  --qm-btn-coral-bg: #4c1d2a;
+  --qm-btn-coral-fg: #fecdd3;
+}
+
+.stem-app[data-stem-id="quantum"] .stem-stage {
+  background:
+    linear-gradient(var(--qm-stage-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--qm-stage-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--qm-stage-a), var(--qm-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="quantum"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.qm-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.qm-ctrl-row .stem-btn,
+.qm-ctrl-row .stem-chip {
+  flex: 1 1 68px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.qm-ctrl-row .stem-chip-group .stem-chip {
+  flex: 1 1 46px;
+}
+
+.qm-btn-mint {
+  background: var(--qm-btn-mint-bg);
+  color: var(--qm-btn-mint-fg);
+  border-color: color-mix(in srgb, var(--qm-btn-mint-fg) 24%, transparent);
+}
+
+.qm-btn-sky {
+  background: var(--qm-btn-sky-bg);
+  color: var(--qm-btn-sky-fg);
+  border-color: color-mix(in srgb, var(--qm-btn-sky-fg) 24%, transparent);
+}
+
+.qm-btn-amber {
+  background: var(--qm-btn-amber-bg);
+  color: var(--qm-btn-amber-fg);
+  border-color: color-mix(in srgb, var(--qm-btn-amber-fg) 24%, transparent);
+}
+
+.qm-btn-violet {
+  background: var(--qm-btn-violet-bg);
+  color: var(--qm-btn-violet-fg);
+  border-color: color-mix(in srgb, var(--qm-btn-violet-fg) 24%, transparent);
+}
+
+.qm-btn-coral {
+  background: var(--qm-btn-coral-bg);
+  color: var(--qm-btn-coral-fg);
+  border-color: color-mix(in srgb, var(--qm-btn-coral-fg) 24%, transparent);
+}
+
+/* Chapter 1: Born probability bars & stage stack */
+.qm-coin-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.qm-coin-wrap .stem-svg {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.qm-prob-bars {
+  flex: 0 0 auto;
+  display: grid;
+  gap: 5px;
+  padding: 6px 10px;
+  background: var(--qm-panel);
+  border: 1px solid var(--qm-panel-stroke);
+  border-radius: 14px;
+}
+
+.probability-row {
+  display: grid;
+  grid-template-columns: minmax(92px, auto) 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--qm-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.probability-track {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--qm-panel-alt);
+  border: 1px solid var(--qm-panel-stroke);
+  overflow: hidden;
+}
+
+.probability-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--qm-blue);
+  transition: width 0.2s ease;
+}
+
+.probability-row[data-state="1"] .probability-fill {
+  background: var(--qm-gold-stroke);
+}
+
+.qm-clickable {
+  cursor: pointer;
+}
+
+/* Compact desktop/landscape tuning so .stem-side-panel never overflows with biggerIdea open */
+@media (min-width: 700px) {
+  .stem-app[data-stem-id="quantum"] .stem-side-panel {
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-controls,
+  .stem-app[data-stem-id="quantum"] .qm-ctrl-row {
+    gap: 4px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-readout {
+    padding: 5px 9px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-bigger-idea {
+    padding: 3px 9px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-bigger-idea-body {
+    max-height: 13dvh;
+    padding-top: 4px;
+    gap: 4px;
+    font-size: 12.5px;
+  }
+}
+
+/* Compact 800x600 / 960x600 tuning */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="quantum"] .stem-side-panel {
+    gap: 3px;
+    padding: 5px 7px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-controls,
+  .stem-app[data-stem-id="quantum"] .qm-ctrl-row {
+    gap: 3px;
+  }
+  .stem-app[data-stem-id="quantum"] .qm-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="quantum"] .qm-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 5px;
+    font-size: 11.5px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-readout {
+    padding: 3px 7px;
+    gap: 2px;
+    font-size: 11px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-bigger-idea {
+    padding: 1px 7px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-bigger-idea-body {
+    max-height: 9.5dvh;
+    padding-top: 2px;
+    gap: 3px;
+    font-size: 11.5px;
+  }
+  .qm-prob-bars {
+    padding: 4px 8px;
+    gap: 3px;
+  }
+  .probability-row {
+    font-size: 11.5px;
+  }
+}
+
+/* Portrait tablet (768x1024) tuning so .stem-side-panel never overflows */
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="quantum"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+  .stem-app[data-stem-id="quantum"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 10px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-controls {
+    gap: 5px;
+  }
+  .stem-app[data-stem-id="quantum"] .qm-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="quantum"] .qm-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 5px 10px;
+    gap: 3px 14px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-bigger-idea {
+    padding: 3px 8px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-bigger-idea summary {
+    min-height: 44px;
+  }
+  .stem-app[data-stem-id="quantum"] .stem-bigger-idea-body {
+    max-height: 11dvh;
+  }
+}
+
+/* Phone <= 640px */
+@media (max-width: 640px) {
+  .qm-ctrl-row .stem-btn,
+  .qm-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+  .probability-row {
+    grid-template-columns: minmax(76px, auto) 1fr 42px;
+    font-size: 12px;
+    gap: 6px;
+  }
+}

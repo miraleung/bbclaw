@@ -317,13 +317,13 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     // 14. Verify Hill Explorer (baby_multivariable) SVG contour & side-profile have ZERO overlap
     await page.goto(base + "/baby_multivariable/index.html");
     const hillLayout = await page.evaluate(() => {
-      const circles = [...document.querySelectorAll(".lesson-svg > circle")].filter(
+      const circles = [...document.querySelectorAll(".stem-svg > circle")].filter(
         (c) => Number(c.getAttribute("r")) > 20,
       );
       const maxContourRight = Math.max(
         ...circles.map((c) => Number(c.getAttribute("cx")) + Number(c.getAttribute("r"))),
       );
-      const panelX = Number(document.querySelector(".lesson-svg > rect").getAttribute("x"));
+      const panelX = Number(document.querySelector(".stem-svg > rect").getAttribute("x"));
       return { maxContourRight, panelX };
     });
     assert.ok(

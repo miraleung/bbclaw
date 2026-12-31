@@ -32,6 +32,9 @@ const NEW_APPS = [
   { id: "vectors", dir: "baby_vectors", title: "Vectors · Arrow Adventure", group: "Numbers", dragChapter: "tip-to-tail-treasure" },
   { id: "complex_numbers", dir: "baby_complex_numbers", title: "Complex Numbers · Turning Numbers", group: "Numbers", dragChapter: "quarter-turn-compass" },
   { id: "combinatorics", dir: "baby_combinatorics", title: "Combinatorics · Outfit Factory", group: "Numbers", dragChapter: "inclusion-exclusion-venn" },
+  { id: "multivariable", dir: "baby_multivariable", title: "Multivariable Calc · Hill Explorer", group: "Numbers", dragChapter: "contour-hill-ladybug" },
+  { id: "differential_equations", dir: "baby_differential_equations", title: "Differential Equations · Growing Garden", group: "Numbers", dragChapter: "slope-field-explorer" },
+  { id: "quantum", dir: "baby_quantum", title: "Quantum Physics · Quantum Garden", group: "Science", dragChapter: "bloch-sphere-explorer" },
 ];
 
 const ALL_STEM_SUBJECTS = [
@@ -76,6 +79,9 @@ async function checkStaticInvariants() {
     "baby_vectors/style.css",
     "baby_complex_numbers/style.css",
     "baby_combinatorics/style.css",
+    "baby_multivariable/style.css",
+    "baby_differential_equations/style.css",
+    "baby_quantum/style.css",
     ...NEW_APPS.flatMap((a) => [`${a.dir}/index.html`, `${a.dir}/app.js`]),
   ];
   for (const file of filesToCheck) {
@@ -109,6 +115,9 @@ async function checkStaticInvariants() {
     "./baby_vectors/style.css",
     "./baby_complex_numbers/style.css",
     "./baby_combinatorics/style.css",
+    "./baby_multivariable/style.css",
+    "./baby_differential_equations/style.css",
+    "./baby_quantum/style.css",
     ...NEW_APPS.flatMap((a) => [`./${a.dir}/index.html`, `./${a.dir}/app.js`]),
   ]) {
     assert.ok(swRaw.includes(required), `sw.js CORE includes ${required}`);

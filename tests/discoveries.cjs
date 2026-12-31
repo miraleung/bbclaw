@@ -95,10 +95,15 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
   assert.match(await page.locator(".stem-readout").textContent(), /Step dx\s*0\.50/);
   assert.match(await page.locator(".stem-readout").textContent(), /Curvature Gap \(dx\)²\s*0\.2500/);
   await visit("multivariable");
-  await slide("Across", 0);
-  await slide("Up", 0);
+  const mvSummit = await page.locator(".stem-stage svg circle").first().boundingBox();
+  const mvHandle = await page.locator(".stem-stage .stem-handle").first().boundingBox();
+  assert.ok(mvSummit && mvHandle);
+  await page.mouse.move(mvHandle.x + mvHandle.width / 2, mvHandle.y + mvHandle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(mvSummit.x + mvSummit.width / 2, mvSummit.y + mvSummit.height / 2, { steps: 6 });
+  await page.mouse.up();
   assert.match(
-    await page.locator(".discovery-prompt").textContent(),
+    await page.locator(".stem-status-pill").textContent(),
     /found the top/,
   );
   await visit("linear_algebra");
@@ -152,12 +157,20 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     /Found all 6\/6 outfits!/,
   );
   await visit("differential_equations");
+  await page.getByRole("button", { name: "Reset", exact: false }).click();
   await page
     .getByRole("button", { name: "Next growing step", exact: false })
     .click();
   assert.match(
-    await page.locator(".lesson-equation").textContent(),
-    /Size 2.38/,
+    await page.locator(".stem-status-pill").textContent(),
+    /Size 2\.38/,
+  );
+  await page
+    .getByRole("button", { name: "Next growing step", exact: false })
+    .click();
+  assert.match(
+    await page.locator(".stem-readout").textContent(),
+    /Stepped Size\s*2\.97/,
   );
   await visit("logic");
   for (const [gate, outputs] of Object.entries({

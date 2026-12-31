@@ -1,0 +1,241 @@
+/* Differential Equations · Growing Garden — Growth, Flows, Oscillators, PDEs & Chaos Workbench */
+
+:root {
+  --de-ink: #19221f;
+  --de-muted: #475569;
+  --de-grid: #cbd5e1;
+  --de-axis: #475569;
+  --de-panel: #ffffff;
+  --de-panel-alt: #f4efe4;
+  --de-panel-stroke: #cbd5e1;
+  --de-mint: #0f6e56;
+  --de-mint-ink: #0a4634;
+  --de-mint-fill: rgba(15, 110, 86, 0.2);
+  --de-blue: #0369a1;
+  --de-blue-ink: #075985;
+  --de-blue-fill: rgba(3, 105, 161, 0.18);
+  --de-amber: #9a4504;
+  --de-amber-ink: #78350f;
+  --de-amber-fill: rgba(180, 83, 9, 0.18);
+  --de-violet: #5b21b6;
+  --de-violet-ink: #4c1d95;
+  --de-violet-fill: rgba(91, 33, 182, 0.16);
+  --de-coral: #be123c;
+  --de-coral-ink: #881337;
+  --de-coral-fill: rgba(190, 18, 60, 0.16);
+  --de-gold: #b45309;
+  --de-water: #0284c7;
+  --de-water-fill: rgba(2, 132, 199, 0.28);
+  --de-slope-tick: #64748b;
+  --de-bar-mint-ink: #ffffff;
+  --de-bar-amber-ink: #ffffff;
+  --de-bar-coral-ink: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  --de-ink: #f1f5f9;
+  --de-muted: #cbd5e1;
+  --de-grid: #334155;
+  --de-axis: #94a3b8;
+  --de-panel: #131c26;
+  --de-panel-alt: #182330;
+  --de-panel-stroke: #3e556b;
+  --de-mint: #34d399;
+  --de-mint-ink: #a7f3d0;
+  --de-mint-fill: rgba(52, 211, 153, 0.22);
+  --de-blue: #38bdf8;
+  --de-blue-ink: #7dd3fc;
+  --de-blue-fill: rgba(56, 189, 248, 0.2);
+  --de-amber: #fbbf24;
+  --de-amber-ink: #fde047;
+  --de-amber-fill: rgba(251, 191, 36, 0.2);
+  --de-violet: #c4b5fd;
+  --de-violet-ink: #ddd6fe;
+  --de-violet-fill: rgba(196, 181, 253, 0.18);
+  --de-coral: #fb7185;
+  --de-coral-ink: #fecdd3;
+  --de-coral-fill: rgba(251, 113, 133, 0.2);
+  --de-gold: #fbbf24;
+  --de-water: #38bdf8;
+  --de-water-fill: rgba(56, 189, 248, 0.28);
+  --de-slope-tick: #94a3b8;
+  --de-bar-mint-ink: #062e24;
+  --de-bar-amber-ink: #2a1802;
+  --de-bar-coral-ink: #2d0611;
+}
+
+.stem-app[data-stem-id="differential_equations"] {
+  --de-stage-a: #fbf8f1;
+  --de-stage-b: #eef6f2;
+  --de-stage-grid: rgba(15, 110, 86, 0.07);
+  --de-btn-mint-bg: #d4f3e5;
+  --de-btn-mint-fg: #0a4634;
+  --de-btn-sky-bg: #d9effd;
+  --de-btn-sky-fg: #0b4166;
+  --de-btn-amber-bg: #fde9c6;
+  --de-btn-amber-fg: #662d04;
+  --de-btn-violet-bg: #ede6fe;
+  --de-btn-violet-fg: #4c1d95;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="differential_equations"] {
+  --de-stage-a: #121c22;
+  --de-stage-b: #16242c;
+  --de-stage-grid: rgba(52, 211, 153, 0.08);
+  --de-btn-mint-bg: #10382b;
+  --de-btn-mint-fg: #a7f3d0;
+  --de-btn-sky-bg: #103046;
+  --de-btn-sky-fg: #bae6fd;
+  --de-btn-amber-bg: #3d2b10;
+  --de-btn-amber-fg: #fde68a;
+  --de-btn-violet-bg: #2b214a;
+  --de-btn-violet-fg: #ddd6fe;
+}
+
+.stem-app[data-stem-id="differential_equations"] .stem-stage {
+  background:
+    linear-gradient(var(--de-stage-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--de-stage-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--de-stage-a), var(--de-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="differential_equations"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.de-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.de-ctrl-row .stem-btn,
+.de-ctrl-row .stem-chip {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.de-ctrl-row .stem-chip-group .stem-chip {
+  flex: 1 1 46px;
+}
+
+.de-btn-mint {
+  background: var(--de-btn-mint-bg);
+  color: var(--de-btn-mint-fg);
+  border-color: color-mix(in srgb, var(--de-btn-mint-fg) 24%, transparent);
+}
+
+.de-btn-amber {
+  background: var(--de-btn-amber-bg);
+  color: var(--de-btn-amber-fg);
+  border-color: color-mix(in srgb, var(--de-btn-amber-fg) 24%, transparent);
+}
+
+.de-btn-sky {
+  background: var(--de-btn-sky-bg);
+  color: var(--de-btn-sky-fg);
+  border-color: color-mix(in srgb, var(--de-btn-sky-fg) 24%, transparent);
+}
+
+.de-btn-violet {
+  background: var(--de-btn-violet-bg);
+  color: var(--de-btn-violet-fg);
+  border-color: color-mix(in srgb, var(--de-btn-violet-fg) 24%, transparent);
+}
+
+.de-clickable {
+  cursor: pointer;
+}
+
+.de-clickable:hover {
+  filter: brightness(1.06);
+}
+
+/* Compact 800x600 / 960x600 tuning */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="differential_equations"] .stem-side-panel {
+    gap: 3px;
+    padding: 5px 7px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-controls,
+  .stem-app[data-stem-id="differential_equations"] .de-ctrl-row {
+    gap: 3px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .de-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="differential_equations"] .de-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 3px 5px;
+    font-size: 11.5px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-readout {
+    padding: 4px 7px;
+    gap: 1px;
+    font-size: 11px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-bigger-idea {
+    padding: 2px 7px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-bigger-idea-body {
+    max-height: 8.5dvh;
+    font-size: 11.5px;
+  }
+}
+
+/* Portrait tablet (768x1024) tuning so .stem-side-panel fits cleanly with biggerIdea closed & open */
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="differential_equations"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 10px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-controls {
+    gap: 5px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .de-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="differential_equations"] .de-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 5px 10px;
+    gap: 3px 14px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-bigger-idea {
+    padding: 3px 8px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-bigger-idea summary {
+    min-height: 44px;
+  }
+  .stem-app[data-stem-id="differential_equations"] .stem-bigger-idea-body {
+    max-height: 11dvh;
+  }
+}
+
+/* Phone <= 640px */
+@media (max-width: 640px) {
+  .de-ctrl-row .stem-btn,
+  .de-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}
