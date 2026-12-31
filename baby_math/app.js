@@ -1,4 +1,4 @@
-/* Number Playground — 14 interactive chapters from Ages 3–6 to PhD. */
+/* Number Playground — 68 interactive chapters across 8 units from Ages 3–6 to PhD + Extra Material. */
 (() => {
   const S = window.StemStudio;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -33,6 +33,10 @@
   }
 
   function addReadout(ctx, rows) {
+    if (window.StemEngines?.common?.readout) {
+      window.StemEngines.common.readout(ctx, rows);
+      return;
+    }
     ctx.readout.replaceChildren(
       ...rows.map(([label, val, color]) => {
         const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
@@ -58,6 +62,20 @@
     return x || 1;
   }
 
+  function extGcd(a, b) {
+    let oldR = Math.trunc(a), r = Math.trunc(b);
+    let oldS = 1, s = 0;
+    let oldT = 0, t = 1;
+    while (r !== 0) {
+      const q = Math.trunc(oldR / r);
+      [oldR, r] = [r, oldR - q * r];
+      [oldS, s] = [s, oldS - q * s];
+      [oldT, t] = [t, oldT - q * t];
+    }
+    if (oldR < 0) return { g: -oldR, x: -oldS, y: -oldT };
+    return { g: oldR, x: oldS, y: oldT };
+  }
+
   function isPrime(n) {
     const k = Math.trunc(n);
     if (k < 2) return false;
@@ -65,7 +83,105 @@
     return true;
   }
 
-  // 1. 3-6: Numberblocks Towers (Preserves browser.cjs contract + synced 0-20 SVG line)
+  function modPow(base, exp, m) {
+    if (m <= 1) return 0;
+    let res = 1;
+    let cur = ((Math.trunc(base) % m) + m) % m;
+    let e = Math.max(0, Math.trunc(exp));
+    while (e > 0) {
+      if (e & 1) res = (res * cur) % m;
+      cur = (cur * cur) % m;
+      e >>= 1;
+    }
+    return res;
+  }
+
+  function eulerPhi(n) {
+    let k = Math.max(1, Math.trunc(n));
+    let result = k;
+    let p = 2;
+    let temp = k;
+    while (p * p <= temp) {
+      if (temp % p === 0) {
+        while (temp % p === 0) temp /= p;
+        result -= Math.trunc(result / p);
+      }
+      p++;
+    }
+    if (temp > 1) result -= Math.trunc(result / temp);
+    return result;
+  }
+
+  function mobius(n) {
+    let k = Math.trunc(n);
+    if (k <= 0) return 0;
+    if (k === 1) return 1;
+    let primeCount = 0;
+    for (let p = 2; p * p <= k; p++) {
+      if (k % p === 0) {
+        k /= p;
+        if (k % p === 0) return 0;
+        primeCount++;
+      }
+    }
+    if (k > 1) primeCount++;
+    return primeCount % 2 === 0 ? 1 : -1;
+  }
+
+  function vp(n, prime) {
+    if (n === 0) return Infinity;
+    let k = Math.abs(Math.trunc(n));
+    let count = 0;
+    while (k % prime === 0) {
+      count++;
+      k /= prime;
+    }
+    return count;
+  }
+
+  let audioCtx = null;
+  function playTone(freq, duration = 0.28, delay = 0) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(clamp(freq, 80, 2000), now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.12, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch {}
+  }
+
+  window.BabyMathKit = {
+    clamp,
+    wrapCtx,
+    moveHandle,
+    addReadout,
+    ctrlRow,
+    gcd,
+    extGcd,
+    isPrime,
+    modPow,
+    eulerPhi,
+    mobius,
+    vp,
+    playTone,
+  };
+
+  // =========================================================================
+  // UNIT 1 (3-6 · Ages 3–6): Counting, Towers & Number Bonds (Synchronous)
+  // =========================================================================
+
+  // 1.1: Numberblocks Towers (Preserves browser.cjs contract + synced 0-20 SVG line)
   function mountNumberblocks(ctx) {
     const E = ctx.E;
     let first = 3;
@@ -490,7 +606,7 @@
     draw();
   }
 
-  // 2. 3-6: Ten-Frame Number Bonds (Targets 10 or 20)
+  // 1.2: Ten-Frame Number Bonds
   function mountTenFrameBonds(ctx) {
     let target = 10;
     let blue = 4;
@@ -528,7 +644,6 @@
       blue = clamp(blue, 0, target);
       const amber = target - blue;
 
-      // Top rainbow bond diagram
       ctx.shape(layer, "rect", {
         x: 34,
         y: 18,
@@ -563,7 +678,6 @@
         `${blue} + ${amber} = ${target}`,
       );
 
-      // Draw 1 or 2 ten-frames
       const frames = target === 20 ? 2 : 1;
       const cellSize = 48;
       const gap = 6;
@@ -622,7 +736,6 @@
         }
       }
 
-      // Split bar at bottom
       ctx.shape(layer, "line", { x1: barX0, y1: barY, x2: barX1, y2: barY, stroke: "var(--m-svg-line)", "stroke-width": 8, "stroke-linecap": "round" });
       const hx = barX0 + (blue / target) * (barX1 - barX0);
       ctx.shape(layer, "line", { x1: barX0, y1: barY, x2: hx, y2: barY, stroke: "var(--m-blue)", "stroke-width": 8, "stroke-linecap": "round" });
@@ -673,36 +786,47 @@
     render();
   }
 
-  // 3. 7-12: Number Line & Negative Jumps (dragChapter!)
-  function mountNumberLineJumps(ctx) {
-    let startA = 3;
-    let jumpB = -5;
-    let skipCount = 1; // 1 = single jump, 2/3/4 = repeated skip jumps
-    let skipGroup = null;
+  // 1.3: Rainbow Number Rods (Cuisenaire lengths)
+  function mountCuisenaireRods(ctx) {
+    let rodA = 4;
+    let rodB = 3;
+    const rodColors = [
+      { bg: "#e2e8f0", ink: "#0f172a" },
+      { bg: "#b91c1c", ink: "#ffffff" },
+      { bg: "#c2410c", ink: "#ffffff" },
+      { bg: "#facc15", ink: "#0f172a" },
+      { bg: "#4ade80", ink: "#0f172a" },
+      { bg: "#38bdf8", ink: "#0f172a" },
+      { bg: "#4f46e5", ink: "#ffffff" },
+      { bg: "#7e22ce", ink: "#ffffff" },
+      { bg: "#f472b6", ink: "#0f172a" },
+      { bg: "#475569", ink: "#ffffff" },
+      { bg: "#0f766e", ink: "#ffffff" },
+    ];
 
-    const svg = ctx.svg("Number line and negative jumps", "0 0 640 400");
+    const svg = ctx.svg("Rainbow Cuisenaire number rods", "0 0 640 400");
     ctx.stage.append(svg);
     const layer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const xMin = 44;
-    const xMax = 596;
-    const lineY = 248;
-    const valToX = (v) => xMin + ((v + 10) / 30) * (xMax - xMin);
-    const xToVal = (px) => clamp(Math.round(((px - xMin) / (xMax - xMin)) * 30 - 10), -10, 20);
+    const gx0 = 56;
+    const unit = 42;
+    const yA = 128;
+    const yB = 184;
 
-    const handleA = ctx.handle(handleLayer, valToX(startA), lineY, {
+    const hA = ctx.handle(handleLayer, gx0 + rodA * unit, 108, {
       color: "#0284c7",
-      r: 14,
+      r: 12,
       hitR: 24,
       label: "A",
       pulse: true,
-      attrs: { "aria-label": "Drag start frog A" },
+      attrs: { "aria-label": "Drag first rod length" },
       onDrag: {
         onMove: (px) => {
-          const nextA = xToVal(px);
-          if (nextA !== startA) {
-            startA = nextA;
+          const next = clamp(Math.round((px - gx0) / unit), 1, 10 - rodB + 2);
+          const capped = clamp(next, 1, Math.min(10, 12 - rodB));
+          if (capped !== rodA) {
+            rodA = capped;
             ctx.sfx.pop();
             render();
           }
@@ -710,20 +834,18 @@
       },
     });
 
-    const handleB = ctx.handle(handleLayer, valToX(clamp(startA + jumpB, -10, 20)), 142, {
+    const hB = ctx.handle(handleLayer, gx0 + (rodA + rodB) * unit, 246, {
       color: "#ea580c",
-      r: 14,
+      r: 12,
       hitR: 24,
       label: "B",
-      attrs: { "aria-label": "Drag jump target B" },
+      attrs: { "aria-label": "Drag second rod length" },
       onDrag: {
         onMove: (px) => {
-          const targetEnd = xToVal(px);
-          const nextB = clamp(targetEnd - startA, -15, 15);
-          if (nextB !== jumpB || skipCount !== 1) {
-            jumpB = nextB;
-            skipCount = 1;
-            skipGroup?.setValue("1");
+          const total = clamp(Math.round((px - gx0) / unit), rodA + 1, 12);
+          const nextB = clamp(total - rodA, 1, 10);
+          if (nextB !== rodB) {
+            rodB = nextB;
             ctx.sfx.pop();
             render();
           }
@@ -731,1441 +853,350 @@
       },
     });
 
-    function render() {
-      layer.replaceChildren();
-      const totalJump = jumpB * skipCount;
-      const land = startA + totalJump;
-      const clampedLand = clamp(land, -10, 20);
-
-      // Equation banner card
+    function drawSegmentedRod(x, y, len, styleObj, label) {
       ctx.shape(layer, "rect", {
-        x: 34,
-        y: 18,
-        width: 572,
-        height: 64,
-        rx: 16,
-        fill: "var(--m-svg-panel)",
-        stroke: "var(--m-svg-line)",
-        "stroke-width": 1.6,
-      });
-      const opStr =
-        skipCount === 1
-          ? `${startA} + (${jumpB}) = ${land}`
-          : `${startA} + ${skipCount}×(${jumpB}) = ${land}`;
-      ctx.shape(
-        layer,
-        "text",
-        { x: 320, y: 58, "text-anchor": "middle", "font-size": 24, "font-weight": 900, fill: "var(--m-svg-ink)" },
-        opStr,
-      );
-
-      // Negative region tint
-      ctx.shape(layer, "rect", {
-        x: xMin - 20,
-        y: 196,
-        width: valToX(0) - (xMin - 20),
-        height: 98,
-        rx: 12,
-        fill: "var(--m-red-soft)",
-        opacity: 0.42,
-      });
-      ctx.shape(layer, "text", { x: xMin + 10, y: 215, "font-size": 11.5, "font-weight": 800, fill: "var(--m-red-ink)" }, "Negative (< 0)");
-
-      // Zero marker
-      ctx.shape(layer, "line", {
-        x1: valToX(0),
-        y1: 190,
-        x2: valToX(0),
-        y2: 292,
-        stroke: "var(--m-red)",
-        "stroke-width": 2,
-        "stroke-dasharray": "4 4",
-      });
-
-      // Number line axis & ticks -10..20
-      ctx.shape(layer, "line", { x1: xMin, y1: lineY, x2: xMax, y2: lineY, stroke: "var(--m-svg-axis)", "stroke-width": 3 });
-      for (let v = -10; v <= 20; v++) {
-        const tx = valToX(v);
-        const major = v % 5 === 0;
-        ctx.shape(layer, "line", {
-          x1: tx,
-          y1: lineY - (major ? 10 : 5),
-          x2: tx,
-          y2: lineY + (major ? 10 : 5),
-          stroke: v === 0 ? "var(--m-red)" : "var(--m-svg-axis)",
-          "stroke-width": major ? 2.2 : 1.2,
-        });
-        if (major || v === startA || v === clampedLand) {
-          ctx.shape(
-            layer,
-            "text",
-            {
-              x: tx,
-              y: lineY + 26,
-              "text-anchor": "middle",
-              "font-size": major ? 12.5 : 11,
-              "font-weight": major ? 800 : 700,
-              fill: v < 0 ? "var(--m-red-ink)" : "var(--m-svg-ink)",
-            },
-            String(v),
-          );
-        }
-      }
-
-      // Draw skip arcs (skip degenerate zero-width arcs when already clamped at edge)
-      let cur = startA;
-      for (let s = 0; s < skipCount; s++) {
-        const nxt = clamp(cur + jumpB, -10, 20);
-        if (cur !== nxt) {
-          const x1 = valToX(cur);
-          const x2 = valToX(nxt);
-          const arcTop = Math.max(98, lineY - Math.min(115, 28 + Math.abs(x2 - x1) * 0.45));
-          const stroke = jumpB >= 0 ? "var(--m-green)" : "var(--m-orange)";
-          const ink = jumpB >= 0 ? "var(--m-green-ink)" : "var(--m-orange-ink)";
-          ctx.shape(layer, "path", {
-            d: `M${x1} ${lineY} Q${(x1 + x2) / 2} ${arcTop} ${x2} ${lineY}`,
-            fill: "none",
-            stroke,
-            "stroke-width": 3.5,
-          });
-          ctx.shape(
-            layer,
-            "text",
-            {
-              x: (x1 + x2) / 2,
-              y: (lineY + arcTop) / 2 - 4,
-              "text-anchor": "middle",
-              "font-size": 12.5,
-              "font-weight": 900,
-              fill: ink,
-            },
-            (jumpB >= 0 ? "+" : "") + jumpB,
-          );
-        }
-        cur = nxt;
-      }
-
-      // Landing marker
-      const landX = valToX(clampedLand);
-      ctx.shape(layer, "circle", {
-        cx: landX,
-        cy: lineY,
-        r: 7,
-        fill: land >= 0 ? "var(--m-green)" : "var(--m-orange)",
+        x,
+        y,
+        width: len * unit,
+        height: 44,
+        rx: 10,
+        fill: styleObj.bg,
         stroke: "var(--m-svg-card)",
         "stroke-width": 2,
       });
+      for (let i = 1; i < len; i++) {
+        ctx.shape(layer, "line", {
+          x1: x + i * unit,
+          y1: y + 4,
+          x2: x + i * unit,
+          y2: y + 40,
+          stroke: styleObj.ink === "#0f172a" ? "rgba(15,23,42,0.28)" : "rgba(255,255,255,0.45)",
+          "stroke-width": 1.6,
+        });
+      }
       ctx.shape(
         layer,
         "text",
         {
-          x: clamp(landX, 72, 568),
-          y: lineY + 66,
+          x: x + (len * unit) / 2,
+          y: y + 29,
           "text-anchor": "middle",
-          "font-size": 13,
-          "font-weight": 800,
-          fill: land >= 0 ? "var(--m-green-ink)" : "var(--m-orange-ink)",
+          "font-size": 20,
+          "font-weight": 900,
+          fill: styleObj.ink,
         },
-        land !== clampedLand ? `Off chart (${land})` : `Land: ${land}`,
+        label,
       );
-
-      moveHandle(handleA, valToX(startA), lineY);
-      moveHandle(handleB, valToX(clamp(startA + jumpB, -10, 20)), 142);
-
-      ctx.status(
-        jumpB < 0
-          ? `Hopping left by ${Math.abs(totalJump)} lands on ${land}.`
-          : `Hopping right by ${totalJump} lands on ${land}.`,
-        land === 0 ? "good" : "",
-      );
-      addReadout(ctx, [
-        ["Start A", startA, "var(--m-blue-ink)"],
-        ["Jump B", (jumpB >= 0 ? "+" : "") + jumpB, "var(--m-orange-ink)"],
-        ["Repeat", `${skipCount}×`],
-        ["Landing", land, land < 0 ? "var(--m-red-ink)" : "var(--m-green-ink)"],
-      ]);
-    }
-
-    skipGroup = ctx.chipGroup(
-      [
-        ["1", "1× Jump"],
-        ["2", "2× Skip"],
-        ["3", "3× Skip"],
-        ["4", "4× Skip"],
-      ],
-      "1",
-      (v) => {
-        skipCount = Number(v);
-        render();
-      },
-    );
-    ctx.controls.append(skipGroup);
-    ctrlRow(ctx, [
-      ctx.btn("Flip Jump ±", () => {
-        jumpB = -jumpB;
-        ctx.sfx.whoosh();
-        render();
-      }),
-      ctx.btn("3 + (−5)", () => {
-        startA = 3;
-        jumpB = -5;
-        skipCount = 1;
-        skipGroup.setValue("1");
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("−4 + 9", () => {
-        startA = -4;
-        jumpB = 9;
-        skipCount = 1;
-        skipGroup.setValue("1");
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 4. 7-12: Place Value & Regrouping (Hundreds, Tens, Ones)
-  function mountPlaceValueBlocks(ctx) {
-    let hundreds = 1;
-    let tens = 1;
-    let ones = 14;
-    let statusOverride = "";
-
-    const svg = ctx.svg("Place value base-10 blocks", "0 0 640 400");
-    ctx.stage.append(svg);
-    const layer = ctx.shape(svg, "g", {});
-
-    function totalVal() {
-      return hundreds * 100 + tens * 10 + ones;
-    }
-
-    function addBlock(kind) {
-      statusOverride = "";
-      if (kind === "hundreds") {
-        if (hundreds >= 9) {
-          statusOverride = "Max 9 hundreds (900) reached!";
-        } else {
-          hundreds++;
-        }
-      } else if (kind === "tens") {
-        if (tens >= 19) statusOverride = "Tap Carry 10 → 1 to bundle tens!";
-        else tens++;
-      } else {
-        if (ones >= 19) statusOverride = "Tap Carry 10 → 1 to bundle ones!";
-        else ones++;
-      }
-      ctx.sfx.pop();
-      render();
     }
 
     function render() {
       layer.replaceChildren();
+      const total = rodA + rodB;
 
-      const cols = [
-        { key: "hundreds", x: 24, w: 184, title: "Hundreds (100) +", count: hundreds, ink: "var(--m-purple-ink)", soft: "var(--m-purple-soft)" },
-        { key: "tens", x: 228, w: 184, title: "Tens (10) +", count: tens, ink: "var(--m-blue-ink)", soft: "var(--m-blue-soft)" },
-        { key: "ones", x: 432, w: 184, title: "Ones (1) +", count: ones, ink: "var(--m-orange-ink)", soft: "var(--m-orange-soft)" },
-      ];
-
-      for (const col of cols) {
-        const colGroup = ctx.shape(layer, "g", {
-          class: "m-clickable",
-          role: "button",
-          tabindex: 0,
-          "aria-label": `Add one to ${col.key}`,
-        });
-        ctx.shape(colGroup, "rect", {
-          x: col.x,
-          y: 20,
-          width: col.w,
-          height: 300,
-          rx: 16,
-          fill: "var(--m-svg-panel)",
-          stroke: "var(--m-svg-line)",
-          "stroke-width": 1.6,
-        });
-        ctx.shape(colGroup, "rect", {
-          x: col.x + 8,
-          y: 28,
-          width: col.w - 16,
-          height: 34,
-          rx: 10,
-          fill: col.soft,
-        });
-        ctx.shape(
-          colGroup,
-          "text",
-          { x: col.x + col.w / 2, y: 50, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: col.ink },
-          col.title,
-        );
-        ctx.shape(
-          colGroup,
-          "text",
-          { x: col.x + col.w / 2, y: 306, "text-anchor": "middle", "font-size": 18, "font-weight": 900, fill: col.ink },
-          `${col.count}`,
-        );
-        colGroup.onclick = () => addBlock(col.key);
+      // Ruler ticks 0..12
+      ctx.shape(layer, "rect", { x: 20, y: 26, width: 600, height: 262, rx: 16, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
+      for (let k = 0; k <= 12; k++) {
+        const tx = gx0 + k * unit;
+        ctx.shape(layer, "line", { x1: tx, y1: 42, x2: tx, y2: 264, stroke: "var(--m-svg-line)", "stroke-dasharray": k % 5 === 0 ? "none" : "3 3" });
+        ctx.shape(layer, "text", { x: tx, y: 279, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--m-svg-muted)" }, String(k));
       }
 
-      // Draw Hundreds flats (up to 9 in a 3x3 grid)
-      for (let i = 0; i < Math.min(hundreds, 9); i++) {
-        const fx = 38 + (i % 3) * 54;
-        const fy = 78 + Math.floor(i / 3) * 62;
-        ctx.shape(layer, "rect", {
-          x: fx,
-          y: fy,
-          width: 48,
-          height: 48,
-          rx: 6,
-          fill: "var(--m-purple)",
-          stroke: "var(--m-svg-card)",
-          "stroke-width": 1.6,
-          "pointer-events": "none",
-        });
-        for (let g = 1; g < 4; g++) {
-          ctx.shape(layer, "line", { x1: fx + g * 12, y1: fy, x2: fx + g * 12, y2: fy + 48, stroke: "var(--m-svg-card)", opacity: 0.35, "pointer-events": "none" });
-          ctx.shape(layer, "line", { x1: fx, y1: fy + g * 12, x2: fx + 48, y2: fy + g * 12, stroke: "var(--m-svg-card)", opacity: 0.35, "pointer-events": "none" });
-        }
-      }
-
-      // Draw Tens rods (up to 19)
-      for (let i = 0; i < tens; i++) {
-        const rx = 240 + (i % 10) * 16;
-        const ry = 76 + Math.floor(i / 10) * 100;
-        ctx.shape(layer, "rect", {
-          x: rx,
-          y: ry,
-          width: 12,
-          height: 92,
-          rx: 3,
-          fill: i < 10 ? "var(--m-blue)" : "var(--m-gold)",
-          stroke: "var(--m-svg-card)",
-          "stroke-width": 1.2,
-          "pointer-events": "none",
-        });
-      }
-
-      // Draw Ones cubes (up to 19)
-      for (let i = 0; i < ones; i++) {
-        const ox = 446 + (i % 5) * 32;
-        const oy = 78 + Math.floor(i / 5) * 44;
-        ctx.shape(layer, "rect", {
-          x: ox,
-          y: oy,
-          width: 24,
-          height: 24,
-          rx: 5,
-          fill: i < 10 ? "var(--m-orange)" : "var(--m-green)",
-          stroke: "var(--m-svg-card)",
-          "stroke-width": 1.4,
-          "pointer-events": "none",
-        });
-      }
-
-      // Bottom expanded form strip
-      const total = totalVal();
-      ctx.shape(layer, "rect", {
-        x: 24,
-        y: 334,
-        width: 592,
-        height: 48,
-        rx: 14,
-        fill: "var(--m-svg-card)",
-        stroke: "var(--m-svg-line)",
-        "stroke-width": 1.5,
-      });
-      ctx.shape(
-        layer,
-        "text",
-        { x: 320, y: 365, "text-anchor": "middle", "font-size": 19, "font-weight": 900, fill: "var(--m-svg-ink)" },
-        `${hundreds * 100} + ${tens * 10} + ${ones} = ${total}`,
-      );
-
-      const needsCarry = ones >= 10 || tens >= 10;
-      if (statusOverride) {
-        ctx.status(statusOverride, "warn");
-      } else {
-        ctx.status(
-          needsCarry
-            ? "10+ in a column! Tap Carry 10 → 1 to bundle."
-            : `Value: ${hundreds}H + ${tens}T + ${ones}O = ${total}.`,
-          needsCarry ? "warn" : "good",
-        );
-      }
-      addReadout(ctx, [
-        ["Hundreds", hundreds, "var(--m-purple-ink)"],
-        ["Tens", tens, "var(--m-blue-ink)"],
-        ["Ones", ones, "var(--m-orange-ink)"],
-        ["Total Value", total, "var(--m-green-ink)"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("+1", () => addBlock("ones")),
-      ctx.btn("+10", () => addBlock("tens")),
-      ctx.btn("+100", () => addBlock("hundreds")),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("Carry 10 → 1", () => {
-        statusOverride = "";
-        if (ones >= 10 && tens < 19) {
-          ones -= 10;
-          tens += 1;
-          ctx.sfx.win();
-        } else if (tens >= 10) {
-          if (hundreds >= 9) {
-            statusOverride = "Max 9 hundreds! Remove a hundred first.";
-            ctx.sfx.pop();
-          } else {
-            tens -= 10;
-            hundreds += 1;
-            ctx.sfx.win();
-          }
-        } else {
-          ctx.sfx.pop();
-        }
-        render();
-      }, { className: "m-btn-mint" }),
-      ctx.btn("Borrow 1 → 10", () => {
-        statusOverride = "";
-        if (tens >= 1 && ones <= 9) {
-          tens -= 1;
-          ones += 10;
-          ctx.sfx.whoosh();
-        } else if (hundreds >= 1 && tens <= 9) {
-          hundreds -= 1;
-          tens += 10;
-          ctx.sfx.whoosh();
-        } else {
-          ctx.sfx.pop();
-        }
-        render();
-      }, { className: "m-btn-amber" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("−1", () => {
-        statusOverride = "";
-        if (ones > 0) ones--;
-        else if (tens > 0) {
-          tens--;
-          ones = 9;
-        } else if (hundreds > 0) {
-          hundreds--;
-          tens = 9;
-          ones = 9;
-        }
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("124 Demo", () => {
-        statusOverride = "";
-        hundreds = 1;
-        tens = 1;
-        ones = 14;
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("Clear", () => {
-        statusOverride = "";
-        hundreds = 0;
-        tens = 0;
-        ones = 0;
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 5. 7-12: Multiplication Arrays & Distributive Area Split
-  function mountMultiplicationArrays(ctx) {
-    let rows = 6;
-    let cols = 14;
-    let split = true;
-
-    const svg = ctx.svg("Multiplication array and area model", "0 0 640 400");
-    ctx.stage.append(svg);
-    const layer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const gx0 = 112;
-    const gy0 = 42;
-    const cell = 22;
-
-    const cornerHandle = ctx.handle(handleLayer, gx0 + cols * cell, gy0 + rows * cell, {
-      color: "#0284c7",
-      r: 13,
-      hitR: 24,
-      label: "⤢",
-      pulse: true,
-      attrs: { "aria-label": "Drag corner to resize rows and columns" },
-      onDrag: {
-        onMove: (px, py) => {
-          const nc = clamp(Math.round((px - gx0) / cell), 1, 14);
-          const nr = clamp(Math.round((py - gy0) / cell), 1, 12);
-          if (nc !== cols || nr !== rows) {
-            cols = nc;
-            rows = nr;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      layer.replaceChildren();
-      const hasSplitC = split && cols > 10;
-      const hasSplitR = split && rows > 10;
-
-      // Dimension labels (left & top)
-      if (hasSplitR) {
-        ctx.shape(layer, "text", { x: gx0 - 14, y: gy0 + (10 * cell) / 2 + 5, "text-anchor": "end", "font-size": 14, "font-weight": 800, fill: "var(--m-blue-ink)" }, "10");
-        ctx.shape(layer, "text", { x: gx0 - 14, y: gy0 + (10 + (rows - 10) / 2) * cell + 14, "text-anchor": "end", "font-size": 14, "font-weight": 800, fill: "var(--m-purple-ink)" }, String(rows - 10));
-      } else {
-        ctx.shape(
-          layer,
-          "text",
-          { x: gx0 - 14, y: gy0 + (rows * cell) / 2 + 5, "text-anchor": "end", "font-size": 16, "font-weight": 900, fill: "var(--m-purple-ink)" },
-          `${rows}`,
-        );
-      }
-
-      if (hasSplitC) {
-        ctx.shape(layer, "text", { x: gx0 + (10 * cell) / 2, y: gy0 - 12, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--m-blue-ink)" }, "10");
-        ctx.shape(layer, "text", { x: gx0 + (10 + (cols - 10) / 2) * cell + 8, y: gy0 - 12, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--m-orange-ink)" }, String(cols - 10));
-      } else {
-        ctx.shape(layer, "text", { x: gx0 + (cols * cell) / 2, y: gy0 - 12, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--m-blue-ink)" }, `${cols}`);
-      }
-
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const rightPart = hasSplitC && c >= 10;
-          const bottomPart = hasSplitR && r >= 10;
-          const dx = rightPart ? 10 : 0;
-          const dy = bottomPart ? 10 : 0;
-          let fill = "var(--m-blue)";
-          if (rightPart && bottomPart) fill = "var(--m-green)";
-          else if (rightPart) fill = "var(--m-orange)";
-          else if (bottomPart) fill = "var(--m-purple)";
-
-          ctx.shape(layer, "rect", {
-            x: gx0 + c * cell + dx + 1.5,
-            y: gy0 + r * cell + dy + 1.5,
-            width: cell - 3,
-            height: cell - 3,
-            rx: 5,
-            fill,
-            opacity: 0.88,
-          });
-        }
-      }
-
-      const endX = gx0 + cols * cell + (hasSplitC ? 10 : 0);
-      const endY = gy0 + rows * cell + (hasSplitR ? 10 : 0);
-      moveHandle(cornerHandle, endX, endY);
-
-      // Summary equation bar at bottom
-      const prod = rows * cols;
-      let formulaTxt = `${rows} × ${cols} = ${prod}`;
-      if (hasSplitC && !hasSplitR) {
-        formulaTxt = `${rows} × (10 + ${cols - 10}) = ${rows * 10} + ${rows * (cols - 10)} = ${prod}`;
-      } else if (hasSplitC && hasSplitR) {
-        formulaTxt = `(10 + ${rows - 10}) × (10 + ${cols - 10}) = 100 + ${(cols - 10) * 10} + ${(rows - 10) * 10} + ${(rows - 10) * (cols - 10)} = ${prod}`;
-      } else if (!hasSplitC && hasSplitR) {
-        formulaTxt = `(10 + ${rows - 10}) × ${cols} = ${10 * cols} + ${(rows - 10) * cols} = ${prod}`;
-      }
-
-      ctx.shape(layer, "rect", {
-        x: 34,
-        y: 346,
-        width: 572,
-        height: 40,
-        rx: 12,
-        fill: "var(--m-svg-panel)",
-        stroke: "var(--m-svg-line)",
-        "stroke-width": 1.4,
-      });
-      ctx.shape(
-        layer,
-        "text",
-        { x: 320, y: 372, "text-anchor": "middle", "font-size": 15.5, "font-weight": 900, fill: "var(--m-svg-ink)" },
-        formulaTxt,
-      );
-
-      ctx.status(`Array of ${rows} rows × ${cols} columns = ${prod} tiles.`, "good");
-      addReadout(ctx, [
-        ["Rows × Cols", `${rows} × ${cols}`, "var(--m-blue-ink)"],
-        ["Total Area", prod, "var(--m-green-ink)"],
-        ["Split Mode", split ? "Tens + Ones ON" : "Solid Grid"],
-      ]);
-    }
-
-    const splitBtn = ctx.btn("Split: ON", () => {
-      split = !split;
-      syncSplitBtn();
-      ctx.sfx.whoosh();
-      render();
-    }, { pressed: split, className: "m-btn-mint" });
-
-    function syncSplitBtn() {
-      splitBtn.textContent = split ? "Split: ON" : "Split: OFF";
-      splitBtn.setAttribute("aria-pressed", String(split));
-    }
-
-    ctrlRow(ctx, [
-      splitBtn,
-      ctx.btn("6 × 14", () => {
-        rows = 6;
-        cols = 14;
-        split = true;
-        syncSplitBtn();
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("12 × 13", () => {
-        rows = 12;
-        cols = 13;
-        split = true;
-        syncSplitBtn();
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 6. 7-12: Factor Rectangles & Primes
-  function mountFactorRectangles(ctx) {
-    let N = 12;
-    let w = 4;
-
-    const svg = ctx.svg("Factor rectangles and primes", "0 0 640 400");
-    ctx.stage.append(svg);
-    const layer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const barX0 = 90;
-    const barX1 = 550;
-    const barY = 330;
-
-    const widthHandle = ctx.handle(handleLayer, barX0, barY, {
-      color: "#6d28d9",
-      r: 13,
-      hitR: 24,
-      label: "w",
-      pulse: true,
-      attrs: { "aria-label": "Drag width w to test rectangle tiling" },
-      onDrag: {
-        onMove: (px) => {
-          const nw = clamp(Math.round(1 + ((px - barX0) / (barX1 - barX0)) * (N - 1)), 1, N);
-          if (nw !== w) {
-            w = nw;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function allFactors(n) {
-      const pairs = [];
-      for (let d = 1; d <= n; d++) if (n % d === 0) pairs.push(`${d}×${n / d}`);
-      return pairs;
-    }
-
-    function render() {
-      layer.replaceChildren();
-      w = clamp(w, 1, N);
-      const q = Math.floor(N / w);
-      const rem = N % w;
-      const exact = rem === 0;
-      const primeN = isPrime(N);
-
-      const maxGridW = 500;
-      const maxGridH = 266;
-      const totalRows = q + (rem > 0 ? 1 : 0);
-      const cell = clamp(Math.floor(Math.min(maxGridW / w, maxGridH / totalRows)), 9, 32);
-      const gx0 = (640 - w * cell) / 2;
-      const gy0 = 30;
-
-      for (let i = 0; i < N; i++) {
-        const r = Math.floor(i / w);
-        const c = i % w;
-        const isRem = r === q;
-        ctx.shape(layer, "rect", {
-          x: gx0 + c * cell + 1.5,
-          y: gy0 + r * cell + 1.5,
-          width: cell - 3,
-          height: cell - 3,
-          rx: Math.max(2, Math.floor(cell * 0.18)),
-          fill: isRem ? "var(--m-red)" : exact ? "var(--m-green)" : "var(--m-blue)",
-          opacity: 0.9,
-        });
-      }
-
-      if (exact) {
-        ctx.shape(layer, "rect", {
-          x: gx0 - 4,
-          y: gy0 - 4,
-          width: w * cell + 8,
-          height: q * cell + 8,
-          rx: 10,
-          fill: "none",
-          stroke: "var(--m-green)",
-          "stroke-width": 2.6,
-        });
-      }
-
-      // Width slider track
-      ctx.shape(layer, "line", { x1: barX0, y1: barY, x2: barX1, y2: barY, stroke: "var(--m-svg-line)", "stroke-width": 7, "stroke-linecap": "round" });
-      const hx = N === 1 ? barX0 : barX0 + ((w - 1) / (N - 1)) * (barX1 - barX0);
-      moveHandle(widthHandle, hx, barY);
-
-      const pairs = allFactors(N);
-      ctx.shape(
-        layer,
-        "text",
-        { x: 320, y: 374, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--m-svg-ink)" },
-        `All exact rectangles for ${N}: ${pairs.join(" , ")}`,
-      );
-
-      ctx.status(
-        exact
-          ? `Exact fit! ${w} × ${q} = ${N}${primeN ? " (Prime: only 1×N fits!)" : "."}`
-          : `${w} × ${q} leaves ${rem} extra tile${rem > 1 ? "s" : ""}—not a clean factor!`,
-        exact ? "good" : "warn",
-      );
-      addReadout(ctx, [
-        ["Number N", `${N} (${primeN ? "Prime" : "Composite"})`, primeN ? "var(--m-purple-ink)" : "var(--m-blue-ink)"],
-        ["Width w", w],
-        ["Tiling", exact ? `${w} × ${q}` : `${w}×${q} + ${rem} left`, exact ? "var(--m-green-ink)" : "var(--m-red-ink)"],
-        ["Factor Count", `${pairs.length} rectangles`],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("−1 N", () => {
-        N = clamp(N - 1, 2, 24);
-        w = clamp(w, 1, N);
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("+1 N", () => {
-        N = clamp(N + 1, 2, 24);
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-    ctrlRow(ctx, [
-      ...[6, 7, 11, 12, 16, 24].map((val) =>
-        ctx.btn(String(val), () => {
-          N = val;
-          w = Math.min(w, N);
-          ctx.sfx.pop();
-          render();
-        }),
-      ),
-    ]);
-
-    render();
-  }
-
-  // 7. hs: Prime Sieve of Eratosthenes (1-100)
-  function mountPrimeSieve(ctx) {
-    const sievedBy = new Array(101).fill(0); // 0 = unmarked, >0 = smallest prime factor crossing it
-    const chosenPrimes = new Set();
-    const primeFills = {
-      2: "var(--m-blue-fill)",
-      3: "var(--m-orange-fill)",
-      5: "var(--m-green-fill)",
-      7: "var(--m-purple-fill)",
-    };
-    const primeStrokes = {
-      2: "var(--m-blue)",
-      3: "var(--m-orange)",
-      5: "var(--m-green)",
-      7: "var(--m-purple)",
-    };
-
-    const svg = ctx.svg("Sieve of Eratosthenes 1 to 100", "0 0 640 400");
-    ctx.stage.append(svg);
-    const layer = ctx.shape(svg, "g", {});
-
-    function sievePrime(p) {
-      if (p < 2 || p > 100 || sievedBy[p] !== 0) return;
-      chosenPrimes.add(p);
-      for (let m = p * 2; m <= 100; m += p) {
-        if (sievedBy[m] === 0) sievedBy[m] = p;
-      }
-      ctx.sfx.whoosh();
-      render();
-    }
-
-    function nextUnmarkedPrime() {
-      for (let k = 2; k <= 10; k++) {
-        if (sievedBy[k] === 0 && !chosenPrimes.has(k)) return k;
-      }
-      return null;
-    }
-
-    function render() {
-      layer.replaceChildren();
-      const gx0 = 26;
-      const gy0 = 20;
-      const cell = 36;
-
-      for (let n = 1; n <= 100; n++) {
-        const r = Math.floor((n - 1) / 10);
-        const c = (n - 1) % 10;
-        const x = gx0 + c * cell;
-        const y = gy0 + r * cell;
-        const crossed = sievedBy[n] > 0;
-        const circled = chosenPrimes.has(n);
-
-        let fill = "var(--m-svg-card)";
-        let stroke = "var(--m-svg-line)";
-        let textFill = "var(--m-svg-ink)";
-
-        if (n === 1) {
-          fill = "var(--m-svg-panel)";
-          textFill = "var(--m-svg-muted)";
-        } else if (circled) {
-          fill = primeFills[n] || "var(--m-green-fill)";
-          stroke = primeStrokes[n] || "var(--m-green)";
-          textFill = "var(--m-tile-ink)";
-        } else if (crossed) {
-          fill = "var(--m-svg-panel)";
-          textFill = "var(--m-svg-muted)";
-        }
-
-        const tile = ctx.shape(layer, "g", {
-          class: n >= 2 && !crossed ? "m-clickable" : "",
-          role: n >= 2 ? "button" : undefined,
-          "aria-label": `Number ${n}`,
-        });
-        ctx.shape(tile, "rect", {
-          x: x + 1.5,
-          y: y + 1.5,
-          width: cell - 3,
-          height: cell - 3,
-          rx: 6,
-          fill,
-          stroke,
-          "stroke-width": circled ? 2 : 1.1,
-          opacity: crossed ? 0.55 : 1,
-        });
-        ctx.shape(
-          tile,
-          "text",
-          {
-            x: x + cell / 2,
-            y: y + cell / 2 + 5,
-            "text-anchor": "middle",
-            "font-size": 12.5,
-            "font-weight": circled ? 900 : 700,
-            fill: textFill,
-          },
-          String(n),
-        );
-        if (crossed) {
-          ctx.shape(tile, "line", {
-            x1: x + 6,
-            y1: y + cell - 6,
-            x2: x + cell - 6,
-            y2: y + 6,
-            stroke: primeStrokes[sievedBy[n]] || "var(--m-red)",
-            "stroke-width": 2,
-            opacity: 0.78,
-          });
-        }
-        if (n >= 2 && !crossed && !chosenPrimes.has(n)) {
-          tile.onclick = () => sievePrime(n);
-        }
-      }
-
-      // Side summary panel inside SVG
-      ctx.shape(layer, "rect", {
-        x: 406,
-        y: 22,
-        width: 210,
-        height: 356,
-        rx: 16,
-        fill: "var(--m-svg-panel)",
-        stroke: "var(--m-svg-line)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(layer, "text", { x: 511, y: 52, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--m-svg-ink)" }, "Sieve Progress");
-
-      const remaining = [];
-      for (let n = 2; n <= 100; n++) if (sievedBy[n] === 0) remaining.push(n);
-      const compositesCleared = 99 - remaining.length;
-
-      ctx.shape(layer, "text", { x: 420, y: 84, "font-size": 13, "font-weight": 700, fill: "var(--m-svg-muted)" }, "Primes sieved:");
-      const sievedArr = [...chosenPrimes].sort((a, b) => a - b);
-      const line1 = sievedArr.length ? sievedArr.slice(0, 6).join(", ") : "None yet";
-      const line2 = sievedArr.length > 6 ? sievedArr.slice(6, 12).join(", ") : "";
-      ctx.shape(layer, "text", { x: 420, y: 106, "font-size": 14, "font-weight": 900, fill: "var(--m-blue-ink)" }, line1);
-      if (line2) {
-        ctx.shape(layer, "text", { x: 420, y: 125, "font-size": 13, "font-weight": 900, fill: "var(--m-blue-ink)" }, line2);
-      }
-
-      ctx.shape(layer, "text", { x: 420, y: 156, "font-size": 13, "font-weight": 700, fill: "var(--m-svg-muted)" }, `Cleared: ${compositesCleared} / 74`);
-      ctx.shape(layer, "text", { x: 420, y: 182, "font-size": 13, "font-weight": 800, fill: "var(--m-green-ink)" }, `Standing: ${remaining.length}`);
-
-      const done = remaining.length === 25;
-      ctx.shape(
-        layer,
-        "text",
-        { x: 420, y: 222, "font-size": 12.5, "font-weight": 800, fill: done ? "var(--m-green-ink)" : "var(--m-gold-ink)" },
-        done ? "All 25 primes found!" : "Tap 2, 3, 5, 7 to sweep!",
-      );
-      ctx.shape(layer, "text", { x: 420, y: 254, "font-size": 12, "font-weight": 700, fill: "var(--m-svg-muted)" }, "Why stop at 7?");
-      ctx.shape(layer, "text", { x: 420, y: 274, "font-size": 12, "font-weight": 600, fill: "var(--m-svg-muted)" }, "Next prime 11 has");
-      ctx.shape(layer, "text", { x: 420, y: 292, "font-size": 12, "font-weight": 600, fill: "var(--m-svg-muted)" }, "11² = 121 > 100!");
-
-      ctx.status(
-        done ? "Sieve complete! Only the 25 primes ≤ 100 remain." : "Tap a prime tile (start with 2) to cross out multiples.",
-        done ? "good" : "",
-      );
-      addReadout(ctx, [
-        ["Sieving Primes", chosenPrimes.size ? sievedArr.join(", ") : "—"],
-        ["Composites Crossed", `${compositesCleared} / 74`],
-        ["Numbers Standing", remaining.length, done ? "var(--m-green-ink)" : "var(--m-blue-ink)"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("Sweep 2", () => sievePrime(2), { className: "m-btn-sky" }),
-      ctx.btn("Sweep 3", () => sievePrime(3), { className: "m-btn-amber" }),
-      ctx.btn("Sweep 5", () => sievePrime(5), { className: "m-btn-mint" }),
-      ctx.btn("Sweep 7", () => sievePrime(7), { className: "m-btn-violet" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("Next Prime", () => {
-        const p = nextUnmarkedPrime();
-        if (p) sievePrime(p);
-      }, { primary: true }),
-      ctx.btn("↺ Reset Grid", () => {
-        sievedBy.fill(0);
-        chosenPrimes.clear();
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 8. hs: Figurate Sums & Fibonacci Spiral
-  function mountSequencesFigurate(ctx) {
-    let mode = "triangular"; // triangular | square | fibonacci
-    let n = 5;
-
-    const svg = ctx.svg("Figurate numbers and Fibonacci spiral", "0 0 640 400");
-    ctx.stage.append(svg);
-    const layer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const barX0 = 90;
-    const barX1 = 550;
-    const barY = 356;
-
-    const nHandle = ctx.handle(handleLayer, barX0, barY, {
-      color: "#0f7657",
-      r: 13,
-      hitR: 24,
-      label: "n",
-      pulse: true,
-      attrs: { "aria-label": "Drag term index n" },
-      onDrag: {
-        onMove: (px) => {
-          const maxN = mode === "fibonacci" ? 8 : 10;
-          const next = clamp(Math.round(1 + ((px - barX0) / (barX1 - barX0)) * (maxN - 1)), 1, maxN);
-          if (next !== n) {
-            n = next;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function fibList(count) {
-      const arr = [];
-      let a = 1;
-      let b = 1;
-      for (let i = 0; i < count; i++) {
-        arr.push(a);
-        [a, b] = [b, a + b];
-      }
-      return arr;
-    }
-
-    function render() {
-      layer.replaceChildren();
-      const maxN = mode === "fibonacci" ? 8 : 10;
-      n = clamp(n, 1, maxN);
-
-      if (mode === "triangular") {
-        const tn = (n * (n + 1)) / 2;
-        const step = 25;
-        const cx = 210;
-        const cy = 62;
-        for (let r = 1; r <= n; r++) {
-          for (let c = 0; c < r; c++) {
-            const x = cx + (c - (r - 1) / 2) * step;
-            const y = cy + (r - 1) * step;
-            ctx.shape(layer, "circle", {
-              cx: x,
-              cy: y,
-              r: 9,
-              fill: r === n ? "var(--m-orange)" : "var(--m-blue)",
-            });
-          }
-        }
-        // Twin triangle preview
-        ctx.shape(layer, "rect", { x: 374, y: 48, width: 226, height: 240, rx: 16, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
-        ctx.shape(layer, "text", { x: 487, y: 92, "text-anchor": "middle", "font-size": 17, "font-weight": 900, fill: "var(--m-svg-ink)" }, `T_${n} = 1 + 2 + … + ${n}`);
-        ctx.shape(layer, "text", { x: 487, y: 138, "text-anchor": "middle", "font-size": 28, "font-weight": 900, fill: "var(--m-blue-ink)" }, `${tn}`);
-        ctx.shape(layer, "text", { x: 487, y: 184, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--m-green-ink)" }, `= ${n} × ${n + 1} / 2`);
-        ctx.shape(layer, "text", { x: 487, y: 226, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--m-svg-muted)" }, "Two triangles pack a");
-        ctx.shape(layer, "text", { x: 487, y: 246, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--m-svg-muted)" }, `${n} × (${n} + 1) rectangle!`);
-
-        ctx.status(`Triangular number T_${n} = ${tn}.`, "good");
-        addReadout(ctx, [
-          ["Term n", n],
-          [`T_${n}`, tn, "var(--m-blue-ink)"],
-          ["Formula", `${n}(${n + 1})/2 = ${tn}`],
-        ]);
-      } else if (mode === "square") {
-        const sn = n * n;
-        const step = 24;
-        const gx0 = 78;
-        const gy0 = 56;
-        for (let r = 0; r < n; r++) {
-          for (let c = 0; c < n; c++) {
-            const shell = Math.max(r, c);
-            ctx.shape(layer, "rect", {
-              x: gx0 + c * step,
-              y: gy0 + r * step,
-              width: step - 3,
-              height: step - 3,
-              rx: 5,
-              fill: shell === n - 1 ? "var(--m-orange)" : shell % 2 === 0 ? "var(--m-blue)" : "var(--m-green)",
-            });
-          }
-        }
-        ctx.shape(layer, "rect", { x: 374, y: 48, width: 226, height: 240, rx: 16, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
-        ctx.shape(layer, "text", { x: 487, y: 92, "text-anchor": "middle", "font-size": 17, "font-weight": 900, fill: "var(--m-svg-ink)" }, `S_${n} = ${n}² = ${sn}`);
-        ctx.shape(layer, "text", { x: 487, y: 138, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--m-orange-ink)" }, `New L-layer = ${2 * n - 1}`);
-        ctx.shape(layer, "text", { x: 487, y: 184, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--m-blue-ink)" }, `T_${n - 1} + T_${n} = ${(n * (n - 1)) / 2} + ${(n * (n + 1)) / 2}`);
-        ctx.shape(layer, "text", { x: 487, y: 228, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--m-green-ink)" }, `= ${sn}`);
-
-        ctx.status(`Square S_${n} = ${sn} = sum of first ${n} odd numbers.`, "good");
-        addReadout(ctx, [
-          ["Side n", n],
-          [`S_${n} = n²`, sn, "var(--m-green-ink)"],
-          ["Latest Odd Layer", 2 * n - 1, "var(--m-orange-ink)"],
-        ]);
-      } else {
-        const fibs = fibList(n);
-        const fills = ["var(--m-blue-soft)", "var(--m-gold-soft)", "var(--m-green-soft)", "var(--m-purple-soft)", "var(--m-orange-soft)", "var(--m-red-soft)"];
-        // Compute bounding boxes in unit coordinates
-        const boxes = [{ x: 0, y: 0, s: fibs[0] }];
-        let minX = 0,
-          minY = 0,
-          maxX = fibs[0],
-          maxY = fibs[0];
-        for (let i = 1; i < fibs.length; i++) {
-          const s = fibs[i];
-          const dir = i % 4; // 1=right, 2=down, 3=left, 0=up
-          let bx = 0,
-            by = 0;
-          if (dir === 1) {
-            bx = maxX;
-            by = minY;
-            maxX += s;
-          } else if (dir === 2) {
-            bx = minX;
-            by = maxY;
-            maxY += s;
-          } else if (dir === 3) {
-            bx = minX - s;
-            by = minY;
-            minX -= s;
-          } else {
-            bx = minX;
-            by = minY - s;
-            minY -= s;
-          }
-          boxes.push({ x: bx, y: by, s });
-        }
-        const totalW = maxX - minX;
-        const totalH = maxY - minY;
-        const scale = Math.min(340 / totalW, 256 / totalH);
-        const ox = 46 + (340 - totalW * scale) / 2 - minX * scale;
-        const oy = 38 + (256 - totalH * scale) / 2 - minY * scale;
-
-        let spiralD = "";
-        boxes.forEach((b, i) => {
-          const sx = ox + b.x * scale;
-          const sy = oy + b.y * scale;
-          const ss = b.s * scale;
-          ctx.shape(layer, "rect", {
-            x: sx,
-            y: sy,
-            width: ss,
-            height: ss,
-            fill: fills[i % fills.length],
-            stroke: "var(--m-svg-axis)",
-            "stroke-width": 1.6,
-          });
-          if (ss >= 20) {
-            ctx.shape(
-              layer,
-              "text",
-              { x: sx + ss / 2, y: sy + ss / 2 + 5, "text-anchor": "middle", "font-size": clamp(ss * 0.34, 11, 18), "font-weight": 900, fill: "var(--m-svg-ink)" },
-              String(b.s),
-            );
-          }
-          const dir = i % 4;
-          let x1 = sx,
-            y1 = sy,
-            x2 = sx,
-            y2 = sy;
-          if (dir === 0) {
-            x1 = sx;
-            y1 = sy + ss;
-            x2 = sx + ss;
-            y2 = sy;
-          } else if (dir === 1) {
-            x1 = sx;
-            y1 = sy;
-            x2 = sx + ss;
-            y2 = sy + ss;
-          } else if (dir === 2) {
-            x1 = sx + ss;
-            y1 = sy;
-            x2 = sx;
-            y2 = sy + ss;
-          } else {
-            x1 = sx + ss;
-            y1 = sy + ss;
-            x2 = sx;
-            y2 = sy;
-          }
-          spiralD += (i === 0 ? `M${x1} ${y1}` : "") + ` A${ss} ${ss} 0 0 1 ${x2} ${y2}`;
-        });
-        if (spiralD) {
-          ctx.shape(layer, "path", {
-            d: spiralD,
-            fill: "none",
-            stroke: "var(--m-gold-ink)",
-            "stroke-width": 3,
-            "stroke-linecap": "round",
-          });
-        }
-
-        ctx.shape(layer, "rect", { x: 406, y: 38, width: 206, height: 262, rx: 16, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
-        ctx.shape(layer, "text", { x: 509, y: 74, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--m-svg-ink)" }, "Fibonacci Tiles");
-        ctx.shape(layer, "text", { x: 509, y: 112, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--m-blue-ink)" }, fibs.join(", "));
-        const ratio = n >= 2 ? (fibs[n - 1] / fibs[n - 2]).toFixed(4) : "—";
-        ctx.shape(layer, "text", { x: 509, y: 158, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--m-gold-ink)" }, `Ratio: ${ratio}`);
-        ctx.shape(layer, "text", { x: 509, y: 186, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--m-svg-muted)" }, "Golden φ ≈ 1.6180");
-
-        ctx.status(`F_${n} = ${fibs[n - 1]}, consecutive ratio → ${ratio}.`, "good");
-        addReadout(ctx, [
-          ["Terms", n],
-          [`F_${n}`, fibs[n - 1], "var(--m-blue-ink)"],
-          ["F_n / F_{n-1}", ratio, "var(--m-gold-ink)"],
-        ]);
-      }
-
-      // Bottom n-handle track
-      ctx.shape(layer, "line", { x1: barX0, y1: barY, x2: barX1, y2: barY, stroke: "var(--m-svg-line)", "stroke-width": 7, "stroke-linecap": "round" });
-      const hx = barX0 + ((n - 1) / (maxN - 1)) * (barX1 - barX0);
-      moveHandle(nHandle, hx, barY);
-    }
-
-    const seqGroup = ctx.chipGroup(
-      [
-        ["triangular", "Triangular T_n"],
-        ["square", "Square S_n"],
-        ["fibonacci", "Fibonacci F_n"],
-      ],
-      "triangular",
-      (v) => {
-        mode = v;
-        render();
-      },
-    );
-    ctx.controls.append(seqGroup);
-    ctrlRow(ctx, [
-      ctx.btn("−1 Term", () => {
-        n = Math.max(1, n - 1);
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("+1 Term", () => {
-        n = Math.min(mode === "fibonacci" ? 8 : 10, n + 1);
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 9. ug: Modular Clock Arithmetic
-  function mountModularClock(ctx) {
-    let mod = 12;
-    let a = 5;
-    let b = 4;
-    let op = "add"; // add | mul | pow
-
-    const svg = ctx.svg("Modular clock arithmetic", "0 0 640 400");
-    ctx.stage.append(svg);
-    const layer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const cx = 204;
-    const cy = 200;
-    const R = 132;
-
-    const posOuter = (k) => {
-      const ang = (k / mod) * 2 * Math.PI - Math.PI / 2;
-      return { x: cx + (R + 28) * Math.cos(ang), y: cy + (R + 28) * Math.sin(ang) };
-    };
-
-    const aHandle = ctx.handle(handleLayer, cx, cy - (R + 28), {
-      color: "#0284c7",
-      r: 12,
-      hitR: 24,
-      label: "a",
-      pulse: true,
-      attrs: { "aria-label": "Drag clock hand for value a" },
-      onDrag: {
-        onMove: (px, py) => {
-          let ang = Math.atan2(py - cy, px - cx) + Math.PI / 2;
-          if (ang < 0) ang += 2 * Math.PI;
-          const next = Math.round((ang / (2 * Math.PI)) * mod) % mod;
-          if (next !== a) {
-            a = next;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function modPow(base, exp, m) {
-      let res = 1 % m;
-      let cur = ((base % m) + m) % m;
-      let e = exp;
-      while (e > 0) {
-        if (e & 1) res = (res * cur) % m;
-        cur = (cur * cur) % m;
-        e >>= 1;
-      }
-      return res;
-    }
-
-    function render() {
-      layer.replaceChildren();
-      a = ((a % mod) + mod) % mod;
-
-      ctx.shape(layer, "circle", { cx, cy, r: R + 16, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)", "stroke-width": 2 });
-      ctx.shape(layer, "circle", { cx, cy, r: R - 26, fill: "var(--m-svg-card)", stroke: "var(--m-svg-line)", "stroke-width": 1.2 });
-
-      const posOf = (k) => {
-        const ang = (k / mod) * 2 * Math.PI - Math.PI / 2;
-        return { x: cx + (R - 4) * Math.cos(ang), y: cy + (R - 4) * Math.sin(ang) };
-      };
-
-      // Trace path around clock
-      const pts = [];
-      let res = 0;
-      if (op === "add") {
-        let cur = a;
-        pts.push(cur);
-        for (let i = 0; i < b; i++) {
-          cur = (cur + 1) % mod;
-          pts.push(cur);
-        }
-        res = (a + b) % mod;
-      } else if (op === "mul") {
-        let cur = 0;
-        pts.push(cur);
-        for (let i = 0; i < b; i++) {
-          cur = (cur + a) % mod;
-          pts.push(cur);
-        }
-        res = (a * b) % mod;
-      } else {
-        let cur = 1 % mod;
-        pts.push(cur);
-        for (let i = 0; i < b; i++) {
-          cur = (cur * a) % mod;
-          pts.push(cur);
-        }
-        res = modPow(a, b, mod);
-      }
-
-      // Draw chords
-      for (let i = 0; i < pts.length - 1; i++) {
-        const p1 = posOf(pts[i]);
-        const p2 = posOf(pts[i + 1]);
-        ctx.shape(layer, "line", {
-          x1: p1.x,
-          y1: p1.y,
-          x2: p2.x,
-          y2: p2.y,
-          stroke: op === "add" ? "var(--m-blue)" : op === "mul" ? "var(--m-orange)" : "var(--m-purple)",
-          "stroke-width": 2.8,
-          opacity: 0.72,
-        });
-      }
-
-      for (let k = 0; k < mod; k++) {
-        const p = posOf(k);
-        const isRes = k === res;
-        const isA = k === a;
-        const node = ctx.shape(layer, "g", { class: "m-clickable" });
-        ctx.shape(node, "circle", {
-          cx: p.x,
-          cy: p.y,
-          r: isRes ? 17 : 14,
-          fill: isRes ? "var(--m-green-fill)" : isA ? "var(--m-blue-fill)" : "var(--m-svg-card)",
-          stroke: isRes ? "var(--m-green)" : isA ? "var(--m-blue)" : "var(--m-svg-axis)",
-          "stroke-width": 2,
-        });
-        ctx.shape(
-          node,
-          "text",
-          {
-            x: p.x,
-            y: p.y + 5,
-            "text-anchor": "middle",
-            "font-size": 13,
-            "font-weight": 900,
-            fill: isRes || isA ? "var(--m-tile-ink)" : "var(--m-svg-ink)",
-          },
-          String(k),
-        );
-        node.onclick = () => {
-          a = k;
+      // Combined top bar
+      drawSegmentedRod(gx0, 46, total, { bg: "#0f7657", ink: "#ffffff" }, `${total}`);
+      // Rod A & Rod B end-to-end below
+      drawSegmentedRod(gx0, yA, rodA, rodColors[rodA], `${rodA}`);
+      drawSegmentedRod(gx0 + rodA * unit, yB, rodB, rodColors[rodB], `${rodB}`);
+
+      // Guide stems to handles A and B
+      ctx.shape(layer, "line", { x1: gx0 + rodA * unit, y1: 108, x2: gx0 + rodA * unit, y2: yA, stroke: "var(--m-blue)", "stroke-width": 2, "stroke-dasharray": "3 3" });
+      ctx.shape(layer, "line", { x1: gx0 + total * unit, y1: yB + 44, x2: gx0 + total * unit, y2: 246, stroke: "var(--m-orange)", "stroke-width": 2, "stroke-dasharray": "3 3" });
+
+      // Clickable 1..6 rod palette at bottom
+      for (let k = 1; k <= 6; k++) {
+        const bx = 56 + (k - 1) * 90;
+        const g = ctx.shape(layer, "g", { class: "m-clickable", role: "button", "aria-label": `Set rod A to ${k}` });
+        ctx.shape(g, "rect", { x: bx, y: 312, width: 76, height: 52, rx: 12, fill: rodColors[k].bg, stroke: k === rodA ? "var(--ink)" : "var(--m-svg-card)", "stroke-width": k === rodA ? 3 : 1.5 });
+        ctx.shape(g, "text", { x: bx + 38, y: 345, "text-anchor": "middle", "font-size": 20, "font-weight": 900, fill: rodColors[k].ink }, String(k));
+        g.onclick = () => {
+          rodA = k;
+          rodB = clamp(rodB, 1, 12 - rodA);
           ctx.sfx.pop();
           render();
         };
       }
 
-      const ha = posOuter(a);
-      const pa = posOf(a);
-      ctx.shape(layer, "line", { x1: pa.x, y1: pa.y, x2: ha.x, y2: ha.y, stroke: "var(--m-blue)", "stroke-width": 2.5 });
-      moveHandle(aHandle, ha.x, ha.y);
+      moveHandle(hA, gx0 + rodA * unit, 108);
+      moveHandle(hB, gx0 + total * unit, 246);
 
-      // Right info card
-      ctx.shape(layer, "rect", { x: 400, y: 46, width: 216, height: 308, rx: 18, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)", "stroke-width": 1.6 });
-      const expr = op === "add" ? `${a} + ${b}` : op === "mul" ? `${a} × ${b}` : `${a}^${b}`;
-      ctx.shape(layer, "text", { x: 508, y: 92, "text-anchor": "middle", "font-size": 21, "font-weight": 900, fill: "var(--m-svg-ink)" }, `${expr} ≡ ${res}`);
-      ctx.shape(layer, "text", { x: 508, y: 120, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--m-blue-ink)" }, `(mod ${mod})`);
-
-      const coprime = gcd(a, mod) === 1;
-      let invTxt = "No inverse";
-      if (coprime) {
-        for (let x = 1; x < mod; x++) if ((a * x) % mod === 1) invTxt = `${a}⁻¹ ≡ ${x} (mod ${mod})`;
-      }
-      ctx.shape(layer, "text", { x: 508, y: 174, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: coprime ? "var(--m-green-ink)" : "var(--m-orange-ink)" }, `gcd(${a}, ${mod}) = ${gcd(a, mod)}`);
-      ctx.shape(layer, "text", { x: 508, y: 202, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--m-svg-ink)" }, invTxt);
-      ctx.shape(layer, "text", { x: 508, y: 256, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--m-svg-muted)" }, "Orbit steps:");
-      ctx.shape(layer, "text", { x: 508, y: 278, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--m-svg-ink)" }, pts.slice(0, 7).join(" → "));
-
-      ctx.status(`${expr} ≡ ${res} (mod ${mod}).`, "good");
+      ctx.status(`Rod ${rodA} + Rod ${rodB} fits right under Rod ${total}!`, total === 10 ? "good" : "");
       addReadout(ctx, [
-        ["Modulus m", mod],
-        ["Expression", `${expr} (mod ${mod})`],
-        ["Residue", res, "var(--m-green-ink)"],
-        ["Inverse", invTxt],
+        ["First Rod", rodA],
+        ["Second Rod", rodB],
+        ["Total Length", `${rodA} + ${rodB} = ${total}`, "var(--m-green-ink)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("Make 10 (6+4)", () => { rodA = 6; rodB = 4; ctx.sfx.win(); render(); }),
+      ctx.btn("Doubles (5+5)", () => { rodA = 5; rodB = 5; ctx.sfx.win(); render(); }),
+      ctx.btn("Swap Rods", () => { [rodA, rodB] = [rodB, rodA]; ctx.sfx.whoosh(); render(); }),
+    ]);
+
+    render();
+  }
+
+  // 1.4: Quick-Look Domino Dots (Subitizing 1..12)
+  function mountSubitizingDots(ctx) {
+    let leftDots = 4;
+    let rightDots = 3;
+
+    const svg = ctx.svg("Domino dot subitizing clusters", "0 0 640 400");
+    ctx.stage.append(svg);
+    const layer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const pipPos = {
+      0: [],
+      1: [[0.5, 0.5]],
+      2: [[0.28, 0.28], [0.72, 0.72]],
+      3: [[0.26, 0.26], [0.5, 0.5], [0.74, 0.74]],
+      4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
+      5: [[0.26, 0.26], [0.74, 0.26], [0.5, 0.5], [0.26, 0.74], [0.74, 0.74]],
+      6: [[0.28, 0.24], [0.72, 0.24], [0.28, 0.5], [0.72, 0.5], [0.28, 0.76], [0.72, 0.76]],
+    };
+
+    const bx0 = 110;
+    const bx1 = 530;
+    const hSplit = ctx.handle(handleLayer, 320, 342, {
+      color: "#6d28d9",
+      r: 13,
+      hitR: 24,
+      label: "↔",
+      pulse: true,
+      attrs: { "aria-label": "Drag to change right domino pips" },
+      onDrag: {
+        onMove: (px) => {
+          const next = clamp(Math.round(((px - bx0) / (bx1 - bx0)) * 6), 0, 6);
+          if (next !== rightDots) {
+            rightDots = next;
+            ctx.sfx.pop();
+            render();
+          }
+        },
+      },
+    });
+
+    function drawDominoHalf(x, y, size, count, color, inkColor, onTap) {
+      const g = ctx.shape(layer, "g", { class: "m-clickable", role: "button", "aria-label": `Domino half ${count}, tap to change` });
+      ctx.shape(g, "rect", { x, y, width: size, height: size, rx: 22, fill: "var(--m-svg-card)", stroke: color, "stroke-width": 3.5 });
+      for (const [px, py] of pipPos[count] || []) {
+        ctx.shape(g, "circle", { cx: x + px * size, cy: y + py * size, r: 17, fill: color });
+      }
+      ctx.shape(g, "text", { x: x + size / 2, y: y + size + 30, "text-anchor": "middle", "font-size": 22, "font-weight": 900, fill: inkColor }, String(count));
+      g.onclick = onTap;
+    }
+
+    function render() {
+      layer.replaceChildren();
+      ctx.shape(layer, "rect", { x: 48, y: 34, width: 544, height: 266, rx: 26, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)", "stroke-width": 2 });
+      ctx.shape(layer, "line", { x1: 320, y1: 52, x2: 320, y2: 282, stroke: "var(--m-svg-axis)", "stroke-width": 4, "stroke-linecap": "round" });
+
+      drawDominoHalf(90, 60, 180, leftDots, "var(--m-blue)", "var(--m-blue-ink)", () => {
+        leftDots = (leftDots + 1) % 7;
+        ctx.sfx.pop();
+        render();
+      });
+      drawDominoHalf(370, 60, 180, rightDots, "var(--m-orange)", "var(--m-orange-ink)", () => {
+        rightDots = (rightDots + 1) % 7;
+        ctx.sfx.pop();
+        render();
+      });
+
+      ctx.shape(layer, "circle", { cx: 320, cy: 150, r: 30, fill: "var(--m-green-soft)", stroke: "var(--m-green)", "stroke-width": 3 });
+      ctx.shape(layer, "text", { x: 320, y: 159, "text-anchor": "middle", "font-size": 26, "font-weight": 900, fill: "var(--m-green-ink)" }, String(leftDots + rightDots));
+
+      ctx.shape(layer, "line", { x1: bx0, y1: 342, x2: bx1, y2: 342, stroke: "var(--m-svg-line)", "stroke-width": 8, "stroke-linecap": "round" });
+      moveHandle(hSplit, bx0 + (rightDots / 6) * (bx1 - bx0), 342);
+
+      const sum = leftDots + rightDots;
+      ctx.status(leftDots === rightDots ? `Double ${leftDots}! ${leftDots} + ${rightDots} = ${sum}.` : `${leftDots} dots and ${rightDots} dots make ${sum}!`, "good");
+      addReadout(ctx, [
+        ["Left Side", leftDots, "var(--m-blue-ink)"],
+        ["Right Side", rightDots, "var(--m-orange-ink)"],
+        ["All Dots", sum, "var(--m-green-ink)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("Double 3", () => { leftDots = 3; rightDots = 3; ctx.sfx.win(); render(); }),
+      ctx.btn("Double 5", () => { leftDots = 5; rightDots = 5; ctx.sfx.win(); render(); }),
+      ctx.btn("Roll Dice", () => {
+        leftDots = 1 + Math.floor(Math.random() * 6);
+        rightDots = 1 + Math.floor(Math.random() * 6);
+        ctx.sfx.whoosh();
+        render();
+      }, { primary: true }),
+    ]);
+
+    render();
+  }
+
+  // 1.5: Pond Lily-Pad Skip Hops (0..20)
+  function mountSkipHopStones(ctx) {
+    let stepSize = 2;
+    let hops = 4;
+
+    const svg = ctx.svg("Pond lily-pad skip hops", "0 0 640 400");
+    ctx.stage.append(svg);
+    const layer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const x0 = 40;
+    const x1 = 600;
+    const padY = 258;
+    const xOf = (n) => x0 + (n / 20) * (x1 - x0);
+
+    const frogHandle = ctx.handle(handleLayer, xOf(hops * stepSize), padY - 34, {
+      color: "#15803d",
+      r: 15,
+      hitR: 25,
+      label: "🐸",
+      pulse: true,
+      attrs: { "aria-label": "Drag frog to choose number of hops" },
+      onDrag: {
+        onMove: (px) => {
+          const val = clamp(Math.round(((px - x0) / (x1 - x0)) * 20), 0, 20);
+          const maxHops = Math.floor(20 / stepSize);
+          const nh = clamp(Math.round(val / stepSize), 1, maxHops);
+          if (nh !== hops) {
+            hops = nh;
+            ctx.sfx.pop();
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      layer.replaceChildren();
+      const maxHops = Math.floor(20 / stepSize);
+      hops = clamp(hops, 1, maxHops);
+      const land = hops * stepSize;
+
+      ctx.shape(layer, "rect", { x: 16, y: 20, width: 608, height: 356, rx: 22, fill: "var(--m-sky)", opacity: 0.45 });
+
+      // Lily pads 0..20
+      for (let i = 0; i <= 20; i++) {
+        const px = xOf(i);
+        const isHit = i > 0 && i <= land && i % stepSize === 0;
+        const pad = ctx.shape(layer, "g", { class: "m-clickable", role: "button", "aria-label": `Pad ${i}` });
+        ctx.shape(pad, "circle", {
+          cx: px,
+          cy: padY,
+          r: isHit ? 14 : 11,
+          fill: isHit ? "var(--m-green)" : i === 0 ? "var(--m-blue)" : "var(--m-svg-card)",
+          stroke: "var(--m-green-ink)",
+          "stroke-width": 1.6,
+        });
+        if (i % 2 === 0 || isHit || i === land) {
+          ctx.shape(pad, "text", {
+            x: px,
+            y: padY + 32,
+            "text-anchor": "middle",
+            "font-size": 12,
+            "font-weight": isHit ? 900 : 700,
+            fill: isHit ? "var(--m-green-ink)" : "var(--m-svg-ink)",
+          }, String(i));
+        }
+        pad.onclick = () => {
+          if (i >= stepSize) {
+            hops = clamp(Math.round(i / stepSize), 1, maxHops);
+            ctx.sfx.pop();
+            render();
+          }
+        };
+      }
+
+      // Rainbow hop arcs
+      const arcColors = ["var(--m-orange)", "var(--m-blue)", "var(--m-purple)", "var(--m-green)", "var(--m-gold)"];
+      for (let h = 0; h < hops; h++) {
+        const a = xOf(h * stepSize);
+        const b = xOf((h + 1) * stepSize);
+        const peak = padY - Math.min(148, 42 + stepSize * 11);
+        ctx.shape(layer, "path", {
+          d: `M${a} ${padY - 8} Q${(a + b) / 2} ${peak} ${b} ${padY - 8}`,
+          fill: "none",
+          stroke: arcColors[h % arcColors.length],
+          "stroke-width": 4.2,
+          "stroke-linecap": "round",
+        });
+        ctx.shape(layer, "text", {
+          x: (a + b) / 2,
+          y: (padY + peak) / 2 - 4,
+          "text-anchor": "middle",
+          "font-size": 13,
+          "font-weight": 900,
+          fill: "var(--m-svg-ink)",
+        }, `+${stepSize}`);
+      }
+
+      ctx.shape(layer, "rect", { x: 140, y: 42, width: 360, height: 52, rx: 16, fill: "var(--m-svg-card)", stroke: "var(--m-green)", "stroke-width": 2 });
+      ctx.shape(layer, "text", { x: 320, y: 76, "text-anchor": "middle", "font-size": 22, "font-weight": 900, fill: "var(--m-green-ink)" }, `${hops} × ${stepSize} = ${land}`);
+
+      moveHandle(frogHandle, xOf(land), padY - 34);
+
+      ctx.status(`${hops} big hops of ${stepSize} reach lily pad ${land}!`, "good");
+      addReadout(ctx, [
+        ["Hop Size", `+${stepSize}`, "var(--m-blue-ink)"],
+        ["Hops", hops, "var(--m-orange-ink)"],
+        ["Landing Pad", land, "var(--m-green-ink)"],
       ]);
     }
 
     ctx.controls.append(
       ctx.chipGroup(
         [
-          ["add", "+ Add"],
-          ["mul", "× Multiply"],
-          ["pow", "a^b Power"],
+          ["2", "Count by 2s"],
+          ["5", "Count by 5s"],
+          ["10", "Count by 10s"],
         ],
-        "add",
+        "2",
         (v) => {
-          op = v;
-          render();
-        },
-      ),
-    );
-    ctx.controls.append(
-      ctx.chipGroup(
-        [
-          ["5", "mod 5"],
-          ["7", "mod 7"],
-          ["8", "mod 8"],
-          ["12", "mod 12"],
-        ],
-        "12",
-        (v) => {
-          mod = Number(v);
+          stepSize = Number(v);
           render();
         },
       ),
     );
     ctrlRow(ctx, [
-      ctx.btn("−1 b", () => {
-        b = Math.max(0, b - 1);
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("+1 b", () => {
-        b = Math.min(12, b + 1);
-        ctx.sfx.pop();
-        render();
-      }),
+      ctx.btn("−1 Hop", () => { hops = Math.max(1, hops - 1); ctx.sfx.pop(); render(); }),
+      ctx.btn("+1 Hop", () => { hops = Math.min(Math.floor(20 / stepSize), hops + 1); ctx.sfx.win(); render(); }),
     ]);
 
     render();
   }
 
-  // 10. ug: Multi-Base Abacus (Bases 2, 8, 10, 16)
-  function mountBaseConverter(ctx) {
-    let val = 42;
-    let base = 2;
-
-    const svg = ctx.svg("Multi-base binary and hexadecimal abacus", "0 0 640 400");
+  // 1.6: Pair-Up Buddy Blocks (Even & Odd)
+  function mountEvenOddBuddies(ctx) {
+    let count = 7;
+    const svg = ctx.svg("Even and odd pair-up buddy blocks", "0 0 640 400");
     ctx.stage.append(svg);
     const layer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const barX0 = 70;
-    const barX1 = 570;
-    const barY = 342;
-
-    const valHandle = ctx.handle(handleLayer, barX0, barY, {
-      color: "#0284c7",
+    const bx0 = 96;
+    const bx1 = 544;
+    const hCount = ctx.handle(handleLayer, bx0, 352, {
+      color: "#6d28d9",
       r: 13,
       hitR: 24,
       label: "N",
       pulse: true,
-      attrs: { "aria-label": "Drag decimal value 0 to 255" },
+      attrs: { "aria-label": "Drag block count from 1 to 12" },
       onDrag: {
         onMove: (px) => {
-          const nv = clamp(Math.round(((px - barX0) / (barX1 - barX0)) * 255), 0, 255);
-          if (nv !== val) {
-            val = nv;
+          const nv = clamp(Math.round(1 + ((px - bx0) / (bx1 - bx0)) * 11), 1, 12);
+          if (nv !== count) {
+            count = nv;
             ctx.sfx.pop();
             render();
           }
@@ -2175,135 +1206,101 @@
 
     function render() {
       layer.replaceChildren();
+      const isEven = count % 2 === 0;
+      const pairs = Math.floor(count / 2);
 
-      // Top: 8 clickable binary bits (2^7 .. 2^0)
-      ctx.shape(layer, "text", { x: 320, y: 34, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--m-svg-muted)" }, "Tap any Binary Bit (Base 2)");
-      for (let i = 0; i < 8; i++) {
-        const bitWeight = 1 << (7 - i);
-        const on = (val & bitWeight) !== 0;
-        const bx = 46 + i * 70;
-        const by = 48;
-        const g = ctx.shape(layer, "g", { class: "m-clickable", role: "button", "aria-label": `Toggle bit ${bitWeight}` });
-        ctx.shape(g, "rect", {
-          x: bx,
-          y: by,
-          width: 58,
-          height: 76,
-          rx: 12,
-          fill: on ? "var(--m-blue-fill)" : "var(--m-svg-panel)",
-          stroke: on ? "var(--m-blue)" : "var(--m-svg-line)",
-          "stroke-width": 2,
-        });
-        ctx.shape(g, "text", { x: bx + 29, y: by + 34, "text-anchor": "middle", "font-size": 22, "font-weight": 900, fill: on ? "var(--m-tile-ink)" : "var(--m-svg-ink)" }, on ? "1" : "0");
-        ctx.shape(g, "text", { x: bx + 29, y: by + 60, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: on ? "var(--m-tile-sub-ink)" : "var(--m-svg-muted)" }, String(bitWeight));
-        g.onclick = () => {
-          val = val ^ bitWeight;
-          ctx.sfx.pop();
-          render();
-        };
+      ctx.shape(layer, "rect", { x: 42, y: 24, width: 556, height: 296, rx: 20, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
+
+      // Draw pairs side by side as twin buddies
+      const colW = 80;
+      const cols = Math.ceil(count / 2);
+      const startX = 320 - (cols * colW) / 2 + 12;
+      for (let c = 0; c < cols; c++) {
+        const x = startX + c * colW;
+        const hasTop = c * 2 + 1 < count;
+        if (hasTop) {
+          ctx.shape(layer, "rect", { x, y: 206, width: 46, height: 46, rx: 10, fill: "var(--m-blue-fill)", stroke: "var(--m-svg-card)", "stroke-width": 2 });
+          ctx.shape(layer, "text", { x: x + 23, y: 235, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--m-tile-ink)" }, String(c * 2 + 1));
+          ctx.shape(layer, "rect", { x, y: 152, width: 46, height: 46, rx: 10, fill: "var(--m-green-fill)", stroke: "var(--m-svg-card)", "stroke-width": 2 });
+          ctx.shape(layer, "text", { x: x + 23, y: 181, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--m-tile-ink)" }, String(c * 2 + 2));
+          ctx.shape(layer, "rect", { x: x - 4, y: 146, width: 54, height: 112, rx: 13, fill: "none", stroke: "var(--m-green)", "stroke-width": 2.2, "stroke-dasharray": "4 3" });
+        } else {
+          // Solo odd block!
+          ctx.shape(layer, "rect", { x, y: 206, width: 46, height: 46, rx: 10, fill: "var(--m-orange-fill)", stroke: "var(--m-svg-card)", "stroke-width": 2.5 });
+          ctx.shape(layer, "text", { x: x + 23, y: 235, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--m-tile-ink)" }, String(count));
+          ctx.shape(layer, "text", { x: x + 23, y: 192, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--m-orange-ink)" }, "Solo!");
+        }
       }
 
-      // Middle: Selected Base Conversion Panel
-      ctx.shape(layer, "rect", { x: 36, y: 148, width: 568, height: 156, rx: 18, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)", "stroke-width": 1.6 });
-      const str = val.toString(base).toUpperCase().padStart(base === 2 ? 8 : 2, "0");
-      const digits = str.split("");
-      const cardW = Math.min(110, 536 / digits.length - 6);
-      const startX = 320 - (digits.length * (cardW + 6) - 6) / 2;
+      ctx.shape(layer, "rect", { x: 160, y: 42, width: 320, height: 54, rx: 16, fill: isEven ? "var(--m-green-soft)" : "var(--m-orange-soft)", stroke: isEven ? "var(--m-green)" : "var(--m-orange)", "stroke-width": 2 });
+      ctx.shape(
+        layer,
+        "text",
+        { x: 320, y: 76, "text-anchor": "middle", "font-size": 21, "font-weight": 900, fill: isEven ? "var(--m-green-ink)" : "var(--m-orange-ink)" },
+        isEven ? `${count} is EVEN (${pairs} pairs)` : `${count} is ODD (${pairs} pairs + 1)`,
+      );
 
-      ctx.shape(layer, "text", { x: 320, y: 174, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800, fill: "var(--m-svg-ink)" }, `Base ${base} Positional Breakdown`);
+      ctx.shape(layer, "line", { x1: bx0, y1: 352, x2: bx1, y2: 352, stroke: "var(--m-svg-line)", "stroke-width": 7, "stroke-linecap": "round" });
+      moveHandle(hCount, bx0 + ((count - 1) / 11) * (bx1 - bx0), 352);
 
-      digits.forEach((d, idx) => {
-        const power = digits.length - 1 - idx;
-        const dx = startX + idx * (cardW + 6);
-        ctx.shape(layer, "rect", { x: dx, y: 188, width: cardW, height: 96, rx: 12, fill: "var(--m-svg-card)", stroke: "var(--m-purple)", "stroke-width": 1.8 });
-        ctx.shape(layer, "text", { x: dx + cardW / 2, y: 234, "text-anchor": "middle", "font-size": 24, "font-weight": 900, fill: "var(--m-purple-ink)" }, d);
-        ctx.shape(layer, "text", { x: dx + cardW / 2, y: 266, "text-anchor": "middle", "font-size": digits.length >= 6 ? 10.5 : 12, "font-weight": 700, fill: "var(--m-svg-muted)" }, `${base}^${power}=${Math.pow(base, power)}`);
-      });
-
-      // Bottom slider bar
-      ctx.shape(layer, "line", { x1: barX0, y1: barY, x2: barX1, y2: barY, stroke: "var(--m-svg-line)", "stroke-width": 7, "stroke-linecap": "round" });
-      const hx = barX0 + (val / 255) * (barX1 - barX0);
-      moveHandle(valHandle, hx, barY);
-
-      ctx.status(`Decimal ${val} = 0b${val.toString(2)} = 0x${val.toString(16).toUpperCase()}.`, "good");
+      ctx.status(isEven ? `Every block in ${count} has a buddy!` : `${count} leaves 1 solo block without a pair.`, isEven ? "good" : "");
       addReadout(ctx, [
-        ["Base 2 (Bin)", "0b" + val.toString(2).padStart(8, "0"), "var(--m-blue-ink)"],
-        ["Base 8 (Oct)", "0o" + val.toString(8)],
-        ["Base 10 (Dec)", val, "var(--m-green-ink)"],
-        ["Base 16 (Hex)", "0x" + val.toString(16).toUpperCase().padStart(2, "0"), "var(--m-purple-ink)"],
+        ["Blocks", count],
+        ["Buddy Pairs", pairs, "var(--m-green-ink)"],
+        ["Leftover", isEven ? "0 (Even)" : "1 (Odd)", isEven ? "var(--m-green-ink)" : "var(--m-orange-ink)"],
       ]);
     }
 
-    ctx.controls.append(
-      ctx.chipGroup(
-        [
-          ["2", "Base 2"],
-          ["8", "Base 8"],
-          ["10", "Base 10"],
-          ["16", "Base 16"],
-        ],
-        "2",
-        (v) => {
-          base = Number(v);
-          render();
-        },
-      ),
-    );
     ctrlRow(ctx, [
-      ctx.btn("−1", () => {
-        val = clamp(val - 1, 0, 255);
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("+1", () => {
-        val = clamp(val + 1, 0, 255);
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("42", () => {
-        val = 42;
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("255", () => {
-        val = 255;
-        ctx.sfx.pop();
-        render();
-      }),
+      ctx.btn("−1 Block", () => { count = Math.max(1, count - 1); ctx.sfx.pop(); render(); }),
+      ctx.btn("+1 Block", () => { count = Math.min(12, count + 1); ctx.sfx.pop(); render(); }),
+      ctx.btn("Try 8", () => { count = 8; ctx.sfx.win(); render(); }),
+      ctx.btn("Try 9", () => { count = 9; ctx.sfx.pop(); render(); }),
     ]);
 
     render();
   }
 
-  // 11. ms: Pythagorean Triples & Euclid's Formula
-  function mountPythagoreanTriples(ctx) {
-    let m = 2;
-    let n = 1;
+  // 1.7: Heavy-Light Balance Scale (<, =, >)
+  function mountCompareBalanceScale(ctx) {
+    let leftW = 5;
+    let rightW = 3;
 
-    const svg = ctx.svg("Pythagorean triples generator", "0 0 640 400");
+    const svg = ctx.svg("Animal balance scale comparing weights", "0 0 640 400");
     ctx.stage.append(svg);
     const layer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const lx0 = 46;
-    const ly0 = 60;
-    const step = 36; // m in 2..7 (6 cols), n in 1..6 (6 rows)
-    const ptOf = (mm, nn) => ({ x: lx0 + (mm - 2) * step + 18, y: ly0 + (6 - nn) * step + 18 });
-
-    const mnHandle = ctx.handle(handleLayer, ptOf(m, n).x, ptOf(m, n).y, {
+    const hL = ctx.handle(handleLayer, 150, 344, {
       color: "#0284c7",
-      r: 12,
+      r: 13,
       hitR: 24,
-      label: "★",
+      label: "L",
       pulse: true,
-      attrs: { "aria-label": "Drag (m, n) generator lattice point" },
+      attrs: { "aria-label": "Drag left pan weight 1 to 10" },
       onDrag: {
-        onMove: (px, py) => {
-          const nm = clamp(Math.round((px - lx0 - 18) / step + 2), 2, 7);
-          const nn = clamp(Math.round(6 - (py - ly0 - 18) / step), 1, nm - 1);
-          if (nm !== m || nn !== n) {
-            m = nm;
-            n = nn;
+        onMove: (px) => {
+          const nw = clamp(Math.round(1 + ((px - 70) / 180) * 9), 1, 10);
+          if (nw !== leftW) {
+            leftW = nw;
+            ctx.sfx.pop();
+            render();
+          }
+        },
+      },
+    });
+
+    const hR = ctx.handle(handleLayer, 490, 344, {
+      color: "#ea580c",
+      r: 13,
+      hitR: 24,
+      label: "R",
+      attrs: { "aria-label": "Drag right pan weight 1 to 10" },
+      onDrag: {
+        onMove: (px) => {
+          const nw = clamp(Math.round(1 + ((px - 390) / 180) * 9), 1, 10);
+          if (nw !== rightW) {
+            rightW = nw;
             ctx.sfx.pop();
             render();
           }
@@ -2313,469 +1310,210 @@
 
     function render() {
       layer.replaceChildren();
-      n = clamp(n, 1, m - 1);
-      const a = m * m - n * n;
-      const b = 2 * m * n;
-      const c = m * m + n * n;
-      const primitive = gcd(m, n) === 1 && (m - n) % 2 === 1;
+      const diff = rightW - leftW; // positive => right heavier => tilt right down
+      const tiltDeg = clamp(diff * 2.6, -18, 18);
+      const rad = (tiltDeg * Math.PI) / 180;
+      const pivotX = 320;
+      const pivotY = 174;
+      const arm = 175;
+      const lx = pivotX - arm * Math.cos(rad);
+      const ly = pivotY - arm * Math.sin(rad);
+      const rx = pivotX + arm * Math.cos(rad);
+      const ry = pivotY + arm * Math.sin(rad);
 
-      // Left: (m, n) lattice grid
-      ctx.shape(layer, "rect", { x: 24, y: 20, width: 258, height: 356, rx: 16, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
-      ctx.shape(layer, "text", { x: 153, y: 46, "text-anchor": "middle", "font-size": 14.5, "font-weight": 900, fill: "var(--m-svg-ink)" }, "Euclid Lattice (m > n ≥ 1)");
+      // Stand
+      ctx.shape(layer, "polygon", { points: "294,284 346,284 320,174", fill: "var(--m-svg-axis)" });
+      ctx.shape(layer, "rect", { x: 250, y: 284, width: 140, height: 18, rx: 9, fill: "var(--m-svg-axis)" });
 
-      for (let mm = 2; mm <= 7; mm++) {
-        ctx.shape(layer, "text", { x: ptOf(mm, 1).x, y: 314, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--m-svg-muted)" }, `m=${mm}`);
-        for (let nn = 1; nn < mm; nn++) {
-          const p = ptOf(mm, nn);
-          const prim = gcd(mm, nn) === 1 && (mm - nn) % 2 === 1;
-          const dot = ctx.shape(layer, "circle", {
-            cx: p.x,
-            cy: p.y,
-            r: 8,
-            fill: prim ? "var(--m-green)" : "var(--m-amber-ink)",
-            opacity: mm === m && nn === n ? 1 : 0.65,
-            class: "m-clickable",
-          });
-          dot.onclick = () => {
-            m = mm;
-            n = nn;
+      // Tilted beam
+      ctx.shape(layer, "line", { x1: lx, y1: ly, x2: rx, y2: ry, stroke: "var(--m-gold)", "stroke-width": 10, "stroke-linecap": "round" });
+      ctx.shape(layer, "circle", { cx: pivotX, cy: pivotY, r: 12, fill: "var(--m-svg-card)", stroke: "var(--m-gold)", "stroke-width": 3 });
+
+      // Left pan & blocks
+      ctx.shape(layer, "line", { x1: lx, y1: ly, x2: lx, y2: ly + 42, stroke: "var(--m-svg-muted)", "stroke-width": 2.5 });
+      ctx.shape(layer, "rect", { x: lx - 56, y: ly + 42, width: 112, height: 12, rx: 6, fill: "var(--m-blue)" });
+      for (let i = 0; i < leftW; i++) {
+        const col = i % 5;
+        const row = Math.floor(i / 5);
+        ctx.shape(layer, "rect", { x: lx - 48 + col * 20, y: ly + 22 - row * 20, width: 16, height: 16, rx: 4, fill: "var(--m-blue)" });
+      }
+
+      // Right pan & blocks
+      ctx.shape(layer, "line", { x1: rx, y1: ry, x2: rx, y2: ry + 42, stroke: "var(--m-svg-muted)", "stroke-width": 2.5 });
+      ctx.shape(layer, "rect", { x: rx - 56, y: ry + 42, width: 112, height: 12, rx: 6, fill: "var(--m-orange)" });
+      for (let i = 0; i < rightW; i++) {
+        const col = i % 5;
+        const row = Math.floor(i / 5);
+        ctx.shape(layer, "rect", { x: rx - 48 + col * 20, y: ry + 22 - row * 20, width: 16, height: 16, rx: 4, fill: "var(--m-orange)" });
+      }
+
+      // Comparison badge at top
+      const sym = leftW === rightW ? "=" : leftW > rightW ? ">" : "<";
+      ctx.shape(layer, "rect", { x: 224, y: 24, width: 192, height: 54, rx: 16, fill: leftW === rightW ? "var(--m-green-soft)" : "var(--m-svg-panel)", stroke: leftW === rightW ? "var(--m-green)" : "var(--m-svg-line)", "stroke-width": 2 });
+      ctx.shape(layer, "text", { x: 320, y: 60, "text-anchor": "middle", "font-size": 26, "font-weight": 900, fill: "var(--m-svg-ink)" }, `${leftW}  ${sym}  ${rightW}`);
+
+      // Slider tracks
+      ctx.shape(layer, "line", { x1: 70, y1: 344, x2: 250, y2: 344, stroke: "var(--m-svg-line)", "stroke-width": 6, "stroke-linecap": "round" });
+      ctx.shape(layer, "line", { x1: 390, y1: 344, x2: 570, y2: 344, stroke: "var(--m-svg-line)", "stroke-width": 6, "stroke-linecap": "round" });
+      moveHandle(hL, 70 + ((leftW - 1) / 9) * 180, 344);
+      moveHandle(hR, 390 + ((rightW - 1) / 9) * 180, 344);
+
+      ctx.status(leftW === rightW ? `Balanced! ${leftW} equals ${rightW}!` : `${Math.max(leftW, rightW)} is heavier than ${Math.min(leftW, rightW)}!`, leftW === rightW ? "good" : "");
+      addReadout(ctx, [
+        ["Left Pan", leftW, "var(--m-blue-ink)"],
+        ["Symbol", sym],
+        ["Right Pan", rightW, "var(--m-orange-ink)"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("Left +1", () => { leftW = clamp(leftW + 1, 1, 10); ctx.sfx.pop(); render(); }),
+      ctx.btn("Left −1", () => { leftW = clamp(leftW - 1, 1, 10); ctx.sfx.pop(); render(); }),
+      ctx.btn("Right +1", () => { rightW = clamp(rightW + 1, 1, 10); ctx.sfx.pop(); render(); }),
+      ctx.btn("Match =", () => { rightW = leftW; ctx.sfx.win(); render(); }, { primary: true }),
+    ]);
+
+    render();
+  }
+
+  // 1.8: AB / AAB / ABC Pattern Train
+  function mountPatternTrain(ctx) {
+    let mode = "AB";
+    const tokens = [
+      { id: 0, icon: "🔴", color: "var(--m-red)", name: "Red" },
+      { id: 1, icon: "🟦", color: "var(--m-blue)", name: "Blue" },
+      { id: 2, icon: "⭐", color: "var(--m-gold)", name: "Star" },
+    ];
+    let guess1 = 0;
+    let guess2 = 1;
+
+    const svg = ctx.svg("Pattern train rhythm tiles", "0 0 640 400");
+    ctx.stage.append(svg);
+    const layer = ctx.shape(svg, "g", {});
+
+    function expectedPattern() {
+      if (mode === "AB") return [0, 1, 0, 1, 0, 1];
+      if (mode === "AAB") return [0, 0, 1, 0, 0, 1];
+      return [0, 1, 2, 0, 1, 2];
+    }
+
+    function render() {
+      layer.replaceChildren();
+      const seq = expectedPattern();
+      const solved = guess1 === seq[4] && guess2 === seq[5];
+
+      // Train track
+      ctx.shape(layer, "line", { x1: 24, y1: 204, x2: 616, y2: 204, stroke: "var(--m-svg-axis)", "stroke-width": 5 });
+      for (let i = 0; i < 6; i++) {
+        const cx = 42 + i * 94;
+        const val = i < 4 ? seq[i] : i === 4 ? guess1 : guess2;
+        const tok = tokens[val];
+        const isEditable = i >= 4;
+        const car = ctx.shape(layer, "g", {
+          class: isEditable ? "m-clickable" : "",
+          role: isEditable ? "button" : undefined,
+          "aria-label": isEditable ? `Mystery car ${i - 3}, tap to change` : `Car ${i + 1}`,
+        });
+        ctx.shape(car, "rect", {
+          x: cx,
+          y: 112,
+          width: 80,
+          height: 76,
+          rx: 14,
+          fill: isEditable ? "var(--m-svg-card)" : "var(--m-svg-panel)",
+          stroke: isEditable ? (val === seq[i] ? "var(--m-green)" : "var(--m-orange)") : "var(--m-svg-line)",
+          "stroke-width": isEditable ? 3.5 : 2,
+        });
+        ctx.shape(car, "text", { x: cx + 40, y: 162, "text-anchor": "middle", "font-size": 34 }, tok.icon);
+        ctx.shape(car, "circle", { cx: cx + 22, cy: 196, r: 9, fill: "var(--m-svg-axis)" });
+        ctx.shape(car, "circle", { cx: cx + 58, cy: 196, r: 9, fill: "var(--m-svg-axis)" });
+        if (isEditable) {
+          car.onclick = () => {
+            if (i === 4) guess1 = (guess1 + 1) % 3;
+            else guess2 = (guess2 + 1) % 3;
             ctx.sfx.pop();
             render();
           };
         }
       }
-      ctx.shape(layer, "text", { x: 153, y: 350, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--m-green-ink)" }, "Green = Primitive triple");
 
-      // Right: Scaled Right Triangle
-      ctx.shape(layer, "rect", { x: 300, y: 20, width: 316, height: 356, rx: 16, fill: "var(--m-svg-card)", stroke: "var(--m-svg-line)" });
-      const scale = Math.min(210 / Math.max(a, b), 180 / Math.max(a, b));
-      const tx0 = 350;
-      const ty0 = 266;
-      const wPx = b * scale;
-      const hPx = a * scale;
-
-      ctx.shape(layer, "polygon", {
-        points: `${tx0},${ty0} ${tx0 + wPx},${ty0} ${tx0},${ty0 - hPx}`,
-        fill: "var(--m-blue-soft)",
-        stroke: "var(--m-blue)",
-        "stroke-width": 3,
-      });
-      ctx.shape(layer, "rect", { x: tx0, y: ty0 - 14, width: 14, height: 14, fill: "none", stroke: "var(--m-blue)", "stroke-width": 2 });
-
-      ctx.shape(layer, "text", { x: tx0 + wPx / 2, y: ty0 + 22, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--m-blue-ink)" }, `b = ${b}`);
-      ctx.shape(layer, "text", { x: tx0 - 10, y: ty0 - hPx / 2, "text-anchor": "end", "font-size": 14, "font-weight": 900, fill: "var(--m-orange-ink)" }, `a = ${a}`);
-      ctx.shape(layer, "text", { x: tx0 + wPx / 2 + 12, y: ty0 - hPx / 2 - 6, "font-size": 14, "font-weight": 900, fill: "var(--m-green-ink)" }, `c = ${c}`);
-
-      ctx.shape(layer, "text", { x: 458, y: 318, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--m-svg-ink)" }, `${a}² + ${b}² = ${c}²`);
-      ctx.shape(layer, "text", { x: 458, y: 344, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--m-purple-ink)" }, `${a * a} + ${b * b} = ${c * c}`);
-
-      const hp = ptOf(m, n);
-      moveHandle(mnHandle, hp.x, hp.y);
-      ctx.shape(
-        layer,
-        "text",
-        {
-          x: m >= 7 ? hp.x - 18 : hp.x + 18,
-          y: hp.y + 22,
-          "text-anchor": "middle",
-          "font-size": 11.5,
-          "font-weight": 800,
-          fill: "var(--m-blue-ink)",
-        },
-        "m,n",
-      );
-
-      ctx.status(`(m=${m}, n=${n}) → (${a}, ${b}, ${c}) — ${primitive ? "Primitive!" : "Scaled multiple."}`, primitive ? "good" : "");
-      addReadout(ctx, [
-        ["(m, n)", `(${m}, ${n})`],
-        ["Triple (a, b, c)", `(${a}, ${b}, ${c})`, "var(--m-blue-ink)"],
-        ["Status", primitive ? "Primitive" : `×${gcd(a, b)} Multiple`, primitive ? "var(--m-green-ink)" : "var(--m-orange-ink)"],
-        ["Check", `${a * a + b * b} = ${c * c}`],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("(3, 4, 5)", () => {
-        m = 2;
-        n = 1;
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("(5, 12, 13)", () => {
-        m = 3;
-        n = 2;
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("(8, 15, 17)", () => {
-        m = 4;
-        n = 1;
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 12. ms: Odd-Sum L-Gnomon Induction
-  function mountInductionDomino(ctx) {
-    let n = 4;
-    let knocked = 4;
-    let animTimers = [];
-
-    function clearAnim() {
-      while (animTimers.length) clearTimeout(animTimers.pop());
-    }
-    ctx.onCleanup(clearAnim);
-
-    const svg = ctx.svg("Odd-sum L-gnomon induction and domino chain", "0 0 640 400");
-    ctx.stage.append(svg);
-    const layer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const gx0 = 36;
-    const gy0 = 32;
-    const cell = 24;
-
-    const cornerHandle = ctx.handle(handleLayer, gx0 + n * cell, gy0 + n * cell, {
-      color: "#6d28d9",
-      r: 12,
-      hitR: 24,
-      label: "n",
-      pulse: true,
-      attrs: { "aria-label": "Drag corner to grow n by n induction grid" },
-      onDrag: {
-        onMove: (px, py) => {
-          const next = clamp(Math.round(Math.max(px - gx0, py - gy0) / cell), 1, 10);
-          if (next !== n) {
-            clearAnim();
-            n = next;
-            knocked = n;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    const layerColors = [
-      "var(--m-blue)",
-      "var(--m-orange)",
-      "var(--m-green)",
-      "var(--m-purple)",
-      "var(--m-gold)",
-      "var(--m-red)",
-    ];
-
-    function render() {
-      layer.replaceChildren();
-      n = clamp(n, 1, 10);
-
-      for (let r = 0; r < n; r++) {
-        for (let c = 0; c < n; c++) {
-          const k = Math.max(r, c);
-          ctx.shape(layer, "rect", {
-            x: gx0 + c * cell + 1.5,
-            y: gy0 + r * cell + 1.5,
-            width: cell - 3,
-            height: cell - 3,
-            rx: 4,
-            fill: layerColors[k % layerColors.length],
-            opacity: 0.88,
-          });
-        }
-      }
-
-      // Domino chain on right
-      ctx.shape(layer, "rect", { x: 312, y: 26, width: 304, height: 262, rx: 16, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
-      ctx.shape(layer, "text", { x: 464, y: 54, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--m-svg-ink)" }, "Domino Proof Chain");
-
-      const dStep = 26;
-      for (let k = 1; k <= 10; k++) {
-        const dx = 332 + (k - 1) * dStep;
-        const dy = 136;
-        const active = k <= n;
-        const fallen = k <= knocked && active;
-        const tilt = fallen ? 24 : 0;
-        const g = ctx.shape(layer, "g", {
-          transform: `rotate(${tilt} ${dx} ${dy + 42})`,
-          class: "m-clickable",
-        });
-        ctx.shape(g, "rect", {
-          x: dx - 7,
-          y: dy,
-          width: 14,
-          height: 44,
-          rx: 3,
-          fill: active ? layerColors[(k - 1) % layerColors.length] : "var(--m-svg-card)",
-          stroke: "var(--m-svg-axis)",
-          "stroke-width": 1.3,
-          opacity: active ? 1 : 0.35,
-        });
-        ctx.shape(layer, "text", { x: dx, y: 204, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: active ? "var(--m-svg-ink)" : "var(--m-svg-muted)" }, String(k));
-        g.onclick = () => {
-          clearAnim();
-          n = k;
-          knocked = k;
+      // Bottom tile chooser
+      ctx.shape(layer, "text", { x: 320, y: 262, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--m-svg-muted)" }, "Tap the last two glowing cars to finish the pattern!");
+      for (let t = 0; t < 3; t++) {
+        const bx = 170 + t * 110;
+        const btnG = ctx.shape(layer, "g", { class: "m-clickable", role: "button", "aria-label": `Set next car to ${tokens[t].name}` });
+        ctx.shape(btnG, "rect", { x: bx, y: 288, width: 84, height: 68, rx: 16, fill: "var(--m-svg-card)", stroke: tokens[t].color, "stroke-width": 2.5 });
+        ctx.shape(btnG, "text", { x: bx + 42, y: 334, "text-anchor": "middle", "font-size": 34 }, tokens[t].icon);
+        btnG.onclick = () => {
+          guess1 = guess2;
+          guess2 = t;
           ctx.sfx.pop();
           render();
         };
       }
 
-      const odds = Array.from({ length: n }, (_, i) => 2 * i + 1).join(" + ");
-      ctx.shape(layer, "text", { x: 464, y: 244, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--m-blue-ink)" }, `Base P(1): 1 = 1²`);
-      ctx.shape(layer, "text", { x: 464, y: 268, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--m-purple-ink)" }, `Step: ${n - 1}² + ${2 * n - 1} = ${n}²`);
-
-      ctx.shape(layer, "rect", { x: 36, y: 318, width: 580, height: 54, rx: 14, fill: "var(--m-svg-card)", stroke: "var(--m-svg-line)" });
-      ctx.shape(layer, "text", { x: 326, y: 351, "text-anchor": "middle", "font-size": n <= 7 ? 16 : 13.5, "font-weight": 900, fill: "var(--m-svg-ink)" }, `${odds} = ${n}² = ${n * n}`);
-
-      moveHandle(cornerHandle, gx0 + n * cell, gy0 + n * cell);
-      ctx.status(`Adding the ${n}th odd gnomon (${2 * n - 1}) completes ${n}×${n} = ${n * n}.`, "good");
+      ctx.status(solved ? `Choo-choo! ${mode} pattern complete!` : `Match the ${mode} rhythm on the last two cars.`, solved ? "good" : "");
       addReadout(ctx, [
-        ["Step n", n],
-        ["Latest Odd", 2 * n - 1, "var(--m-orange-ink)"],
-        ["Total Tiles", `${n}² = ${n * n}`, "var(--m-green-ink)"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("−1", () => {
-        clearAnim();
-        n = Math.max(1, n - 1);
-        knocked = n;
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("+1 Gnomon", () => {
-        clearAnim();
-        n = Math.min(10, n + 1);
-        knocked = n;
-        ctx.sfx.win();
-        render();
-      }, { primary: true }),
-      ctx.btn("Topple Chain", () => {
-        clearAnim();
-        knocked = 0;
-        ctx.sfx.whoosh();
-        render();
-        for (let k = 1; k <= n; k++) {
-          animTimers.push(
-            setTimeout(() => {
-              knocked = k;
-              ctx.sfx.pop();
-              render();
-            }, k * 90),
-          );
-        }
-      }),
-    ]);
-
-    render();
-  }
-
-  // 13. phd: p-adic Ruler & Valuation v_p(n)
-  function mountPAdicRuler(ctx) {
-    let p = 2;
-    let xVal = 24;
-    let yVal = 8;
-
-    const svg = ctx.svg("p-adic valuation ruler", "0 0 640 400");
-    ctx.stage.append(svg);
-    const layer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const rx0 = 42;
-    const rx1 = 604;
-    const baseY = 250;
-    const xOf = (k) => rx0 + ((k - 1) / 31) * (rx1 - rx0);
-    const valOf = (px) => clamp(Math.round(1 + ((px - rx0) / (rx1 - rx0)) * 31), 1, 32);
-
-    const xHandle = ctx.handle(handleLayer, xOf(xVal), baseY + 28, {
-      color: "#0284c7",
-      r: 13,
-      hitR: 24,
-      label: "x",
-      pulse: true,
-      attrs: { "aria-label": "Drag number x along p-adic ruler" },
-      onDrag: {
-        onMove: (px) => {
-          const nv = valOf(px);
-          if (nv !== xVal) {
-            xVal = nv;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    const yHandle = ctx.handle(handleLayer, xOf(yVal), baseY + 70, {
-      color: "#ea580c",
-      r: 13,
-      hitR: 24,
-      label: "y",
-      attrs: { "aria-label": "Drag number y along p-adic ruler" },
-      onDrag: {
-        onMove: (px) => {
-          const nv = valOf(px);
-          if (nv !== yVal) {
-            yVal = nv;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function vp(n, prime) {
-      if (n === 0) return Infinity;
-      let k = Math.abs(Math.trunc(n));
-      let count = 0;
-      while (k % prime === 0) {
-        count++;
-        k /= prime;
-      }
-      return count;
-    }
-
-    function padicStr(v, prime) {
-      if (!Number.isFinite(v)) return "0";
-      if (v === 0) return "1";
-      return `1/${Math.pow(prime, v)}`;
-    }
-
-    function render() {
-      layer.replaceChildren();
-
-      ctx.shape(layer, "rect", { x: 24, y: 18, width: 592, height: 60, rx: 16, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
-      const diff = Math.abs(xVal - yVal);
-      const vd = vp(diff, p);
-      const distStr = padicStr(vd, p);
-      ctx.shape(
-        layer,
-        "text",
-        { x: 320, y: 55, "text-anchor": "middle", "font-size": 19, "font-weight": 900, fill: "var(--m-svg-ink)" },
-        `|${xVal} − ${yVal}|_${p} = ${distStr}   (v_${p}(${diff}) = ${Number.isFinite(vd) ? vd : "∞"})`,
-      );
-
-      ctx.shape(layer, "line", { x1: rx0 - 10, y1: baseY, x2: rx1 + 10, y2: baseY, stroke: "var(--m-svg-axis)", "stroke-width": 2.5 });
-
-      for (let k = 1; k <= 32; k++) {
-        const kx = xOf(k);
-        const v = vp(k, p);
-        const h = 16 + v * 26;
-        const isX = k === xVal;
-        const isY = k === yVal;
-        ctx.shape(layer, "line", {
-          x1: kx,
-          y1: baseY,
-          x2: kx,
-          y2: baseY - h,
-          stroke: isX ? "var(--m-blue)" : isY ? "var(--m-orange)" : v > 0 ? "var(--m-purple)" : "var(--m-svg-line)",
-          "stroke-width": isX || isY ? 5.5 : 3,
-          "stroke-linecap": "round",
-        });
-        if (k % 4 === 0 || k === 1 || isX || isY) {
-          ctx.shape(
-            layer,
-            "text",
-            {
-              x: kx,
-              y: baseY - h - 7,
-              "text-anchor": "middle",
-              "font-size": 10.5,
-              "font-weight": isX || isY ? 900 : 700,
-              fill: isX ? "var(--m-blue-ink)" : isY ? "var(--m-orange-ink)" : "var(--m-svg-ink)",
-            },
-            String(k),
-          );
-        }
-      }
-
-      // Track rails and labels for x and y handles
-      ctx.shape(layer, "text", { x: 20, y: baseY + 33, "font-size": 13, "font-weight": 900, fill: "var(--m-blue-ink)" }, "x:");
-      ctx.shape(layer, "line", { x1: rx0, y1: baseY + 28, x2: rx1, y2: baseY + 28, stroke: "var(--m-svg-line)", "stroke-width": 5, "stroke-linecap": "round" });
-
-      ctx.shape(layer, "text", { x: 20, y: baseY + 75, "font-size": 13, "font-weight": 900, fill: "var(--m-orange-ink)" }, "y:");
-      ctx.shape(layer, "line", { x1: rx0, y1: baseY + 70, x2: rx1, y2: baseY + 70, stroke: "var(--m-svg-line)", "stroke-width": 5, "stroke-linecap": "round" });
-
-      moveHandle(xHandle, xOf(xVal), baseY + 28);
-      moveHandle(yHandle, xOf(yVal), baseY + 70);
-
-      const vx = vp(xVal, p);
-      ctx.status(`In ℚ_${p}, ${xVal} and ${yVal} sit distance ${distStr} apart!`, vd >= 2 ? "good" : "");
-      addReadout(ctx, [
-        ["Prime p", p, "var(--m-purple-ink)"],
-        [`|${xVal}|_${p}`, padicStr(vx, p), "var(--m-blue-ink)"],
-        [`|${yVal}|_${p}`, padicStr(vp(yVal, p), p), "var(--m-orange-ink)"],
-        [`|x − y|_${p}`, distStr, "var(--m-green-ink)"],
+        ["Rhythm", mode],
+        ["Car 5", tokens[guess1].icon + " " + tokens[guess1].name],
+        ["Car 6", tokens[guess2].icon + " " + tokens[guess2].name],
+        ["Match", solved ? "All set!" : "Keep tapping", solved ? "var(--m-green-ink)" : "var(--m-orange-ink)"],
       ]);
     }
 
     ctx.controls.append(
       ctx.chipGroup(
         [
-          ["2", "p = 2"],
-          ["3", "p = 3"],
-          ["5", "p = 5"],
+          ["AB", "ABAB"],
+          ["AAB", "AABAAB"],
+          ["ABC", "ABCABC"],
         ],
-        "2",
+        "AB",
         (v) => {
-          p = Number(v);
+          mode = v;
+          guess1 = 1;
+          guess2 = 0;
           render();
         },
       ),
     );
     ctrlRow(ctx, [
-      ctx.btn("24 vs 8 (Close!)", () => {
-        p = 2;
-        xVal = 24;
-        yVal = 8;
-        ctx.sfx.pop();
+      ctx.btn("Auto-Finish", () => {
+        const s = expectedPattern();
+        guess1 = s[4];
+        guess2 = s[5];
+        ctx.sfx.win();
         render();
-      }),
-      ctx.btn("24 vs 25 (Far!)", () => {
-        p = 2;
-        xVal = 24;
-        yVal = 25;
-        ctx.sfx.pop();
-        render();
-      }),
+      }, { primary: true }),
     ]);
 
     render();
   }
 
-  // 14. phd: Prime Counting π(x) vs x / ln x
-  function mountPrimeCounting(ctx) {
-    let xMaxVal = 30;
-    let showGaps = true;
+  // 1.9: Fair-Share Picnic Plates
+  function mountShareCookies(ctx) {
+    let cookies = 8;
+    let friends = 2;
 
-    const svg = ctx.svg("Prime counting function pi(x) vs x over ln x", "0 0 640 400");
+    const svg = ctx.svg("Fair-share picnic cookie plates", "0 0 640 400");
     ctx.stage.append(svg);
     const layer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const px0 = 60;
-    const px1 = 604;
-    const py0 = 32;
-    const py1 = 306;
-    const xOf = (x) => px0 + ((x - 2) / 58) * (px1 - px0);
-    const yOf = (y) => py1 - (y / 22) * (py1 - py0);
-
-    const xHandle = ctx.handle(handleLayer, xOf(xMaxVal), py1, {
-      color: "#0f7657",
+    const bx0 = 96;
+    const bx1 = 544;
+    const hCookies = ctx.handle(handleLayer, bx0, 352, {
+      color: "#b45309",
       r: 13,
       hitR: 24,
-      label: "x",
+      label: "🍪",
       pulse: true,
-      attrs: { "aria-label": "Drag upper bound x from 2 to 60" },
+      attrs: { "aria-label": "Drag cookie count 2 to 16" },
       onDrag: {
         onMove: (px) => {
-          const nx = clamp(Math.round(2 + ((px - px0) / (px1 - px0)) * 58), 2, 60);
-          if (nx !== xMaxVal) {
-            xMaxVal = nx;
+          const nc = clamp(Math.round(2 + ((px - bx0) / (bx1 - bx0)) * 14), 2, 16);
+          if (nc !== cookies) {
+            cookies = nc;
             ctx.sfx.pop();
             render();
           }
@@ -2783,130 +1521,73 @@
       },
     });
 
-    function piOf(n) {
-      let c = 0;
-      for (let k = 2; k <= n; k++) if (isPrime(k)) c++;
-      return c;
-    }
-
-    // Offset logarithmic integral ∫₂ˣ dt / ln(t) via trapezoid rule (continuous: 0 at x=2)
-    function liApprox(x) {
-      if (x <= 2) return 0;
-      const steps = 40;
-      const h = (x - 2) / steps;
-      let sum = 0;
-      for (let i = 0; i <= steps; i++) {
-        const t = 2 + i * h;
-        const w = i === 0 || i === steps ? 0.5 : 1;
-        sum += w / Math.log(t);
-      }
-      return sum * h;
-    }
-
     function render() {
       layer.replaceChildren();
+      const each = Math.floor(cookies / friends);
+      const rem = cookies % friends;
+      const plateColors = ["var(--m-blue)", "var(--m-green)", "var(--m-purple)", "var(--m-orange)"];
+      const plateW = 128;
+      const gap = 18;
+      const startX = 320 - (friends * plateW + (friends - 1) * gap) / 2;
 
-      ctx.shape(layer, "rect", { x: px0, y: py0, width: px1 - px0, height: py1 - py0, rx: 8, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)" });
+      for (let f = 0; f < friends; f++) {
+        const px = startX + f * (plateW + gap) + plateW / 2;
+        const py = 148;
+        ctx.shape(layer, "circle", { cx: px, cy: py, r: 62, fill: "var(--m-svg-card)", stroke: plateColors[f], "stroke-width": 4 });
+        ctx.shape(layer, "circle", { cx: px, cy: py, r: 48, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)", "stroke-width": 1.2 });
 
-      // Grid lines
-      for (let y = 5; y <= 20; y += 5) {
-        ctx.shape(layer, "line", { x1: px0, y1: yOf(y), x2: px1, y2: yOf(y), stroke: "var(--m-svg-line)", "stroke-dasharray": "4 4" });
-        ctx.shape(layer, "text", { x: px0 - 10, y: yOf(y) + 4, "text-anchor": "end", "font-size": 11.5, "font-weight": 700, fill: "var(--m-svg-muted)" }, String(y));
-      }
-      for (let x = 10; x <= 60; x += 10) {
-        ctx.shape(layer, "line", { x1: xOf(x), y1: py0, x2: xOf(x), y2: py1, stroke: "var(--m-svg-line)", "stroke-dasharray": "4 4" });
-        ctx.shape(layer, "text", { x: xOf(x), y: py1 + 20, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--m-svg-muted)" }, String(x));
-      }
-
-      // Exact staircase π(t) up to xMaxVal
-      let stepD = `M${xOf(2)} ${yOf(0)}`;
-      let curCount = 0;
-      const primesUpTo = [];
-      for (let k = 2; k <= xMaxVal; k++) {
-        if (isPrime(k)) {
-          stepD += ` L${xOf(k)} ${yOf(curCount)}`;
-          curCount++;
-          stepD += ` L${xOf(k)} ${yOf(curCount)}`;
-          primesUpTo.push(k);
-        } else if (k === xMaxVal) {
-          stepD += ` L${xOf(k)} ${yOf(curCount)}`;
+        for (let k = 0; k < each; k++) {
+          const ang = (k / Math.max(1, each)) * Math.PI * 2 - Math.PI / 2;
+          const rad = each === 1 ? 0 : 23;
+          ctx.shape(layer, "circle", { cx: px + rad * Math.cos(ang), cy: py + rad * Math.sin(ang), r: 11, fill: "#d97706", stroke: "#78350f", "stroke-width": 1.5 });
         }
-      }
-      ctx.shape(layer, "path", { d: stepD, fill: "none", stroke: "var(--m-green)", "stroke-width": 3 });
-
-      // Smooth x / ln(x)
-      let gaussD = "";
-      let liD = "";
-      for (let k = 2; k <= xMaxVal; k++) {
-        const gVal = k / Math.log(k);
-        const lVal = liApprox(k);
-        gaussD += (k === 2 ? "M" : " L") + `${xOf(k).toFixed(1)} ${yOf(clamp(gVal, 0, 22)).toFixed(1)}`;
-        liD += (k === 2 ? "M" : " L") + `${xOf(k).toFixed(1)} ${yOf(clamp(lVal, 0, 22)).toFixed(1)}`;
-      }
-      ctx.shape(layer, "path", { d: gaussD, fill: "none", stroke: "var(--m-blue)", "stroke-width": 2.4, "stroke-dasharray": "6 4" });
-      ctx.shape(layer, "path", { d: liD, fill: "none", stroke: "var(--m-purple)", "stroke-width": 2.2, "stroke-dasharray": "2 4" });
-
-      if (showGaps) {
-        for (let i = 1; i < primesUpTo.length; i++) {
-          const gap = primesUpTo[i] - primesUpTo[i - 1];
-          const gx = xOf(primesUpTo[i]);
-          ctx.shape(layer, "rect", {
-            x: gx - 3,
-            y: 368 - gap * 4.5,
-            width: 6,
-            height: gap * 4.5,
-            rx: 2,
-            fill: "var(--m-orange)",
-          });
-        }
-        ctx.shape(layer, "text", { x: px0, y: 386, "font-size": 11.5, "font-weight": 800, fill: "var(--m-orange-ink)" }, "Prime gaps (p_{k+1} − p_k)");
+        ctx.shape(layer, "text", { x: px, y: py + 84, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--m-svg-ink)" }, `${each} each`);
       }
 
-      // Legend
-      ctx.shape(layer, "text", { x: 80, y: 54, "font-size": 13, "font-weight": 900, fill: "var(--m-green-ink)" }, "— π(x) exact");
-      ctx.shape(layer, "text", { x: 184, y: 54, "font-size": 13, "font-weight": 900, fill: "var(--m-blue-ink)" }, "-- x / ln x");
-      ctx.shape(layer, "text", { x: 280, y: 54, "font-size": 13, "font-weight": 900, fill: "var(--m-purple-ink)" }, "·· Li(x)");
+      if (rem > 0) {
+        ctx.shape(layer, "rect", { x: 180, y: 266, width: 280, height: 46, rx: 14, fill: "var(--m-amber)", stroke: "var(--m-gold)", "stroke-width": 1.8 });
+        ctx.shape(layer, "text", { x: 320, y: 295, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--m-amber-ink)" }, `${rem} extra cookie${rem > 1 ? "s" : ""} left in basket`);
+      } else {
+        ctx.shape(layer, "rect", { x: 180, y: 266, width: 280, height: 46, rx: 14, fill: "var(--m-green-soft)", stroke: "var(--m-green)", "stroke-width": 1.8 });
+        ctx.shape(layer, "text", { x: 320, y: 295, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--m-green-ink)" }, `Fair share! ${cookies} ÷ ${friends} = ${each}`);
+      }
 
-      moveHandle(xHandle, xOf(xMaxVal), py1);
+      ctx.shape(layer, "line", { x1: bx0, y1: 352, x2: bx1, y2: 352, stroke: "var(--m-svg-line)", "stroke-width": 7, "stroke-linecap": "round" });
+      moveHandle(hCookies, bx0 + ((cookies - 2) / 14) * (bx1 - bx0), 352);
 
-      const piX = piOf(xMaxVal);
-      const gaussX = xMaxVal / Math.log(xMaxVal);
-      const liX = liApprox(xMaxVal);
-      const ratio = gaussX > 0 ? piX / gaussX : 1;
-
-      ctx.status(`Up to ${xMaxVal}: π(${xMaxVal}) = ${piX} primes, x/ln(x) ≈ ${gaussX.toFixed(2)}.`, "good");
+      ctx.status(rem === 0 ? `Fair! ${cookies} shared among ${friends} gives ${each} each.` : `${each} each with ${rem} leftover.`, rem === 0 ? "good" : "");
       addReadout(ctx, [
-        ["Bound x", xMaxVal],
-        ["Exact π(x)", piX, "var(--m-green-ink)"],
-        ["x / ln(x)", gaussX.toFixed(2), "var(--m-blue-ink)"],
-        ["Li(x)", liX.toFixed(2), "var(--m-purple-ink)"],
-        ["π(x) / (x/ln x)", ratio.toFixed(3)],
+        ["Cookies", cookies],
+        ["Friends", friends],
+        ["Each Gets", each, "var(--m-green-ink)"],
+        ["Leftover", rem, rem ? "var(--m-orange-ink)" : "var(--m-green-ink)"],
       ]);
     }
 
+    ctx.controls.append(
+      ctx.chipGroup(
+        [
+          ["2", "2 Friends"],
+          ["3", "3 Friends"],
+          ["4", "4 Friends"],
+        ],
+        "2",
+        (v) => {
+          friends = Number(v);
+          render();
+        },
+      ),
+    );
     ctrlRow(ctx, [
-      ctx.btn("−5 x", () => {
-        xMaxVal = clamp(xMaxVal - 5, 2, 60);
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("+5 x", () => {
-        xMaxVal = clamp(xMaxVal + 5, 2, 60);
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn(showGaps ? "Gaps: ON" : "Gaps: OFF", (e) => {
-        showGaps = !showGaps;
-        e.currentTarget.textContent = showGaps ? "Gaps: ON" : "Gaps: OFF";
-        ctx.sfx.whoosh();
-        render();
-      }, { pressed: showGaps, className: "m-btn-amber" }),
+      ctx.btn("−1 Cookie", () => { cookies = Math.max(2, cookies - 1); ctx.sfx.pop(); render(); }),
+      ctx.btn("+1 Cookie", () => { cookies = Math.min(16, cookies + 1); ctx.sfx.pop(); render(); }),
+      ctx.btn("12 Cookies", () => { cookies = 12; ctx.sfx.win(); render(); }),
     ]);
 
     render();
   }
 
-  const chapters = [
+  const unit1Chapters = [
     {
       id: "numberblocks-playground",
       tier: "3-6",
@@ -2920,8 +1601,7 @@
         yue: "疊起兩座彩色積木塔，撳播放掣睇下佢哋加埋或者拎走幾多！",
       },
       biggerIdea: {
-        summary:
-          "Putting two towers side by side joins their blocks into a bigger sum. Taking blocks away leaves a smaller tower behind, and you can watch every hop along the number line below!",
+        summary: "Putting two towers side by side joins their blocks into a bigger sum. Taking blocks away leaves a smaller tower behind, and you can watch every hop along the number line below!",
         formula: "a + b = total   |   a − b = what is left  (0 ≤ b ≤ a)",
         note: "Addition and subtraction undo each other: if 3 + 2 = 5, then 5 − 2 = 3.",
       },
@@ -2940,252 +1620,303 @@
         yue: "撳下圓片或者拖隻手掣，將十或者二十拆成一對好朋友數字！",
       },
       biggerIdea: {
-        summary:
-          "Ten-frames show at a glance how many blue tokens and amber partner tokens fit together to fill a neat ten or twenty.",
+        summary: "Ten-frames show at a glance how many blue tokens and amber partner tokens fit together to fill a neat ten or twenty.",
         formula: "a + b = 10   or   a + b = 20",
         note: "Knowing partners of 10 makes adding across tens effortless in your head.",
       },
       mount: (ctx) => mountTenFrameBonds(wrapCtx(ctx)),
     },
     {
-      id: "number-line-jumps",
-      tier: "7-12",
+      id: "cuisenaire-number-rods",
+      tier: "3-6",
+      icon: "📏",
+      title: "Rainbow Number Rods",
+      prompt: "Drag the rod handles to snap two colorful rods side-by-side under the matching total bar!",
+      speech: {
+        en: "Snap two rainbow rods end-to-end and see how long they grow together!",
+        fr: "Colle deux baguettes colorées bout à bout pour voir leur longueur totale!",
+        zh: "把两根彩色数棒拼在一起，看看它们加起来有多长！",
+        yue: "將兩條彩色數棒拍埋一齊，睇下佢哋加埋有幾長！",
+      },
+      biggerIdea: {
+        summary: "Length lets you feel addition with your eyes! Joining a 4-rod and a 3-rod reaches the exact same mark as a 7-rod.",
+        formula: "len(A) + len(B) = len(A ∥ B)",
+        note: "Swapping the rods changes the order without changing the total length (commutativity).",
+      },
+      mount: (ctx) => mountCuisenaireRods(wrapCtx(ctx)),
+    },
+    {
+      id: "subitizing-dot-plates",
+      tier: "3-6",
+      icon: "🎲",
+      title: "Domino Dot Clusters",
+      prompt: "Tap each domino side or drag the handle to spot how many dots appear without counting one-by-one!",
+      speech: {
+        en: "Tap the domino dots to recognize pairs and totals at a single glance!",
+        fr: "Touche les points du domino pour reconnaître les sommes d'un seul coup d'œil!",
+        zh: "点一点多米诺骨牌圆点，一眼认出左右各有多少！",
+        yue: "撳下骨牌圓點，一眼睇出左右加埋有幾多粒！",
+      },
+      biggerIdea: {
+        summary: "Your brain can spot 3, 4, or 5 dots instantly in a neat pattern—this visual superpower is called subitizing!",
+        formula: "left + right = total pips  (0 ≤ pips ≤ 6)",
+        note: "Doubles like 3 + 3 = 6 and 5 + 5 = 10 are quick anchors for mental math.",
+      },
+      mount: (ctx) => mountSubitizingDots(wrapCtx(ctx)),
+    },
+    {
+      id: "skip-hop-stones",
+      tier: "3-6",
       icon: "🐸",
-      title: "Number Line & Negative Jumps",
-      prompt: "Drag frog A and jump target B across zero to explore negative hops and skip-counting!",
+      title: "Pond Lily-Pad Hops",
+      prompt: "Drag the frog or tap lily pads to jump by 2s, 5s, and 10s across the pond!",
       speech: {
-        en: "Drag frog A and jump B past zero to explore negative numbers!",
-        fr: "Fais glisser la grenouille A et le saut B sous zéro pour explorer les négatifs!",
-        zh: "拖动青蛙A和跳跃目标B，跨过零点，探索负数和跳数！",
-        yue: "拖動青蛙A同跳躍目標B，跨過零點，探索負數同跳數！",
+        en: "Hop the frog by twos, fives, and tens across the pond!",
+        fr: "Fais sauter la grenouille par bonds de 2, 5 et 10 sur les nénuphars!",
+        zh: "让青蛙按2、5、10的步子在荷叶上跳一跳！",
+        yue: "俾青蛙每步跳2、5或者10格，跳過荷葉池塘！",
       },
       biggerIdea: {
-        summary:
-          "Positive jumps hop right toward bigger numbers, while negative jumps hop left—right past zero into negative territory!",
-        formula: "a + (−b) = a − b   |   a + k·b = repeated skip-jumps",
-        note: "Every opposite pair (+b and −b) brings you right back where you started.",
+        summary: "Every equal hop repeats the same number—counting by 2s, 5s, or 10s builds the bridge from counting to multiplication.",
+        formula: "hops × step = landing pad",
+        note: "Counting by 5s always lands on 0 or 5; counting by 10s always lands on 0.",
       },
-      mount: (ctx) => mountNumberLineJumps(wrapCtx(ctx)),
+      mount: (ctx) => mountSkipHopStones(wrapCtx(ctx)),
     },
     {
-      id: "place-value-blocks",
-      tier: "7-12",
+      id: "even-odd-buddies",
+      tier: "3-6",
+      icon: "👯",
+      title: "Pair-Up Buddy Blocks",
+      prompt: "Drag the handle to stack blocks into pairs—spot which numbers leave 1 solo buddy!",
+      speech: {
+        en: "Pair up blocks two by two and spot which numbers are even or odd!",
+        fr: "Regroupe les blocs deux par deux pour voir les nombres pairs et impairs!",
+        zh: "把积木两两配对，看看哪些数刚好配完，哪些会多出一个！",
+        yue: "將積木兩個兩個配對，睇下邊啲數係雙數定單數！",
+      },
+      biggerIdea: {
+        summary: "Even numbers give every block a partner with none left over. Odd numbers always leave one cheerful solo block standing alone!",
+        formula: "Even = 2k   |   Odd = 2k + 1",
+        note: "Adding 1 to an even number always turns it odd, and adding 1 to an odd number makes it even!",
+      },
+      mount: (ctx) => mountEvenOddBuddies(wrapCtx(ctx)),
+    },
+    {
+      id: "compare-balance-pan",
+      tier: "3-6",
+      icon: "⚖️",
+      title: "Heavy-Light Scale",
+      prompt: "Drag the left and right pan weights to tip the scale and make <, =, or > appear!",
+      speech: {
+        en: "Load the balance pans to compare which side is heavier or equal!",
+        fr: "Charge les plateaux de la balance pour comparer plus petit, égal ou plus grand!",
+        zh: "拖动天平左右两边的积木块，看看哪边更重或者刚好一样重！",
+        yue: "拖動天平左右兩邊嘅積木，睇下邊邊重啲定係一樣重！",
+      },
+      biggerIdea: {
+        summary: "A heavier number pulls its side of the beam down, while equal weights make the beam sit flat and level!",
+        formula: "L < R   |   L = R   |   L > R",
+        note: "The open mouth of < or > always faces the bigger number.",
+      },
+      mount: (ctx) => mountCompareBalanceScale(wrapCtx(ctx)),
+    },
+    {
+      id: "pattern-train-tiles",
+      tier: "3-6",
+      icon: "🚂",
+      title: "Pattern Train Cars",
+      prompt: "Tap the last two glowing train cars to continue the repeating AB, AAB, or ABC rhythm!",
+      speech: {
+        en: "Tap the glowing train cars to finish the repeating color and shape pattern!",
+        fr: "Touche les derniers wagons pour compléter le motif qui se répète!",
+        zh: "点一点最后两节车厢，把重复的规律接下去！",
+        yue: "撳下最後兩卡車廂，將重複嘅規律接落去！",
+      },
+      biggerIdea: {
+        summary: "Patterns repeat like music! Once you hear the short beat—like red-blue or red-red-blue—you can predict what comes next forever.",
+        formula: "Period p: car(n + p) = car(n)",
+        note: "Spotting repeating rhythms is the seed of sequences and algebra!",
+      },
+      mount: (ctx) => mountPatternTrain(wrapCtx(ctx)),
+    },
+    {
+      id: "share-cookies-equal",
+      tier: "3-6",
+      icon: "🍪",
+      title: "Fair-Share Picnic Plates",
+      prompt: "Drag the cookie handle and pick 2, 3, or 4 friends to share cookies equally!",
+      speech: {
+        en: "Share cookies fairly onto every friend's plate and spot any leftovers!",
+        fr: "Partage les biscuits équitablement entre tes amis et repère les restes!",
+        zh: "把饼干公平分给每位好朋友，看看还剩几块！",
+        yue: "將餅乾公平分俾每位好朋友，睇下仲有冇剩！",
+      },
+      biggerIdea: {
+        summary: "Fair sharing splits a pile into equal groups. Sometimes every cookie fits neatly; other times a few leftovers wait in the basket!",
+        formula: "cookies = friends × each + leftover  (0 ≤ leftover < friends)",
+        note: "12 cookies share evenly among 2, 3, and 4 friends—that is why 12 is a favorite dozen!",
+      },
+      mount: (ctx) => mountShareCookies(wrapCtx(ctx)),
+    },
+  ];
+
+  window.BabyMathUnit1Chapters = unit1Chapters;
+
+  const units = [
+    {
+      id: "u1-number-sense",
+      level: "3-6",
+      course: "Early Number Sense",
+      title: "Unit 1 · Counting, Towers & Bonds",
+      shortTitle: "Unit 1 · Bonds",
+      icon: "🧱",
+      script: "units/u1-number-sense.js",
+      chapters: unit1Chapters.map((c) => ({
+        id: c.id,
+        tier: c.tier,
+        title: c.title,
+        icon: c.icon,
+        prompt: c.prompt,
+        formula: c.biggerIdea.formula,
+      })),
+    },
+    {
+      id: "u2-arithmetic-operations",
+      level: "7-12",
+      course: "Whole-Number Arithmetic",
+      title: "Unit 2 · Place Value, Negatives & Arrays",
+      shortTitle: "Unit 2 · Arithmetic",
       icon: "🏗️",
-      title: "Place Value & Regrouping",
-      prompt: "Add ones, tens, and hundreds—then Carry 10 small blocks into 1 big block or Borrow back!",
-      speech: {
-        en: "Bundle ten ones into one ten, or borrow one ten back into ten ones!",
-        fr: "Regroupe dix unités en une dizaine, ou emprunte une dizaine en dix unités!",
-        zh: "满十进一！把十个一捆成一个十，或者借一个十拆成十个一！",
-        yue: "滿十進一！將十個一紮成一個十，或者借一個十拆返做十個一！",
-      },
-      biggerIdea: {
-        summary:
-          "Our base-10 system packs ten ones into a tidy ten-rod and ten ten-rods into a hundred-flat so big numbers stay easy to read.",
-        formula: "10 × 1 = 10   |   10 × 10 = 100   |   Value = 100H + 10T + O",
-        note: "Carrying and borrowing never change the total number of blocks—only how they are bundled!",
-      },
-      mount: (ctx) => mountPlaceValueBlocks(wrapCtx(ctx)),
+      script: "units/u2-arithmetic-operations.js",
+      chapters: [
+        { id: "number-line-jumps", tier: "7-12", title: "Number Line & Negative Jumps", icon: "🐸", prompt: "Drag frog A and jump target B across zero to explore negative hops and skip-counting!", formula: "a + (−b) = a − b" },
+        { id: "place-value-blocks", tier: "7-12", title: "Place Value & Regrouping", icon: "🏗️", prompt: "Add ones, tens, and hundreds—then Carry 10 small blocks into 1 big block or Borrow back!", formula: "Value = 100H + 10T + O" },
+        { id: "multiplication-arrays", tier: "7-12", title: "Multiplication Arrays & Area Split", icon: "🟦", prompt: "Drag the corner handle to stretch the tile rectangle, and split Tens & Ones to multiply fast!", formula: "r × (10 + c) = 10r + rc" },
+        { id: "factor-rectangles", tier: "7-12", title: "Factor Rectangles & Primes", icon: "🧩", prompt: "Drag width w to pack all N squares into a clean rectangle. Which numbers only work as 1 × N?", formula: "N = w × q + r" },
+        { id: "negative-elevator", tier: "7-12", title: "Zero-Crossing Elevator", icon: "🛗", prompt: "Drag the elevator car past basement zero to feel signed floors and absolute distance!", formula: "|a − b| = floors between a and b" },
+        { id: "ratio-paint-mixer", tier: "7-12", title: "Ratio Paint Mixer", icon: "🎨", prompt: "Drag blue and yellow drop handles to mix identical green shades across equivalent ratios!", formula: "a : b = ka : kb" },
+        { id: "order-ops-brackets", tier: "7-12", title: "Operation Tree & Brackets", icon: "🌳", prompt: "Switch parentheses between (a + b) × c and a + (b × c) to watch the evaluation tree shift!", formula: "(a + b) × c ≠ a + b × c" },
+        { id: "division-remainder-wheels", tier: "7-12", title: "Gear & Remainder Box", icon: "⚙️", prompt: "Drag ball count N and box width d to pack equal groups and see the remainder gear!", formula: "N = q·d + r  (0 ≤ r < d)" },
+        { id: "lcm-gcd-step-races", tier: "7-12", title: "Bunny & Kangaroo Step Race", icon: "🐇", prompt: "Set bunny step a and kangaroo step b to spot their first shared landing flag (LCM)!", formula: "lcm(a, b) · gcd(a, b) = a · b" },
+      ],
     },
     {
-      id: "multiplication-arrays",
-      tier: "7-12",
-      icon: "🟦",
-      title: "Multiplication Arrays & Area Split",
-      prompt: "Drag the corner handle to stretch the tile rectangle, and split Tens & Ones to multiply fast!",
-      speech: {
-        en: "Drag the corner to resize the grid and split tens and ones!",
-        fr: "Fais glisser le coin pour agrandir le rectangle et séparer dizaines et unités!",
-        zh: "拖动角落手柄改变阵列大小，把十位和个位拆开相乘！",
-        yue: "拖動角落手掣改變陣列大細，將十位同個位拆開嚟乘！",
-      },
-      biggerIdea: {
-        summary:
-          "Chopping a big rectangle along a clean 10-line breaks one hard multiplication into two or four friendly bite-sized rectangles.",
-        formula: "r × (10 + c) = 10r + rc   |   (a + b)(c + d) = ac + ad + bc + bd",
-        note: "This area picture is the distributive law—the same rule behind algebra FOIL!",
-      },
-      mount: (ctx) => mountMultiplicationArrays(wrapCtx(ctx)),
-    },
-    {
-      id: "factor-rectangles",
-      tier: "7-12",
-      icon: "🧩",
-      title: "Factor Rectangles & Primes",
-      prompt: "Drag width w to pack all N squares into a clean rectangle. Which numbers only work as 1 × N?",
-      speech: {
-        en: "Drag the width to tile every square cleanly—spot primes with only one rectangle!",
-        fr: "Fais glisser la largeur pour former des rectangles parfaits et repérer les nombres premiers!",
-        zh: "拖动宽度w来拼出整整齐齐的长方形，找出只能排成一行的质数！",
-        yue: "拖動闊度w嚟砌出整齊嘅長方形，搵出只可以排成一行嘅質數！",
-      },
-      biggerIdea: {
-        summary:
-          "Composite numbers like 12 build many shapes (1×12, 2×6, 3×4). Prime numbers like 7 and 11 refuse every rectangle except a skinny 1×N strip!",
-        formula: "N = w × q + r   (w divides N ⟺ r = 0)",
-        note: "Primes are the indivisible building bricks of every whole number.",
-      },
-      mount: (ctx) => mountFactorRectangles(wrapCtx(ctx)),
-    },
-    {
-      id: "prime-sieve-eratosthenes",
-      tier: "hs",
+      id: "u3-primes-sequences",
+      level: "hs",
+      course: "Sequences, Series & Primes",
+      title: "Unit 3 · Sieves, Pascal & Roots",
+      shortTitle: "Unit 3 · Series",
       icon: "🕸️",
-      title: "Prime Sieve of Eratosthenes",
-      prompt: "Tap 2, 3, 5, and 7 to sweep all their multiples off the 100-chart and uncover every prime!",
-      speech: {
-        en: "Sweep out multiples of 2, 3, 5, and 7 to uncover every prime up to 100!",
-        fr: "Élimine les multiples de 2, 3, 5 et 7 pour révéler tous les nombres premiers!",
-        zh: "划掉2、3、5、7的倍数，用埃拉托色尼筛法找出100以内的全部质数！",
-        yue: "劃走2、3、5、7嘅倍數，用埃拉托斯特尼篩法搵出100以內所有質數！",
-      },
-      biggerIdea: {
-        summary:
-          "Instead of testing every number one by one, Eratosthenes sifted multiples like flour through a sieve—leaving pure primes shining behind.",
-        formula: "Every composite n ≤ N has a prime factor p ≤ √N  (√100 = 10)",
-        note: "Because the next prime 11 satisfies 11² = 121 > 100, sweeping up to 7 guarantees all remaining numbers are prime.",
-      },
-      mount: (ctx) => mountPrimeSieve(wrapCtx(ctx)),
+      script: "units/u3-primes-sequences.js",
+      chapters: [
+        { id: "prime-sieve-eratosthenes", tier: "hs", title: "Prime Sieve of Eratosthenes", icon: "🕸️", prompt: "Tap 2, 3, 5, and 7 to sweep all their multiples off the 100-chart and uncover every prime!", formula: "Composite n ≤ N has prime p ≤ √N" },
+        { id: "sequences-figurate", tier: "hs", title: "Figurate Sums & Fibonacci Spiral", icon: "🐚", prompt: "Switch between Triangular dots, Square shells, and Fibonacci tiles—drag n to see shapes sum!", formula: "T_n = n(n+1)/2" },
+        { id: "geometric-series-tiles", tier: "hs", title: "Infinite Square Cut (Geometric Series)", icon: "📐", prompt: "Pick ratio r and step n to watch nested colored tiles fill up to a / (1 − r)!", formula: "Σ_{k=0}^{∞} r^k = 1 / (1 − r)" },
+        { id: "pascal-binomial-quilt", tier: "hs", title: "Pascal's Triangle & Binomial Quilt", icon: "🔺", prompt: "Switch mod k coloring on Pascal's triangle to uncover Sierpinski fractals and 2^n row sums!", formula: "(a + b)^n = Σ C(n,k) a^{n-k} b^k" },
+        { id: "arithmetic-gauss-bridge", tier: "hs", title: "Gauss Rainbow Pairing", icon: "🌈", prompt: "Drag length n and step d to pair opposite ends of an arithmetic series into equal sums!", formula: "S_n = n(a_1 + a_n) / 2" },
+        { id: "complex-roots-unity", tier: "hs", title: "Roots of Unity Carousel", icon: "🎡", prompt: "Step degree n and spin the wheel handle to watch z^n = 1 form regular polygons on the unit circle!", formula: "ω_k = e^{2πik/n},  Σ ω_k = 0" },
+        { id: "quadratic-residues-parabola", tier: "hs", title: "Modular Squares & Residues", icon: "🎯", prompt: "Pick prime p and drag x to fold x² around the modular circle and spot quadratic residues!", formula: "y ≡ x² (mod p)" },
+        { id: "telescoping-difference-ladder", tier: "hs", title: "Telescoping Sum Canceler", icon: "🔭", prompt: "Drag N to watch inner +1/k and −1/k bars cancel cleanly, leaving only the two ends!", formula: "Σ_{k=1}^N (1/k − 1/(k+1)) = 1 − 1/(N+1)" },
+      ],
     },
     {
-      id: "sequences-figurate",
-      tier: "hs",
-      icon: "🐚",
-      title: "Figurate Sums & Fibonacci Spiral",
-      prompt: "Switch between Triangular dots, Square shells, and Fibonacci tiles—drag n to see shapes sum!",
-      speech: {
-        en: "Explore triangular numbers, square shells, and the Fibonacci golden ratio!",
-        fr: "Explore les nombres triangulaires, carrés et la spirale de Fibonacci!",
-        zh: "探索三角形数、正方形数和斐波那契黄金螺线！",
-        yue: "探索三角形數、正方形數同斐波那契黃金螺線！",
-      },
-      biggerIdea: {
-        summary:
-          "Numbers have secret geometry! Stacking rows makes triangles, wrapping L-layers builds squares, and tiling previous squares spirals toward the golden ratio.",
-        formula: "T_n = n(n+1)/2   |   S_n = n² = T_{n-1} + T_n   |   F_{n+1}/F_n → φ ≈ 1.618",
-        note: "Visual proofs turn algebra summations into patterns you can see at once.",
-      },
-      mount: (ctx) => mountSequencesFigurate(wrapCtx(ctx)),
-    },
-    {
-      id: "modular-clock-arithmetic",
-      tier: "ug",
+      id: "u4-number-theory-foundations",
+      level: "ug",
+      course: "Undergraduate Number Theory",
+      title: "Unit 4 · Euclid, Euler & Lattices",
+      shortTitle: "Unit 4 · Theory",
       icon: "🕰️",
-      title: "Modular Clock Arithmetic",
-      prompt: "Drag clock hand a and switch between +, ×, and a^b to watch star orbits wrap around mod m!",
-      speech: {
-        en: "Wrap sums, products, and powers around a modular clock!",
-        fr: "Enroule sommes, produits et puissances sur une horloge modulaire!",
-        zh: "把加法、乘法和幂运算绕在同余时钟上，观察美丽的星形轨道！",
-        yue: "將加法、乘法同次方繞喺同餘時鐘上面，睇下靚靚嘅星形軌道！",
-      },
-      biggerIdea: {
-        summary:
-          "Clock arithmetic wraps integers onto a circle of m hours. When a shares no factor with m, stepping by a visits every hour and has a unique multiplicative inverse!",
-        formula: "a ≡ r (mod m)   |   ∃ a⁻¹ (mod m) ⟺ gcd(a, m) = 1",
-        note: "Modular arithmetic powers cryptography, calendar math, and hash tables.",
-      },
-      mount: (ctx) => mountModularClock(wrapCtx(ctx)),
+      script: "units/u4-number-theory-foundations.js",
+      chapters: [
+        { id: "modular-clock-arithmetic", tier: "ug", title: "Modular Clock Arithmetic", icon: "🕰️", prompt: "Drag clock hand a and switch between +, ×, and a^b to watch star orbits wrap around mod m!", formula: "a ≡ r (mod m)" },
+        { id: "base-converter-abacus", tier: "ug", title: "Multi-Base Abacus (2, 8, 10, 16)", icon: "🧮", prompt: "Flip binary bits or drag the slider to watch one number wear Base 2, 8, 10, and 16 outfits!", formula: "N = Σ d_k · b^k" },
+        { id: "euclid-gcd-rectangles", tier: "ug", title: "Euclidean Rectangle Slicer", icon: "✂️", prompt: "Drag rectangle sides a and b to slice off largest squares until the last square reveals gcd(a, b)!", formula: "gcd(a, b) = gcd(b, a mod b)" },
+        { id: "euler-totient-coprime-wheel", tier: "ug", title: "Euler's Totient φ(n) Wheel", icon: "🎡", prompt: "Drag n to light up every coprime spoke around the wheel and test Euler's theorem a^{φ(n)} ≡ 1!", formula: "a^{φ(n)} ≡ 1 (mod n)  if gcd(a,n)=1" },
+        { id: "linear-diophantine-lattice", tier: "ug", title: "Diophantine Lattice ax + by = c", icon: "🕸️", prompt: "Slide c to sweep the line across the integer grid—spot when ax + by = c strikes exact lattice dots!", formula: "ax + by = c solvable ⟺ gcd(a,b) | c" },
+        { id: "chinese-remainder-grid", tier: "ug", title: "Chinese Remainder Torus", icon: "🗺️", prompt: "Tap any cell (r₁, r₂) in the m × n grid to trace the unique number matching both clock remainders!", formula: "ℤ/mnℤ ≅ ℤ/mℤ × ℤ/nℤ  (gcd(m,n)=1)" },
+        { id: "continued-fraction-spiral", tier: "ug", title: "Continued Fraction Tiler", icon: "🌀", prompt: "Pick √2, φ, π, or drag p/q to slice rectangles into continued fraction convergents [a₀; a₁, …]!", formula: "α = a₀ + 1/(a₁ + 1/(a₂ + …))" },
+        { id: "cantor-diagonal-matrix", tier: "ug", title: "Cantor's Diagonal Matrix", icon: "🧬", prompt: "Tap binary digits in the grid and watch the flipped diagonal build a number missing from every row!", formula: "d_k = 1 − a_{k,k} ⇒ d ∉ list" },
+      ],
     },
     {
-      id: "base-converter-abacus",
-      tier: "ug",
-      icon: "🧮",
-      title: "Multi-Base Abacus (2, 8, 10, 16)",
-      prompt: "Flip binary bits or drag the slider to watch one number wear Base 2, 8, 10, and 16 outfits!",
-      speech: {
-        en: "Flip bits and switch between binary, octal, decimal, and hexadecimal!",
-        fr: "Bascule les bits pour voir le même nombre en base 2, 8, 10 et 16!",
-        zh: "拨动二进制开关，实时比较二进制、八进制、十进制和十六进制！",
-        yue: "撥動二進制開關，即時比較二進制、八進制、十進制同十六進制！",
-      },
-      biggerIdea: {
-        summary:
-          "The number itself stays identical—only the grouping size changes! Computers speak Base 2 (bits) and group 4 bits neatly into one Hex digit (Base 16).",
-        formula: "N = Σ d_k · b^k   |   1 Hex digit = 4 Binary bits (2⁴ = 16)",
-        note: "Notice how toggling the left 4 bits only changes the left Hex digit!",
-      },
-      mount: (ctx) => mountBaseConverter(wrapCtx(ctx)),
-    },
-    {
-      id: "pythagorean-triples-lattice",
-      tier: "ms",
+      id: "u5-algebraic-induction-structures",
+      level: "ms",
+      course: "Discrete & Algebraic Structures",
+      title: "Unit 5 · Triples, Gaussian & RSA",
+      shortTitle: "Unit 5 · Algebra",
       icon: "📐",
-      title: "Pythagorean Triples & Euclid's Formula",
-      prompt: "Drag (m, n) on Euclid's integer lattice to generate exact right-triangle triples a² + b² = c²!",
-      speech: {
-        en: "Drag m and n on Euclid's lattice to generate whole-number right triangles!",
-        fr: "Fais glisser m et n pour générer des triplets pythagoriciens exacts!",
-        zh: "在欧几里得格点上拖动(m, n)，生成整数勾股数直角三角形！",
-        yue: "喺歐幾里得格點上拖動(m, n)，生成整數畢氏三元數直角三角形！",
-      },
-      biggerIdea: {
-        summary:
-          "Every primitive whole-number right triangle comes from picking two integers m > n and squaring the complex number (m + ni)²!",
-        formula: "a = m² − n²,  b = 2mn,  c = m² + n²   ⇒   a² + b² = c²",
-        note: "Primitive triples appear when gcd(m, n) = 1 and m − n is odd.",
-      },
-      mount: (ctx) => mountPythagoreanTriples(wrapCtx(ctx)),
+      script: "units/u5-algebraic-induction-structures.js",
+      chapters: [
+        { id: "pythagorean-triples-lattice", tier: "ms", title: "Pythagorean Triples & Euclid's Formula", icon: "📐", prompt: "Drag (m, n) on Euclid's integer lattice to generate exact right-triangle triples a² + b² = c²!", formula: "a=m²−n², b=2mn, c=m²+n²" },
+        { id: "induction-domino-sum", tier: "ms", title: "Odd-Sum L-Gnomon Induction", icon: "🔷", prompt: "Drag the corner handle to wrap another odd L-layer and knock down the domino proof chain!", formula: "k² + (2k+1) = (k+1)²" },
+        { id: "gaussian-integers-plane", tier: "ms", title: "Gaussian Integers ℤ[i] Norm Rings", icon: "🧭", prompt: "Drag z = a + bi on the complex grid to see its norm circle a² + b² and spot Gaussian primes!", formula: "N(a + bi) = a² + b²" },
+        { id: "fermat-two-squares", tier: "ms", title: "Fermat's p = a² + b² Windmill", icon: "🌬️", prompt: "Switch primes p ≡ 1 vs 3 (mod 4) and drag square side a to test when p splits into two squares!", formula: "p = a² + b² ⟺ p = 2 or p ≡ 1 (mod 4)" },
+        { id: "rsa-modular-exponentiation", tier: "ms", title: "RSA Lockbox (m^e mod N)", icon: "🔐", prompt: "Drag message m and watch public key e scramble it—then private key d unlocks the exact message!", formula: "(m^e)^d ≡ m (mod pq),  ed ≡ 1 (mod φ(N))" },
+        { id: "elliptic-curve-mod-p", tier: "ms", title: "Elliptic Curve Group mod p", icon: "🪩", prompt: "Tap two curve points P and Q on the finite field grid to compute their group sum P + Q!", formula: "y² ≡ x³ + ax + b (mod p)" },
+        { id: "pigeonhole-ramsey-party", tier: "ms", title: "Ramsey K₆ Friend-Stranger Party", icon: "🤝", prompt: "Tap edges between 6 party guests to try avoiding a same-color triangle—can you beat R(3,3)=6?", formula: "R(3, 3) = 6" },
+        { id: "generating-function-partitions", tier: "ms", title: "Partitions & Ferrers Conjugate", icon: "📊", prompt: "Add or flip Ferrers rows ↔ columns to prove why partition counts stay symmetric!", formula: "Σ p(n) q^n = Π (1 − q^k)⁻¹" },
+        { id: "catalan-dyck-paths", tier: "ms", title: "Catalan Dyck Mountain Paths", icon: "⛰️", prompt: "Tap steps to cycle valid mountain paths that never dip below sea level and count C_n!", formula: "C_n = C(2n, n) / (n + 1)" },
+      ],
     },
     {
-      id: "induction-domino-sum",
-      tier: "ms",
-      icon: "🔷",
-      title: "Odd-Sum L-Gnomon Induction",
-      prompt: "Drag the corner handle to wrap another odd L-layer and knock down the domino proof chain!",
-      speech: {
-        en: "Wrap odd L-layers into squares to see mathematical induction in action!",
-        fr: "Ajoute des couches impaires en L pour voir la récurrence faire tomber les dominos!",
-        zh: "加上一层层L形奇数块，看数学归纳法像多米诺骨牌一样成立！",
-        yue: "加多一層層L形奇數塊，睇下數學歸納法點樣好似骨牌咁推落去！",
-      },
-      biggerIdea: {
-        summary:
-          "Mathematical induction proves infinitely many cases in two steps: knock over the first domino P(1), and show every domino k pushes k + 1!",
-        formula: "P(1): 1 = 1²   |   P(k) ⇒ P(k+1): k² + (2k + 1) = (k + 1)²",
-        note: "Each new L-shaped gnomon adds k on top, k on the side, plus 1 corner tile = 2k + 1.",
-      },
-      mount: (ctx) => mountInductionDomino(wrapCtx(ctx)),
-    },
-    {
-      id: "p-adic-valuation-bars",
-      tier: "phd",
+      id: "u6-analytic-p-adic-theory",
+      level: "phd",
+      course: "Analytic & p-adic Number Theory",
+      title: "Unit 6 · p-adics, Zeta & Prime Gaps",
+      shortTitle: "Unit 6 · Analytic",
       icon: "🔬",
-      title: "p-adic Ruler & Valuation v_p(n)",
-      prompt: "Pick prime p and drag x and y to measure how deeply p divides their difference |x − y|_p!",
-      speech: {
-        en: "Measure p-adic proximity—where dividing by higher powers of p makes numbers closer!",
-        fr: "Mesure la distance p-adique où la divisibilité par p^k rapproche les nombres!",
-        zh: "选择素数p，拖动x和y，测量p进赋值与超度量距离！",
-        yue: "揀素數p，拖動x同y，量度p進賦值同超度量距離！",
-      },
-      biggerIdea: {
-        summary:
-          "In the p-adic world, two numbers are close when their difference is divisible by a huge power of p—making 8 and 24 much closer 2-adically than 24 and 25!",
-        formula: "v_p(n) = max{k : p^k | n}   |   |x − y|_p = p^{−v_p(x−y)}",
-        note: "The strong triangle inequality |x + y|_p ≤ max(|x|_p, |y|_p) makes every triangle isosceles!",
-      },
-      mount: (ctx) => mountPAdicRuler(wrapCtx(ctx)),
+      script: "units/u6-analytic-p-adic-theory.js",
+      chapters: [
+        { id: "p-adic-valuation-bars", tier: "phd", title: "p-adic Ruler & Valuation v_p(n)", icon: "🔬", prompt: "Pick prime p and drag x and y to measure how deeply p divides their difference |x − y|_p!", formula: "|x − y|_p = p^{−v_p(x−y)}" },
+        { id: "prime-counting-staircase", tier: "phd", title: "Prime Counting π(x) vs x / ln x", icon: "📈", prompt: "Drag x across 2..60 to compare the jagged prime staircase π(x) with Gauss's smooth x / ln x!", formula: "π(x) ~ x / ln(x) ~ Li(x)" },
+        { id: "p-adic-ultrametric-balls", tier: "phd", title: "p-adic Nested Balls & Hensel Lift", icon: "🎯", prompt: "Pick p and click balls inside ℤ_p to watch every ultrametric triangle become isosceles!", formula: "|x + y|_p ≤ max(|x|_p, |y|_p)" },
+        { id: "riemann-zeta-critical-strip", tier: "phd", title: "Riemann Zeta ζ(σ + it) Zero Spiral", icon: "🌀", prompt: "Drag height t along the critical line σ = 1/2 to watch ζ(s) spiral right through the origin!", formula: "ζ(1/2 + it) = 0 at t ≈ 14.135, 21.022…" },
+        { id: "chebyshev-psi-oscillations", tier: "phd", title: "Explicit Formula: Zeta Harmonics", icon: "🌊", prompt: "Add Riemann zero waves one by one to watch smooth cosine harmonics carve out prime steps ψ(x)!", formula: "ψ(x) = x − Σ_ρ x^ρ/ρ − ln(2π)" },
+        { id: "dirichlet-primes-progressions", tier: "phd", title: "Dirichlet Primes in a mod q", icon: "🏁", prompt: "Drag bound x across primes up to 120 to watch 1 mod 4 and 3 mod 4 race in Chebyshev's bias!", formula: "π(x; q, a) ~ Li(x) / φ(q)" },
+        { id: "euler-product-sieve", tier: "phd", title: "Euler Product Σ n^{−s} = Π (1−p^{−s})⁻¹", icon: "🧬", prompt: "Toggle primes p = 2, 3, 5, 7, 11 and drag s to watch the prime product converge to ζ(s)!", formula: "Σ_{n≥1} n^{−s} = Π_p (1 − p^{−s})⁻¹" },
+        { id: "mertens-mobius-walk", tier: "phd", title: "Möbius μ(n) & Mertens Walk", icon: "🚶", prompt: "Drag x to watch μ(n) = ±1 step up and down inside the ±√x envelope!", formula: "M(x) = Σ_{n ≤ x} μ(n)" },
+      ],
     },
     {
-      id: "prime-counting-staircase",
-      tier: "phd",
-      icon: "📈",
-      title: "Prime Counting π(x) vs x / ln x",
-      prompt: "Drag x across 2..60 to compare the jagged prime staircase π(x) with Gauss's smooth x / ln x!",
-      speech: {
-        en: "Compare the jagged prime counting staircase with Gauss's smooth x over ln x!",
-        fr: "Compare l'escalier des nombres premiers π(x) à la courbe lisse x / ln x!",
-        zh: "拖动x从2到60，比较素数阶梯函数π(x)与x除以ln(x)的光滑逼近！",
-        yue: "拖動x由2到60，比較質數階梯函數π(x)同x除以ln(x)嘅光滑逼近！",
-      },
-      biggerIdea: {
-        summary:
-          "Individual primes jump unpredictably, yet from afar their density thins out cleanly like 1 / ln(x)—the celebrated Prime Number Theorem.",
-        formula: "π(x) ~ x / ln(x) ~ Li(x) = ∫₂ˣ dt / ln(t)   as x → ∞",
-        note: "Hadamard and de la Vallée Poussin proved this in 1896 using zeros of the Riemann zeta function.",
-      },
-      mount: (ctx) => mountPrimeCounting(wrapCtx(ctx)),
+      id: "u7-algebraic-modular-frontiers",
+      level: "phd",
+      course: "Algebraic & Combinatorial Depth",
+      title: "Unit 7 · Modular Forms, Rings & Reciprocity",
+      shortTitle: "Unit 7 · Modular",
+      icon: "🕸️",
+      script: "units/u7-algebraic-modular-frontiers.js",
+      chapters: [
+        { id: "modular-fundamental-domain", tier: "phd", title: "SL₂(ℤ) Fundamental Domain", icon: "🛸", prompt: "Drag τ in the upper half-plane and apply T (τ+1) or S (−1/τ) to fold τ into the keyhole!", formula: "ℱ = {τ ∈ ℍ : |Re τ| ≤ 1/2, |τ| ≥ 1}" },
+        { id: "q-series-ramanujan-tau", tier: "phd", title: "q-Series & Ramanujan τ(n)", icon: "🎼", prompt: "Step n to expand Δ(q) = q Π(1−q^k)²⁴ and verify τ(mn) = τ(m)τ(n) for coprime indices!", formula: "Δ(τ) = Σ_{n≥1} τ(n) q^n" },
+        { id: "quadratic-number-rings", tier: "phd", title: "Rings ℤ[√d] & Non-Unique Factoring", icon: "💎", prompt: "Switch between ℤ[i], ℤ[√−5], and ℤ[√2] to see 6 split into irreducible norms without unique factoring!", formula: "6 = 2·3 = (1 + √−5)(1 − √−5) in ℤ[√−5]" },
+        { id: "eisenstein-integers-hex", tier: "phd", title: "Eisenstein Lattice ℤ[ω]", icon: "🐝", prompt: "Drag (a, b) on the 60° triangular lattice to compute Eisenstein norms N(a+bω) = a² − ab + b²!", formula: "N(a + bω) = a² − ab + b²,  ω³ = 1" },
+        { id: "fourier-on-zn-characters", tier: "phd", title: "Dirichlet Characters χ(n)", icon: "🎡", prompt: "Pick character index k mod m to spin roots of unity and check character orthogonality Σ χ = 0!", formula: "Σ_{a ∈ (ℤ/mℤ)^×} χ(a) = φ(m) or 0" },
+        { id: "szemeredi-3ap-checker", tier: "phd", title: "Roth / 3-AP Free Set Builder", icon: "🎨", prompt: "Tap numbers 1..16 to pack the largest set with ZERO 3-term arithmetic progressions!", formula: "a + c = 2b  (forbidden 3-AP)" },
+        { id: "legendre-quadratic-reciprocity", tier: "phd", title: "Quadratic Reciprocity Matrix", icon: "♟️", prompt: "Tap any odd prime pair (p, q) to compare (p/q) vs (q/p) and spot Gauss's symmetry flip!", formula: "(p/q)(q/p) = (−1)^{(p−1)(q−1)/4}" },
+        { id: "p-adic-mahler-interpolation", tier: "phd", title: "Mahler Basis C(x, k) on ℤ_p", icon: "📡", prompt: "Drag x and toggle degree k to watch binomial polynomials stay 1-Lipschitz on p-adic integers!", formula: "f(x) = Σ a_k C(x, k) on ℤ_p" },
+      ],
+    },
+    {
+      id: "u8-math-frontiers",
+      level: "phd",
+      course: "Extra Material · Frontiers & Case Studies",
+      title: "Unit 8 · Extra Material: Frontiers & Case Studies",
+      shortTitle: "Unit 8 · Extra",
+      icon: "🌟",
+      isExtra: true,
+      script: "units/u8-math-frontiers.js",
+      chapters: [
+        { id: "magic-square-lo-shu", tier: "3-6", isExtra: true, title: "Magic 3×3 Square Swap Lab", icon: "✨", prompt: "Tap any two tiles to swap them until every row, column, and diagonal adds up to 15!", formula: "Every line = 15 (Lo Shu)" },
+        { id: "collatz-hailstone-tree", tier: "7-12", isExtra: true, title: "Frontier: Collatz 3n + 1 Hailstones", icon: "⛈️", prompt: "Drag starting seed n to watch hailstone numbers soar up and tumble down to 4 → 2 → 1!", formula: "n/2 (even)  |  3n + 1 (odd)" },
+        { id: "musical-farey-mediants", tier: "hs", isExtra: true, title: "Case Study: Music & Farey Mediants", icon: "🎵", prompt: "Click Farey interval fractions or drag the slider to hear harmonies and build mediants!", formula: "(a/b) ⊕ (c/d) = (a + c)/(b + d)" },
+        { id: "gregorian-leap-year-cf", tier: "ug", isExtra: true, title: "Case Study: Leap-Year Fractions", icon: "📅", prompt: "Compare Julian (1/4), Gregorian (97/400), and continued-fraction calendars against Earth's orbit!", formula: "0.24219 ≈ [0; 4, 7, 1, 3, …]" },
+        { id: "reed-solomon-erasure", tier: "ms", isExtra: true, title: "Case Study: Reed-Solomon Codes", icon: "📡", prompt: "Click up to 2 packets to erase them—then watch Lagrange interpolation recover the exact message!", formula: "P(x) mod 11 recovered from any 3 points" },
+        { id: "twin-prime-gaps-hunter", tier: "ms", isExtra: true, title: "Frontier: Twin Prime Gap Hunter", icon: "👯", prompt: "Drag window N across the integers to spotlight twin primes (p, p + 2) and prime gap waves!", formula: "p and p + 2 both prime" },
+        { id: "zk-parity-graph-proof", tier: "phd", isExtra: true, title: "Challenge: Zero-Knowledge 3-Color", icon: "🕵️", prompt: "Shuffle hidden colors, then tap one edge at a time to convince the verifier without leaking the map!", formula: "Soundness: 1 − (1 − 1/E)^k → 1" },
+        { id: "gauss-circle-lattice-problem", tier: "phd", isExtra: true, title: "Challenge: Gauss Circle Lattice", icon: "⭕", prompt: "Drag radius R on the integer grid to count lattice dots inside x² + y² ≤ R² and track N(R) − πR²!", formula: "N(R) = πR² + O(R^{1/2 + ε})" },
+        { id: "langlands-galois-modular-bridge", tier: "phd", isExtra: true, title: "Frontier: Langlands a_p Bridge", icon: "🌉", prompt: "Pick prime p to compare elliptic curve point counts #E(𝔽_p) with modular coefficients a_p!", formula: "a_p = p + 1 − #E(𝔽_p)" },
+      ],
     },
   ];
 
@@ -3196,9 +1927,10 @@
     id: "math",
     title: "Number Playground",
     icon: "🔢",
-    subtitle: "From stacking towers to prime staircases",
-    help: "Tap or drag handles directly on the stage to explore arithmetic, place value, arrays, primes, modular clocks, and number theory from ages 3 to PhD.",
-    chapters,
+    subtitle: "68 interactive labs from stacking towers to Langlands frontiers",
+    help: "Tap or drag handles directly on the stage to explore 8 units of arithmetic, number theory, algebraic rings, analytic primes, and frontier math from ages 3 to PhD.",
+    units,
+    initialChapters: unit1Chapters,
   });
 
   if (!hadChapterParam) {

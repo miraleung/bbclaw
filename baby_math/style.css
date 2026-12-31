@@ -45,10 +45,12 @@
   --m-purple-ink: #5b21b6;
 
   --m-gold: #b45309;
+  --m-gold-fill: #92400e;
   --m-gold-soft: #fde68a;
   --m-gold-ink: #854d0e;
 
   --m-red: #b91c1c;
+  --m-red-fill: #b91c1c;
   --m-red-soft: #fecaca;
   --m-red-ink: #991b1b;
 }
@@ -98,10 +100,12 @@
   --m-purple-ink: #d8b4fe;
 
   --m-gold: #fbbf24;
+  --m-gold-fill: #fde047;
   --m-gold-soft: #452f0c;
   --m-gold-ink: #fde047;
 
   --m-red: #f87171;
+  --m-red-fill: #fca5a5;
   --m-red-soft: #4c1818;
   --m-red-ink: #fca5a5;
 }

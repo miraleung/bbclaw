@@ -40,9 +40,27 @@
   --fr-fib-4: #fbcfe8;
   --fr-fib-5: #fed7aa;
   --fr-fib-ink: #0f172a;
+  --fr-c-green: #0b5945;
+  --fr-c-blue: #075985;
+  --fr-c-amber: #92400e;
+  --fr-c-red: #b91c1c;
+  --fr-c-violet: #5b21b6;
+  --fr-c-rose: #9f1239;
+  --fr-card-mint: #d1fae5;
+  --fr-card-mint-stroke: #047857;
+  --fr-card-mint-ink: #064e3b;
 }
 
 :root[data-theme="dark"] .stem-app[data-stem-id="fractions"] {
+  --fr-c-green: #4ad9a4;
+  --fr-c-blue: #38bdf8;
+  --fr-c-amber: #fbbf24;
+  --fr-c-red: #fca5a5;
+  --fr-c-violet: #c4b5fd;
+  --fr-c-rose: #fda4af;
+  --fr-card-mint: #10382b;
+  --fr-card-mint-stroke: #34d399;
+  --fr-card-mint-ink: #a7f3d0;
   --fr-stage-a: #1a1816;
   --fr-stage-b: #241e18;
   --fr-grid: rgba(251, 191, 36, 0.08);

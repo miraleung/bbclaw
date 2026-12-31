@@ -109,13 +109,14 @@
 
 .ld-ctrl-row .stem-btn,
 .ld-ctrl-row .stem-chip {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 44px;
   min-height: 44px;
   padding: 6px 8px;
   font-size: 13px;
   border-radius: 14px;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.15;
 }
 
 .ld-keypad {

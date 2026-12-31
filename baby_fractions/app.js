@@ -1,7 +1,8 @@
-/* Fractions · Pizza Picnic — 14 interactive chapters from Ages 3–6 to PhD. */
+/* Fractions · Pizza Picnic — 68 interactive chapters across 8 units (Ages 3–6 to PhD + Extra). */
 (() => {
   const S = window.StemStudio;
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const C = window.StemEngines.common;
+  const clamp = C.clamp;
 
   function wrapCtx(ctx) {
     const origShape = ctx.shape;
@@ -33,16 +34,7 @@
   }
 
   function addReadout(ctx, rows) {
-    ctx.readout.replaceChildren(
-      ...rows.map(([label, val, color]) => {
-        const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
-        if (color) vNode.style.color = color;
-        return ctx.E("div", { class: "stem-readout-row" }, [
-          ctx.E("span", { class: "stem-readout-label", text: label }),
-          vNode,
-        ]);
-      }),
-    );
+    C.readout(ctx, rows);
   }
 
   function ctrlRow(ctx, nodes) {
@@ -59,10 +51,53 @@
   }
 
   function lcm(a, b) {
-    return Math.abs(a * b) / gcd(a, b);
+    const g = gcd(a, b);
+    return g ? Math.abs(Math.trunc(a) * Math.trunc(b)) / g : 1;
   }
 
-  // 1. 3-6: Pizza Picnic Slicer
+  function reduceFrac(p, q) {
+    if (!Number.isFinite(p) || !Number.isFinite(q) || q === 0) return { p: 0, q: 1 };
+    let num = Math.trunc(p);
+    let den = Math.trunc(q);
+    if (den < 0) {
+      num = -num;
+      den = -den;
+    }
+    if (num === 0) return { p: 0, q: 1 };
+    const g = gcd(num, den);
+    return { p: num / g, q: den / g };
+  }
+
+  function panel(ctx, parent, x = 28, y = 26, w = 584, h = 348, rx = 22) {
+    return ctx.shape(parent, "rect", {
+      x,
+      y,
+      width: w,
+      height: h,
+      rx,
+      fill: "var(--fr-svg-panel)",
+      stroke: "var(--line)",
+      "stroke-width": 1.6,
+    });
+  }
+
+  function makeClickable(node, fn, label = null) {
+    if (!node) return node;
+    node.classList.add("fr-clickable");
+    node.setAttribute("role", "button");
+    node.setAttribute("tabindex", "0");
+    if (label) node.setAttribute("aria-label", label);
+    node.onclick = fn;
+    node.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fn(e);
+      }
+    };
+    return node;
+  }
+
+  // 1. 3-6: Pizza Picnic Slicer (Ch.0 — preserved ID & behavior)
   function mountPizzaSlicer(ctx) {
     let den = 4;
     let selected = new Set([0]);
@@ -82,6 +117,7 @@
     const sweepHandle = ctx.handle(handleLayer, cx + R, cy, {
       color: "#c2410c",
       r: 14,
+      hitR: 24,
       label: "🍕",
       pulse: true,
       attrs: { "aria-label": "Drag around pizza rim to pick slices" },
@@ -105,7 +141,6 @@
       pizzaLayer.replaceChildren();
       infoLayer.replaceChildren();
 
-      // Crust rim
       ctx.shape(pizzaLayer, "circle", {
         cx,
         cy,
@@ -131,7 +166,6 @@
           "aria-pressed": String(active),
         });
 
-        // Pepperoni dot on selected slices
         if (active) {
           const mid = (a + b) / 2;
           ctx.shape(pizzaLayer, "circle", {
@@ -178,7 +212,6 @@
       const hang = (num / den) * 2 * Math.PI - Math.PI / 2;
       moveHandle(sweepHandle, cx + (R + 12) * Math.cos(hang), cy + (R + 12) * Math.sin(hang));
 
-      // Right plate card
       ctx.shape(infoLayer, "rect", {
         x: 390,
         y: 44,
@@ -244,7 +277,7 @@
         num * 2 === den ? "good" : "",
       );
       addReadout(ctx, [
-        ["Fraction", eqStr, "#c2410c"],
+        ["Fraction", eqStr, "var(--fr-c-amber)"],
         ["Parts (Num / Den)", `${num} / ${den}`],
         ["Whole %", `${((100 * num) / den).toFixed(1)}%`],
       ]);
@@ -295,7 +328,7 @@
     render();
   }
 
-  // 2. 3-6: Fair Bar Splitter (Equivalent Fractions)
+  // 2. 3-6: Fair Bar Splitter (Ch.1 — preserved)
   function mountFairBarSplitter(ctx) {
     let num = 1;
     let den = 3;
@@ -310,6 +343,7 @@
     const widthHandle = ctx.handle(handleLayer, bx0 + (num / den) * bw, 134, {
       color: "#0f6e56",
       r: 13,
+      hitR: 24,
       label: "↔",
       pulse: true,
       attrs: { "aria-label": "Drag bar shaded width" },
@@ -339,9 +373,8 @@
           fill: isShaded ? color : "var(--surface)",
           stroke: "var(--ink)",
           "stroke-width": 2,
-          class: "fr-clickable",
         });
-        r.onclick = () => {
+        makeClickable(r, () => {
           if (parts === den) {
             num = i + 1;
           } else {
@@ -349,7 +382,7 @@
           }
           ctx.sfx.pop();
           render();
-        };
+        }, `Select ${i + 1} of ${parts}`);
       }
       ctx.shape(
         barLayer,
@@ -378,7 +411,6 @@
       drawBar(88, den, num, "#f59e0b", `Original Bar: ${num}/${den}`);
       drawBar(228, eqDen, eqNum, "#38bdf8", `Split ×${mult} Bar: ${eqNum}/${eqDen}`);
 
-      // Equivalence dashed guide line showing both shaded edges align!
       const edgeX = bx0 + (num / den) * bw;
       ctx.shape(barLayer, "line", {
         x1: edgeX,
@@ -400,8 +432,8 @@
 
       ctx.status(`Same shaded length! ${num}/${den} = ${eqNum}/${eqDen}. Drag ↔ or tap Split!`, "good");
       addReadout(ctx, [
-        ["Original", `${num} / ${den}`, "#d97706"],
-        ["Split ×" + mult, `${eqNum} / ${eqDen}`, "#0284c7"],
+        ["Original", `${num} / ${den}`, "var(--fr-c-amber)"],
+        ["Split ×" + mult, `${eqNum} / ${eqDen}`, "var(--fr-c-blue)"],
         ["Decimal", (num / den).toFixed(3)],
       ]);
     }
@@ -422,47 +454,33 @@
     render();
   }
 
-  // 3. 7-12: Number-Line Zoom, Improper/Mixed & Ratios/Percents
-  function mountNumberLineAndRatios(ctx) {
-    let mode = "line"; // "line" | "ratio"
-    let den = 4;
-    let num = 7; // 7/4 = 1 3/4
-    let showMixed = true;
-    let ratioA = 3;
-    let ratioB = 2;
+  // 3. 3-6: Ribbon Folding Lab (Halves, Quarters, Eighths, Thirds)
+  function mountRibbonFoldLab(ctx) {
+    let folds = 1; // 1 -> 2 parts, 2 -> 4 parts, 3 -> 8 parts
+    let baseMode = "two"; // "two" (2^k) | "three" (3*k)
+    let picked = 1;
 
-    const svg = ctx.svg("Number line mixed fractions and ratio tape", "0 0 640 400");
+    const svg = ctx.svg("Ribbon folding lab", "0 0 640 400");
     ctx.stage.append(svg);
     const drawLayer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const lx0 = 60, lx1 = 580, ly = 266;
-
-    const mainHandle = ctx.handle(handleLayer, lx0 + (num / (3 * den)) * (lx1 - lx0), ly, {
+    const rx0 = 60, rw = 520;
+    const hSelect = ctx.handle(handleLayer, rx0 + 260, 232, {
       color: "#c2410c",
-      r: 14,
-      label: "●",
+      r: 13,
+      hitR: 24,
+      label: "🎀",
       pulse: true,
-      attrs: { "aria-label": "Drag along number line or ratio bar" },
+      attrs: { "aria-label": "Drag ribbon marker" },
       onDrag: {
         onMove: (px) => {
-          const frac = clamp((px - lx0) / (lx1 - lx0), 0, 1);
-          if (mode === "line") {
-            const next = clamp(Math.round(frac * 3 * den), 0, 3 * den);
-            if (next !== num) {
-              num = next;
-              ctx.sfx.pop();
-              render();
-            }
-          } else {
-            const total = ratioA + ratioB;
-            const nextA = clamp(Math.round(frac * total), 1, total - 1);
-            if (nextA !== ratioA) {
-              ratioB = total - nextA;
-              ratioA = nextA;
-              ctx.sfx.pop();
-              render();
-            }
+          const parts = baseMode === "two" ? Math.pow(2, folds) : 3 * folds;
+          const next = clamp(Math.round(((px - rx0) / rw) * parts), 1, parts);
+          if (next !== picked) {
+            picked = next;
+            ctx.sfx.pop();
+            render();
           }
         },
       },
@@ -470,204 +488,558 @@
 
     function render() {
       drawLayer.replaceChildren();
+      panel(ctx, drawLayer);
+
+      const parts = baseMode === "two" ? Math.pow(2, folds) : 3 * folds;
+      picked = clamp(picked, 1, parts);
+      const cellW = rw / parts;
+
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: 320, y: 66, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
+        baseMode === "two"
+          ? `Folded ${folds}× in half → ${parts} equal ribbon pieces (1/${parts} each)`
+          : `Thirds fold ×${folds} → ${parts} equal pieces (1/${parts} each)`,
+      );
+
+      // Unfolded ghost ribbon on top
       ctx.shape(drawLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
+        x: rx0,
+        y: 94,
+        width: rw,
+        height: 44,
+        rx: 12,
+        fill: "var(--fr-svg-whole)",
+        stroke: "var(--fr-svg-whole-stroke)",
+        "stroke-width": 2,
       });
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: 320, y: 121, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--fr-svg-whole-ink)" },
+        "1 Whole Silk Ribbon",
+      );
 
-      if (mode === "line") {
-        // 3 whole chocolate bars above the ruler
-        const barGap = 14;
-        const barW = (lx1 - lx0 - 2 * barGap) / 3;
-        for (let w = 0; w < 3; w++) {
-          const bx = lx0 + w * (barW + barGap);
-          const cellW = barW / den;
-          for (let p = 0; p < den; p++) {
-            const idx = w * den + p;
-            const filled = idx < num;
-            const r = ctx.shape(drawLayer, "rect", {
-              x: bx + p * cellW,
-              y: 92,
-              width: cellW,
-              height: 56,
-              fill: filled ? "#fbbf24" : "var(--surface)",
-              stroke: "var(--ink)",
-              "stroke-width": 1.6,
-              class: "fr-clickable",
-            });
-            r.onclick = () => {
-              num = idx + 1;
-              ctx.sfx.pop();
-              render();
-            };
-          }
-          ctx.shape(
-            drawLayer,
-            "text",
-            { x: bx + barW / 2, y: 78, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--muted)" },
-            `Whole ${w + 1}`,
-          );
-        }
-
-        // Ruler 0..3
-        ctx.shape(drawLayer, "line", { x1: lx0, y1: ly, x2: lx1, y2: ly, stroke: "var(--ink)", "stroke-width": 3 });
-        const totalTicks = 3 * den;
-        for (let t = 0; t <= totalTicks; t++) {
-          const tx = lx0 + (t / totalTicks) * (lx1 - lx0);
-          const isWhole = t % den === 0;
-          ctx.shape(drawLayer, "line", {
-            x1: tx,
-            y1: ly - (isWhole ? 14 : 8),
-            x2: tx,
-            y2: ly + (isWhole ? 14 : 8),
-            stroke: isWhole ? "#0f6e56" : "var(--muted)",
-            "stroke-width": isWhole ? 3 : 1.5,
-          });
-          if (isWhole) {
-            ctx.shape(
-              drawLayer,
-              "text",
-              { x: tx, y: ly + 34, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--accent)" },
-              String(t / den),
-            );
-          }
-        }
-
-        const hx = lx0 + (num / totalTicks) * (lx1 - lx0);
-        ctx.shape(drawLayer, "line", { x1: lx0, y1: ly, x2: hx, y2: ly, stroke: "#c2410c", "stroke-width": 6, "stroke-linecap": "round" });
-        moveHandle(mainHandle, hx, ly, "#c2410c");
-
-        const whole = Math.floor(num / den);
-        const rem = num % den;
-        const mixedStr = rem === 0 ? `${whole}` : whole === 0 ? `${rem}/${den}` : `${whole} ${rem}/${den}`;
-        const impStr = `${num}/${den}`;
-
-        ctx.shape(
-          drawLayer,
-          "text",
-          { x: 320, y: 342, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--warn-ink)" },
-          showMixed ? `Mixed: ${mixedStr}  (= ${impStr})` : `Improper: ${impStr}  (= ${mixedStr})`,
-        );
-
-        ctx.status(`Drag ● along 0..3 or tap bars! ${impStr} = ${mixedStr}.`, rem === 0 && num > 0 ? "good" : "");
-        addReadout(ctx, [
-          ["Improper", impStr, "#c2410c"],
-          ["Mixed", mixedStr, "#0f6e56"],
-          ["Decimal", (num / den).toFixed(3)],
-        ]);
-      } else {
-        // Ratio A : B Tape Diagram + 100% Bar
-        const total = ratioA + ratioB;
-        const cellW = (lx1 - lx0) / total;
-        ctx.shape(
-          drawLayer,
-          "text",
-          { x: 320, y: 74, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
-          `Tape Diagram — Ratio ${ratioA} : ${ratioB} (Total ${total} parts)`,
-        );
-
-        for (let i = 0; i < total; i++) {
-          const isA = i < ratioA;
-          ctx.shape(drawLayer, "rect", {
-            x: lx0 + i * cellW,
-            y: 96,
-            width: cellW,
-            height: 76,
-            fill: isA ? "#38bdf8" : "#fbbf24",
-            stroke: "var(--ink)",
-            "stroke-width": 2,
-          });
+      // Folded segments
+      for (let i = 0; i < parts; i++) {
+        const active = i < picked;
+        const r = ctx.shape(drawLayer, "rect", {
+          x: rx0 + i * cellW,
+          y: 176,
+          width: cellW,
+          height: 68,
+          fill: active ? "#be123c" : "var(--surface)",
+          stroke: "var(--ink)",
+          "stroke-width": 2,
+        });
+        if (parts <= 8 || i % 2 === 0) {
           ctx.shape(
             drawLayer,
             "text",
             {
-              x: lx0 + (i + 0.5) * cellW,
-              y: 140,
+              x: rx0 + (i + 0.5) * cellW,
+              y: 216,
               "text-anchor": "middle",
-              "font-size": 14,
+              "font-size": parts >= 8 ? 11.5 : 14,
               "font-weight": 800,
-              fill: "#0f172a",
+              fill: active ? "#ffffff" : "var(--ink)",
+              "pointer-events": "none",
             },
-            isA ? "A" : "B",
+            `1/${parts}`,
           );
         }
-
-        const splitX = lx0 + (ratioA / total) * (lx1 - lx0);
-        moveHandle(mainHandle, splitX, 178, "#0f6e56");
-
-        // 100% Meter below
-        const pctA = Math.round((ratioA / total) * 100);
-        const pctB = 100 - pctA;
-        ctx.shape(drawLayer, "rect", { x: lx0, y: 238, width: splitX - lx0, height: 42, rx: 8, fill: "#0284c7" });
-        ctx.shape(drawLayer, "rect", { x: splitX, y: 238, width: lx1 - splitX, height: 42, rx: 8, fill: "#d97706" });
-        ctx.shape(
-          drawLayer,
-          "text",
-          { x: (lx0 + splitX) / 2, y: 264, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#ffffff" },
-          `A: ${pctA}%`,
-        );
-        ctx.shape(
-          drawLayer,
-          "text",
-          { x: (splitX + lx1) / 2, y: 264, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#ffffff" },
-          `B: ${pctB}%`,
-        );
-        ctx.shape(
-          drawLayer,
-          "text",
-          { x: 320, y: 326, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--accent)" },
-          `A/(A+B) = ${ratioA}/${total} = ${pctA}%   ·   B/(A+B) = ${ratioB}/${total} = ${pctB}%`,
-        );
-
-        ctx.status(`Drag ● to slide the ${ratioA}:${ratioB} split along the 100% tape!`, "");
-        addReadout(ctx, [
-          ["Ratio A : B", `${ratioA} : ${ratioB}`, "#0284c7"],
-          ["A Share", `${ratioA}/${total} (${pctA}%)`],
-          ["B Share", `${ratioB}/${total} (${pctB}%)`],
-        ]);
+        makeClickable(r, () => {
+          picked = i + 1;
+          ctx.sfx.pop();
+          render();
+        }, `Select ${i + 1} of ${parts}`);
       }
+
+      // Crease arrows
+      for (let i = 1; i < parts; i++) {
+        const cx = rx0 + i * cellW;
+        ctx.shape(drawLayer, "line", {
+          x1: cx,
+          y1: 158,
+          x2: cx,
+          y2: 264,
+          stroke: "#be123c",
+          "stroke-width": 1.6,
+          "stroke-dasharray": "4 3",
+        });
+      }
+
+      moveHandle(hSelect, rx0 + (picked / parts) * rw, 272);
+
+      const simp = reduceFrac(picked, parts);
+      ctx.shape(
+        drawLayer,
+        "text",
+        { x: 320, y: 332, "text-anchor": "middle", "font-size": 19, "font-weight": 800, fill: "var(--accent)" },
+        `${picked} pieces × (1/${parts}) = ${picked}/${parts}${simp.q !== parts ? ` (= ${simp.p}/${simp.q})` : ""}`,
+      );
+
+      ctx.status(`Tap any ribbon piece or drag 🎀! ${picked} of ${parts} equal pieces.`, picked * 2 === parts ? "good" : "");
+      addReadout(ctx, [
+        ["Fold Pieces", `${parts} equal`],
+        ["Ribbon Used", `${picked}/${parts}`, "var(--fr-c-rose)"],
+        ["Simplified", `${simp.p}/${simp.q}`, "var(--fr-c-green)"],
+      ]);
     }
 
     ctrlRow(ctx, [
-      ctx.btn("📏 Number Line", () => { mode = "line"; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
-      ctx.btn("🎚️ Ratio & %", () => { mode = "ratio"; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
+      ctx.btn("Fold in ½", () => {
+        baseMode = "two";
+        folds = clamp(folds + 1, 1, 3);
+        ctx.sfx.chime();
+        render();
+      }, { primary: true }),
+      ctx.btn("Unfold", () => {
+        folds = clamp(folds - 1, 1, 3);
+        ctx.sfx.pop();
+        render();
+      }),
+      ctx.btn(baseMode === "two" ? "Try Thirds" : "Try Halves", () => {
+        baseMode = baseMode === "two" ? "three" : "two";
+        folds = 1;
+        picked = 1;
+        ctx.sfx.pop();
+        render();
+      }, { className: "fr-btn-amber" }),
+    ]);
+
+    render();
+  }
+
+  // 4. 3-6: Fair vs Unfair Cake Cuts
+  function mountCakeEqualParts(ctx) {
+    let slices = 3; // 3 or 4 cuts along a bar cake
+    let cuts = [0.18, 0.55]; // normalized [0,1] cut positions
+
+    const svg = ctx.svg("Fair cake equal cuts", "0 0 640 400");
+    ctx.stage.append(svg);
+    const cakeLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const cx0 = 70, cw = 500, cy = 152, ch = 104;
+    const handles = [];
+
+    function syncHandles() {
+      handleLayer.replaceChildren();
+      handles.length = 0;
+      cuts.forEach((t, idx) => {
+        const h = ctx.handle(handleLayer, cx0 + t * cw, cy + ch + 14, {
+          color: "#0284c7",
+          r: 13,
+          hitR: 24,
+          label: "🔪",
+          pulse: idx === 0,
+          attrs: { "aria-label": `Drag cake knife ${idx + 1}` },
+          onDrag: {
+            onMove: (px) => {
+              const lo = idx === 0 ? 0.08 : cuts[idx - 1] + 0.08;
+              const hi = idx === cuts.length - 1 ? 0.92 : cuts[idx + 1] - 0.08;
+              const val = clamp((px - cx0) / cw, lo, hi);
+              const target = (idx + 1) / slices;
+              cuts[idx] = Math.abs(val - target) < 0.03 ? target : val;
+              render();
+            },
+          },
+        });
+        handles.push(h);
+      });
+    }
+
+    function render() {
+      cakeLayer.replaceChildren();
+      panel(ctx, cakeLayer);
+
+      const bounds = [0, ...cuts, 1];
+      const sizes = [];
+      for (let i = 0; i < bounds.length - 1; i++) sizes.push(bounds[i + 1] - bounds[i]);
+      const target = 1 / slices;
+      const maxErr = Math.max(...sizes.map((s) => Math.abs(s - target)));
+      const fair = maxErr < 0.025;
+
+      ctx.shape(
+        cakeLayer,
+        "text",
+        { x: 320, y: 68, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
+        fair
+          ? `Fair Cake! Every friend gets 1/${slices} (${Math.round(target * 100)}%)!`
+          : `Uh-oh — uneven cake! Slide 🔪 knives until all ${slices} slices match!`,
+      );
+
+      // Cake frosting shadow + slices
+      const palette = ["#fde68a", "#bae6fd", "#fbcfe8", "#bbf7d0"];
+      for (let i = 0; i < sizes.length; i++) {
+        const sx = cx0 + bounds[i] * cw;
+        const sw = sizes[i] * cw;
+        ctx.shape(cakeLayer, "rect", {
+          x: sx,
+          y: cy,
+          width: sw,
+          height: ch,
+          fill: palette[i % palette.length],
+          stroke: fair ? "#0f6e56" : "#92400e",
+          "stroke-width": 2.4,
+        });
+        // Frosting top strip
+        ctx.shape(cakeLayer, "rect", {
+          x: sx + 2,
+          y: cy + 2,
+          width: Math.max(0, sw - 4),
+          height: 18,
+          fill: "#fb7185",
+          opacity: 0.75,
+        });
+        // Size label
+        const pct = Math.round(sizes[i] * 100);
+        if (sw >= 36) {
+          ctx.shape(
+            cakeLayer,
+            "text",
+            { x: sx + sw / 2, y: cy + 64, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#0f172a" },
+            fair ? `1/${slices}` : `${pct}%`,
+          );
+        }
+      }
+
+      // Faint equal target tick marks above cake
+      for (let k = 1; k < slices; k++) {
+        const tx = cx0 + (k / slices) * cw;
+        ctx.shape(cakeLayer, "line", {
+          x1: tx,
+          y1: cy - 16,
+          x2: tx,
+          y2: cy - 4,
+          stroke: "#0f6e56",
+          "stroke-width": 2.5,
+        });
+      }
+
+      cuts.forEach((t, idx) => {
+        const kx = cx0 + t * cw;
+        ctx.shape(cakeLayer, "line", {
+          x1: kx,
+          y1: cy - 4,
+          x2: kx,
+          y2: cy + ch + 8,
+          stroke: "#0284c7",
+          "stroke-width": 2.5,
+          "stroke-dasharray": "5 3",
+        });
+        moveHandle(handles[idx], kx, cy + ch + 14);
+      });
+
+      ctx.shape(
+        cakeLayer,
+        "text",
+        { x: 320, y: 334, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: fair ? "var(--accent)" : "var(--warn-ink)" },
+        fair
+          ? `🌟 Equal parts make real fractions! Each slice = 1/${slices}.`
+          : `Unequal pieces cannot be called 1/${slices} — align knives with the green ticks!`,
+      );
+
+      ctx.status(fair ? `🌟 Fair ${slices}-way split! Each slice is 1/${slices}.` : "Drag the 🔪 knife handles to make every slice equal!", fair ? "good" : "");
+      addReadout(ctx, [
+        ["Slices", `${slices} pieces`],
+        ["Status", fair ? `Fair (1/${slices} each)` : "Unequal cuts", fair ? "var(--fr-c-green)" : "var(--fr-c-amber)"],
+        ["Slice %", sizes.map((s) => `${Math.round(s * 100)}%`).join(" · ")],
+      ]);
+    }
+
+    function setSlices(n) {
+      slices = n;
+      cuts = Array.from({ length: n - 1 }, (_, i) => clamp((i + 1) / n + (i % 2 === 0 ? -0.09 : 0.08), 0.1, 0.9));
+      syncHandles();
+      ctx.sfx.pop();
+      render();
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("2 Friends", () => setSlices(2), { className: "fr-btn-sky" }),
+      ctx.btn("3 Friends", () => setSlices(3), { className: "fr-btn-amber" }),
+      ctx.btn("4 Friends", () => setSlices(4), { className: "fr-btn-mint" }),
     ]);
     ctrlRow(ctx, [
-      ctx.btn("− Step", () => {
-        if (mode === "line") num = clamp(num - 1, 0, 3 * den);
-        else { ratioA = clamp(ratioA - 1, 1, 9); }
-        ctx.sfx.pop();
+      ctx.btn("Snap Fair Cuts", () => {
+        cuts = Array.from({ length: slices - 1 }, (_, i) => (i + 1) / slices);
+        syncHandles();
+        ctx.sfx.win();
         render();
-      }),
-      ctx.btn("+ Step", () => {
-        if (mode === "line") num = clamp(num + 1, 0, 3 * den);
-        else { ratioA = clamp(ratioA + 1, 1, 9); }
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("− Den / B", () => {
-        if (mode === "line") { den = clamp(den - 1, 2, 8); num = Math.min(num, 3 * den); }
-        else { ratioB = clamp(ratioB - 1, 1, 9); }
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("+ Den / B", () => {
-        if (mode === "line") den = clamp(den + 1, 2, 8);
-        else ratioB = clamp(ratioB + 1, 1, 9);
-        ctx.sfx.pop();
-        render();
-      }),
+      }, { primary: true }),
+    ]);
+
+    syncHandles();
+    render();
+  }
+
+  // 5. 3-6: Cupcake Sharing Party (N cupcakes for M bears)
+  function mountCupcakeSharing(ctx) {
+    let cupcakes = 3;
+    let bears = 2;
+    let sliced = false;
+
+    const svg = ctx.svg("Cupcake sharing party", "0 0 640 400");
+    ctx.stage.append(svg);
+    const partyLayer = ctx.shape(svg, "g", {});
+
+    function render() {
+      partyLayer.replaceChildren();
+      panel(ctx, partyLayer);
+
+      const wholeEach = Math.floor(cupcakes / bears);
+      const rem = cupcakes % bears;
+      const simp = reduceFrac(cupcakes, bears);
+
+      ctx.shape(
+        partyLayer,
+        "text",
+        { x: 320, y: 62, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
+        `Share ${cupcakes} cupcake${cupcakes > 1 ? "s" : ""} fairly among ${bears} bear friends!`,
+      );
+
+      // Top tray: Cupcakes
+      const cupW = 54;
+      const gap = 18;
+      const totalW = cupcakes * cupW + (cupcakes - 1) * gap;
+      const sx0 = 320 - totalW / 2;
+      for (let i = 0; i < cupcakes; i++) {
+        const cx = sx0 + i * (cupW + gap) + cupW / 2;
+        const cy = 126;
+        const isRem = i >= wholeEach * bears;
+        ctx.shape(partyLayer, "path", {
+          d: `M${cx - 20} ${cy + 6} L${cx + 20} ${cy + 6} L${cx + 15} ${cy + 30} L${cx - 15} ${cy + 30} Z`,
+          fill: "#d97706",
+          stroke: "#78350f",
+          "stroke-width": 1.8,
+        });
+        ctx.shape(partyLayer, "circle", {
+          cx,
+          cy: cy - 2,
+          r: 20,
+          fill: isRem && sliced ? "#a7f3d0" : "#fbcfe8",
+          stroke: "#be185d",
+          "stroke-width": 1.8,
+        });
+        if (isRem && sliced && bears > 1) {
+          for (let b = 0; b < bears; b++) {
+            const ang = (b * 2 * Math.PI) / bears - Math.PI / 2;
+            ctx.shape(partyLayer, "line", {
+              x1: cx,
+              y1: cy - 2,
+              x2: cx + 20 * Math.cos(ang),
+              y2: cy - 2 + 20 * Math.sin(ang),
+              stroke: "#0f6e56",
+              "stroke-width": 2,
+            });
+          }
+        }
+      }
+
+      // Bottom row: Bear plates
+      const plateW = Math.min(130, 500 / bears - 12);
+      const pGap = 14;
+      const pTotal = bears * plateW + (bears - 1) * pGap;
+      const px0 = 320 - pTotal / 2;
+      for (let b = 0; b < bears; b++) {
+        const px = px0 + b * (plateW + pGap);
+        const card = ctx.shape(partyLayer, "g", {});
+        ctx.shape(card, "rect", {
+          x: px,
+          y: 206,
+          width: plateW,
+          height: 112,
+          rx: 18,
+          fill: "var(--fr-svg-card)",
+          stroke: sliced || rem === 0 ? "var(--fr-c-green)" : "var(--line)",
+          "stroke-width": 2,
+        });
+        ctx.shape(card, "text", { x: px + plateW / 2, y: 236, "text-anchor": "middle", "font-size": 24 }, "🐻");
+        const shareStr =
+          rem === 0
+            ? `${wholeEach} whole`
+            : sliced
+              ? wholeEach > 0
+                ? `${wholeEach} + ${rem}/${bears}`
+                : `${rem}/${bears}`
+              : `${wholeEach} + ?`;
+        ctx.shape(
+          card,
+          "text",
+          { x: px + plateW / 2, y: 294, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--accent)" },
+          shareStr,
+        );
+        makeClickable(card, () => {
+          sliced = true;
+          ctx.sfx.win();
+          render();
+        }, `Bear ${b + 1} plate: cut leftovers`);
+      }
+
+      ctx.shape(
+        partyLayer,
+        "text",
+        { x: 320, y: 350, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--warn-ink)" },
+        sliced || rem === 0
+          ? `Every bear gets ${cupcakes} ÷ ${bears} = ${cupcakes}/${bears}${simp.q !== bears ? ` (= ${simp.p}/${simp.q})` : ""}!`
+          : `Tap Cut Leftovers or a bear plate to share the extra ${rem}!`,
+      );
+
+      ctx.status(
+        sliced || rem === 0 ? `🌟 Fair feast! Each bear gets ${cupcakes}/${bears}.` : `${rem} leftover cupcake(s) left — tap Cut Leftovers!`,
+        sliced || rem === 0 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Cupcakes ÷ Bears", `${cupcakes} ÷ ${bears}`],
+        ["Each Bear Gets", `${cupcakes}/${bears}`, "var(--fr-c-green)"],
+        ["Simplified", `${simp.p}/${simp.q}`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("− Cupcake", () => { cupcakes = clamp(cupcakes - 1, 1, 6); sliced = false; ctx.sfx.pop(); render(); }),
+      ctx.btn("+ Cupcake", () => { cupcakes = clamp(cupcakes + 1, 1, 6); sliced = false; ctx.sfx.pop(); render(); }),
+      ctx.btn("− Bear", () => { bears = clamp(bears - 1, 2, 5); sliced = false; ctx.sfx.pop(); render(); }),
+      ctx.btn("+ Bear", () => { bears = clamp(bears + 1, 2, 5); sliced = false; ctx.sfx.pop(); render(); }),
     ]);
     ctrlRow(ctx, [
-      ctx.btn("Toggle Mixed / Improper", () => {
-        mode = "line";
-        showMixed = !showMixed;
+      ctx.btn("✂️ Cut Leftovers", () => {
+        sliced = true;
+        ctx.sfx.win();
+        render();
+      }, { primary: true }),
+    ]);
+
+    render();
+  }
+
+  // 6. 3-6: Fraction Memory Match (Drag Jar Water to Match Pie)
+  function mountFractionMemoryMatch(ctx) {
+    const targets = [
+      { p: 1, q: 2 },
+      { p: 2, q: 3 },
+      { p: 3, q: 4 },
+      { p: 2, q: 5 },
+      { p: 5, q: 6 },
+    ];
+    let tIdx = 0;
+    let jarDen = 4;
+    let jarNum = 1;
+    let won = false;
+
+    const svg = ctx.svg("Match pie and juice jar fractions", "0 0 640 400");
+    ctx.stage.append(svg);
+    const drawLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const jx = 416, jy = 86, jw = 108, jh = 224;
+
+    const levelHandle = ctx.handle(handleLayer, jx + jw + 20, jy + jh * 0.75, {
+      color: "#0284c7",
+      r: 13,
+      hitR: 24,
+      label: "↕",
+      pulse: true,
+      attrs: { "aria-label": "Drag juice jar fill level" },
+      onDrag: {
+        onMove: (_, py) => {
+          const frac = clamp((jy + jh - py) / jh, 0, 1);
+          const next = clamp(Math.round(frac * jarDen), 0, jarDen);
+          if (next !== jarNum) {
+            jarNum = next;
+            ctx.sfx.pop();
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      panel(ctx, drawLayer);
+
+      const tgt = targets[tIdx];
+      const targetVal = tgt.p / tgt.q;
+      const curVal = jarNum / jarDen;
+      const matched = Math.abs(targetVal - curVal) < 1e-6;
+      if (matched && !won) {
+        won = true;
+        ctx.sfx.win();
+      } else if (!matched) {
+        won = false;
+      }
+
+      // Left Pie Card
+      const pcx = 186, pcy = 198, pr = 98;
+      ctx.shape(drawLayer, "text", { x: pcx, y: 68, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, `Target Pie: ${tgt.p}/${tgt.q}`);
+      for (let i = 0; i < tgt.q; i++) {
+        const a = (i * 2 * Math.PI) / tgt.q - Math.PI / 2;
+        const b = ((i + 1) * 2 * Math.PI) / tgt.q - Math.PI / 2;
+        ctx.shape(drawLayer, "path", {
+          d: `M${pcx} ${pcy} L${pcx + pr * Math.cos(a)} ${pcy + pr * Math.sin(a)} A${pr} ${pr} 0 ${b - a > Math.PI ? 1 : 0} 1 ${pcx + pr * Math.cos(b)} ${pcy + pr * Math.sin(b)} Z`,
+          fill: i < tgt.p ? "#fbbf24" : "var(--surface)",
+          stroke: "#92400e",
+          "stroke-width": 2.2,
+        });
+      }
+      ctx.shape(drawLayer, "text", { x: pcx, y: 334, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--fr-c-amber)" }, `${tgt.p}/${tgt.q} Full`);
+
+      // Equals / compare badge
+      ctx.shape(drawLayer, "text", { x: 326, y: 206, "text-anchor": "middle", "font-size": 28, "font-weight": 800, fill: matched ? "var(--fr-c-green)" : "var(--muted)" }, matched ? "=" : curVal < targetVal ? "<" : ">");
+
+      // Right Juice Jar
+      ctx.shape(drawLayer, "text", { x: jx + jw / 2, y: 68, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, `Your Jar: ${jarNum}/${jarDen}`);
+      ctx.shape(drawLayer, "rect", {
+        x: jx,
+        y: jy,
+        width: jw,
+        height: jh,
+        rx: 16,
+        fill: "var(--surface)",
+        stroke: matched ? "#0f6e56" : "var(--ink)",
+        "stroke-width": matched ? 3 : 2,
+      });
+      const fillH = (jarNum / jarDen) * jh;
+      if (fillH > 0) {
+        ctx.shape(drawLayer, "rect", {
+          x: jx + 2,
+          y: jy + jh - fillH,
+          width: jw - 4,
+          height: fillH,
+          rx: 12,
+          fill: matched ? "#34d399" : "#38bdf8",
+        });
+      }
+      for (let k = 1; k < jarDen; k++) {
+        const yTick = jy + (k / jarDen) * jh;
+        ctx.shape(drawLayer, "line", { x1: jx, y1: yTick, x2: jx + jw, y2: yTick, stroke: "var(--ink)", "stroke-width": 1.4, "stroke-dasharray": "4 3" });
+      }
+      ctx.shape(drawLayer, "text", { x: jx + jw / 2, y: 334, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: matched ? "var(--fr-c-green)" : "var(--fr-c-blue)" }, `${jarNum}/${jarDen}`);
+
+      moveHandle(levelHandle, jx + jw + 20, jy + jh - fillH);
+
+      ctx.status(
+        matched ? `🌟 Exact match! ${tgt.p}/${tgt.q} = ${jarNum}/${jarDen}!` : `Drag ↕ and tune Jar Parts until ${jarNum}/${jarDen} equals ${tgt.p}/${tgt.q}!`,
+        matched ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Target Pie", `${tgt.p}/${tgt.q}`, "var(--fr-c-amber)"],
+        ["Your Jar", `${jarNum}/${jarDen}`, matched ? "var(--fr-c-green)" : "var(--fr-c-blue)"],
+        ["Match?", matched ? "Yes!" : curVal < targetVal ? "Add more" : "Too high"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("− Jar Parts", () => { jarDen = clamp(jarDen - 1, 2, 8); jarNum = Math.min(jarNum, jarDen); ctx.sfx.pop(); render(); }),
+      ctx.btn("+ Jar Parts", () => { jarDen = clamp(jarDen + 1, 2, 8); ctx.sfx.pop(); render(); }),
+      ctx.btn("Next Puzzle →", () => {
+        tIdx = (tIdx + 1) % targets.length;
+        jarDen = targets[tIdx].q === 2 ? 4 : targets[tIdx].q;
+        jarNum = 1;
+        won = false;
         ctx.sfx.chime();
         render();
       }, { primary: true }),
@@ -676,2350 +1048,565 @@
     render();
   }
 
-  // 4. 7-12: Fraction Grid (+ - × ÷)
-  function mountFractionOperationsGrid(ctx) {
-    let op = "add"; // add | sub | mul | div
-    let a = 1, b = 3;
-    let c = 1, d = 4;
-    let aligned = false;
+  // 7. 3-6: Frog Number Line Hopper (Unit Fraction Hops)
+  function mountNumberLineHopper(ctx) {
+    let den = 4;
+    let pos = 1;
+    let fly = 3;
 
-    const svg = ctx.svg("Fraction operations grid", "0 0 640 400");
+    const svg = ctx.svg("Frog unit fraction number line hopper", "0 0 640 400");
     ctx.stage.append(svg);
-    const gridLayer = ctx.shape(svg, "g", {});
-
-    function drawBarRow(x0, y, w, h, parts, fillCount, fillColor, subSplits, label) {
-      const cellW = w / parts;
-      for (let i = 0; i < parts; i++) {
-        ctx.shape(gridLayer, "rect", {
-          x: x0 + i * cellW,
-          y,
-          width: cellW,
-          height: h,
-          fill: i < fillCount ? fillColor : "var(--surface)",
-          stroke: "var(--ink)",
-          "stroke-width": 2.2,
-        });
-      }
-      if (subSplits > 1) {
-        const totalSub = parts * subSplits;
-        const subW = w / totalSub;
-        for (let k = 1; k < totalSub; k++) {
-          ctx.shape(gridLayer, "line", {
-            x1: x0 + k * subW,
-            y1: y,
-            x2: x0 + k * subW,
-            y2: y + h,
-            stroke: "#0f6e56",
-            "stroke-width": 1.6,
-            "stroke-dasharray": "4 3",
-          });
-        }
-      }
-      ctx.shape(
-        gridLayer,
-        "text",
-        { x: x0, y: y - 9, "font-size": 14, "font-weight": 800, fill: "var(--ink)" },
-        label,
-      );
-    }
-
-    function render() {
-      gridLayer.replaceChildren();
-      ctx.shape(gridLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      const L = lcm(b, d);
-      const multA = L / b;
-      const multB = L / d;
-      const na = a * multA;
-      const nc = c * multB;
-
-      if (op === "add" || op === "sub") {
-        const resNum = op === "add" ? na + nc : Math.max(0, na - nc);
-        const sym = op === "add" ? "+" : "−";
-        drawBarRow(66, 74, 508, 48, b, a, "#fbbf24", aligned ? multA : 1, `${a}/${b}${aligned ? ` = ${na}/${L}` : ""}`);
-        drawBarRow(66, 162, 508, 48, d, c, "#38bdf8", aligned ? multB : 1, `${c}/${d}${aligned ? ` = ${nc}/${L}` : ""}`);
-
-        if (aligned) {
-          const wholeNeeded = Math.max(1, Math.ceil(resNum / L));
-          const rowW = wholeNeeded === 1 ? 508 : 246;
-          for (let w = 0; w < wholeNeeded; w++) {
-            const fillHere = clamp(resNum - w * L, 0, L);
-            drawBarRow(
-              66 + w * (rowW + 16),
-              266,
-              rowW,
-              52,
-              L,
-              fillHere,
-              "#10b981",
-              1,
-              w === 0 ? `${a}/${b} ${sym} ${c}/${d} = ${resNum}/${L}` : "2nd Whole",
-            );
-          }
-        } else {
-          const alignCard = ctx.shape(gridLayer, "rect", {
-            x: 96,
-            y: 252,
-            width: 448,
-            height: 68,
-            rx: 16,
-            fill: "#fef3c7",
-            stroke: "#d97706",
-            "stroke-width": 2,
-            class: "fr-clickable",
-          });
-          alignCard.onclick = () => {
-            aligned = true;
-            ctx.sfx.win();
-            render();
-          };
-          ctx.shape(
-            gridLayer,
-            "text",
-            { x: 320, y: 291, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#92400e", "pointer-events": "none" },
-            `Cuts don't match — tap to align to ${L}ths!`,
-          );
-        }
-
-        const gOut = gcd(resNum, L);
-        const simp = resNum === 0 ? "0" : `${resNum / gOut}/${L / gOut}`;
-        ctx.status(
-          aligned
-            ? `🌟 ${L}-part grid! ${a}/${b} ${sym} ${c}/${d} = ${resNum}/${L}${gOut > 1 ? ` (= ${simp})` : ""}.`
-            : `Tap the yellow box to slice both bars into ${L} parts!`,
-          aligned ? "good" : "",
-        );
-        addReadout(ctx, [
-          ["Expression", `${a}/${b} ${sym} ${c}/${d}`],
-          ["Common Grid", `${L} equal parts`, "#0284c7"],
-          ["Result", aligned ? `${resNum}/${L} (${simp})` : "Align first…", "#0f6e56"],
-        ]);
-      } else if (op === "mul") {
-        // Area Model 1x1 unit square
-        const sx = 84, sy = 64, sw = 264, sh = 264;
-        const cw = sw / b;
-        const ch = sh / d;
-        for (let col = 0; col < b; col++) {
-          for (let row = 0; row < d; row++) {
-            const inA = col < a;
-            const inC = row < c;
-            const both = inA && inC;
-            const cell = ctx.shape(gridLayer, "rect", {
-              x: sx + col * cw,
-              y: sy + row * ch,
-              width: cw,
-              height: ch,
-              fill: both ? "#10b981" : inA ? "#fde68a" : inC ? "#bae6fd" : "var(--surface)",
-              stroke: "var(--ink)",
-              "stroke-width": 1.6,
-              class: "fr-clickable",
-            });
-            cell.onclick = () => {
-              a = col + 1;
-              c = row + 1;
-              ctx.sfx.chime();
-              render();
-            };
-          }
-        }
-        ctx.shape(
-          gridLayer,
-          "text",
-          { x: sx + sw / 2, y: sy - 10, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--cat-words-ink)" },
-          `Width = ${a}/${b}`,
-        );
-        ctx.shape(
-          gridLayer,
-          "text",
-          { x: 472, y: 156, "text-anchor": "middle", "font-size": 24, "font-weight": 800, fill: "var(--accent)" },
-          `${a}/${b} × ${c}/${d}`,
-        );
-        ctx.shape(
-          gridLayer,
-          "text",
-          { x: 472, y: 204, "text-anchor": "middle", "font-size": 28, "font-weight": 800, fill: "var(--success-ink)" },
-          `= ${a * c}/${b * d}`,
-        );
-        ctx.shape(
-          gridLayer,
-          "text",
-          { x: 472, y: 244, "text-anchor": "middle", "font-size": 13.5, "font-weight": 700, fill: "var(--muted)" },
-          `${a * c} green overlap tiles\nout of ${b * d} total tiles!`,
-        );
-
-        const gOut = gcd(a * c, b * d);
-        ctx.status(`Tap any grid cell! Overlap area = (${a}×${c}) / (${b}×${d}) = ${a * c}/${b * d}.`, "good");
-        addReadout(ctx, [
-          ["Product", `${a}/${b} × ${c}/${d}`],
-          ["Overlap Tiles", `${a * c} / ${b * d}`, "#0f6e56"],
-          ["Simplified", `${(a * c) / gOut}/${(b * d) / gOut}`],
-        ]);
-      } else {
-        // Division: How many (c/d) scoops fit inside (a/b)?
-        const valA = a / b;
-        const valC = c / d;
-        const quoNum = a * d;
-        const quoDen = b * c;
-        const scoops = valA / valC;
-        const maxLen = Math.max(1, valA);
-        const scaleW = 480 / maxLen;
-
-        ctx.shape(
-          gridLayer,
-          "text",
-          { x: 76, y: 76, "font-size": 14.5, "font-weight": 800, fill: "var(--ink)" },
-          `Target amount: ${a}/${b} (aligned as ${na}/${L})`,
-        );
-        ctx.shape(gridLayer, "rect", {
-          x: 76,
-          y: 92,
-          width: valA * scaleW,
-          height: 56,
-          rx: 10,
-          fill: "#fbbf24",
-          stroke: "var(--ink)",
-          "stroke-width": 2,
-        });
-
-        ctx.shape(
-          gridLayer,
-          "text",
-          { x: 76, y: 186, "font-size": 14.5, "font-weight": 800, fill: "var(--ink)" },
-          `Measuring scoop: ${c}/${d} (aligned as ${nc}/${L})`,
-        );
-        const fullScoops = Math.floor(scoops);
-        const partScoop = scoops - fullScoops;
-        const totalDraw = Math.min(8, Math.ceil(scoops));
-        for (let i = 0; i < totalDraw; i++) {
-          const w = (i < fullScoops ? 1 : partScoop) * valC * scaleW;
-          if (w < 2) continue;
-          ctx.shape(gridLayer, "rect", {
-            x: 76 + i * valC * scaleW,
-            y: 204,
-            width: w,
-            height: 56,
-            rx: 8,
-            fill: i < fullScoops ? "#38bdf8" : "#10b981",
-            stroke: "var(--ink)",
-            "stroke-width": 1.8,
-          });
-        }
-        ctx.shape(
-          gridLayer,
-          "text",
-          { x: 320, y: 316, "text-anchor": "middle", "font-size": 19, "font-weight": 800, fill: "var(--accent)" },
-          `${a}/${b} ÷ ${c}/${d}  =  ${quoNum}/${quoDen}  =  ${scoops.toFixed(2)} scoops`,
-        );
-
-        ctx.status(`${na} slices divided by ${nc}-slice scoops = ${quoNum}/${quoDen} scoops!`, "good");
-        addReadout(ctx, [
-          ["Quotient", `${a}/${b} ÷ ${c}/${d}`],
-          ["Keep-Change-Flip", `${a}/${b} × ${d}/${c} = ${quoNum}/${quoDen}`, "#0f6e56"],
-          ["Scoops", scoops.toFixed(2)],
-        ]);
-      }
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("+ Add", () => { op = "add"; aligned = false; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
-      ctx.btn("− Sub", () => { op = "sub"; aligned = false; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
-      ctx.btn("× Mul", () => { op = "mul"; ctx.sfx.pop(); render(); }, { className: "fr-btn-mint" }),
-      ctx.btn("÷ Div", () => { op = "div"; ctx.sfx.pop(); render(); }, { className: "fr-btn-violet" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("− a", () => { a = clamp(a - 1, 1, b); aligned = false; ctx.sfx.pop(); render(); }),
-      ctx.btn("+ a", () => { a = clamp(a + 1, 1, b); aligned = false; ctx.sfx.pop(); render(); }),
-      ctx.btn("− b", () => { b = clamp(b - 1, 2, 6); a = Math.min(a, b); aligned = false; ctx.sfx.pop(); render(); }),
-      ctx.btn("+ b", () => { b = clamp(b + 1, 2, 6); aligned = false; ctx.sfx.pop(); render(); }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("− c", () => { c = clamp(c - 1, 1, d); aligned = false; ctx.sfx.pop(); render(); }),
-      ctx.btn("+ c", () => { c = clamp(c + 1, 1, d); aligned = false; ctx.sfx.pop(); render(); }),
-      ctx.btn("− d", () => { d = clamp(d - 1, 2, 6); c = Math.min(c, d); aligned = false; ctx.sfx.pop(); render(); }),
-      ctx.btn("+ d", () => { d = clamp(d + 1, 2, 6); aligned = false; ctx.sfx.pop(); render(); }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("Align Common Grid", () => {
-        aligned = true;
-        ctx.sfx.win();
-        render();
-      }, { primary: true }),
-    ]);
-
-    render();
-  }
-
-  // 4b. 7-12: Percent, Discount & Tax Bar
-  function mountPercentDiscountBar(ctx) {
-    let mode = "trap"; // "trap" | "discount" | "whole"
-    let pct = 20;
-    let price = 100;
-
-    const svg = ctx.svg("Percent discount and tax 100-unit bar model", "0 0 640 400");
-    ctx.stage.append(svg);
-    const barLayer = ctx.shape(svg, "g", {});
+    const pondLayer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const trackX0 = 70;
-    const trackX1 = 570;
-    const trackY = 338;
-
-    const pctHandle = ctx.handle(handleLayer, trackX0 + (pct / 90) * (trackX1 - trackX0), trackY, {
-      color: "#c2410c",
-      r: 14,
+    const lx0 = 70, lx1 = 570, ly = 246;
+    const frogHandle = ctx.handle(handleLayer, lx0 + (pos / den) * (lx1 - lx0), ly - 24, {
+      color: "#0f6e56",
+      r: 15,
       hitR: 24,
-      label: "🏷️",
+      label: "🐸",
       pulse: true,
-      attrs: { "aria-label": "Drag percentage along bar" },
+      attrs: { "aria-label": "Drag frog along lily pads" },
       onDrag: {
         onMove: (px) => {
-          const frac = clamp((px - trackX0) / (trackX1 - trackX0), 0, 1);
-          const minPct = mode === "whole" ? 10 : 0;
-          const next = clamp(Math.round(frac * 90), minPct, 90);
-          if (next !== pct) {
-            pct = next;
-            ctx.sfx.pop();
+          const next = clamp(Math.round(((px - lx0) / (lx1 - lx0)) * den), 0, den);
+          if (next !== pos) {
+            pos = next;
+            if (pos === fly) ctx.sfx.win();
+            else ctx.sfx.pop();
             render();
           }
         },
       },
     });
 
-    function drawUnitTicks(x0, y, w, h, units = 100) {
-      const major = 10;
-      for (let i = 1; i < major; i++) {
-        const tx = x0 + (i / major) * w;
-        ctx.shape(barLayer, "line", {
-          x1: tx,
-          y1: y,
-          x2: tx,
-          y2: y + h,
-          stroke: "var(--ink)",
-          "stroke-opacity": 0.28,
-          "stroke-width": 1.2,
+    function render() {
+      pondLayer.replaceChildren();
+      panel(ctx, pondLayer);
+
+      const caught = pos === fly;
+      ctx.shape(
+        pondLayer,
+        "text",
+        { x: 320, y: 66, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
+        caught ? `🌟 Yum! Frog caught the fly at ${fly}/${den}!` : `Hop in steps of 1/${den} to catch the fly at ${fly}/${den}!`,
+      );
+
+      // Water pond bar
+      ctx.shape(pondLayer, "rect", { x: 52, y: 222, width: 536, height: 52, rx: 26, fill: "#bae6fd", stroke: "#0284c7", "stroke-width": 1.6 });
+      ctx.shape(pondLayer, "line", { x1: lx0, y1: ly, x2: lx1, y2: ly, stroke: "#0369a1", "stroke-width": 3 });
+
+      // Hop arcs from 0 to pos
+      for (let i = 0; i < pos; i++) {
+        const xA = lx0 + (i / den) * (lx1 - lx0);
+        const xB = lx0 + ((i + 1) / den) * (lx1 - lx0);
+        const xm = (xA + xB) / 2;
+        ctx.shape(pondLayer, "path", {
+          d: `M${xA} ${ly - 12} Q${xm} ${ly - 72} ${xB} ${ly - 12}`,
+          fill: "none",
+          stroke: "#0f6e56",
+          "stroke-width": 2.6,
+          "stroke-dasharray": "5 3",
         });
       }
-      if (units === 100 && w >= 240) {
-        for (let u = 1; u < 100; u++) {
-          if (u % 10 === 0) continue;
-          const ux = x0 + (u / 100) * w;
-          ctx.shape(barLayer, "line", {
-            x1: ux,
-            y1: y + h - 5,
-            x2: ux,
-            y2: y + h,
-            stroke: "var(--ink)",
-            "stroke-opacity": 0.18,
-            "stroke-width": 0.8,
-          });
-        }
-      }
-    }
 
-    function render() {
-      barLayer.replaceChildren();
-
-      ctx.shape(barLayer, "rect", {
-        x: 28,
-        y: 26,
-        width: 584,
-        height: 348,
-        rx: 22,
-        fill: "var(--fr-svg-panel)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      const minPct = mode === "whole" ? 10 : 0;
-      const safePct = clamp(pct, minPct, 90);
-      pct = safePct;
-
-      if (mode === "trap") {
-        const x0 = 54;
-        const w100 = 280; // 190% = 532px -> ends at 586
-        const h = 42;
-        const afterUpPct = 100 + safePct;
-        const finalPct = ((100 + safePct) * (100 - safePct)) / 100;
-        const upPrice = price * (1 + safePct / 100);
-        const finalPrice = (price * finalPct) / 100;
-        const trapLossPct = (safePct * safePct) / 100;
-
+      for (let k = 0; k <= den; k++) {
+        const tx = lx0 + (k / den) * (lx1 - lx0);
+        const pad = ctx.shape(pondLayer, "g", {});
+        ctx.shape(pad, "ellipse", {
+          cx: tx,
+          cy: ly + 4,
+          rx: 20,
+          ry: 10,
+          fill: k === pos ? "#34d399" : "#86efac",
+          stroke: "#15803d",
+          "stroke-width": 1.8,
+        });
         ctx.shape(
-          barLayer,
+          pad,
           "text",
-          { x: 54, y: 58, "font-size": 15, "font-weight": 800, fill: "var(--ink)" },
-          `Sale + Tax Trap on $${price}:  +${safePct}% then −${safePct}% = ${finalPct.toFixed(1)}% ($${finalPrice.toFixed(2)})`,
+          { x: tx, y: ly + 46, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" },
+          k === 0 ? "0" : k === den ? "1" : `${k}/${den}`,
         );
-
-        // Row 1: Original 100%
-        ctx.shape(barLayer, "text", { x: x0, y: 83, "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, `1) Start: 100% ($${price.toFixed(2)})`);
-        ctx.shape(barLayer, "rect", { x: x0, y: 90, width: w100, height: h, rx: 8, fill: "var(--fr-svg-whole)", stroke: "var(--fr-svg-whole-stroke)", "stroke-width": 1.8 });
-        drawUnitTicks(x0, 90, w100, h, 100);
-        ctx.shape(barLayer, "text", { x: x0 + w100 / 2, y: 116, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--fr-svg-whole-ink)" }, `100% ($${price})`);
-
-        // Row 2: +pct%
-        const addW = (safePct / 100) * w100;
-        ctx.shape(barLayer, "text", { x: x0, y: 153, "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, `2) Add +${safePct}% of $${price} → ${afterUpPct}% ($${upPrice.toFixed(2)})`);
-        ctx.shape(barLayer, "rect", { x: x0, y: 160, width: w100, height: h, rx: 8, fill: "var(--fr-svg-whole)", stroke: "var(--fr-svg-whole-stroke)", "stroke-width": 1.5 });
-        if (addW > 0) {
-          ctx.shape(barLayer, "rect", { x: x0 + w100, y: 160, width: addW, height: h, rx: 8, fill: "var(--fr-svg-tax)", stroke: "var(--fr-svg-tax-stroke)", "stroke-width": 1.8 });
-          if (addW >= 44) {
-            ctx.shape(barLayer, "text", { x: x0 + w100 + addW / 2, y: 186, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--fr-svg-tax-ink)" }, `+${safePct}%`);
-          } else {
-            ctx.shape(barLayer, "text", { x: x0 + w100 + addW + 8, y: 186, "text-anchor": "start", "font-size": 12, "font-weight": 800, fill: "var(--ink)" }, `+${safePct}%`);
-          }
-        }
-        drawUnitTicks(x0, 160, w100, h, 100);
-
-        // Row 3: -pct% of the NEW bar
-        const finalW = (finalPct / 100) * w100;
-        const removedW = ((afterUpPct - finalPct) / 100) * w100;
-        ctx.shape(barLayer, "text", { x: x0, y: 223, "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, `3) Cut −${safePct}% of $${upPrice.toFixed(2)} (removes ${((afterUpPct * safePct) / 100).toFixed(1)} pts)`);
-        ctx.shape(barLayer, "rect", { x: x0, y: 230, width: finalW, height: h, rx: 8, fill: "var(--fr-svg-pay)", stroke: "var(--fr-svg-pay-stroke)", "stroke-width": 1.8 });
-        if (removedW > 0) {
-          ctx.shape(barLayer, "rect", { x: x0 + finalW, y: 230, width: removedW, height: h, rx: 8, fill: "var(--fr-svg-discount)", stroke: "var(--fr-svg-discount-stroke)", "stroke-width": 1.5, "stroke-dasharray": "4 3" });
-        }
-        const row3Label = `${finalPct.toFixed(1)}% ($${finalPrice.toFixed(2)})`;
-        if (finalW < 105) {
-          ctx.shape(barLayer, "text", { x: x0 + finalW + 10, y: 256, "text-anchor": "start", "font-size": 13, "font-weight": 800, fill: "var(--fr-svg-discount-ink)" }, row3Label);
-        } else {
-          ctx.shape(barLayer, "text", { x: x0 + finalW / 2, y: 256, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--fr-svg-pay-ink)" }, row3Label);
-        }
-
-        // Dashed 100% reference line across bars only (never crossing row text labels) + trap gap highlight
-        const x100 = x0 + w100;
-        ctx.shape(barLayer, "text", { x: x100, y: 83, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--muted)" }, "100%");
-        for (const [y1, y2] of [[90, 132], [160, 202], [230, 296]]) {
-          ctx.shape(barLayer, "line", { x1: x100, y1, x2: x100, y2, stroke: "var(--ink)", "stroke-width": 2, "stroke-dasharray": "5 4" });
-        }
-        if (trapLossPct > 0.05) {
-          const gapW = x100 - (x0 + finalW);
-          ctx.shape(barLayer, "rect", { x: x0 + finalW, y: 278, width: Math.max(2, gapW), height: 18, rx: 5, fill: "var(--fr-svg-trap)", stroke: "var(--fr-svg-trap-stroke)", "stroke-width": 1.3 });
-          ctx.shape(barLayer, "text", { x: x100 + 8, y: 291, "font-size": 12, "font-weight": 800, fill: "var(--fr-svg-trap-ink)" }, `Trap gap: −${trapLossPct.toFixed(1)}%`);
-        }
-
-        ctx.status(
-          safePct === 0
-            ? "Drag 🏷️ right! Watch +x% then −x% shrink below 100%!"
-            : `+${safePct}% then −${safePct}% leaves ${finalPct.toFixed(1)}% ($${finalPrice.toFixed(2)}) — ${trapLossPct.toFixed(1)}% less than $${price}!`,
-          safePct === 20 ? "good" : "",
-        );
-        addReadout(ctx, [
-          ["Percent x", `${safePct}%`, "var(--accent)"],
-          [`After +${safePct}%`, `$${upPrice.toFixed(2)} (${afterUpPct}%)`],
-          [`Then −${safePct}%`, `$${finalPrice.toFixed(2)} (${finalPct.toFixed(1)}%)`, "#c2410c"],
-          ["Net Change", `${trapLossPct > 0 ? "−" : ""}${trapLossPct.toFixed(1)}%`],
-        ]);
-      } else if (mode === "discount") {
-        const x0 = 60;
-        const w100 = 520;
-        const h = 68;
-        const payPct = 100 - safePct;
-        const saveAmt = (price * safePct) / 100;
-        const payAmt = price - saveAmt;
-        const payW = (payPct / 100) * w100;
-        const discW = w100 - payW;
-
-        ctx.shape(
-          barLayer,
-          "text",
-          { x: 60, y: 66, "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
-          `100-Unit Discount Bar: $${price} with ${safePct}% Off`,
-        );
-
-        // Full 100% reference bar
-        ctx.shape(barLayer, "text", { x: x0, y: 100, "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Original Tag = 100 units ($${price.toFixed(2)})`);
-        ctx.shape(barLayer, "rect", { x: x0, y: 108, width: w100, height: 48, rx: 10, fill: "var(--fr-svg-bar-empty)", stroke: "var(--line-strong)", "stroke-width": 1.6 });
-        drawUnitTicks(x0, 108, w100, 48, 100);
-        ctx.shape(barLayer, "text", { x: x0 + w100 / 2, y: 137, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" }, `100% = $${price.toFixed(2)}`);
-
-        // Split Pay vs Save bar
-        ctx.shape(barLayer, "text", { x: x0, y: 186, "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Pay ${payPct}% ($${payAmt.toFixed(2)})  +  Discount ${safePct}% ($${saveAmt.toFixed(2)})`);
-        if (payW > 0) {
-          ctx.shape(barLayer, "rect", { x: x0, y: 196, width: payW, height: h, rx: 10, fill: "var(--fr-svg-pay)", stroke: "var(--fr-svg-pay-stroke)", "stroke-width": 2 });
-          const payText = `Pay ${payPct}% ($${payAmt.toFixed(2)})`;
-          if (payW < 105) {
-            ctx.shape(barLayer, "text", { x: x0 + payW + 10, y: 235, "text-anchor": "start", "font-size": 13.5, "font-weight": 800, fill: "var(--fr-svg-discount-ink)" }, payText);
-          } else {
-            ctx.shape(barLayer, "text", { x: x0 + payW / 2, y: 235, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--fr-svg-pay-ink)" }, payText);
-          }
-        }
-        if (discW > 0) {
-          ctx.shape(barLayer, "rect", { x: x0 + payW, y: 196, width: discW, height: h, rx: 10, fill: "var(--fr-svg-discount)", stroke: "var(--fr-svg-discount-stroke)", "stroke-width": 2 });
-          const discText = `−${safePct}% ($${saveAmt.toFixed(2)})`;
-          if (discW >= 105) {
-            ctx.shape(barLayer, "text", { x: x0 + payW + discW / 2, y: 235, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--fr-svg-discount-ink)" }, discText);
-          } else if (payW >= 240) {
-            ctx.shape(barLayer, "text", { x: x0 + payW - 10, y: 235, "text-anchor": "end", "font-size": 13, "font-weight": 800, fill: "var(--fr-svg-pay-ink)" }, discText);
-          }
-        }
-        drawUnitTicks(x0, 196, w100, h, 100);
-
-        ctx.status(`${safePct}% off $${price} saves $${saveAmt.toFixed(2)} — you pay ${payPct}% = $${payAmt.toFixed(2)}!`, "good");
-        addReadout(ctx, [
-          ["Original (100%)", `$${price.toFixed(2)}`],
-          [`Save (${safePct}%)`, `−$${saveAmt.toFixed(2)}`, "#c2410c"],
-          [`Pay (${payPct}%)`, `$${payAmt.toFixed(2)}`, "#0f6e56"],
-        ]);
-      } else {
-        // Find Whole from Part: Part = $price is safePct% of Whole
-        const x0 = 60;
-        const w100 = 520;
-        const h = 64;
-        const whole = price / (safePct / 100);
-        const scale = 100 / safePct;
-        const partW = (safePct / 100) * w100;
-
-        ctx.shape(
-          barLayer,
-          "text",
-          { x: 60, y: 66, "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
-          `Find the Whole: If ${safePct}% is $${price}, then 100% is $${whole.toFixed(2)}!`,
-        );
-
-        ctx.shape(barLayer, "text", { x: x0, y: 102, "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Known Part (${safePct} of 100 units) = $${price.toFixed(2)}`);
-        ctx.shape(barLayer, "rect", { x: x0, y: 112, width: partW, height: 52, rx: 10, fill: "var(--fr-svg-whole)", stroke: "var(--fr-svg-whole-stroke)", "stroke-width": 2 });
-        const partText = `${safePct}% = $${price}`;
-        if (partW < 105) {
-          ctx.shape(barLayer, "text", { x: x0 + partW + 10, y: 143, "text-anchor": "start", "font-size": 14, "font-weight": 800, fill: "var(--ink)" }, partText);
-        } else {
-          ctx.shape(barLayer, "text", { x: x0 + partW / 2, y: 143, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--fr-svg-whole-ink)" }, partText);
-        }
-
-        ctx.shape(barLayer, "text", { x: x0, y: 194, "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Scale up ×(100 ÷ ${safePct}) = ${scale.toFixed(2)}× to fill 100%:`);
-        ctx.shape(barLayer, "rect", { x: x0, y: 204, width: w100, height: h, rx: 10, fill: "var(--fr-svg-pay)", stroke: "var(--fr-svg-pay-stroke)", "stroke-width": 2 });
-        ctx.shape(barLayer, "rect", { x: x0, y: 204, width: partW, height: h, rx: 10, fill: "var(--fr-svg-whole)", stroke: "var(--fr-svg-whole-stroke)", "stroke-width": 2 });
-        drawUnitTicks(x0, 204, w100, h, 100);
-        const wholeText = `Whole 100% = $${whole.toFixed(2)}`;
-        const wholeX = w100 - partW >= 180 ? x0 + partW + (w100 - partW) / 2 : x0 + w100 / 2;
-        ctx.shape(barLayer, "text", { x: wholeX, y: 242, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, wholeText);
-
-        ctx.status(`$${price} ÷ (${safePct}/100) = $${whole.toFixed(2)}! (${scale.toFixed(2)} copies of the ${safePct}% block)`, "good");
-        addReadout(ctx, [
-          [`Part (${safePct}%)`, `$${price.toFixed(2)}`, "#0284c7"],
-          ["Multiplier", `${scale.toFixed(2)}×`],
-          ["Whole (100%)", `$${whole.toFixed(2)}`, "#0f6e56"],
-        ]);
-      }
-
-      // Interactive 0..90% track with clickable 10% ticks
-      ctx.shape(barLayer, "line", { x1: trackX0, y1: trackY, x2: trackX1, y2: trackY, stroke: "var(--line-strong)", "stroke-width": 6, "stroke-linecap": "round" });
-      const hx = trackX0 + (safePct / 90) * (trackX1 - trackX0);
-      ctx.shape(barLayer, "line", { x1: trackX0, y1: trackY, x2: hx, y2: trackY, stroke: "var(--accent)", "stroke-width": 6, "stroke-linecap": "round" });
-
-      for (let t = minPct; t <= 90; t += 10) {
-        const tx = trackX0 + (t / 90) * (trackX1 - trackX0);
-        const tickG = ctx.shape(barLayer, "g", { class: "fr-clickable" });
-        ctx.shape(tickG, "circle", { cx: tx, cy: trackY, r: 14, fill: "transparent" });
-        ctx.shape(tickG, "circle", { cx: tx, cy: trackY, r: 4.5, fill: t === safePct ? "var(--accent)" : "var(--muted)" });
-        ctx.shape(tickG, "text", { x: tx, y: trackY + 24, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--muted)" }, `${t}%`);
-        tickG.onclick = () => {
-          pct = t;
-          ctx.sfx.pop();
+        makeClickable(pad, () => {
+          pos = k;
+          if (pos === fly) ctx.sfx.win();
+          else ctx.sfx.pop();
           render();
-        };
-      }
-      moveHandle(pctHandle, hx, trackY);
-    }
-
-    const modeChips = ctx.chipGroup(
-      [
-        { value: "trap", label: "Sale + Tax Trap" },
-        { value: "discount", label: "Single Discount" },
-        { value: "whole", label: "Find Whole from Part" },
-      ],
-      mode,
-      (val) => {
-        mode = val;
-        if (mode === "whole" && pct < 10) pct = 20;
-        render();
-      },
-    );
-    ctx.controls.append(modeChips);
-
-    ctrlRow(ctx, [
-      ctx.btn("$50", () => { price = 50; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
-      ctx.btn("$100", () => { price = 100; ctx.sfx.pop(); render(); }, { className: "fr-btn-mint" }),
-      ctx.btn("$120", () => { price = 120; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("−5%", () => { pct = clamp(pct - 5, mode === "whole" ? 10 : 0, 90); ctx.sfx.pop(); render(); }),
-      ctx.btn("−1%", () => { pct = clamp(pct - 1, mode === "whole" ? 10 : 0, 90); ctx.sfx.pop(); render(); }),
-      ctx.btn("+1%", () => { pct = clamp(pct + 1, mode === "whole" ? 10 : 0, 90); ctx.sfx.pop(); render(); }),
-      ctx.btn("+5%", () => { pct = clamp(pct + 5, mode === "whole" ? 10 : 0, 90); ctx.sfx.pop(); render(); }),
-    ]);
-
-    render();
-  }
-
-  // 5. HS: Rational Function Asymptotes & Holes (dragChapter!)
-  function mountRationalAsymptotes(ctx) {
-    let z = 1.5;
-    let p = -1.0;
-    let secondPole = 2.0;
-    let celebratedHole = false;
-
-    const svg = ctx.svg("Rational function asymptotes and holes", "0 0 640 400");
-    ctx.stage.append(svg);
-    const graphLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const gx0 = 56, gx1 = 584, gy0 = 40, gy1 = 356;
-    const ox = (gx0 + gx1) / 2;
-    const oy = (gy0 + gy1) / 2;
-    const sx = 62; // [-4, 4]
-    const sy = 38;
-
-    const zHandle = ctx.handle(handleLayer, ox + z * sx, oy, {
-      color: "#d97706",
-      r: 13,
-      label: "z",
-      pulse: true,
-      attrs: { "aria-label": "Drag zero z along x axis" },
-      onDrag: {
-        onMove: (px) => {
-          let next = clamp((px - ox) / sx, -3.5, 3.5);
-          if (Math.abs(next - p) < 0.16) next = p;
-          z = Math.round(next * 20) / 20;
-          render();
-        },
-      },
-    });
-
-    const pHandle = ctx.handle(handleLayer, ox + p * sx, oy, {
-      color: "#0284c7",
-      r: 13,
-      label: "p",
-      attrs: { "aria-label": "Drag pole p along x axis" },
-      onDrag: {
-        onMove: (px) => {
-          let next = clamp((px - ox) / sx, -3.5, 3.5);
-          if (Math.abs(next - z) < 0.16) next = z;
-          p = Math.round(next * 20) / 20;
-          render();
-        },
-      },
-    });
-
-    function evalF(x) {
-      return (x - z) / ((x - p) * (x - secondPole));
-    }
-
-    function render() {
-      graphLayer.replaceChildren();
-      const holeActive = Math.abs(z - p) < 0.08;
-      if (holeActive && !celebratedHole) {
-        celebratedHole = true;
-        ctx.sfx.win();
-      } else if (!holeActive) {
-        celebratedHole = false;
+        }, `Hop to ${k}/${den}`);
       }
 
-      ctx.shape(graphLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      // Axes
-      ctx.shape(graphLayer, "line", { x1: gx0, y1: oy, x2: gx1, y2: oy, stroke: "var(--muted)", "stroke-width": 1.6 });
-      ctx.shape(graphLayer, "line", { x1: ox, y1: gy0 + 8, x2: ox, y2: gy1 - 8, stroke: "var(--muted)", "stroke-width": 1.4 });
-      ctx.shape(graphLayer, "line", { x1: gx0, y1: oy, x2: gx1, y2: oy, stroke: "var(--line)", "stroke-width": 1, "stroke-dasharray": "4 4" });
-
-      // Fixed second pole asymptote at x = 2
-      const p2X = ox + secondPole * sx;
-      ctx.shape(graphLayer, "line", { x1: p2X, y1: gy0 + 10, x2: p2X, y2: gy1 - 10, stroke: "#7c3aed", "stroke-width": 2, "stroke-dasharray": "6 4" });
-
-      // Movable pole asymptote at x = p (vanishes if holeActive!)
-      const p1X = ox + p * sx;
-      if (!holeActive) {
-        ctx.shape(graphLayer, "line", { x1: p1X, y1: gy0 + 10, x2: p1X, y2: gy1 - 10, stroke: "#ef4444", "stroke-width": 2.4, "stroke-dasharray": "6 4" });
+      const fx = lx0 + (fly / den) * (lx1 - lx0);
+      if (!caught) {
+        ctx.shape(pondLayer, "text", { x: fx, y: ly - 56, "text-anchor": "middle", "font-size": 24 }, "🪰");
       }
 
-      // Plot branches safely avoiding asymptotes
-      let pathD = "";
-      let penDown = false;
-      for (let i = 0; i <= 220; i++) {
-        const x = -4 + (i / 220) * 8;
-        if (Math.abs(x - secondPole) < 0.09 || (!holeActive && Math.abs(x - p) < 0.09)) {
-          penDown = false;
-          continue;
-        }
-        const y = holeActive ? 1 / (x - secondPole) : evalF(x);
-        if (Math.abs(y) > 4.2) {
-          penDown = false;
-          continue;
-        }
-        const px = ox + x * sx;
-        const py = oy - y * sy;
-        pathD += (penDown ? "L" : "M") + `${px.toFixed(1)} ${py.toFixed(1)} `;
-        penDown = true;
-      }
-      ctx.shape(graphLayer, "path", { d: pathD, fill: "none", stroke: "#0f6e56", "stroke-width": 3 });
+      moveHandle(frogHandle, lx0 + (pos / den) * (lx1 - lx0), ly - 24);
 
-      if (holeActive) {
-        const yHole = 1 / (p - secondPole);
-        if (Math.abs(yHole) <= 4.1) {
-          ctx.shape(graphLayer, "circle", {
-            cx: p1X,
-            cy: oy - yHole * sy,
-            r: 7.5,
-            fill: "var(--surface)",
-            stroke: "#d97706",
-            "stroke-width": 3,
-          });
-        }
-      }
-
-      moveHandle(zHandle, ox + z * sx, oy - 16);
-      moveHandle(pHandle, ox + p * sx, oy + 16);
-
-      ctx.status(
-        holeActive
-          ? `🌟 Factor (x − ${p.toFixed(1)}) cancelled! Vertical asymptote vanished into a removable hole!`
-          : `Drag z (zero) onto p (pole) to cancel the factor and turn the asymptote into a hole!`,
-        holeActive ? "good" : "",
-      );
+      ctx.status(caught ? `🌟 ${pos} hops of 1/${den} = ${fly}/${den}!` : `Frog at ${pos}/${den}. Tap a lily pad or Hop +1/${den}!`, caught ? "good" : "");
       addReadout(ctx, [
-        ["Zero z", z.toFixed(2), "#d97706"],
-        ["Pole p", p.toFixed(2), "#0284c7"],
-        ["At x = p", holeActive ? "Removable Hole ○" : "Vertical Asymptote", holeActive ? "#0f6e56" : "#ef4444"],
+        ["Hop Size", `1/${den}`],
+        ["Frog Spot", `${pos}/${den}`, "var(--fr-c-green)"],
+        ["Fly Goal", `${fly}/${den}`, "var(--fr-c-amber)"],
       ]);
     }
 
     ctrlRow(ctx, [
-      ctx.btn("Make Hole (z = p)", () => { z = p; render(); }, { primary: true }),
-      ctx.btn("Separate z & p", () => { z = 1.5; p = -1.0; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
-      ctx.btn("z − 0.5", () => { z = clamp(Math.round((z - 0.5) * 20) / 20, -3.5, 3.5); ctx.sfx.pop(); render(); }),
-      ctx.btn("z + 0.5", () => { z = clamp(Math.round((z + 0.5) * 20) / 20, -3.5, 3.5); ctx.sfx.pop(); render(); }),
-    ]);
-
-    render();
-  }
-
-  // 6. HS: Partial Fraction Decomposition
-  function mountPartialFractions(ctx) {
-    const targets = [
-      { label: "(5x − 1) / ((x+1)(x−2))", r1: -1, r2: 2, A: 2, B: 3 },
-      { label: "(4x + 2) / ((x−1)(x+2))", r1: 1, r2: -2, A: 2, B: 2 },
-      { label: "(x + 7) / ((x−1)(x+3))", r1: 1, r2: -3, A: 2, B: -1 },
-    ];
-    let tIdx = 0;
-    let A = 1.0;
-    let B = 1.0;
-    let won = false;
-
-    const svg = ctx.svg("Partial fraction curve matcher", "0 0 640 400");
-    ctx.stage.append(svg);
-    const plotLayer = ctx.shape(svg, "g", {});
-    const meterLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const gx0 = 46, gx1 = 420, gy0 = 44, gy1 = 356;
-    const ox = (gx0 + gx1) / 2;
-    const oy = (gy0 + gy1) / 2;
-    const sx = 44, sy = 26;
-
-    const yMin = 72, yMax = 328;
-    const valToY = (v) => yMax - ((clamp(v, -4, 4) + 4) / 8) * (yMax - yMin);
-    const yToVal = (py) => Math.round((-4 + ((yMax - clamp(py, yMin, yMax)) / (yMax - yMin)) * 8) * 4) / 4;
-
-    const hA = ctx.handle(handleLayer, 488, valToY(A), {
-      color: "#d97706",
-      r: 13,
-      label: "A",
-      pulse: true,
-      attrs: { "aria-label": "Drag weight A" },
-      onDrag: {
-        onMove: (_, py) => {
-          const next = yToVal(py);
-          if (next !== A) {
-            A = next;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-    const hB = ctx.handle(handleLayer, 558, valToY(B), {
-      color: "#0284c7",
-      r: 13,
-      label: "B",
-      attrs: { "aria-label": "Drag weight B" },
-      onDrag: {
-        onMove: (_, py) => {
-          const next = yToVal(py);
-          if (next !== B) {
-            B = next;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function drawCurve(fn, r1, r2, stroke, dash = null) {
-      let d = "";
-      let down = false;
-      for (let i = 0; i <= 180; i++) {
-        const x = -4 + (i / 180) * 8;
-        if (Math.abs(x - r1) < 0.14 || Math.abs(x - r2) < 0.14) {
-          down = false;
-          continue;
-        }
-        const y = fn(x);
-        if (Math.abs(y) > 5.5) {
-          down = false;
-          continue;
-        }
-        const px = ox + x * sx;
-        const py = oy - y * sy;
-        d += (down ? "L" : "M") + `${px.toFixed(1)} ${py.toFixed(1)} `;
-        down = true;
-      }
-      ctx.shape(plotLayer, "path", {
-        d,
-        fill: "none",
-        stroke,
-        "stroke-width": dash ? 3.5 : 3,
-        "stroke-dasharray": dash || undefined,
-      });
-    }
-
-    function render() {
-      plotLayer.replaceChildren();
-      meterLayer.replaceChildren();
-      const tgt = targets[tIdx];
-      const err = Math.hypot(A - tgt.A, B - tgt.B);
-      const matched = err < 0.05;
-      if (matched && !won) {
-        won = true;
-        ctx.sfx.win();
-      } else if (!matched) {
-        won = false;
-      }
-
-      ctx.shape(plotLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 396,
-        height: 332,
-        rx: 20,
-        fill: "var(--surface-low)",
-        stroke: matched ? "#10b981" : "var(--line)",
-        "stroke-width": matched ? 2.4 : 1.6,
-      });
-      ctx.shape(plotLayer, "line", { x1: gx0, y1: oy, x2: gx1, y2: oy, stroke: "var(--muted)", "stroke-width": 1.3 });
-      ctx.shape(plotLayer, "line", { x1: ox, y1: gy0 + 6, x2: ox, y2: gy1 - 6, stroke: "var(--muted)", "stroke-width": 1.3 });
-
-      drawCurve((x) => tgt.A / (x - tgt.r1) + tgt.B / (x - tgt.r2), tgt.r1, tgt.r2, "#d97706", "7 5");
-      drawCurve((x) => A / (x - tgt.r1) + B / (x - tgt.r2), tgt.r1, tgt.r2, "#0f6e56");
-
-      // Right A & B slider tracks
-      ctx.shape(meterLayer, "rect", {
-        x: 444,
-        y: 34,
-        width: 162,
-        height: 332,
-        rx: 20,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(meterLayer, "line", { x1: 488, y1: yMin, x2: 488, y2: yMax, stroke: "#d97706", "stroke-width": 5, opacity: 0.3 });
-      ctx.shape(meterLayer, "line", { x1: 558, y1: yMin, x2: 558, y2: yMax, stroke: "#0284c7", "stroke-width": 5, opacity: 0.3 });
-      moveHandle(hA, 488, valToY(A));
-      moveHandle(hB, 558, valToY(B));
-
-      ctx.shape(meterLayer, "text", { x: 488, y: 58, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--cat-words-ink)" }, `A=${A.toFixed(1)}`);
-      ctx.shape(meterLayer, "text", { x: 558, y: 58, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--cat-numbers)" }, `B=${B.toFixed(1)}`);
-      ctx.shape(meterLayer, "text", { x: 523, y: 352, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: matched ? "var(--accent)" : "var(--muted)" }, matched ? "✓ Locked!" : `Err: ${err.toFixed(2)}`);
-
-      ctx.status(
-        matched
-          ? `🌟 Exact decomposition! A = ${tgt.A}, B = ${tgt.B} matches the dashed target curve!`
-          : `Drag A and B handles until the green curve snaps onto the dashed amber curve!`,
-        matched ? "good" : "",
-      );
-      addReadout(ctx, [
-        ["Target", tgt.label],
-        ["Your Sum", `${A.toFixed(1)}/(x${tgt.r1 < 0 ? "+" + -tgt.r1 : "−" + tgt.r1}) + ${B.toFixed(1)}/(x${tgt.r2 < 0 ? "+" + -tgt.r2 : "−" + tgt.r2})`, "#0f6e56"],
-        ["Distance", err.toFixed(2), matched ? "#0f6e56" : "#d97706"],
-      ]);
-    }
-
-    ctrlRow(
-      ctx,
-      targets.map((t, i) =>
-        ctx.btn(`Target ${i + 1}`, () => {
-          tIdx = i;
-          A = 1;
-          B = 1;
-          won = false;
-          ctx.sfx.pop();
-          render();
-        }, { className: "fr-btn-sky" }),
-      ),
-    );
-    ctrlRow(ctx, [
-      ctx.btn("A − 0.5", () => { A = clamp(A - 0.5, -4, 4); ctx.sfx.pop(); render(); }),
-      ctx.btn("A + 0.5", () => { A = clamp(A + 0.5, -4, 4); ctx.sfx.pop(); render(); }),
-      ctx.btn("B − 0.5", () => { B = clamp(B - 0.5, -4, 4); ctx.sfx.pop(); render(); }),
-      ctx.btn("B + 0.5", () => { B = clamp(B + 0.5, -4, 4); ctx.sfx.pop(); render(); }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("Snap Solution", () => {
-        A = targets[tIdx].A;
-        B = targets[tIdx].B;
-        render();
-      }, { primary: true }),
-    ]);
-
-    render();
-  }
-
-  // 7. UG: Farey Sequence & Mediant Explorer
-  function mountFareyMediant(ctx) {
-    let seq = [
-      { p: 0, q: 1 },
-      { p: 1, q: 2 },
-      { p: 1, q: 1 },
-    ];
-    let lastSpawned = "1/2";
-
-    const svg = ctx.svg("Farey sequence mediant explorer", "0 0 640 400");
-    ctx.stage.append(svg);
-    const lineLayer = ctx.shape(svg, "g", {});
-
-    function buildFarey(n) {
-      const list = [{ p: 0, q: 1 }];
-      let a = 0, b = 1, c = 1, d = n;
-      while (c <= n) {
-        const k = Math.floor((n + b) / d);
-        const na = c, nb = d;
-        const nc = k * c - a, nd = k * d - b;
-        list.push({ p: na, q: nb });
-        a = na; b = nb; c = nc; d = nd;
-      }
-      return list;
-    }
-
-    function render() {
-      lineLayer.replaceChildren();
-      ctx.shape(lineLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      const x0 = 64, x1 = 576, ry = 178;
-      ctx.shape(lineLayer, "line", { x1: x0, y1: ry, x2: x1, y2: ry, stroke: "var(--ink)", "stroke-width": 2.6 });
-
-      // Draw sequence nodes & clickable mediant '+' pills between neighbors
-      seq.forEach((f, idx) => {
-        const fx = x0 + (f.p / f.q) * (x1 - x0);
-        const isLast = `${f.p}/${f.q}` === lastSpawned;
-        ctx.shape(lineLayer, "circle", {
-          cx: fx,
-          cy: ry,
-          r: isLast ? 10 : 7,
-          fill: isLast ? "#10b981" : "#0284c7",
-          stroke: "#ffffff",
-          "stroke-width": 2,
-        });
-        const labelY = idx % 2 === 0 ? ry - 26 : ry + 34;
-        ctx.shape(lineLayer, "line", { x1: fx, y1: ry, x2: fx, y2: idx % 2 === 0 ? ry - 16 : ry + 16, stroke: "var(--muted)", "stroke-width": 1.4 });
-        if (seq.length <= 15 || idx % 2 === 0 || isLast) {
-          ctx.shape(
-            lineLayer,
-            "text",
-            { x: fx, y: labelY, "text-anchor": "middle", "font-size": seq.length > 12 ? 11 : 13, "font-weight": 800, fill: "var(--ink)" },
-            `${f.p}/${f.q}`,
-          );
-        }
-
-        if (idx < seq.length - 1 && seq.length < 15) {
-          const g = seq[idx + 1];
-          const gx = x0 + (g.p / g.q) * (x1 - x0);
-          const mx = (fx + gx) / 2;
-          const my = 276;
-          const med = { p: f.p + g.p, q: f.q + g.q };
-          const btn = ctx.shape(lineLayer, "g", { class: "fr-clickable" });
-          ctx.shape(btn, "rect", {
-            x: mx - 22,
-            y: my - 15,
-            width: 44,
-            height: 30,
-            rx: 12,
-            fill: "#fef3c7",
-            stroke: "#d97706",
-            "stroke-width": 1.6,
-          });
-          ctx.shape(
-            btn,
-            "text",
-            { x: mx, y: my + 5, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#92400e" },
-            `${med.p}/${med.q}`,
-          );
-          btn.onclick = () => {
-            seq.splice(idx + 1, 0, med);
-            lastSpawned = `${med.p}/${med.q}`;
-            ctx.sfx.chime();
-            render();
-          };
-        }
-      });
-
-      ctx.shape(
-        lineLayer,
-        "text",
-        { x: 320, y: 74, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--accent)" },
-        "Tap any amber mediant pill (a+c)/(b+d) between neighbors!",
-      );
-
-      // Unimodularity check on first pair
-      const p0 = seq[0], p1 = seq[1];
-      const det = p1.p * p0.q - p0.p * p1.q;
-      ctx.status(`Last spawned: ${lastSpawned} · Count = ${seq.length} · Neighbor det = ${det}`, "good");
-      addReadout(ctx, [
-        ["Fractions", String(seq.length)],
-        ["Last Mediant", lastSpawned, "#0f6e56"],
-        ["bc − ad", `${det} (unimodular!)`],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("F₂", () => { seq = buildFarey(2); lastSpawned = "1/2"; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
-      ctx.btn("F₃", () => { seq = buildFarey(3); lastSpawned = "1/3"; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
-      ctx.btn("F₄", () => { seq = buildFarey(4); lastSpawned = "1/4"; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
-      ctx.btn("F₅", () => { seq = buildFarey(5); lastSpawned = "2/5"; ctx.sfx.pop(); render(); }, { className: "fr-btn-mint" }),
-      ctx.btn("↺ Reset", () => { seq = [{ p: 0, q: 1 }, { p: 1, q: 2 }, { p: 1, q: 1 }]; lastSpawned = "1/2"; ctx.sfx.whoosh(); render(); }),
-    ]);
-
-    render();
-  }
-
-  // 8. UG: Ford Circles Tangency
-  function mountFordCircles(ctx) {
-    let center = 0.5;
-    let zoom = 1;
-    let picked = { p: 1, q: 2 };
-
-    const svg = ctx.svg("Ford circles tangency explorer", "0 0 640 400");
-    ctx.stage.append(svg);
-    const circleLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const x0 = 46, x1 = 594, baseY = 336;
-    const hCenter = ctx.handle(handleLayer, 320, baseY, {
-      color: "#c2410c",
-      r: 13,
-      label: "⌖",
-      pulse: true,
-      attrs: { "aria-label": "Pan along [0, 1]" },
-      onDrag: {
-        onMove: (px) => {
-          center = clamp((px - x0) / (x1 - x0), 0.05, 0.95);
-          render();
-        },
-      },
-    });
-
-    function coprime(a, b) {
-      return gcd(a, b) === 1;
-    }
-
-    function render() {
-      circleLayer.replaceChildren();
-      ctx.shape(circleLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      const span = 1 / zoom;
-      const lo = clamp(center - span / 2, 0, 1 - span);
-      const hi = lo + span;
-      const toX = (val) => x0 + ((val - lo) / span) * (x1 - x0);
-      const pxScale = (x1 - x0) / span;
-
-      ctx.shape(circleLayer, "line", { x1: x0, y1: baseY, x2: x1, y2: baseY, stroke: "var(--ink)", "stroke-width": 2.4 });
-
-      const maxQ = zoom >= 4 ? 14 : zoom >= 2 ? 10 : 8;
-      for (let q = 1; q <= maxQ; q++) {
-        for (let p = 0; p <= q; p++) {
-          if (p > 0 && !coprime(p, q)) continue;
-          const val = p / q;
-          if (val < lo - 0.1 || val > hi + 0.1) continue;
-          const r = (1 / (2 * q * q)) * pxScale;
-          if (r < 2.5) continue;
-          const cx = toX(val);
-          const cy = baseY - r;
-          if (cx - r < 34 || cx + r > 606 || cy - r < 34) continue;
-          const isPicked = picked.p === p && picked.q === q;
-          const isTangent = Math.abs(picked.p * q - p * picked.q) === 1;
-
-          const cNode = ctx.shape(circleLayer, "circle", {
-            cx,
-            cy,
-            r,
-            fill: isPicked ? "#fbbf24" : isTangent ? "#a7f3d0" : "#bae6fd",
-            "fill-opacity": 0.72,
-            stroke: isPicked ? "#92400e" : isTangent ? "#0f6e56" : "#0284c7",
-            "stroke-width": isPicked ? 2.8 : 1.6,
-            class: "fr-clickable",
-          });
-          cNode.onclick = () => {
-            picked = { p, q };
-            center = p / q;
-            ctx.sfx.chime();
-            render();
-          };
-          if (r >= 15) {
-            ctx.shape(
-              circleLayer,
-              "text",
-              { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": Math.min(15, r * 0.52), "font-weight": 800, fill: "#0f172a", "pointer-events": "none" },
-              `${p}/${q}`,
-            );
-          }
-        }
-      }
-
-      moveHandle(hCenter, x0 + center * (x1 - x0), baseY);
-
-      ctx.status(
-        `Selected ${picked.p}/${picked.q} (r = 1/${2 * picked.q * picked.q}). Mint circles kiss it!`,
-        "good",
-      );
-      addReadout(ctx, [
-        ["Selected", `${picked.p}/${picked.q}`, "#d97706"],
-        ["Circle Radius", `1 / ${2 * picked.q * picked.q}`],
-        ["Zoom", `${zoom}×`],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("1×", () => { zoom = 1; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
-      ctx.btn("2×", () => { zoom = 2; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
-      ctx.btn("4×", () => { zoom = 4; ctx.sfx.pop(); render(); }, { className: "fr-btn-mint" }),
-      ctx.btn("8×", () => { zoom = 8; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
-    ]);
-
-    render();
-  }
-
-  // 9. MS: Stern-Brocot Binary Tree Navigator
-  function mountSternBrocotTree(ctx) {
-    let L = { p: 0, q: 1 };
-    let R = { p: 1, q: 0 };
-    let path = [];
-    let target = { p: 5, q: 8 };
-
-    const svg = ctx.svg("Stern-Brocot binary tree navigator", "0 0 640 400");
-    ctx.stage.append(svg);
-    const treeLayer = ctx.shape(svg, "g", {});
-
-    const curNode = () => ({ p: L.p + R.p, q: L.q + R.q });
-
-    function goLeft() {
-      const m = curNode();
-      R = m;
-      path.push("L");
-      const nxt = curNode();
-      if (nxt.p === target.p && nxt.q === target.q) ctx.sfx.win();
-      else ctx.sfx.pop();
-      render();
-    }
-
-    function goRight() {
-      const m = curNode();
-      L = m;
-      path.push("R");
-      const nxt = curNode();
-      if (nxt.p === target.p && nxt.q === target.q) ctx.sfx.win();
-      else ctx.sfx.pop();
-      render();
-    }
-
-    function resetTree() {
-      L = { p: 0, q: 1 };
-      R = { p: 1, q: 0 };
-      path = [];
-      render();
-    }
-
-    function render() {
-      treeLayer.replaceChildren();
-      ctx.shape(treeLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      const cur = curNode();
-      const leftChild = { p: L.p + cur.p, q: L.q + cur.q };
-      const rightChild = { p: cur.p + R.p, q: cur.q + R.q };
-      const hitTarget = cur.p === target.p && cur.q === target.q;
-
-      // Ancestor bracket labels
-      ctx.shape(treeLayer, "text", { x: 110, y: 86, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--muted)" }, `Left Bound: ${L.p}/${L.q}`);
-      ctx.shape(treeLayer, "text", { x: 530, y: 86, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--muted)" }, `Right Bound: ${R.p}/${R.q}`);
-
-      // Lines to L & R children
-      ctx.shape(treeLayer, "line", { x1: 320, y1: 120, x2: 185, y2: 248, stroke: "#0284c7", "stroke-width": 3 });
-      ctx.shape(treeLayer, "line", { x1: 320, y1: 120, x2: 455, y2: 248, stroke: "#d97706", "stroke-width": 3 });
-
-      // Current node
-      ctx.shape(treeLayer, "circle", {
-        cx: 320,
-        cy: 120,
-        r: 42,
-        fill: hitTarget ? "#10b981" : "#fef3c7",
-        stroke: hitTarget ? "#0f6e56" : "#d97706",
-        "stroke-width": 3.5,
-      });
-      ctx.shape(
-        treeLayer,
-        "text",
-        { x: 320, y: 127, "text-anchor": "middle", "font-size": 22, "font-weight": 800, fill: hitTarget ? "#ffffff" : "#0f172a" },
-        `${cur.p}/${cur.q}`,
-      );
-
-      // Left child clickable
-      const lGroup = ctx.shape(treeLayer, "g", { class: "fr-clickable" });
-      ctx.shape(lGroup, "circle", { cx: 185, cy: 248, r: 36, fill: "#bae6fd", stroke: "#0284c7", "stroke-width": 2.6 });
-      ctx.shape(lGroup, "text", { x: 185, y: 244, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "#0b4166" }, "↙ L");
-      ctx.shape(lGroup, "text", { x: 185, y: 263, "text-anchor": "middle", "font-size": 17, "font-weight": 800, fill: "#0f172a" }, `${leftChild.p}/${leftChild.q}`);
-      lGroup.onclick = goLeft;
-
-      // Right child clickable
-      const rGroup = ctx.shape(treeLayer, "g", { class: "fr-clickable" });
-      ctx.shape(rGroup, "circle", { cx: 455, cy: 248, r: 36, fill: "#fde68a", stroke: "#d97706", "stroke-width": 2.6 });
-      ctx.shape(rGroup, "text", { x: 455, y: 244, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "#662d04" }, "↘ R");
-      ctx.shape(rGroup, "text", { x: 455, y: 263, "text-anchor": "middle", "font-size": 17, "font-weight": 800, fill: "#0f172a" }, `${rightChild.p}/${rightChild.q}`);
-      rGroup.onclick = goRight;
-
-      ctx.shape(
-        treeLayer,
-        "text",
-        { x: 320, y: 336, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--accent)" },
-        `Target: ${target.p}/${target.q}   ·   Path: ${path.length ? path.join("") : "(root 1/1)"}`,
-      );
-
-      const cmp = cur.p * target.q - target.p * cur.q;
-      ctx.status(
-        hitTarget
-          ? `🌟 Reached ${target.p}/${target.q} via path ${path.join("")}!`
-          : cmp > 0
-            ? `${cur.p}/${cur.q} > ${target.p}/${target.q} — go ↙ Left!`
-            : `${cur.p}/${cur.q} < ${target.p}/${target.q} — go ↘ Right!`,
-        hitTarget ? "good" : "",
-      );
-      addReadout(ctx, [
-        ["Current", `${cur.p}/${cur.q}`, "#0f6e56"],
-        ["Target", `${target.p}/${target.q}`, "#d97706"],
-        ["L/R Path", path.join("") || "Root"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("Goal 5/8", () => { target = { p: 5, q: 8 }; resetTree(); ctx.sfx.pop(); }, { className: "fr-btn-sky" }),
-      ctx.btn("Goal 7/4", () => { target = { p: 7, q: 4 }; resetTree(); ctx.sfx.pop(); }, { className: "fr-btn-amber" }),
-      ctx.btn("Goal 11/7", () => { target = { p: 11, q: 7 }; resetTree(); ctx.sfx.pop(); }, { className: "fr-btn-mint" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("↙ Left (L)", goLeft, { className: "fr-btn-sky" }),
-      ctx.btn("↘ Right (R)", goRight, { className: "fr-btn-amber" }),
-      ctx.btn("↺ Root", () => { ctx.sfx.whoosh(); resetTree(); }),
-    ]);
-
-    render();
-  }
-
-  // 10. MS: Diophantine & Hurwitz Approximation
-  function mountDiophantineHurwitz(ctx) {
-    const alphas = [
-      { name: "φ − 1", val: (Math.sqrt(5) - 1) / 2 },
-      { name: "√2 − 1", val: Math.SQRT2 - 1 },
-      { name: "π − 3", val: Math.PI - 3 },
-    ];
-    let aIdx = 0;
-    let maxQ = 13;
-
-    const svg = ctx.svg("Diophantine and Hurwitz approximation bounds", "0 0 640 400");
-    ctx.stage.append(svg);
-    const chartLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const gx0 = 72, gx1 = 576, gy0 = 60, gy1 = 316;
-    const hQ = ctx.handle(handleLayer, gx0 + ((maxQ - 1) / 24) * (gx1 - gx0), gy1, {
-      color: "#7c3aed",
-      r: 13,
-      label: "Q",
-      pulse: true,
-      attrs: { "aria-label": "Drag denominator ceiling Q" },
-      onDrag: {
-        onMove: (px) => {
-          const next = clamp(Math.round(1 + ((px - gx0) / (gx1 - gx0)) * 24), 1, 25);
-          if (next !== maxQ) {
-            maxQ = next;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function bestApprox(val, qMax) {
-      let best = { p: 0, q: 1, err: val };
-      const pts = [];
-      for (let q = 1; q <= qMax; q++) {
-        const p = Math.round(val * q);
-        const err = Math.abs(val - p / q);
-        if (err < best.err) best = { p, q, err };
-        pts.push({ p, q, err, hurwitz: 1 / (Math.sqrt(5) * q * q) });
-      }
-      return { best, pts };
-    }
-
-    function render() {
-      chartLayer.replaceChildren();
-      ctx.shape(chartLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      const al = alphas[aIdx];
-      const { best, pts } = bestApprox(al.val, maxQ);
-
-      ctx.shape(chartLayer, "line", { x1: gx0, y1: gy1, x2: gx1, y2: gy1, stroke: "var(--ink)", "stroke-width": 2 });
-      ctx.shape(chartLayer, "line", { x1: gx0, y1: gy0, x2: gx0, y2: gy1, stroke: "var(--ink)", "stroke-width": 2 });
-
-      // Hurwitz envelope curve 1/(sqrt(5) q^2) mapped on log scale
-      const yFromErr = (e) => clamp(gy1 - (Math.log10(1 / Math.max(e, 1e-5)) / 4.2) * (gy1 - gy0), gy0, gy1);
-      let hurD = "";
-      for (let q = 1; q <= 25; q++) {
-        const px = gx0 + ((q - 1) / 24) * (gx1 - gx0);
-        const py = yFromErr(1 / (Math.sqrt(5) * q * q));
-        hurD += (q === 1 ? "M" : "L") + `${px.toFixed(1)} ${py.toFixed(1)} `;
-      }
-      ctx.shape(chartLayer, "path", { d: hurD, fill: "none", stroke: "#d97706", "stroke-width": 2.4, "stroke-dasharray": "6 4" });
-
-      pts.forEach((pt) => {
-        const px = gx0 + ((pt.q - 1) / 24) * (gx1 - gx0);
-        const py = yFromErr(pt.err);
-        const beats = pt.err < pt.hurwitz;
-        ctx.shape(chartLayer, "circle", {
-          cx: px,
-          cy: py,
-          r: beats ? 6.5 : 4.5,
-          fill: beats ? "#10b981" : "#94a3b8",
-          stroke: "#ffffff",
-          "stroke-width": 1.4,
-        });
-      });
-
-      moveHandle(hQ, gx0 + ((maxQ - 1) / 24) * (gx1 - gx0), gy1);
-      ctx.shape(
-        chartLayer,
-        "text",
-        { x: 320, y: 56, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" },
-        `Higher dot = smaller error |α − p/q|  (dashed = Hurwitz bound 1/(√5 q²))`,
-      );
-
-      ctx.status(`Best up to q ≤ ${maxQ}: ${best.p}/${best.q} (err ${best.err.toExponential(2)})`, "good");
-      addReadout(ctx, [
-        ["Target α", `${al.name} (${al.val.toFixed(5)})`],
-        ["Best p / q", `${best.p}/${best.q}`, "#0f6e56"],
-        ["Error", best.err.toExponential(2)],
-      ]);
-    }
-
-    ctrlRow(
-      ctx,
-      alphas.map((a, idx) =>
-        ctx.btn(a.name, () => {
-          aIdx = idx;
-          ctx.sfx.pop();
-          render();
-        }, { className: "fr-btn-amber" }),
-      ),
-    );
-    ctrlRow(ctx, [
-      ctx.btn("− Q", () => { maxQ = clamp(maxQ - 2, 1, 25); ctx.sfx.pop(); render(); }),
-      ctx.btn("+ Q", () => { maxQ = clamp(maxQ + 2, 1, 25); ctx.sfx.pop(); render(); }),
-    ]);
-
-    render();
-  }
-
-  // 10b. MS: Continued Fractions & Golden Ratio φ
-  function mountGoldenRatioStaircase(ctx) {
-    let depth = 5; // 1..8
-    let mode = "phi"; // "phi" | "sqrt2" | "compare"
-    let showSpiral = true;
-
-    const PHI = (1 + Math.sqrt(5)) / 2;
-    const SQRT2 = Math.SQRT2;
-
-    const svg = ctx.svg("Continued fractions golden ratio rectangle and convergent plot", "0 0 640 400");
-    ctx.stage.append(svg);
-    const leftLayer = ctx.shape(svg, "g", {});
-    const plotLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const trackX0 = 66;
-    const trackX1 = 574;
-    const trackY = 342;
-
-    const depthHandle = ctx.handle(handleLayer, trackX0 + ((depth - 1) / 7) * (trackX1 - trackX0), trackY, {
-      color: "#d97706",
-      r: 14,
-      hitR: 24,
-      label: "🐚",
-      pulse: true,
-      attrs: { "aria-label": "Drag continued fraction step depth k" },
-      onDrag: {
-        onMove: (px) => {
-          const frac = clamp((px - trackX0) / (trackX1 - trackX0), 0, 1);
-          const next = clamp(Math.round(1 + frac * 7), 1, 8);
-          if (next !== depth) {
-            depth = next;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function getConvergents(terms, maxK) {
-      let pPrev = 1, pCur = terms[0];
-      let qPrev = 0, qCur = 1;
-      const out = [{ p: pCur, q: qCur, val: pCur / qCur }];
-      for (let i = 1; i < maxK; i++) {
-        const a = terms[i];
-        const pNext = a * pCur + pPrev;
-        const qNext = a * qCur + qPrev;
-        out.push({ p: pNext, q: qNext, val: pNext / qNext });
-        pPrev = pCur; pCur = pNext;
-        qPrev = qCur; qCur = qNext;
-      }
-      return out;
-    }
-
-    function render() {
-      leftLayer.replaceChildren();
-      plotLayer.replaceChildren();
-
-      const phiTerms = Array(8).fill(1);
-      const sq2Terms = [1, 2, 2, 2, 2, 2, 2, 2];
-      const phiConvs = getConvergents(phiTerms, depth);
-      const sq2Convs = getConvergents(sq2Terms, depth);
-
-      // Left nested Fibonacci / continued-fraction rectangle peeling card
-      ctx.shape(leftLayer, "rect", {
-        x: 28,
-        y: 26,
-        width: 288,
-        height: 290,
-        rx: 20,
-        fill: "var(--fr-svg-panel)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      const activeTerms = mode === "sqrt2" ? sq2Terms : phiTerms;
-      const activeConvs = mode === "sqrt2" ? sq2Convs : phiConvs;
-      const curConv = activeConvs[activeConvs.length - 1];
-      const targetName = mode === "sqrt2" ? "√2" : "φ";
-      const targetVal = mode === "sqrt2" ? SQRT2 : PHI;
-
-      ctx.shape(
-        leftLayer,
-        "text",
-        { x: 172, y: 50, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" },
-        `${targetName} Rectangle · ${curConv.p}/${curConv.q} (${curConv.val.toFixed(4)})`,
-      );
-
-      const boxW = 248;
-      const aspect = Math.max(1, curConv.val);
-      const rectW = boxW;
-      const rectH = Math.min(220, rectW / aspect);
-      const ox = 48;
-      const oy = 68 + (226 - rectH) / 2;
-
-      ctx.shape(leftLayer, "rect", {
-        x: ox,
-        y: oy,
-        width: rectW,
-        height: rectH,
-        fill: "var(--fr-svg-card)",
-        stroke: "var(--ink)",
-        "stroke-width": 2,
-      });
-
-      // Peel off squares step-by-step from largest to smallest (L -> T -> R -> B)
-      let rx = ox, ry = oy, rw = rectW, rh = rectH;
-      let spiralD = "";
-      let dir = 0; // 0: left, 1: top, 2: right, 3: bottom
-      for (let i = 0; i < depth; i++) {
-        const count = activeTerms[i];
-        const fillVar = `var(--fr-fib-${i % 6})`;
-        for (let c = 0; c < count; c++) {
-          const s = Math.min(rw, rh);
-          if (s < 1.5) break;
-          let sx = rx, sy = ry;
-          let x1, y1, x2, y2;
-          if (dir === 0) {
-            sx = rx; sy = ry;
-            x1 = sx; y1 = sy + s;
-            x2 = sx + s; y2 = sy;
-            rx += s; rw -= s;
-          } else if (dir === 1) {
-            sx = rx; sy = ry;
-            x1 = sx; y1 = sy;
-            x2 = sx + s; y2 = sy + s;
-            ry += s; rh -= s;
-          } else if (dir === 2) {
-            sx = rx + rw - s; sy = ry;
-            x1 = sx + s; y1 = sy;
-            x2 = sx; y2 = sy + s;
-            rw -= s;
-          } else {
-            sx = rx; sy = ry + rh - s;
-            x1 = sx + s; y1 = sy + s;
-            x2 = sx; y2 = sy;
-            rh -= s;
-          }
-          ctx.shape(leftLayer, "rect", {
-            x: sx,
-            y: sy,
-            width: s,
-            height: s,
-            fill: fillVar,
-            stroke: "var(--ink)",
-            "stroke-width": 1.2,
-          });
-          if (s >= 22) {
-            const labelNum = activeConvs[depth - 1 - i] ? activeConvs[depth - 1 - i].q : 1;
-            ctx.shape(
-              leftLayer,
-              "text",
-              { x: sx + s / 2, y: sy + s / 2 + 4, "text-anchor": "middle", "font-size": s > 44 ? 12 : 10, "font-weight": 800, fill: "var(--fr-fib-ink)" },
-              `${labelNum}×${labelNum}`,
-            );
-          }
-          if (showSpiral && s >= 4) {
-            spiralD += (spiralD ? ` L${x1.toFixed(1)} ${y1.toFixed(1)}` : `M${x1.toFixed(1)} ${y1.toFixed(1)}`) + ` A${s.toFixed(1)} ${s.toFixed(1)} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-          }
-        }
-        dir = (dir + 1) % 4;
-      }
-      if (showSpiral && spiralD) {
-        ctx.shape(leftLayer, "path", { d: spiralD, fill: "none", stroke: "var(--fr-svg-phi)", "stroke-width": 2.6, "stroke-linecap": "round" });
-      }
-
-      // Right convergent zigzag plot
-      ctx.shape(plotLayer, "rect", {
-        x: 326,
-        y: 26,
-        width: 286,
-        height: 290,
-        rx: 20,
-        fill: "var(--fr-svg-panel)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-
-      ctx.shape(
-        plotLayer,
-        "text",
-        { x: 469, y: 50, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" },
-        mode === "compare" ? "Convergents: φ vs √2" : `Convergent Zigzag → ${targetName}`,
-      );
-
-      const gx0 = 368, gx1 = 592, gy0 = 72, gy1 = 290;
-      const yMin = 0.84, yMax = 2.12;
-      const toX = (stepIdx) => gx0 + (stepIdx / 7) * (gx1 - gx0);
-      const toY = (val) => gy1 - ((clamp(val, yMin, yMax) - yMin) / (yMax - yMin)) * (gy1 - gy0);
-
-      // Axes & guide lines
-      ctx.shape(plotLayer, "line", { x1: gx0, y1: gy1, x2: gx1, y2: gy1, stroke: "var(--ink)", "stroke-width": 1.8 });
-      ctx.shape(plotLayer, "line", { x1: gx0, y1: gy0, x2: gx0, y2: gy1, stroke: "var(--ink)", "stroke-width": 1.8 });
-
-      for (const yTick of [1.0, 1.5, 2.0]) {
-        const yy = toY(yTick);
-        ctx.shape(plotLayer, "line", { x1: gx0 - 4, y1: yy, x2: gx1, y2: yy, stroke: "var(--line)", "stroke-width": 1 });
-        ctx.shape(plotLayer, "text", { x: gx0 - 7, y: yy + 4, "text-anchor": "end", "font-size": 11, "font-weight": 700, fill: "var(--muted)" }, yTick.toFixed(1));
-      }
-
-      if (mode !== "sqrt2") {
-        const yPhi = toY(PHI);
-        ctx.shape(plotLayer, "line", { x1: gx0, y1: yPhi, x2: gx1, y2: yPhi, stroke: "var(--fr-svg-phi)", "stroke-width": 2, "stroke-dasharray": "5 4" });
-        ctx.shape(plotLayer, "text", { x: gx1 - 2, y: yPhi - 5, "text-anchor": "end", "font-size": 11, "font-weight": 800, fill: "var(--fr-svg-phi)" }, "φ ≈ 1.618");
-      }
-      if (mode !== "phi") {
-        const ySq2 = toY(SQRT2);
-        ctx.shape(plotLayer, "line", { x1: gx0, y1: ySq2, x2: gx1, y2: ySq2, stroke: "var(--fr-svg-sqrt2)", "stroke-width": 2, "stroke-dasharray": "5 4" });
-        ctx.shape(plotLayer, "text", { x: gx1 - 2, y: ySq2 + 13, "text-anchor": "end", "font-size": 11, "font-weight": 800, fill: "var(--fr-svg-sqrt2)" }, "√2 ≈ 1.414");
-      }
-
-      function drawSeries(convs, color, showLabels) {
-        let dStr = "";
-        convs.forEach((pt, idx) => {
-          const px = toX(idx);
-          const py = toY(pt.val);
-          dStr += (idx === 0 ? "M" : "L") + `${px.toFixed(1)} ${py.toFixed(1)} `;
-        });
-        ctx.shape(plotLayer, "path", { d: dStr, fill: "none", stroke: color, "stroke-width": 2.6 });
-        convs.forEach((pt, idx) => {
-          const px = toX(idx);
-          const py = toY(pt.val);
-          const isCur = idx === convs.length - 1;
-          const node = ctx.shape(plotLayer, "g", { class: "fr-clickable" });
-          ctx.shape(node, "circle", { cx: px, cy: py, r: isCur ? 6.5 : 4.5, fill: color, stroke: "var(--fr-svg-card)", "stroke-width": 1.6 });
-          if (showLabels && (idx < 5 || isCur)) {
-            const above = idx === 0 || pt.val >= (mode === "sqrt2" ? SQRT2 : PHI);
-            ctx.shape(
-              node,
-              "text",
-              {
-                x: px,
-                y: above ? py - 10 : py + 16,
-                "text-anchor": "middle",
-                "font-size": 10.5,
-                "font-weight": 800,
-                fill: color,
-              },
-              pt.q === 1 ? String(pt.p) : `${pt.p}/${pt.q}`,
-            );
-          }
-          node.onclick = () => {
-            depth = idx + 1;
-            ctx.sfx.pop();
-            render();
-          };
-        });
-      }
-
-      if (mode === "phi") drawSeries(phiConvs, "var(--fr-svg-phi)", true);
-      else if (mode === "sqrt2") drawSeries(sq2Convs, "var(--fr-svg-sqrt2)", true);
-      else {
-        drawSeries(phiConvs, "var(--fr-svg-phi)", true);
-        drawSeries(sq2Convs, "var(--fr-svg-sqrt2)", false);
-      }
-
-      // Bottom k = 1..8 scrubber bar
-      ctx.shape(plotLayer, "rect", { x: 28, y: 322, width: 584, height: 64, rx: 16, fill: "var(--fr-svg-panel)", stroke: "var(--line)", "stroke-width": 1.5 });
-      ctx.shape(plotLayer, "line", { x1: trackX0, y1: trackY, x2: trackX1, y2: trackY, stroke: "var(--line-strong)", "stroke-width": 5, "stroke-linecap": "round" });
-      const hx = toX(depth - 1) ? trackX0 + ((depth - 1) / 7) * (trackX1 - trackX0) : trackX0;
-      ctx.shape(plotLayer, "line", { x1: trackX0, y1: trackY, x2: hx, y2: trackY, stroke: "var(--fr-svg-phi)", "stroke-width": 5, "stroke-linecap": "round" });
-
-      for (let stepK = 1; stepK <= 8; stepK++) {
-        const tx = trackX0 + ((stepK - 1) / 7) * (trackX1 - trackX0);
-        const tick = ctx.shape(plotLayer, "g", { class: "fr-clickable" });
-        ctx.shape(tick, "circle", { cx: tx, cy: trackY, r: 15, fill: "transparent" });
-        ctx.shape(tick, "circle", { cx: tx, cy: trackY, r: 5, fill: stepK <= depth ? "var(--fr-svg-phi)" : "var(--muted)" });
-        ctx.shape(tick, "text", { x: tx, y: trackY + 34, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--ink)" }, `k=${stepK}`);
-        tick.onclick = () => {
-          depth = stepK;
-          ctx.sfx.pop();
-          render();
-        };
-      }
-      moveHandle(depthHandle, hx, trackY);
-
-      const err = Math.abs(curConv.val - targetVal);
-      const cfStr = `[${activeTerms[0]}${depth > 1 ? "; " + activeTerms.slice(1, depth).join(", ") : ""}]`;
-      ctx.status(
-        `Depth k=${depth}: ${cfStr} = ${curConv.p}/${curConv.q} (${curConv.val.toFixed(6)}) · Gap ${err.toExponential(2)}`,
-        depth >= 6 ? "good" : "",
-      );
-
-      if (mode === "compare") {
-        const lastPhi = phiConvs[phiConvs.length - 1];
-        const lastSq2 = sq2Convs[sq2Convs.length - 1];
-        addReadout(ctx, [
-          [`φ (k=${depth})`, `${lastPhi.p}/${lastPhi.q} = ${lastPhi.val.toFixed(5)}`, "#d97706"],
-          [`√2 (k=${depth})`, `${lastSq2.p}/${lastSq2.q} = ${lastSq2.val.toFixed(5)}`, "#0284c7"],
-          ["|φ − Fₙ₊₁/Fₙ|", Math.abs(lastPhi.val - PHI).toExponential(2)],
-          ["|√2 − p/q|", Math.abs(lastSq2.val - SQRT2).toExponential(2)],
-        ]);
-      } else {
-        addReadout(ctx, [
-          ["CF Terms", cfStr],
-          ["Convergent", `${curConv.p}/${curConv.q} = ${curConv.val.toFixed(6)}`, "#0f6e56"],
-          [`Exact ${targetName}`, targetVal.toFixed(6)],
-          [`Gap |${targetName} − p/q|`, err.toExponential(2)],
-        ]);
-      }
-    }
-
-    const modeChips = ctx.chipGroup(
-      [
-        { value: "phi", label: "φ = [1;1,1…]" },
-        { value: "sqrt2", label: "√2 = [1;2,2…]" },
-        { value: "compare", label: "Compare φ vs √2" },
-      ],
-      mode,
-      (val) => {
-        mode = val;
-        render();
-      },
-    );
-    ctx.controls.append(modeChips);
-
-    ctrlRow(ctx, [
-      ctx.btn("− Step", () => { depth = clamp(depth - 1, 1, 8); ctx.sfx.pop(); render(); }),
-      ctx.btn("+ Peel Square", () => {
-        depth = clamp(depth + 1, 1, 8);
-        if (depth === 8) ctx.sfx.win();
+      ctx.btn(`← Hop −1/${den}`, () => { pos = clamp(pos - 1, 0, den); ctx.sfx.pop(); render(); }),
+      ctx.btn(`Hop +1/${den} →`, () => {
+        pos = clamp(pos + 1, 0, den);
+        if (pos === fly) ctx.sfx.win();
         else ctx.sfx.pop();
         render();
       }, { primary: true }),
     ]);
     ctrlRow(ctx, [
-      ctx.btn("🌀 Toggle Spiral", () => { showSpiral = !showSpiral; ctx.sfx.chime(); render(); }, { className: "fr-btn-amber" }),
-      ctx.btn("↺ k = 1", () => { depth = 1; ctx.sfx.whoosh(); render(); }),
+      ctx.btn("3 Pads", () => { den = 3; pos = 0; fly = 2; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
+      ctx.btn("4 Pads", () => { den = 4; pos = 1; fly = 3; ctx.sfx.pop(); render(); }, { className: "fr-btn-mint" }),
+      ctx.btn("5 Pads", () => { den = 5; pos = 1; fly = 4; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
+      ctx.btn("6 Pads", () => { den = 6; pos = 1; fly = 5; ctx.sfx.pop(); render(); }, { className: "fr-btn-violet" }),
     ]);
 
     render();
   }
 
-  // 11. PhD: p-adic Valuation & Ultrametric Balls
-  function mountPAdicUltrametric(ctx) {
-    let p = 2;
-    let a = 5;
-    let b = 13;
+  // 8. 3-6: Chocolate Unit-Tile Builder
+  function mountChocolateBuilder(ctx) {
+    let rows = 2;
+    let cols = 3;
+    let lit = new Set([0, 1]);
+    let goal = 4;
 
-    const svg = ctx.svg("p-adic ultrametric nested disks", "0 0 640 400");
+    const svg = ctx.svg("Chocolate unit tile builder", "0 0 640 400");
     ctx.stage.append(svg);
-    const diskLayer = ctx.shape(svg, "g", {});
-
-    function vp(n, prime) {
-      if (n === 0) return 99;
-      let x = Math.abs(n);
-      let v = 0;
-      while (x % prime === 0) {
-        x /= prime;
-        v++;
-      }
-      return v;
-    }
+    const tileLayer = ctx.shape(svg, "g", {});
 
     function render() {
-      diskLayer.replaceChildren();
-      ctx.shape(diskLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
+      tileLayer.replaceChildren();
+      panel(ctx, tileLayer);
 
-      const v = vp(a - b, p);
-      const normP = a === b ? 0 : Math.pow(p, -v);
-      const cx = 232, cy = 200;
-
-      // Concentric ultrametric balls around a: mod p, mod p^2, mod p^3
-      const radii = [142, 98, 56];
-      const colors = ["#e0f2fe", "#fde68a", "#a7f3d0"];
-      radii.forEach((rad, idx) => {
-        const k = idx + 1;
-        ctx.shape(diskLayer, "circle", {
-          cx,
-          cy,
-          r: rad,
-          fill: colors[idx],
-          stroke: "#0f172a",
-          "stroke-width": 1.8,
-        });
-        ctx.shape(
-          diskLayer,
-          "text",
-          { x: cx, y: cy - rad + 18, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f172a" },
-          `≡ ${((a % Math.pow(p, k)) + Math.pow(p, k)) % Math.pow(p, k)} (mod ${p}^${k})`,
-        );
-      });
-
-      // Center point a
-      ctx.shape(diskLayer, "circle", { cx, cy, r: 15, fill: "#0f6e56" });
-      ctx.shape(diskLayer, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#ffffff" }, `a=${a}`);
-
-      // Place b inside the exact deepest ball it shares with a
-      const bDist = v === 0 ? 152 : v === 1 ? 114 : v === 2 ? 74 : 36;
-      const bx = cx + bDist * Math.cos(0.45);
-      const by = cy + bDist * Math.sin(0.45);
-      ctx.shape(diskLayer, "circle", { cx: bx, cy: by, r: 14, fill: "#c2410c", stroke: "#ffffff", "stroke-width": 2 });
-      ctx.shape(diskLayer, "text", { x: bx, y: by + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#ffffff" }, "b");
-      ctx.shape(diskLayer, "rect", {
-        x: bx - 24,
-        y: by + 18,
-        width: 48,
-        height: 20,
-        rx: 10,
-        fill: "#fff7ed",
-        stroke: "#c2410c",
-        "stroke-width": 1.5,
-      });
-      ctx.shape(diskLayer, "text", { x: bx, y: by + 32, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "#9a3412" }, `b=${b}`);
-
-      // Right info panel
-      ctx.shape(diskLayer, "rect", {
-        x: 404,
-        y: 54,
-        width: 184,
-        height: 292,
-        rx: 18,
-        fill: "var(--surface)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(diskLayer, "text", { x: 496, y: 88, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, `${p}-adic Distance`);
-      ctx.shape(diskLayer, "text", { x: 496, y: 128, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "var(--muted)" }, `a − b = ${a - b}`);
-      ctx.shape(diskLayer, "text", { x: 496, y: 164, "text-anchor": "middle", "font-size": 20, "font-weight": 800, fill: "var(--accent)" }, `v_${p}(a−b) = ${v === 99 ? "∞" : v}`);
-      ctx.shape(diskLayer, "text", { x: 496, y: 208, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--warn-ink)" }, `|a−b|_${p} = ${a === b ? "0" : `1/${Math.pow(p, v)}`}`);
-      ctx.shape(diskLayer, "text", { x: 496, y: 266, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, "More powers of p");
-      ctx.shape(diskLayer, "text", { x: 496, y: 286, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, "dividing (a − b)");
-      ctx.shape(diskLayer, "text", { x: 496, y: 306, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--cat-numbers)" }, "= closer in ℚ_p!");
-
-      ctx.status(`In ℚ_${p}, |${a} − ${b}|_${p} = ${normP === 0 ? "0" : `1/${Math.pow(p, v)}`} (v_${p} = ${v === 99 ? "∞" : v}).`, v >= 2 ? "good" : "");
-      addReadout(ctx, [
-        ["Prime p", `p = ${p}`],
-        ["v_p(a − b)", v === 99 ? "∞" : String(v), "#0f6e56"],
-        ["|a − b|_p", a === b ? "0" : `1/${Math.pow(p, v)}`, "#c2410c"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("p = 2", () => { p = 2; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
-      ctx.btn("p = 3", () => { p = 3; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
-      ctx.btn("p = 5", () => { p = 5; ctx.sfx.pop(); render(); }, { className: "fr-btn-mint" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("− b", () => { b -= 1; ctx.sfx.pop(); render(); }),
-      ctx.btn("+ b", () => { b += 1; ctx.sfx.pop(); render(); }),
-      ctx.btn("b += p²", () => { b += p * p; ctx.sfx.chime(); render(); }, { primary: true }),
-      ctx.btn("b = a + p³", () => { b = a + p * p * p; ctx.sfx.win(); render(); }, { className: "fr-btn-mint" }),
-    ]);
-
-    render();
-  }
-
-  // 12. PhD: Hensel's Lemma & p-adic Roots (Q_p)
-  function mountHenselLifting(ctx) {
-    const cases = [
-      { label: "x² ≡ −1 in ℚ₅ (i!)", p: 5, a: -1, x0: 2 },
-      { label: "x² ≡ 2 in ℚ₇ (√2!)", p: 7, a: 2, x0: 3 },
-      { label: "x² ≡ 1 in ℚ₃", p: 3, a: 1, x0: 1 },
-    ];
-    let cIdx = 0;
-    let digits = [2]; // base-p digits [d0, d1, d2, d3]
-    let feedback = "";
-
-    const svg = ctx.svg("Hensel lifting p-adic digits", "0 0 640 400");
-    ctx.stage.append(svg);
-    const liftLayer = ctx.shape(svg, "g", {});
-
-    function currentVal() {
-      const { p } = cases[cIdx];
-      return digits.reduce((sum, d, k) => sum + d * Math.pow(p, k), 0);
-    }
-
-    function nextCorrectDigit() {
-      const { p, a } = cases[cIdx];
-      const k = digits.length;
-      const modNext = Math.pow(p, k + 1);
-      const xk = currentVal();
-      for (let t = 0; t < p; t++) {
-        const cand = xk + t * Math.pow(p, k);
-        if (((cand * cand - a) % modNext + modNext) % modNext === 0) return t;
-      }
-      return 0;
-    }
-
-    function tryDigit(t) {
-      if (digits.length >= 4) return;
-      const want = nextCorrectDigit();
-      if (t === want) {
-        digits.push(t);
-        feedback = `✓ Digit ${t} lifts cleanly!`;
-        if (digits.length === 4) ctx.sfx.win();
-        else ctx.sfx.chime();
-      } else {
-        feedback = `Try another digit mod ${cases[cIdx].p} (not ${t})!`;
-        ctx.sfx.boing();
-      }
-      render();
-    }
-
-    function render() {
-      liftLayer.replaceChildren();
-      const item = cases[cIdx];
-      const k = digits.length;
-      const modK = Math.pow(item.p, k);
-      const xVal = currentVal();
-      const resMod = ((xVal * xVal - item.a) % modK + modK) % modK;
-
-      ctx.shape(liftLayer, "rect", {
-        x: 34,
-        y: 34,
-        width: 572,
-        height: 332,
-        rx: 22,
-        fill: "var(--surface-low)",
-        stroke: "var(--line)",
-        "stroke-width": 1.6,
-      });
+      const total = rows * cols;
+      const count = lit.size;
+      const hitGoal = count === goal;
 
       ctx.shape(
-        liftLayer,
+        tileLayer,
         "text",
-        { x: 320, y: 66, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
-        `${item.label}  ·  Base-${item.p} Expansion`,
+        { x: 320, y: 64, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--ink)" },
+        hitGoal ? `🌟 Delicious! You built ${goal}/${total}!` : `Tap chocolate squares to build ${goal}/${total}!`,
       );
 
-      // Show 4 digit slots (d0, d1, d2, d3)
-      for (let slot = 0; slot < 4; slot++) {
-        const sx = 86 + slot * 124;
-        const known = slot < digits.length;
-        const isNext = slot === digits.length;
-        ctx.shape(liftLayer, "rect", {
-          x: sx,
-          y: 94,
-          width: 102,
-          height: 112,
-          rx: 18,
-          fill: known ? "var(--success-soft)" : isNext ? "var(--yellow-soft)" : "var(--surface)",
-          stroke: known ? "var(--accent)" : isNext ? "#d97706" : "var(--line)",
-          "stroke-width": isNext ? 2.8 : 1.8,
-        });
-        ctx.shape(
-          liftLayer,
-          "text",
-          { x: sx + 51, y: 122, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--muted)" },
-          `× ${item.p}^${slot}`,
-        );
-        ctx.shape(
-          liftLayer,
-          "text",
-          { x: sx + 51, y: 174, "text-anchor": "middle", "font-size": 34, "font-weight": 800, fill: known ? "var(--success-ink)" : "var(--cat-words-ink)" },
-          known ? String(digits[slot]) : isNext ? "?" : "·",
-        );
-      }
+      const gx0 = 110, gy0 = 92, gw = 420, gh = 210;
+      const cw = gw / cols, ch = gh / rows;
 
-      // Digit selector tiles right on SVG for next lift
-      if (digits.length < 4) {
-        ctx.shape(
-          liftLayer,
-          "text",
-          { x: 320, y: 242, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--ink)" },
-          `Tap the unique lift digit t ∈ {0..${item.p - 1}} for mod ${Math.pow(item.p, k + 1)}:`,
-        );
-        const startX = 320 - (item.p * 52) / 2 + 4;
-        for (let t = 0; t < item.p; t++) {
-          const g = ctx.shape(liftLayer, "g", { class: "fr-clickable" });
-          ctx.shape(g, "rect", {
-            x: startX + t * 52,
-            y: 256,
-            width: 44,
-            height: 44,
-            rx: 12,
-            fill: "#bae6fd",
-            stroke: "#0284c7",
-            "stroke-width": 2,
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const idx = r * cols + c;
+          const active = lit.has(idx);
+          const sq = ctx.shape(tileLayer, "rect", {
+            x: gx0 + c * cw + 3,
+            y: gy0 + r * ch + 3,
+            width: cw - 6,
+            height: ch - 6,
+            rx: 10,
+            fill: active ? "#92400e" : "#fef3c7",
+            stroke: active ? "#451a03" : "#d97706",
+            "stroke-width": 2.2,
           });
           ctx.shape(
-            g,
+            tileLayer,
             "text",
-            { x: startX + t * 52 + 22, y: 284, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "#0b4166" },
-            String(t),
+            {
+              x: gx0 + (c + 0.5) * cw,
+              y: gy0 + (r + 0.5) * ch + 5,
+              "text-anchor": "middle",
+              "font-size": 15,
+              "font-weight": 800,
+              fill: active ? "#fde68a" : "#78350f",
+              "pointer-events": "none",
+            },
+            `1/${total}`,
           );
-          g.onclick = () => tryDigit(t);
+          makeClickable(sq, () => {
+            if (lit.has(idx)) lit.delete(idx);
+            else lit.add(idx);
+            if (lit.size === goal) ctx.sfx.win();
+            else ctx.sfx.pop();
+            render();
+          }, `Toggle square ${idx + 1}`);
         }
-      } else {
-        ctx.shape(
-          liftLayer,
-          "text",
-          { x: 320, y: 278, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--accent)" },
-          `🌟 Lifted to mod ${modK}:  x = ${xVal},  x² ≡ ${item.a} (mod ${modK})!`,
-        );
       }
 
+      const simp = reduceFrac(count, total);
       ctx.shape(
-        liftLayer,
+        tileLayer,
         "text",
-        { x: 320, y: 338, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "var(--violet)" },
-        `Check: ${xVal}² − (${item.a}) = ${xVal * xVal - item.a} ≡ ${resMod} (mod ${item.p}^${k})`,
+        { x: 320, y: 340, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: hitGoal ? "var(--accent)" : "var(--ink)" },
+        `${count} squares = ${count}/${total}${simp.q !== total ? ` (= ${simp.p}/${simp.q})` : ""}`,
       );
 
-      ctx.status(
-        digits.length >= 4
-          ? `🌟 Lifted 4 ${item.p}-adic digits: …${digits.slice().reverse().join("")}_${item.p}!`
-          : feedback || `Tap a digit tile on the SVG or Lift Next Digit → to climb mod ${item.p}^${k + 1}!`,
-        digits.length >= 4 ? "good" : feedback.startsWith("Try") ? "warn" : "",
-      );
+      ctx.status(hitGoal ? `🌟 Built ${goal}/${total} out of unit squares 1/${total}!` : `Have ${count}/${total} — tap squares until you have ${goal}/${total}!`, hitGoal ? "good" : "");
       addReadout(ctx, [
-        ["Equation", item.label],
-        ["x mod " + item.p + "^" + k, String(xVal), "#0f6e56"],
-        ["Base-" + item.p + " digits", `…${digits.slice().reverse().join("")}`],
+        ["Unit Square", `1/${total}`],
+        ["Built", `${count}/${total}`, hitGoal ? "var(--fr-c-green)" : "var(--fr-c-amber)"],
+        ["Goal", `${goal}/${total}`],
       ]);
     }
 
-    ctrlRow(
-      ctx,
-      cases.map((c, idx) =>
-        ctx.btn(`Case ${idx + 1}`, () => {
-          cIdx = idx;
-          digits = [c.x0];
-          feedback = "";
-          ctx.sfx.pop();
-          render();
-        }, { className: "fr-btn-sky" }),
-      ),
-    );
     ctrlRow(ctx, [
-      ctx.btn("Lift Next Digit →", () => {
-        if (digits.length < 4) tryDigit(nextCorrectDigit());
-      }, { primary: true }),
-      ctx.btn("↺ Reset", () => {
-        digits = [cases[cIdx].x0];
-        feedback = "";
-        ctx.sfx.whoosh();
-        render();
-      }),
+      ctx.btn("2×2 (4ths)", () => { rows = 2; cols = 2; lit = new Set([0]); goal = 3; ctx.sfx.pop(); render(); }, { className: "fr-btn-sky" }),
+      ctx.btn("2×3 (6ths)", () => { rows = 2; cols = 3; lit = new Set([0, 1]); goal = 4; ctx.sfx.pop(); render(); }, { className: "fr-btn-amber" }),
+      ctx.btn("2×4 (8ths)", () => { rows = 2; cols = 4; lit = new Set([0, 1, 2]); goal = 5; ctx.sfx.pop(); render(); }, { className: "fr-btn-mint" }),
+      ctx.btn("↺ Clear", () => { lit.clear(); ctx.sfx.whoosh(); render(); }),
     ]);
 
     render();
   }
+
+  // Expose shared utilities & helpers for lazy-loaded units (u2..u8)
+  window.FractionsShared = {
+    C,
+    clamp,
+    wrapCtx,
+    moveHandle,
+    addReadout,
+    ctrlRow,
+    gcd,
+    lcm,
+    reduceFrac,
+    panel,
+    makeClickable,
+  };
+
+  const U1_CHAPTERS = [
+    {
+      id: "pizza-picnic-slicer",
+      tier: "3-6",
+      icon: "🍕",
+      title: "Pizza Picnic Slicer",
+      prompt: "Tap slices to put them on your plate, or drag 🍕 around the crust!",
+      speech: {
+        en: "Tap equal pizza slices to fill your plate and test if you made one half!",
+        fr: "Touche des parts de pizza égales et vérifie si tu as fait exactement la moitié !",
+        zh: "点一点同样大小的披萨片装进盘子，试试看能不能拼出刚好一半！",
+        yue: "撳一撳一樣大細嘅薄餅塊放入碟度，試下可唔可以砌出啱啱好一半！",
+      },
+      biggerIdea: {
+        summary:
+          "A fraction counts equal-sized slices of one whole pizza. The bottom number (denominator) tells how many equal slices cut the whole; the top number (numerator) counts how many sit on your plate.",
+        formula: "a / b = (2a) / (2b)   when every slice is cut in two",
+        note: "Tap ✂️ Split ×2 to watch the fraction double both numbers without changing the pizza!",
+      },
+      mount: (ctx) => mountPizzaSlicer(wrapCtx(ctx)),
+    },
+    {
+      id: "fair-bar-splitter",
+      tier: "3-6",
+      icon: "🍫",
+      title: "Fair Bar Splitter",
+      prompt: "Split each piece into 2, 3, or 4 smaller bites — notice the shaded bar never shrinks!",
+      speech: {
+        en: "Cut the chocolate bar into smaller pieces and watch the amount stay exactly the same!",
+        fr: "Coupe la barre en plus petits morceaux et vois que la quantité reste identique !",
+        zh: "把巧克力棒切成更小的等份，涂色部分的总长度一点都没有变！",
+        yue: "將朱古力棒切做更細份，塗色部分嘅總長度完全無變到！",
+      },
+      biggerIdea: {
+        summary:
+          "Multiplying both top and bottom by k cuts every piece into k tiny pieces. More pieces, smaller size — exact same amount of chocolate!",
+        formula: "a / b  =  (k·a) / (k·b)",
+        note: "Drag the ↔ handle to line up both bars.",
+      },
+      mount: (ctx) => mountFairBarSplitter(wrapCtx(ctx)),
+    },
+    {
+      id: "ribbon-fold-lab",
+      tier: "3-6",
+      icon: "🎀",
+      title: "Ribbon Folding Lab",
+      prompt: "Fold the silk ribbon in half again and again, then drag 🎀 across the equal pieces!",
+      speech: {
+        en: "Fold the silk ribbon into halves, quarters, and eighths and count each equal piece!",
+        fr: "Plie le ruban en demis, quarts et huitièmes, puis compte chaque part égale !",
+        zh: "把丝带对折成两份、四份和八份，数一数每一小段是多少！",
+        yue: "將絲帶對摺成兩份、四份同八份，數下每一小段係幾多分！",
+      },
+      biggerIdea: {
+        summary:
+          "Folding a ribbon in half doubles the number of equal parts each time: 2, 4, 8! Folding in thirds creates 3, 6, 9 equal parts.",
+        formula: "1 = 2/2 = 4/4 = 8/8   ·   k pieces of 1/n make k/n",
+        note: "Notice how 4/8 lands at the exact same spot as 1/2.",
+      },
+      mount: (ctx) => mountRibbonFoldLab(wrapCtx(ctx)),
+    },
+    {
+      id: "cake-equal-parts",
+      tier: "3-6",
+      icon: "🎂",
+      title: "Equal Cake Cuts",
+      prompt: "Slide the 🔪 knives until every birthday cake slice is the exact same size!",
+      speech: {
+        en: "Slide the cake knives until every friend gets an equal slice of the birthday cake!",
+        fr: "Glisse les couteaux pour que chaque ami ait une part de gâteau exactement égale !",
+        zh: "拖动小刀切出一样大的生日蛋糕块，让每个朋友分得公平！",
+        yue: "拖動蛋糕刀切出一樣大細嘅生日蛋糕，等每個朋友都分得公平！",
+      },
+      biggerIdea: {
+        summary:
+          "A slice only counts as 1/n of a cake when all n slices are equal in size. Unequal parts are not unit fractions!",
+        formula: "n equal parts  ⇒  each part = 1 / n",
+        note: "Line the blue knife dashed lines up with the green target ticks.",
+      },
+      mount: (ctx) => mountCakeEqualParts(wrapCtx(ctx)),
+    },
+    {
+      id: "cupcake-sharing-party",
+      tier: "3-6",
+      icon: "🧁",
+      title: "Cupcake Sharing Party",
+      prompt: "Share cupcakes fairly among bear friends — cut any leftover cupcakes into equal bites!",
+      speech: {
+        en: "Share cupcakes fairly among bears and slice the leftovers into equal fractions!",
+        fr: "Partage les cupcakes entre les ours et coupe les restes en parts égales !",
+        zh: "把纸杯蛋糕平均分给小熊们，剩下的蛋糕也要平分成小份！",
+        yue: "將紙杯蛋糕平均分畀熊仔們，淨返嘅蛋糕都要切開平分！",
+      },
+      biggerIdea: {
+        summary:
+          "Division and fractions are best friends! Sharing a cupcakes equally among b bears gives each bear a/b cupcakes.",
+        formula: "a ÷ b  =  a / b",
+        note: "Try 3 cupcakes for 2 bears (1 + 1/2 each) or 2 cupcakes for 3 bears (2/3 each).",
+      },
+      mount: (ctx) => mountCupcakeSharing(wrapCtx(ctx)),
+    },
+    {
+      id: "fraction-memory-match",
+      tier: "3-6",
+      icon: "🧃",
+      title: "Pie & Juice Match",
+      prompt: "Drag ↕ to fill the juice jar to the exact same fraction shown on the pie!",
+      speech: {
+        en: "Drag the water level up and down until the juice jar matches the fraction pie!",
+        fr: "Monte ou descends le jus dans le bocal pour égaler la tarte fractionnée !",
+        zh: "上下拖动果汁液面，让杯子里的果汁比例跟左边的馅饼涂色一模一样！",
+        yue: "上下拖動果汁高度，令杯入面嘅果汁比例同左邊個批一樣多！",
+      },
+      biggerIdea: {
+        summary:
+          "Two completely different shapes — a round pie and a tall glass — show the exact same fraction when the shaded share of the whole is equal!",
+        formula: "p / q  =  (k·p) / (k·q)",
+        note: "Try matching 1/2 using 4ths or 6ths in the jar!",
+      },
+      mount: (ctx) => mountFractionMemoryMatch(wrapCtx(ctx)),
+    },
+    {
+      id: "number-line-hopper",
+      tier: "3-6",
+      icon: "🐸",
+      title: "Frog Lily-Pad Hopper",
+      prompt: "Tap lily pads or drag 🐸 in unit-fraction hops of 1/b to catch the fly!",
+      speech: {
+        en: "Hop the frog across unit fraction lily pads to land right on the fly!",
+        fr: "Fais sauter la grenouille de nénuphar en nénuphar pour attraper la mouche !",
+        zh: "让小青蛙按照单位分数一步一步跳上荷叶，捉住小飞虫！",
+        yue: "等青蛙仔按單位分數一格一格跳上荷葉，捉住隻小飛蟲！",
+      },
+      biggerIdea: {
+        summary:
+          "Every fraction a/b is built by hopping a times from 0 in steps of size 1/b along the number line.",
+        formula: "a / b  =  1/b + 1/b + … + 1/b   (a times)",
+        note: "Switch between 3, 4, 5, and 6 lily pads to compare step sizes.",
+      },
+      mount: (ctx) => mountNumberLineHopper(wrapCtx(ctx)),
+    },
+    {
+      id: "chocolate-builder",
+      tier: "3-6",
+      icon: "🧱",
+      title: "Unit-Tile Chocolate",
+      prompt: "Tap chocolate squares of size 1/n to build the target fraction on the tray!",
+      speech: {
+        en: "Tap unit chocolate squares to build the target fraction on your tray!",
+        fr: "Touche des carrés de chocolat unitaires pour construire la fraction cible !",
+        zh: "点击一块块单位巧克力方格，拼出盘子要求的目标分数！",
+        yue: "撳一粒粒單位朱古力格仔，砌出盤仔要求嘅目標分數！",
+      },
+      biggerIdea: {
+        summary:
+          "Unit fractions 1/n are the Lego bricks of all fractions. Put a bricks together and you get a/n!",
+        formula: "a × (1 / n)  =  a / n",
+        note: "Notice that 2/4 and 3/6 both cover half the chocolate tray.",
+      },
+      mount: (ctx) => mountChocolateBuilder(wrapCtx(ctx)),
+    },
+  ];
+
+  const UNITS = [
+    {
+      id: "u1-early-sharing",
+      level: "3-6",
+      course: "Early Fractions",
+      title: "Unit 1 · Fair Sharing & Unit Fractions",
+      icon: "🍕",
+      isExtra: false,
+      script: "units/u1-early-sharing.js",
+      chapters: U1_CHAPTERS.map((c) => ({
+        id: c.id,
+        tier: c.tier,
+        title: c.title,
+        icon: c.icon,
+        prompt: c.prompt,
+        formula: c.biggerIdea.formula,
+        keywords: "pizza bar ribbon cake cupcake jar frog chocolate fair half quarter",
+      })),
+    },
+    {
+      id: "u2-equivalence-operations",
+      level: "7-12",
+      course: "Arithmetic of Rationals",
+      title: "Unit 2 · Equivalence, Operations & Percents",
+      icon: "🧮",
+      isExtra: false,
+      script: "units/u2-equivalence-operations.js",
+      chapters: [
+        { id: "number-line-ratios", tier: "7-12", title: "Number Line, Mixed & Ratios", icon: "📏", prompt: "Slide ● along 0 to 3 to flip between improper and mixed numbers, or switch to Ratio A:B!", formula: "n/d = q + r/d", keywords: "mixed improper ratio percent" },
+        { id: "fraction-operations-grid", tier: "7-12", title: "Fraction Grid (+ − × ÷)", icon: "🧮", prompt: "Align common-denominator bars for + and −, or overlap colored strips for × and ÷!", formula: "a/b + c/d = (ad+bc)/bd", keywords: "add subtract multiply divide lcm" },
+        { id: "percent-discount-bar", tier: "7-12", title: "Percent, Discount & Tax Bar", icon: "🏷️", prompt: "Drag 🏷️ along the 100-unit bar! Watch how +20% followed by −20% sneaks down to 96%!", formula: "(1+r)(1-r) = 1 - r^2", keywords: "percent discount tax whole" },
+        { id: "gcd-simplify-machine", tier: "7-12", title: "GCD Strip Simplifier", icon: "✂️", prompt: "Slide ● or click Euclid's square-cutter to find gcd(a,b) and reduce a/b to lowest terms!", formula: "a/b = (a/g)/(b/g), g = gcd(a,b)", keywords: "euclid gcd simplify reduce" },
+        { id: "common-denom-gears", tier: "7-12", title: "Common-Denominator Dials", icon: "🕰️", prompt: "Spin the two fraction dials and align both clocks to their least common multiple lcm(b,d)!", formula: "lcm(b, d) = bd / gcd(b, d)", keywords: "lcm common denominator clock" },
+        { id: "decimal-percent-bridge", tier: "7-12", title: "10×10 Decimal-Percent Grid", icon: "🟩", prompt: "Drag across the 10×10 hundredths grid to convert fractions, decimals, and percents live!", formula: "p/100 = 0.01p = p%", keywords: "decimal percent hundredths grid" },
+        { id: "repeating-decimals-cycle", tier: "7-12", title: "Repeating Decimal Loops", icon: "🔁", prompt: "Step through long division of 1/d and watch remainders loop into repeating decimal cycles!", formula: "1/7 = 0.142857...", keywords: "repeating decimal cycle period" },
+        { id: "unit-rate-speed-bars", tier: "7-12", title: "Unit Rate & Speed Bars", icon: "🚲", prompt: "Drag distance and time handles on the double number line to find the unit rate miles per hour!", formula: "rate = d/t = (kd)/(kt)", keywords: "unit rate speed proportional double line" },
+        { id: "cross-multiply-balance", tier: "7-12", title: "Cross-Multiply Seesaw", icon: "⚖️", prompt: "Adjust a/b and c/d on the seesaw — watch ad vs bc tilt the beam to compare fractions!", formula: "a/b < c/d  <=>  ad < bc", keywords: "compare inequality cross multiply balance" },
+      ],
+    },
+    {
+      id: "u3-rational-functions-hs",
+      level: "hs",
+      course: "Algebra & Precalculus",
+      title: "Unit 3 · Rational Functions, Series & Harmonics",
+      icon: "📈",
+      isExtra: false,
+      script: "units/u3-rational-functions-hs.js",
+      chapters: [
+        { id: "rational-asymptotes-holes", tier: "hs", title: "Rational Asymptotes & Holes", icon: "🕳️", prompt: "Drag zero z and pole p along the x-axis — watch the asymptote vanish into a hole when z = p!", formula: "(x-p)/((x-p)(x-2)) = 1/(x-2)", keywords: "asymptote hole rational function" },
+        { id: "partial-fractions-lab", tier: "hs", title: "Partial Fraction Decomposition", icon: "🧩", prompt: "Slide weights A and B until your green curve locks onto the dashed target rational curve!", formula: "A/(x-r1) + B/(x-r2)", keywords: "partial fractions residues" },
+        { id: "slant-asymptote-division", tier: "hs", title: "Slant Asymptotes & Division", icon: "📐", prompt: "Drag the numerator coefficient to tilt the oblique quotient line mx + b of a rational curve!", formula: "P(x)/Q(x) = (mx+b) + R(x)/Q(x)", keywords: "slant oblique asymptote polynomial division" },
+        { id: "rational-inequalities-sign", tier: "hs", title: "Rational Sign-Chart Regions", icon: "🚦", prompt: "Slide x along the sign chart to test where (x-z1)(x-z2)/(x-p) flips sign across roots and poles!", formula: "sign((x-a)(x-b)/(x-c))", keywords: "inequality sign chart intervals" },
+        { id: "harmonic-series-blocks", tier: "hs", title: "Harmonic Overhang Stack", icon: "🧱", prompt: "Stack wooden blocks by 1/(2k) overhang! Watch the harmonic sum H_n pass 1, 1.5, and 2!", formula: "H_n = 1 + 1/2 + ... + 1/n -> inf", keywords: "harmonic series diverge block overhang" },
+        { id: "telescoping-rational-sums", tier: "hs", title: "Telescoping Fraction Tiles", icon: "🔭", prompt: "Split 1/(k(k+1)) into 1/k − 1/(k+1) and watch middle terms cancel like a folding telescope!", formula: "sum 1/(k(k+1)) = 1 - 1/(n+1)", keywords: "telescoping sum partial fraction" },
+        { id: "complex-rational-mobius", tier: "hs", title: "Möbius Fractional Maps", icon: "🌀", prompt: "Drag a circle in the z-plane and watch w = (az+b)/(cz+d) transform lines and circles!", formula: "w = (az + b)/(cz + d)", keywords: "mobius linear fractional transformation" },
+        { id: "continued-fraction-euclid", tier: "hs", title: "Euclid Rectangle Tiler", icon: "🟦", prompt: "Slice squares off an a×b rectangle to read off its continued fraction [q0; q1, q2, ...]!", formula: "a/b = [q0; q1, q2, ...]", keywords: "euclid rectangle continued fraction" },
+        { id: "farey-music-frets", tier: "hs", title: "String Ratios & Musical Frets", icon: "🎸", prompt: "Slide the bridge finger to 1/2, 2/3, 3/4, 4/5 of the vibrating string and hear pure harmonies!", formula: "f = f0 * (q / p)", keywords: "just intonation string ratio harmonic" },
+      ],
+    },
+    {
+      id: "u4-foundations-of-q",
+      level: "ug",
+      course: "Number Theory & Foundations",
+      title: "Unit 4 · Field ℚ, Cuts, Farey & Egyptian Fractions",
+      icon: "🌿",
+      isExtra: false,
+      script: "units/u4-foundations-of-q.js",
+      chapters: [
+        { id: "farey-mediant-explorer", tier: "ug", title: "Farey Sequence & Mediants", icon: "🌿", prompt: "Tap any amber mediant pill (a+c)/(b+d) to grow the Farey sequence between neighbors!", formula: "a/b < (a+c)/(b+d) < c/d", keywords: "farey mediant unimodular" },
+        { id: "ford-circles-tangency", tier: "ug", title: "Ford Circles Tangency", icon: "⭕", prompt: "Tap any Ford circle or zoom along [0, 1] to watch Farey neighbors kiss orthogonally!", formula: "r(p/q) = 1/(2q^2)", keywords: "ford circles tangent farey" },
+        { id: "field-of-fractions-ring", tier: "ug", title: "Equivalence Rays in ℤ×ℤ⁺", icon: "✨", prompt: "Tap lattice pairs (p,q) — collinear points on the same ray from (0,0) define one rational!", formula: "(a,b) ~ (c,d) <=> ad = bc", keywords: "field of fractions equivalence relation lattice" },
+        { id: "dedekind-cuts-line", tier: "ug", title: "Dedekind Cuts on ℚ", icon: "🌗", prompt: "Slide the Dedekind knife along ℚ to separate L = {r : r² < c} from U = {r : r² > c}!", formula: "R = Dedekind cuts (L, U) of Q", keywords: "dedekind cut completeness irrational" },
+        { id: "cantor-diagonal-q", tier: "ug", title: "Cantor's Snake Count of ℚ⁺", icon: "🐍", prompt: "Step along Cantor's diagonal path through ℕ×ℕ to prove ℚ⁺ is countable just like ℕ!", formula: "|Q| = |N| = aleph_0", keywords: "cantor countable bijection diagonal" },
+        { id: "egyptian-greedy-sylvester", tier: "ug", title: "Egyptian Greedy Fractions", icon: "🐪", prompt: "Peel off the largest unit fraction 1/⌈b/a⌉ step-by-step using Fibonacci's greedy algorithm!", formula: "a/b = 1/q1 + 1/q2 + ...", keywords: "egyptian unit fractions greedy sylvester" },
+        { id: "pick-lattice-mediants", tier: "ug", title: "Lattice Area & Unimodular Det", icon: "🔺", prompt: "Drag triangle vertices on the integer lattice to see how |p₁q₂ − p₂q₁| = 1 gives area 1/2!", formula: "Area = |p1 q2 - p2 q1| / 2", keywords: "pick theorem lattice determinant farey" },
+        { id: "rational-roots-theorem", tier: "ug", title: "Rational Root Sieve", icon: "🔎", prompt: "Slide candidate p/q dividers of a₀/aₙ onto the polynomial graph to catch every rational root!", formula: "p | a0, q | an", keywords: "rational root theorem polynomial" },
+        { id: "archimedean-density", tier: "ug", title: "Density of ℚ Zoom Probe", icon: "🔬", prompt: "Shrink the neighborhood ε around α and watch a rational p/q always land inside (α−ε, α+ε)!", formula: "forall eps > 0, exists p/q in (a-eps, a+eps)", keywords: "dense archimedean property" },
+      ],
+    },
+    {
+      id: "u5-approximation-ergodic",
+      level: "ms",
+      course: "Diophantine & Ergodic Theory",
+      title: "Unit 5 · Stern-Brocot, Hurwitz & Gauss Map",
+      icon: "🌳",
+      isExtra: false,
+      script: "units/u5-approximation-ergodic.js",
+      chapters: [
+        { id: "stern-brocot-tree", tier: "ms", title: "Stern-Brocot Binary Tree", icon: "🌳", prompt: "Tap Left (L) and Right (R) turns to navigate to any positive rational number in the tree!", formula: "Node = (Lp + Rp)/(Lq + Rq)", keywords: "stern brocot binary tree" },
+        { id: "diophantine-hurwitz", tier: "ms", title: "Diophantine & Hurwitz Bound", icon: "📐", prompt: "Drag denominator limit Q to watch how tightly rationals hug φ, √2, and π!", formula: "|alpha - p/q| < 1/(sqrt(5) q^2)", keywords: "hurwitz diophantine approximation" },
+        { id: "golden-ratio-staircase", tier: "ms", title: "Continued Fractions & Golden Ratio φ", icon: "🐚", prompt: "Peel square after square! Watch 1, 2, 3/2, 5/3, 8/5… zigzag closer to the golden ratio φ!", formula: "phi = [1; 1, 1, ...]", keywords: "golden ratio fibonacci continued fraction" },
+        { id: "lebesgue-measure-q", tier: "ms", title: "Lebesgue Measure Zero of ℚ", icon: "🧵", prompt: "Cover each rational rₙ with an interval of width ε/2ⁿ — total length stays ≤ ε even for ∞ points!", formula: "m(Q) <= sum eps/2^n = eps -> 0", keywords: "lebesgue measure zero countable cover" },
+        { id: "gauss-kuzmin-map", tier: "ms", title: "Gauss Continued-Fraction Map", icon: "🔄", prompt: "Drag x₀ ∈ (0,1) and iterate T(x) = {1/x} to see continued-fraction digits and Gauss's density!", formula: "T(x) = {1/x}, rho(x) = 1/(ln2 (1+x))", keywords: "gauss kuzmin ergodic continued fraction" },
+        { id: "roth-diophantine-exponent", tier: "ms", title: "Roth Exponent μ(α) Gauge", icon: "📊", prompt: "Compare log-error slopes for ℚ (μ=1), algebraic √2 (μ=2, Roth), and Liouville numbers (μ=∞)!", formula: "|alpha - p/q| > c / q^(2+eps)", keywords: "roth theorem irrationality measure exponent" },
+        { id: "modular-sl2z-tessellation", tier: "ms", title: "Modular SL₂(ℤ) Tessellation", icon: "🕸️", prompt: "Tap ideal Farey triangles in the Poincaré disk to step along SL₂(ℤ) modular transformations!", formula: "gamma(z) = (az+b)/(cz+d), ad-bc=1", keywords: "poincare hyperbolic modular sl2z tessellation" },
+        { id: "padic-rational-series", tier: "ms", title: "Geometric Series in ℝ vs ℚ_p", icon: "💠", prompt: "Compare ∑ pⁿ diverging in ℝ while crashing to 1/(1−p) inside the p-adic integers ℤ_p!", formula: "1 + p + p^2 + ... = 1/(1-p) in Q_p", keywords: "p-adic geometric series convergence" },
+      ],
+    },
+    {
+      id: "u6-padic-heights-phd",
+      level: "phd",
+      course: "Arithmetic Geometry & p-adics",
+      title: "Unit 6 · p-adic Fields, Heights & Transcendence",
+      icon: "🎯",
+      isExtra: false,
+      script: "units/u6-padic-heights-phd.js",
+      chapters: [
+        { id: "p-adic-ultrametric", tier: "phd", title: "p-adic Ultrametric Balls", icon: "🎯", prompt: "Test primes p = 2, 3, 5 to see how divisibility by p^k defines distance in ℚ_p!", formula: "|a-b|_p = p^(-v_p(a-b))", keywords: "ostrowski ultrametric p-adic" },
+        { id: "hensel-lifting-qp", tier: "phd", title: "Hensel's Lemma in ℚ_p", icon: "🏗️", prompt: "Tap the unique base-p digit at each level to lift a root modulo p, p², p³, and p⁴!", formula: "x_{k+1} = x_k - f(x_k)/f'(x_k)", keywords: "hensel lemma newton p-adic root" },
+        { id: "ostrowski-valuations", tier: "phd", title: "Adelic Product Formula", icon: "🌐", prompt: "Drag p/q numerator and denominator and verify |x|_∞ · ∏_p |x|_p = 1 across every place!", formula: "|x|_inf * prod_p |x|_p = 1", keywords: "ostrowski product formula places adelic" },
+        { id: "minkowski-question-mark", tier: "phd", title: "Minkowski ?(x) Singular Map", icon: "❓", prompt: "Drag x ∈ [0,1] to see Minkowski's ?(x) map continued fractions to binary dyadic rationals!", formula: "?([0; a1, a2, ...]) = sum (-1)^(k-1)/2^(a1+...+ak - 1)", keywords: "minkowski question mark singular measure" },
+        { id: "weil-height-abc", tier: "phd", title: "Weil Height & abc Radical", icon: "🧬", prompt: "Pick coprime triples a + b = c and compare c against rad(abc) to hunt high abc-quality!", formula: "q(a,b,c) = ln(c) / ln(rad(abc))", keywords: "abc conjecture radical height" },
+        { id: "mahler-measure-heights", tier: "phd", title: "Mahler Measure on S¹", icon: "⭕", prompt: "Drag polynomial roots across the unit circle |z|=1 — only roots outside inflate M(P)!", formula: "M(P) = |a_d| prod max(1, |alpha_i|)", keywords: "mahler measure lehmer height polynomial" },
+        { id: "liouville-transcendence", tier: "phd", title: "Liouville Transcendence Lab", icon: "🚀", prompt: "Add factorial digits ∑ 10^{-n!} and watch rational truncations smash through every bound 1/q^d!", formula: "L = sum_{n>=1} 10^(-n!)", keywords: "liouville transcendental number approximation" },
+        { id: "pade-rational-approximants", tier: "phd", title: "Padé [m/n] vs Taylor", icon: "📉", prompt: "Compare Taylor polynomials hitting a wall at r=1 against Padé fractions jumping right past the pole!", formula: "P_m(x)/Q_n(x) = f(x) + O(x^(m+n+1))", keywords: "pade approximant rational taylor pole" },
+      ],
+    },
+    {
+      id: "u7-rational-probability-analysis",
+      level: "ug",
+      course: "Probability & Analysis on ℚ",
+      title: "Unit 7 · Rational Odds, Singular Curves & Splines",
+      icon: "🎲",
+      isExtra: false,
+      script: "units/u7-rational-probability-analysis.js",
+      chapters: [
+        { id: "bayes-rational-odds", tier: "ug", title: "Exact Rational Bayes Odds", icon: "🎲", prompt: "Slide prior & likelihood ratios on the Bayesian tree to update exact rational odds P(H|E)!", formula: "Odds(H|E) = Odds(H) * (P(E|H)/P(E|~H))", keywords: "bayes rational odds prior likelihood" },
+        { id: "dirichlet-thomae-popcorn", tier: "ug", title: "Thomae's Popcorn Function", icon: "🍿", prompt: "Zoom into [0,1] and raise denominator Q — watch peaks f(p/q)=1/q shrink at irrationals!", formula: "f(p/q) = 1/q, f(irrational) = 0", keywords: "thomae popcorn riemann integrable" },
+        { id: "bernoulli-rational-walk", tier: "ms", title: "Gambler's Ruin Rational Odds", icon: "🎰", prompt: "Drag bankroll k and win prob p/q to watch hitting probabilities solve a rational recurrence!", formula: "P_k = (1-(q/p)^k)/(1-(q/p)^N)", keywords: "gambler ruin markov rational probability" },
+        { id: "stern-diatomic-fuscs", tier: "ug", title: "Calkin-Wilf & Stern's fusc(n)", icon: "🌿", prompt: "Step index n = 1..15 and watch adjacent Stern numbers s(n)/s(n+1) list every rational once!", formula: "s(2n)=s(n), s(2n+1)=s(n)+s(n+1)", keywords: "calkin wilf stern diatomic fusc" },
+        { id: "bezier-rational-nurbs", tier: "ms", title: "Rational Bézier & Exact Circles", icon: "🛸", prompt: "Drag weight w₁ on the middle control point — watch w₁ = cos(θ) snap a parabola into an exact arc!", formula: "B(t) = sum w_i B_i P_i / sum w_i B_i", keywords: "rational bezier nurbs conic circle" },
+        { id: "chebyshev-rational-minimax", tier: "ms", title: "Newman's Rational |x| Miracle", icon: "⚡", prompt: "Compare polynomial vs rational approximation of |x| — rationals beat polynomials exponentially near 0!", formula: "E_n(|x|) ~ exp(-pi sqrt(n))", keywords: "newman rational minimax approximation" },
+        { id: "borel-cantelli-metric-diophantine", tier: "phd", title: "Khintchine Metric Theorem", icon: "📏", prompt: "Adjust exponent ε in ψ(q) = q^{-(1+ε)} and watch ∑ φ(q)ψ(q) switch from infinite to finite!", formula: "sum phi(q) psi(q) < inf => m = 0", keywords: "khintchine borel cantelli metric diophantine" },
+        { id: "p-adic-mahler-interpolation", tier: "phd", title: "p-adic Mahler Binomial Basis", icon: "🔢", prompt: "Evaluate binomial coefficients C(x, n) at integers and extend continuously to ℤ_p!", formula: "f(x) = sum a_n C(x, n), |a_n|_p -> 0", keywords: "mahler interpolation p-adic binomial" },
+      ],
+    },
+    {
+      id: "u8-extra-frontier-studies",
+      level: "hs",
+      course: "Extra Material · Frontier & Case Studies",
+      title: "Unit 8 · Music, Gears, Antikythera & Apéry",
+      icon: "🌟",
+      isExtra: true,
+      script: "units/u8-extra-frontier-studies.js",
+      chapters: [
+        { id: "pythagorean-comma-tuning", tier: "hs", isExtra: true, title: "Pythagorean Comma & 12-TET", icon: "🎹", prompt: "Stack 12 pure fifths (3/2)¹² vs 7 octaves 2⁷ and hear why pianos must temper rational fifths!", formula: "(3/2)^12 / 2^7 = 531441 / 524288", keywords: "pythagorean comma tuning music 12-tet" },
+        { id: "gear-ratio-farey-design", tier: "ug", isExtra: true, title: "Clockwork Gear-Ratio Design", icon: "⚙️", prompt: "Pick prime tooth counts N₁/N₂ along the Stern-Brocot tree to synthesize any target gear ratio!", formula: "ratio = (N1 * N3) / (N2 * N4)", keywords: "gear ratio compound train farey" },
+        { id: "antikythera-metonic-ratios", tier: "hs", isExtra: true, title: "Antikythera Lunar Gear Ratios", icon: "🏛️", prompt: "Couple the 254-tooth sidereal moon gear and 19-year Metonic dial (235 synodic months)!", formula: "254 - 19 = 235 synodic months", keywords: "antikythera metonic lunar gear" },
+        { id: "apery-zeta3-irrationality", tier: "phd", isExtra: true, title: "Apéry's ζ(3) Approximants", icon: "💎", prompt: "Step n = 1..5 in Apéry's miracle recurrence and watch |ζ(3) − aₙ/bₙ| beat 1/bₙ^(1+0.08)!", formula: "zeta(3) = sum 1/n^3, |zeta(3)-p/q| < q^(-1-delta)", keywords: "apery zeta 3 irrationality measure" },
+        { id: "japanese-temple-sangaku", tier: "ug", isExtra: true, title: "Sangaku Kiss-Circle Curvatures", icon: "🏮", prompt: "Adjust initial integer curvatures (k₁, k₂, k₃) in Descartes' formula to generate an Apollonian gasket!", formula: "(k1+k2+k3+k4)^2 = 2(k1^2+k2^2+k3^2+k4^2)", keywords: "sangaku descartes apollonian circle curvature" },
+        { id: "leap-year-continued-fraction", tier: "7-12", isExtra: true, title: "Calendar & Leap-Year Fractions", icon: "📅", prompt: "Test Julian (1/4), Gregorian (97/400), and Persian (8/33) leap cycles against 0.24219 days/yr!", formula: "365.24219 = 365 + [0; 4, 7, 1, 3, ...]", keywords: "leap year calendar continued fraction" },
+        { id: "stern-diatomic-challenge", tier: "ms", isExtra: true, title: "Stern-Calkin Challenge Lab", icon: "🏆", prompt: "Climb UP or DOWN the Calkin-Wilf tree to hit a target fraction in the fewest binary moves!", formula: "(p,q) -> (p, p+q) or (p+q, q)", keywords: "challenge calkin wilf stern" },
+        { id: "fair-cake-envy-free", tier: "3-6", isExtra: true, title: "Cut-and-Choose Cake Game", icon: "🍰", prompt: "Play I-Cut-You-Choose! Drag the knife so even a picky friend finds no slice bigger than yours!", formula: "max(cut) = min(choose) = 1/2", keywords: "envy free fair division cake game" },
+        { id: "rational-billiards-unfolding", tier: "ms", isExtra: true, title: "Square Billiards & Unfolding", icon: "🎱", prompt: "Aim the cue ball at rational slope p/q vs √2 and watch unfolded lattice reflections close or fill!", formula: "slope = p/q <=> periodic billiard orbit", keywords: "billiards rational slope periodic ergodic" },
+      ],
+    },
+  ];
 
   S.create({
     id: "fractions",
     title: "Pizza Picnic",
     icon: "🍕",
     subtitle: "Equal slices, number lines, area grids, Farey mediants & p-adic balls.",
-    help: "Slice pizzas and split chocolate bars (Ages 3–6), add and multiply fractions on live grids (Ages 7–12), cancel rational holes and split partial fractions (HS), climb Farey and Stern-Brocot trees (UG–MS), and lift p-adic roots (PhD)!",
-    chapters: [
-      {
-        id: "pizza-picnic-slicer",
-        tier: "3-6",
-        icon: "🍕",
-        title: "Pizza Picnic Slicer",
-        prompt: "Tap slices to put them on your plate, or drag 🍕 around the crust!",
-        speech: {
-          en: "Tap equal pizza slices to fill your plate and test if you made one half!",
-          fr: "Touche des parts de pizza égales et vérifie si tu as fait exactement la moitié !",
-          zh: "点一点同样大小的披萨片装进盘子，试试看能不能拼出刚好一半！",
-          yue: "撳一撳一樣大細嘅薄餅塊放入碟度，試下可唔可以砌出啱啱好一半！",
-        },
-        biggerIdea: {
-          summary:
-            "A fraction counts equal-sized slices of one whole pizza. The bottom number (denominator) tells how many equal slices cut the whole; the top number (numerator) counts how many sit on your plate.",
-          formula: "a / b = (2a) / (2b)   when every slice is cut in two",
-          note: "Tap ✂️ Split ×2 to watch the fraction double both numbers without changing the pizza!",
-        },
-        mount: (ctx) => mountPizzaSlicer(wrapCtx(ctx)),
-      },
-      {
-        id: "fair-bar-splitter",
-        tier: "3-6",
-        icon: "🍫",
-        title: "Fair Bar Splitter",
-        prompt: "Split each piece into 2, 3, or 4 smaller bites — notice the shaded bar never shrinks!",
-        speech: {
-          en: "Cut the chocolate bar into smaller pieces and watch the amount stay exactly the same!",
-          fr: "Coupe la barre en plus petits morceaux et vois que la quantité reste identique !",
-          zh: "把巧克力棒切成更小的等份，涂色部分的总长度一点都没有变！",
-          yue: "將朱古力棒切做更細份，塗色部分嘅總長度完全無變到！",
-        },
-        biggerIdea: {
-          summary:
-            "Multiplying both top and bottom by k cuts every piece into k tiny pieces. More pieces, smaller size — exact same amount of chocolate!",
-          formula: "a / b  =  (k·a) / (k·b)",
-          note: "Drag the ↔ handle to line up both bars.",
-        },
-        mount: (ctx) => mountFairBarSplitter(wrapCtx(ctx)),
-      },
-      {
-        id: "number-line-ratios",
-        tier: "7-12",
-        icon: "📏",
-        title: "Number Line, Mixed & Ratios",
-        prompt: "Slide ● along 0 to 3 to flip between improper and mixed numbers, or switch to Ratio A:B!",
-        speech: {
-          en: "Slide along the number line past one whole, or switch to see how ratios fill a hundred percent bar!",
-          fr: "Glisse sur la droite graduée au-delà de un, ou explore les ratios et pourcentages !",
-          zh: "在数轴上滑动到一以上认识带分数，也可以切换成比例和百分比条！",
-          yue: "喺數線上面滑過一去認識帶分數，亦可以切換去比例同百分比條！",
-        },
-        biggerIdea: {
-          summary:
-            "Fractions don't stop at 1! When the numerator is bigger than the denominator, you fill whole bars plus a leftover fraction. Ratios compare part A to part B out of 100%.",
-          formula: "n / d = q + r/d   ·   A/(A + B) × 100%",
-          note: "Switch between Number Line and Ratio & % modes.",
-        },
-        mount: (ctx) => mountNumberLineAndRatios(wrapCtx(ctx)),
-      },
-      {
-        id: "fraction-operations-grid",
-        tier: "7-12",
-        icon: "🧮",
-        title: "Fraction Grid (+ − × ÷)",
-        prompt: "Align common-denominator bars for + and −, or overlap colored strips for × and ÷!",
-        speech: {
-          en: "Line up equal grid pieces to add or subtract, and overlap strips to multiply fractions!",
-          fr: "Aligne les grilles pour additionner, puis superpose les bandes pour multiplier !",
-          zh: "先把格子对齐再做加减，或者让横竖彩条重叠来直观做分数乘除法！",
-          yue: "先將格仔對齊先做加減，或者令橫直彩條重疊嚟睇分數乘除法！",
-        },
-        biggerIdea: {
-          summary:
-            "You can only add or subtract slices that are the same size — that's why we align to lcm(b, d). Multiplying a/b × c/d overlaps an a/b strip with a c/d strip inside a 1×1 square!",
-          formula: "a/b + c/d = (ad + bc)/bd   ·   (a/b)(c/d) = (ac)/(bd)",
-          note: "In × Mul mode, tap any cell inside the 1×1 square!",
-        },
-        mount: (ctx) => mountFractionOperationsGrid(wrapCtx(ctx)),
-      },
-      {
-        id: "percent-discount-bar",
-        tier: "7-12",
-        icon: "🏷️",
-        title: "Percent, Discount & Tax Bar",
-        prompt: "Drag 🏷️ along the 100-unit bar! Watch how +20% followed by −20% sneaks down to 96%!",
-        speech: {
-          en: "Drag the tag along the hundred-unit bar to explore discounts, wholes, and the percent hike-and-cut trap!",
-          fr: "Déplace l'étiquette sur la barre de cent pour explorer rabais, tout et le piège des pourcentages !",
-          zh: "沿着百格条拖动标签，试试单次折扣、由部分求整体，以及先涨后跌百分之二十为什么变成百分之九十六！",
-          yue: "沿住百格條拖動標籤，試下單次折扣、由部分搵整體，同埋先加後減百分之二十點解會變咗百分之九十六！",
-        },
-        biggerIdea: {
-          summary:
-            "Percents always multiply the CURRENT amount, not yesterday's price! When a $100 coat rises by 20% to $120 and then goes 20% off, you take 20% off the bigger $120 bar — losing $24 and landing at $96 (96%).",
-          formula: "(1 + r)(1 − r) = 1 − r²   ·   Whole = Part / (p / 100)",
-          note: "Switch to Find Whole from Part and drag 🏷️ to see how scaling reverses a percentage!",
-        },
-        mount: (ctx) => mountPercentDiscountBar(wrapCtx(ctx)),
-      },
-      {
-        id: "rational-asymptotes-holes",
-        tier: "hs",
-        icon: "🕳️",
-        title: "Rational Asymptotes & Holes",
-        prompt: "Drag zero z and pole p along the x-axis — watch the asymptote vanish into a hole when z = p!",
-        speech: {
-          en: "Slide the zero onto the pole and watch the vertical wall pop into a tiny removable hole!",
-          fr: "Fais glisser le zéro sur le pôle et vois l'asymptote devenir un trou amovible !",
-          zh: "把零点拖到极点上，垂直渐近线立刻约分消去，变成一个空心断点！",
-          yue: "將零點拖到極點上面，垂直漸近線即刻約簡消失，變成一個空心洞！",
-        },
-        biggerIdea: {
-          summary:
-            "A factor (x − p) in the denominator normally creates a vertical asymptote where values shoot to ±∞. If the numerator shares the same factor (x − z) with z = p, they cancel everywhere except x = p, leaving a removable hole!",
-          formula: "(x − p) / ((x − p)(x − 2)) = 1 / (x − 2)   for x ≠ p",
-          note: "Drag z right on top of p or tap Make Hole!",
-        },
-        mount: (ctx) => mountRationalAsymptotes(wrapCtx(ctx)),
-      },
-      {
-        id: "partial-fractions-lab",
-        tier: "hs",
-        icon: "🧩",
-        title: "Partial Fraction Decomposition",
-        prompt: "Slide weights A and B until your green curve locks onto the dashed target rational curve!",
-        speech: {
-          en: "Tune weights A and B until your two simple fractions add up to the dashed target curve!",
-          fr: "Ajuste A et B pour que la somme des deux fractions épouse la courbe cible !",
-          zh: "调节系数 A 和 B，让两个简单分式之和与虚线目标曲线完全重合！",
-          yue: "調校係數 A 同 B，令兩個簡單分式加埋同虛線目標曲線完全重合！",
-        },
-        biggerIdea: {
-          summary:
-            "Partial fraction decomposition splits a complicated rational function into simple 1/(x − r) pieces — essential for integrating rational functions and solving Laplace transforms!",
-          formula: "(c₁x + c₀) / ((x − r₁)(x − r₂)) = A/(x − r₁) + B/(x − r₂)",
-          note: "Drag the A and B handles on the right meters.",
-        },
-        mount: (ctx) => mountPartialFractions(wrapCtx(ctx)),
-      },
-      {
-        id: "farey-mediant-explorer",
-        tier: "ug",
-        icon: "🌿",
-        title: "Farey Sequence & Mediants",
-        prompt: "Tap any amber mediant pill (a+c)/(b+d) to grow the Farey sequence between neighbors!",
-        speech: {
-          en: "Click between any two neighboring fractions to sprout their mediant in between!",
-          fr: "Clique entre deux fractions voisines pour faire pousser leur médiante au milieu !",
-          zh: "点击任意两个相邻分数之间的按钮，把分子加分子、分母加分母的中间分数插进来！",
-          yue: "撳任意兩個相鄰分數之間嘅掣，將分子加分子、分母加分母嘅中間分數插落去！",
-        },
-        biggerIdea: {
-          summary:
-            "Kids often wish 1/2 + 1/3 were (1+1)/(2+3) = 2/5. That's not the sum — it's the MEDIANT, which always lands strictly between a/b and c/d and generates every Farey neighbor pair with bc − ad = 1!",
-          formula: "a/b < (a + c)/(b + d) < c/d   and   bc − ad = 1",
-          note: "Try F₂, F₃, F₄, F₅ to see every reduced fraction up to denominator n.",
-        },
-        mount: (ctx) => mountFareyMediant(wrapCtx(ctx)),
-      },
-      {
-        id: "ford-circles-tangency",
-        tier: "ug",
-        icon: "⭕",
-        title: "Ford Circles Tangency",
-        prompt: "Tap any Ford circle or zoom along [0, 1] to watch Farey neighbors kiss orthogonally!",
-        speech: {
-          en: "Every reduced fraction carries a tangent Ford circle whose neighbors kiss whenever they are Farey pairs!",
-          fr: "Chaque fraction irréductible porte un cercle de Ford tangent à ses voisins de Farey !",
-          zh: "每个最简分数上方都有一个福特圆，只有法里相邻分数的两个圆才会正好外切！",
-          yue: "每個最簡分數上面都有一個福特圓，只有法里相鄰分數嘅兩個圓先會啱啱好外切！",
-        },
-        biggerIdea: {
-          summary:
-            "Place a circle of radius 1/(2q²) tangent to the x-axis at x = p/q. Two Ford circles NEVER overlap: they are tangent if and only if |p₁q₂ − p₂q₁| = 1!",
-          formula: "r(p/q) = 1/(2q²)   ·   Tangent ⇔ |p₁q₂ − p₂q₁| = 1",
-          note: "Tap any circle to zoom onto it and light up its mint kissing neighbors!",
-        },
-        mount: (ctx) => mountFordCircles(wrapCtx(ctx)),
-      },
-      {
-        id: "stern-brocot-tree",
-        tier: "ms",
-        icon: "🌳",
-        title: "Stern-Brocot Binary Tree",
-        prompt: "Tap Left (L) and Right (R) turns to navigate to any positive rational number in the tree!",
-        speech: {
-          en: "Take Left and Right mediant turns from 1/1 to locate every positive fraction exactly once!",
-          fr: "Prends à gauche ou à droite depuis 1/1 pour atteindre chaque rationnel positif !",
-          zh: "从一分之一出发选择左转或右转，在施特恩-布罗科二叉树里精确定位任何正有理数！",
-          yue: "由一分之一出發揀左轉或者右轉，喺施特恩-布羅科二叉樹入面精準搵到任何正有理數！",
-        },
-        biggerIdea: {
-          summary:
-            "Starting with 0/1 and 1/0, repeatedly taking mediants builds an infinite binary tree containing every positive rational number in lowest terms, with L/R run lengths giving its continued fraction!",
-          formula: "Node = (L_p + R_p) / (L_q + R_q)",
-          note: "Compare the L/R path string with the continued fraction of the target.",
-        },
-        mount: (ctx) => mountSternBrocotTree(wrapCtx(ctx)),
-      },
-      {
-        id: "diophantine-hurwitz",
-        tier: "ms",
-        icon: "📐",
-        title: "Diophantine & Hurwitz Bound",
-        prompt: "Drag denominator limit Q to watch how tightly rationals hug φ, √2, and π!",
-        speech: {
-          en: "Slide Q to see why the golden ratio is the hardest irrational number to approximate with fractions!",
-          fr: "Fais glisser Q pour découvrir pourquoi le nombre d'or résiste aux fractions !",
-          zh: "拖动分母上限 Q，看看为什么黄金分割数是最难用分数逼近的无理数！",
-          yue: "拖動分母上限 Q，睇下點解黃金分割數係最難用分數逼近嘅無理數！",
-        },
-        biggerIdea: {
-          summary:
-            "Hurwitz's Theorem proves that every irrational α has infinitely many rational approximations satisfying |α − p/q| < 1/(√5 q²). The constant √5 is sharp because of the Golden Ratio φ = [1; 1, 1, …]!",
-          formula: "|α − p/q| < 1 / (√5 · q²)",
-          note: "Switch between φ − 1, √2 − 1, and π − 3 to compare green dots above the dashed bound.",
-        },
-        mount: (ctx) => mountDiophantineHurwitz(wrapCtx(ctx)),
-      },
-      {
-        id: "golden-ratio-staircase",
-        tier: "ms",
-        icon: "🐚",
-        title: "Continued Fractions & Golden Ratio φ",
-        prompt: "Peel square after square! Watch 1, 2, 3/2, 5/3, 8/5… zigzag closer to the golden ratio φ!",
-        speech: {
-          en: "Peel off squares step by step and watch Fibonacci ratios zigzag toward the golden ratio!",
-          fr: "Détache carré après carré et observe les rapports de Fibonacci converger en zigzag vers φ !",
-          zh: "一步步切出正方形，看看斐波那契比值怎样在黄金比例 φ 上下摆动并越来越逼近！",
-          yue: "一步步切出正方形，睇下費波那契比值點樣喺黃金比例 φ 上下擺動越嚟越逼近！",
-        },
-        biggerIdea: {
-          summary:
-            "Every time you peel a square from a golden rectangle, the leftover strip has the exact same proportions! Its continued fraction [1; 1, 1, …] produces Fibonacci ratios Fₙ₊₁/Fₙ that alternate above and below φ ≈ 1.618034.",
-          formula: "φ = [1; 1, 1, …] = (1 + √5)/2 ≈ 1.618034   ·   √2 = [1; 2, 2, …]",
-          note: "Switch to Compare φ vs √2 to see why √2 = [1; 2, 2, …] converges faster than φ!",
-        },
-        mount: (ctx) => mountGoldenRatioStaircase(wrapCtx(ctx)),
-      },
-      {
-        id: "p-adic-ultrametric",
-        tier: "phd",
-        icon: "🎯",
-        title: "p-adic Ultrametric Balls",
-        prompt: "Test primes p = 2, 3, 5 to see how divisibility by p^k defines distance in ℚ_p!",
-        speech: {
-          en: "Two numbers are p-adically close when their difference is divisible by a high power of p!",
-          fr: "Deux nombres sont p-adiquement proches quand leur différence est divisible par p à une grande puissance !",
-          zh: "两个数之差能被越高的 p 次幂整除，它们在 p 进距离下就越靠近！",
-          yue: "兩個數嘅差可以畀越高嘅 p 次方整除，佢哋喺 p 進距離下面就會越近！",
-        },
-        biggerIdea: {
-          summary:
-            "Ostrowski's Theorem says every nontrivial norm on ℚ is either the usual absolute value or a p-adic norm |x|_p = p^(−v_p(x)). In this ultrametric world, every point inside a ball is its center and all triangles are isosceles!",
-          formula: "|a − b|_p = p^(−v_p(a − b))   ·   |x + y|_p ≤ max(|x|_p, |y|_p)",
-          note: "Tap b = a + p³ to drop b straight into the innermost green disk!",
-        },
-        mount: (ctx) => mountPAdicUltrametric(wrapCtx(ctx)),
-      },
-      {
-        id: "hensel-lifting-qp",
-        tier: "phd",
-        icon: "🏗️",
-        title: "Hensel's Lemma in ℚ_p",
-        prompt: "Tap the unique base-p digit at each level to lift a root modulo p, p², p³, and p⁴!",
-        speech: {
-          en: "Lift a modular root one p-adic digit at a time using Hensel's Lemma, just like Newton's method!",
-          fr: "Relève une racine chiffre par chiffre modulo p, p², p³ grâce au lemme de Hensel !",
-          zh: "利用亨泽尔引理逐位抬升模 p 幂的根，就像在 p 进数里做牛顿迭代一样！",
-          yue: "利用亨澤爾引理逐位抬升模 p 次方嘅根，就好似喺 p 進數入面做牛頓迭代一樣！",
-        },
-        biggerIdea: {
-          summary:
-            "Hensel's Lemma is Newton's method inside the complete field ℚ_p: if f(x₀) ≡ 0 (mod p) and f'(x₀) ≢ 0 (mod p), there is a UNIQUE p-adic root lifting x₀ to arbitrary precision mod p^k!",
-          formula: "x_{k+1} = x_k − f(x_k)/f'(x_k)  in  ℤ_p",
-          note: "In ℚ₅, −1 has a genuine square root i = …43212₅!",
-        },
-        mount: (ctx) => mountHenselLifting(wrapCtx(ctx)),
-      },
-    ],
+    help: "Slice pizzas and fold ribbons (Ages 3–6), add fractions and percents (Ages 7–12), explore rational asymptotes and harmonic stacks (HS), build Dedekind cuts and Farey circles (UG–MS), lift p-adic roots (PhD), and discover musical tuning and Antikythera gears (Extra)!",
+    units: UNITS,
+    initialChapters: U1_CHAPTERS,
   });
 
   document.title = "Fractions · Pizza Picnic · Baby Apps";
