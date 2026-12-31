@@ -508,8 +508,16 @@
     const svg = ctx.svg(config.ariaLabel || config.title || "Algorithm stepper", "0 0 640 400");
     ctx.stage.append(svg);
 
+    const firstAlg = config.algorithms?.[0];
+    const defaultAlgo =
+      typeof firstAlg === "string"
+        ? firstAlg
+        : Array.isArray(firstAlg)
+          ? firstAlg[0]
+          : firstAlg?.value ?? firstAlg?.id ?? "bfs";
+
     const state = {
-      algo: config.algo || config.algorithms?.[0]?.id || "bfs",
+      algo: String(config.algo || defaultAlgo || "bfs"),
       playing: false,
       stepIdx: 0,
       speedMs: config.speedMs || 520,
@@ -545,24 +553,25 @@
     let timerId = null;
 
     function rebuildFrames() {
+      const algo = String(state.algo || "");
       if (typeof config.buildFrames === "function") {
         state.frames = config.buildFrames(state) || [];
-      } else if (state.algo === "dfs") {
+      } else if (algo === "dfs") {
         state.frames = graphDfsTrace(state.nodes, state.edges, state.startId, state.goalId);
-      } else if (state.algo === "dijkstra") {
+      } else if (algo === "dijkstra") {
         state.frames = graphShortestPathTrace(state.nodes, state.edges, state.startId, state.goalId, false);
-      } else if (state.algo === "astar") {
+      } else if (algo === "astar") {
         state.frames = graphShortestPathTrace(state.nodes, state.edges, state.startId, state.goalId, true);
-      } else if (state.algo === "bellman") {
+      } else if (algo === "bellman") {
         state.frames = bellmanFordTrace(state.nodes, state.edges, state.startId);
-      } else if (state.algo === "kruskal") {
+      } else if (algo === "kruskal") {
         state.frames = kruskalTrace(state.nodes, state.edges);
-      } else if (state.algo === "gridAstar") {
+      } else if (algo === "gridAstar") {
         state.frames = gridAstarTrace(state.grid.rows, state.grid.cols, state.grid.walls, state.grid.start, state.grid.goal);
-      } else if (state.algo.startsWith("sort")) {
-        const sType = state.algo.split(":")[1] || "quick";
+      } else if (algo.startsWith("sort")) {
+        const sType = algo.split(":")[1] || "quick";
         state.frames = sortTrace(state.array, sType);
-      } else if (state.algo === "avl") {
+      } else if (algo === "avl") {
         state.frames = avlInsertTrace(config.keys || [30, 20, 10, 25, 40, 50, 22]);
       } else {
         state.frames = graphBfsTrace(state.nodes, state.edges, state.startId, state.goalId);
@@ -644,7 +653,7 @@
             }
           }
         }
-      } else if (state.algo.startsWith("sort")) {
+      } else if (String(state.algo || "").startsWith("sort")) {
         const arr = frame.array || state.array;
         const maxV = Math.max(1, ...arr);
         const cmp = new Set(frame.compare || []);
@@ -806,7 +815,7 @@
       ctx.status?.(C.sanitizeText(frame.note || `Step ${state.stepIdx + 1}/${state.frames.length}`, ""));
       C.readout(ctx, [
         ["Step", `${state.stepIdx + 1} / ${state.frames.length}`],
-        ["Mode", state.algo.toUpperCase()],
+        ["Mode", String(state.algo || "bfs").toUpperCase()],
         ["Status", C.sanitizeText(frame.note || "Ready", "Ready")],
       ]);
     }
@@ -835,10 +844,17 @@
     if (ctx.onCleanup) ctx.onCleanup(stopTimer);
 
     if (Array.isArray(config.algorithms) && config.algorithms.length && ctx.chipGroup) {
+      const normalizedAlgos = config.algorithms.map((a) =>
+        typeof a === "string"
+          ? { value: a, label: a }
+          : Array.isArray(a)
+            ? { value: a[0], label: a[1] ?? a[0] }
+            : { ...a, value: a.value ?? a.id ?? a.label ?? "", label: a.label ?? a.id ?? a.value ?? "" },
+      );
       ctx.controls.append(
-        ctx.chipGroup(config.algorithms, state.algo, (val) => {
+        ctx.chipGroup(normalizedAlgos, state.algo, (val) => {
           stopTimer();
-          state.algo = val;
+          state.algo = String(val || defaultAlgo);
           state.stepIdx = 0;
           rebuildFrames();
           render();

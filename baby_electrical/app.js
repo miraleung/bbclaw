@@ -470,7 +470,8 @@
     const lampHalo = ctx.shape(svg, "circle", { cx: 490, cy: 200, r: 78, fill: "#fde047", opacity: 0 });
     ctx.shape(svg, "rect", { x: 432, y: 158, width: 116, height: 84, rx: 18, fill: "var(--el-svg-panel)", stroke: "var(--el-svg-axis)", "stroke-width": 2.5 });
     const lampBulb = ctx.shape(svg, "circle", { cx: 490, cy: 200, r: 28, fill: "#334155", stroke: "#94a3b8", "stroke-width": 2.5 });
-    const lampTxt = ctx.shape(svg, "text", { x: 490, y: 272, "text-anchor": "middle", "font-size": 14, "font-weight": 800, text: "Spin the Crank!" });
+    ctx.shape(svg, "rect", { x: 388, y: 292, width: 204, height: 32, rx: 10, fill: "#0f172a", stroke: "#f59e0b", "stroke-width": 1.8 });
+    const lampTxt = ctx.shape(svg, "text", { x: 490, y: 313, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#fef08a", text: "Drag Handle in a Circle!" });
 
     let lastAngle = state.angle;
     const crankHandle = ctx.handle(svg, cx + crankR, cy, {

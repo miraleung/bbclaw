@@ -399,16 +399,16 @@
       });
 
       const bars = [
-        { title: "Camp A Payoff", val: uu1, x: 90, col: "var(--surv-svg-blue)" },
-        { title: "Camp B Payoff", val: uu2, x: 265, col: "var(--surv-svg-violet)" },
-        { title: "Joint Welfare", val: totSoc, x: 440, col: totSoc >= 70 ? "var(--surv-svg-green)" : "var(--surv-svg-amber)" },
+        { title: "Camp A Payoff", val: uu1, x: 72, col: "var(--surv-svg-blue)" },
+        { title: "Camp B Payoff", val: uu2, x: 250, col: "var(--surv-svg-violet)" },
+        { title: "Joint Welfare", val: totSoc, x: 428, col: totSoc >= 70 ? "var(--surv-svg-green)" : "var(--surv-svg-amber)" },
       ];
       bars.forEach((b) => {
-        const h = clamp(b.val * 1.6, 8, 165);
-        ctx.shape(layer, "rect", { x: b.x, y: 86, width: 120, height: 192, rx: 14, fill: "var(--surv-svg-panel-alt)", stroke: "var(--surv-svg-panel-stroke)", "stroke-width": 2 });
-        ctx.shape(layer, "rect", { x: b.x + 28, y: 260 - h, width: 64, height: h, rx: 8, fill: b.col });
-        ctx.shape(layer, "text", { x: b.x + 60, y: 112, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: b.title });
-        ctx.shape(layer, "text", { x: b.x + 60, y: 274, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: b.col, text: String(Math.round(b.val)) });
+        const h = clamp(b.val * 0.95, 8, 122);
+        ctx.shape(layer, "rect", { x: b.x, y: 84, width: 140, height: 204, rx: 14, fill: "var(--surv-svg-panel-alt)", stroke: "var(--surv-svg-panel-stroke)", "stroke-width": 2 });
+        ctx.shape(layer, "text", { x: b.x + 70, y: 108, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: b.title });
+        ctx.shape(layer, "rect", { x: b.x + 36, y: 256 - h, width: 68, height: h, rx: 8, fill: b.col });
+        ctx.shape(layer, "text", { x: b.x + 70, y: 276, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: b.col, text: String(Math.round(b.val)) });
       });
 
       ctx.shape(layer, "line", { x1: 90, y1: 326, x2: 550, y2: 326, stroke: "var(--surv-svg-axis)", "stroke-width": 4, "stroke-linecap": "round" });

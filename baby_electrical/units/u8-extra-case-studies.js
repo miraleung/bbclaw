@@ -111,15 +111,15 @@
     const packTxt = ctx.shape(svg, "text", { x: 105, y: 126, "text-anchor": "middle", "font-size": 18, "font-weight": 900, fill: "#4ade80", text: "800 V" });
     const socTxt = ctx.shape(svg, "text", { x: 105, y: 158, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#cbd5e1", text: "SoC 72.0%" });
 
-    ctx.shape(svg, "rect", { x: 235, y: 80, width: 150, height: 118, rx: 14, fill: "#1e293b", stroke: "#38bdf8", "stroke-width": 2.5 });
-    ctx.shape(svg, "text", { x: 310, y: 122, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "#38bdf8", text: "SiC Inverter" });
-    const ampTxt = ctx.shape(svg, "text", { x: 310, y: 158, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "#facc15", text: "125 A" });
+    ctx.shape(svg, "rect", { x: 215, y: 80, width: 156, height: 118, rx: 14, fill: "#1e293b", stroke: "#38bdf8", "stroke-width": 2.5 });
+    ctx.shape(svg, "text", { x: 293, y: 122, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "#38bdf8", text: "SiC Inverter" });
+    const ampTxt = ctx.shape(svg, "text", { x: 293, y: 158, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "#facc15", text: "125 A" });
 
-    ctx.shape(svg, "rect", { x: 450, y: 80, width: 150, height: 118, rx: 14, fill: "#1e293b", stroke: "#facc15", "stroke-width": 2.5 });
-    const spdTxt = ctx.shape(svg, "text", { x: 525, y: 130, "text-anchor": "middle", "font-size": 22, "font-weight": 900, fill: "#f8fafc", text: "65 km/h" });
-    const dirTxt = ctx.shape(svg, "text", { x: 525, y: 162, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#4ade80", text: "Accelerating →" });
+    ctx.shape(svg, "rect", { x: 416, y: 80, width: 188, height: 118, rx: 14, fill: "#1e293b", stroke: "#facc15", "stroke-width": 2.5 });
+    const spdTxt = ctx.shape(svg, "text", { x: 510, y: 130, "text-anchor": "middle", "font-size": 22, "font-weight": 900, fill: "#f8fafc", text: "65 km/h" });
+    const dirTxt = ctx.shape(svg, "text", { x: 510, y: 162, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#4ade80", text: "Accelerating →" });
 
-    const flowWire = ctx.shape(svg, "line", { x1: 170, y1: 139, x2: 450, y2: 139, stroke: "#facc15", "stroke-width": 6, "stroke-dasharray": "10 8" });
+    const flowWire = ctx.shape(svg, "line", { x1: 170, y1: 139, x2: 416, y2: 139, stroke: "#facc15", "stroke-width": 6, "stroke-dasharray": "10 8" });
 
     // Pedal drag bar (-100% Regen ... +100% Throttle)
     ctx.shape(svg, "line", { x1: 110, y1: 295, x2: 530, y2: 295, stroke: "#475569", "stroke-width": 8, "stroke-linecap": "round" });
@@ -184,7 +184,7 @@
       socTxt.textContent = `SoC ${fmt(state.soc, 1)}%`;
       ampTxt.textContent = `${fmt(Math.abs(iBus), 0)} A (${fmt(eff * 100, 1)}% eff)`;
       spdTxt.textContent = `${fmt(state.speedKmh, 0)} km/h`;
-      dirTxt.textContent = regenActive ? "🔋 Regen Charging Battery!" : actualKw > 5 ? "⚡ Driving Wheels" : "Coasting";
+      dirTxt.textContent = regenActive ? "🔋 Regen Charging!" : actualKw > 5 ? "⚡ Driving Wheels" : "Coasting";
       dirTxt.setAttribute("fill", regenActive ? "#4ade80" : "#facc15");
 
       ctx.status(

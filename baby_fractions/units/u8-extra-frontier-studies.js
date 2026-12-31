@@ -99,7 +99,7 @@
     const targets = [
       { label: "π ≈ 3.14159", val: Math.PI },
       { label: "√2 ≈ 1.41421", val: Math.SQRT2 },
-      { label: "Sidereal Year / Day (365.256/100)", val: 3.65256 },
+      { label: "Sidereal (3.65256)", val: 3.65256 },
     ];
     let tIdx = 0;
     let n1 = 22, n2 = 7;
@@ -216,7 +216,7 @@
       const sidereal = (254 * years) / 19;
       const synodic = (235 * years) / 19;
 
-      ctx.shape(antLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 15.5, "font-weight": 800, fill: "var(--ink)" }, `Antikythera Epicyclic Pin-and-Slot:  Year ${years} of 19-Year Metonic Cycle`);
+      ctx.shape(antLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, `Antikythera Dial: Year ${years} of 19-Year Metonic Cycle`);
 
       // Sun dial (years/19) vs Moon dial (254/19)
       for (const [cx, title, frac, color] of [
@@ -309,7 +309,7 @@
       }
 
       ctx.shape(apLayer, "rect", { x: 64, y: 274, width: 512, height: 74, rx: 14, fill: "var(--fr-svg-card)", stroke: "var(--line)", "stroke-width": 1.5 });
-      ctx.shape(apLayer, "text", { x: 320, y: 306, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800, fill: "var(--accent)" }, `Even after clearing lcm(1..n)³, |b_n·ζ(3) − a_n| → 0 exponentially!`);
+      ctx.shape(apLayer, "text", { x: 320, y: 306, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--accent)" }, `Clearing lcm(1..n)³, |b_n·ζ(3) − a_n| → 0 exponentially!`);
       ctx.shape(apLayer, "text", { x: 320, y: 332, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--muted)" }, `Since a nonzero integer can't sit in (0, 1), ζ(3) CANNOT be p/q!`);
 
       ctx.status(`At n=${n}, a_${n}/b_${n} hits ζ(3) within ${err.toExponential(2)}!`, "good");
@@ -410,7 +410,7 @@
       calLayer.replaceChildren();
       panel(ctx, calLayer);
 
-      ctx.shape(calLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 15.5, "font-weight": 800, fill: "var(--ink)" }, `Tropical Year = 365 + 0.24219 days  ·  Continued Fraction [0; 4, 7, 1, 3, …]`);
+      ctx.shape(calLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800, fill: "var(--ink)" }, `Tropical Year: 365.24219 days  ·  CF [0; 4, 7, 1, 3, …]`);
 
       cycles.forEach((cy, idx) => {
         const y = 96 + idx * 82;
@@ -631,7 +631,7 @@
       ctx.shape(bilLayer, "rect", { x: 334, y: 78, width: 256, height: 240, rx: 16, fill: "var(--fr-svg-card)", stroke: "var(--line)", "stroke-width": 1.6 });
       ctx.shape(bilLayer, "text", { x: 462, y: 114, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800, fill: "var(--ink)" }, "Unfolding Torus View");
       ctx.shape(bilLayer, "text", { x: 462, y: 158, "text-anchor": "middle", "font-size": 20, "font-weight": 800, fill: irrational ? "var(--fr-c-amber)" : "var(--fr-c-blue)" }, irrational ? "Slope = √2 / 2" : `Slope = ${slopeP} / ${slopeQ}`);
-      ctx.shape(bilLayer, "text", { x: 462, y: 204, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, irrational ? "Never closes — fills 100% of square!" : `Closes after ${2 * (slopeP + slopeQ)} bounces!`);
+      ctx.shape(bilLayer, "text", { x: 462, y: 204, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--muted)" }, irrational ? "Never closes — fills the square!" : `Closes after ${2 * (slopeP + slopeQ)} bounces!`);
       ctx.shape(bilLayer, "text", { x: 462, y: 252, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--accent)" }, "Unfold bounces into a line on ℝ²!");
 
       ctx.status(irrational ? "Irrational slope √2/2 fills the entire table uniformly!" : `🌟 Rational slope ${slopeP}/${slopeQ} closes into a periodic loop!`, irrational ? "" : "good");

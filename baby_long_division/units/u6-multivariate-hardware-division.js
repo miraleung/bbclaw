@@ -92,7 +92,8 @@
 
       // Right ranking panel
       ctx.shape(layer, "rect", { x: 358, y: 46, width: 236, height: 306, rx: 16, fill: "var(--surface)", stroke: "var(--line)", "stroke-width": 1.6 });
-      ctx.shape(layer, "text", { x: 476, y: 74, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" }, `${order.toUpperCase()} Ranking (Greatest Top)`);
+      const orderNames = { lex: "Lex", grlex: "GrLex", grevlex: "GRevLex" };
+      ctx.shape(layer, "text", { x: 476, y: 74, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" }, `${orderNames[order] || order} Order (Top First)`);
 
       const all = [...terms, { a: probe.a, b: probe.b, label: `${fmtMono(probe.a, probe.b)} (Probe)`, isProbe: true }];
       all.sort((u, v) => cmpMonomial(v, u, order));

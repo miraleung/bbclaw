@@ -310,8 +310,8 @@
         sumIm += u.im;
         const px = cx + R * u.re, py = cy - R * u.im;
         ctx.shape(layer, "line", { x1: cx, y1: cy, x2: px, y2: py, stroke: "var(--m-purple)", "stroke-width": 2.8 });
-        ctx.shape(layer, "circle", { cx: px, cy: py, r: 15, fill: "var(--m-blue-fill)", stroke: "var(--m-svg-card)", "stroke-width": 2 });
-        ctx.shape(layer, "text", { x: px, y: py + 5, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--m-tile-ink)" }, String(u.a));
+        ctx.shape(layer, "circle", { cx: px, cy: py, r: 17, fill: "var(--m-blue-fill)", stroke: "var(--m-svg-card)", "stroke-width": 2 });
+        ctx.shape(layer, "text", { x: px, y: py + 4.5, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--m-tile-ink)" }, String(u.a));
       });
 
       const isPrincipal = charIdx % ord === 0;

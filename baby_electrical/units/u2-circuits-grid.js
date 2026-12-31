@@ -13,16 +13,23 @@
     const state = { mode: "AC", amp: 12, freq: 2, cap: false, phase: 0 };
     ctx.shape(svg, "rect", { x: 18, y: 18, width: 604, height: 364, rx: 22, fill: "#0f172a", stroke: "#334155", "stroke-width": 2 });
 
-    const x0 = 62, x1 = 588, yMid = 195, yScale = 120 / 20;
+    const x0 = 68, x1 = 588, yMid = 195, yScale = 120 / 20;
     ctx.shape(svg, "line", { x1: x0, y1: yMid, x2: x1, y2: yMid, stroke: "#475569", "stroke-width": 2 });
     ctx.shape(svg, "line", { x1: x0, y1: 60, x2: x0, y2: 330, stroke: "#475569", "stroke-width": 2 });
-    ctx.shape(svg, "text", { x: 48, y: 74, "text-anchor": "end", "font-size": 11, "font-weight": 800, fill: "#cbd5e1", text: "+20V" });
-    ctx.shape(svg, "text", { x: 48, y: 326, "text-anchor": "end", "font-size": 11, "font-weight": 800, fill: "#cbd5e1", text: "-20V" });
+    ctx.shape(svg, "text", { x: 60, y: 74, "text-anchor": "end", "font-size": 11, "font-weight": 800, fill: "#cbd5e1", text: "+20V" });
+    ctx.shape(svg, "text", { x: 60, y: 326, "text-anchor": "end", "font-size": 11, "font-weight": 800, fill: "#cbd5e1", text: "-20V" });
 
     const rawPath = ctx.shape(svg, "path", { d: "", fill: "none", stroke: "#64748b", "stroke-width": 2, "stroke-dasharray": "5 4" });
     const wavePath = ctx.shape(svg, "path", { d: "", fill: "none", stroke: "#38bdf8", "stroke-width": 3.8 });
     const rmsLine = ctx.shape(svg, "line", { x1: x0, y1: yMid, x2: x1, y2: yMid, stroke: "#4ade80", "stroke-width": 2, "stroke-dasharray": "6 5" });
-    const badge = C.callout(ctx, svg, 470, 56, "AC Sine Wave", { bg: "#1e293b", color: "#f8fafc", stroke: "#38bdf8" });
+    const badgeLayer = ctx.shape(svg, "g", {});
+    function setBadge(txt) {
+      badgeLayer.replaceChildren();
+      if (C.callout) {
+        C.callout(ctx, badgeLayer, 478, 52, txt, { bg: "#1e293b", color: "#f8fafc", stroke: "#38bdf8", bounds: { minX: 300, maxX: 604, minY: 24, maxY: 88 } });
+      }
+    }
+    setBadge("AC Sine Wave");
 
     const ampHandle = ctx.handle(svg, 200, yMid - state.amp * yScale, {
       color: "#38bdf8",
@@ -48,7 +55,7 @@
       state.mode,
       (v) => {
         state.mode = v;
-        badge.label.textContent = v === "DC" ? "Steady DC" : v === "AC" ? "Alternating AC" : v === "HALF" ? "Half-Wave Rectified" : "Full-Bridge Rectified";
+        setBadge(v === "DC" ? "Steady DC" : v === "AC" ? "Alternating AC" : v === "HALF" ? "Half-Wave Rectified" : "Full-Bridge Rectified");
       },
     );
     const btnCap = ctx.btn("Filter Cap: OFF", () => {
@@ -647,11 +654,11 @@
     ctx.shape(svg, "rect", { x: 18, y: 18, width: 604, height: 364, rx: 22, fill: "var(--el-svg-panel-alt)", stroke: "var(--el-svg-stroke)", "stroke-width": 2 });
     const packLayer = ctx.shape(svg, "g", {});
 
-    ctx.shape(svg, "rect", { x: 430, y: 92, width: 164, height: 216, rx: 18, fill: "#0f172a", stroke: "#38bdf8", "stroke-width": 2.5 });
-    const outV = ctx.shape(svg, "text", { x: 512, y: 160, "text-anchor": "middle", "font-size": 26, "font-weight": 900, fill: "#4ade80", text: "7.4 V" });
-    const outAh = ctx.shape(svg, "text", { x: 512, y: 200, "text-anchor": "middle", "font-size": 20, "font-weight": 800, fill: "#38bdf8", text: "6.0 Ah" });
-    const outWh = ctx.shape(svg, "text", { x: 512, y: 242, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "#cbd5e1", text: "44.4 Wh Total" });
-    const outTag = ctx.shape(svg, "text", { x: 512, y: 278, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#fde047", text: "E-Bike Ready" });
+    ctx.shape(svg, "rect", { x: 416, y: 92, width: 186, height: 216, rx: 18, fill: "#0f172a", stroke: "#38bdf8", "stroke-width": 2.5 });
+    const outV = ctx.shape(svg, "text", { x: 509, y: 160, "text-anchor": "middle", "font-size": 26, "font-weight": 900, fill: "#4ade80", text: "7.4 V" });
+    const outAh = ctx.shape(svg, "text", { x: 509, y: 200, "text-anchor": "middle", "font-size": 20, "font-weight": 800, fill: "#38bdf8", text: "6.0 Ah" });
+    const outWh = ctx.shape(svg, "text", { x: 509, y: 242, "text-anchor": "middle", "font-size": 13.5, "font-weight": 700, fill: "#cbd5e1", text: "44.4 Wh (4 cells)" });
+    const outTag = ctx.shape(svg, "text", { x: 509, y: 278, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#fde047", text: "E-Bike Ready" });
 
     svgBtn(ctx, svg, "Cycle battery topology", () => {
       const keys = ["4S1P", "2S2P", "1S4P"];
@@ -660,7 +667,7 @@
       ctx.sfx.pop();
       render();
     }, (g) => {
-      ctx.shape(g, "rect", { x: 40, y: 60, width: 370, height: 280, rx: 16, fill: "transparent" });
+      ctx.shape(g, "rect", { x: 34, y: 44, width: 372, height: 296, rx: 16, fill: "transparent" });
     });
 
     const topChips = ctx.chipGroup(
@@ -700,7 +707,7 @@
 
       outV.textContent = `${fmt(vPack, 1)} V`;
       outAh.textContent = `${fmt(ahPack, 1)} Ah`;
-      outWh.textContent = `${fmt(whPack, 1)} Wh (Always 4 cells!)`;
+      outWh.textContent = `${fmt(whPack, 1)} Wh (4 cells)`;
       outTag.textContent = cfg.s === 4 ? "Fast Motor Drive" : cfg.p === 4 ? "Long USB Power Bank" : "Balanced Drone Pack";
 
       ctx.status(`${state.topology}: ${fmt(vPack, 1)} V × ${fmt(ahPack, 1)} Ah = ${fmt(whPack, 1)} Wh conserved!`, "good");

@@ -62,7 +62,7 @@
       // Right bar chart for [z^n](1 - z/ρ)^{-α} for n=0..6
       const vals = Array.from({ length: 7 }, (_, n) => coeff(n));
       const maxV = Math.max(1, ...vals);
-      const plotRect = { x: 316, y: 54, w: 288, h: 256 };
+      const plotRect = { x: 350, y: 56, w: 254, h: 248 };
       ctx.shape(layer, "rect", {
         x: plotRect.x,
         y: plotRect.y,
@@ -74,38 +74,73 @@
         "stroke-width": 1.2,
       });
 
-      const xMin = -0.5;
-      const xMax = 6.5;
-      const yMax = maxV * 1.12;
-      const toSx = (vx) => plotRect.x + ((vx - xMin) / (xMax - xMin)) * plotRect.w;
-      const toSy = (vy) => plotRect.y + plotRect.h - (vy / yMax) * plotRect.h;
-
-      // Draw translucent bars BEFORE C.axes so axis ticks & labels render crisply on top
-      const yZero = toSy(0);
-      for (let n = 0; n <= 6; n++) {
-        const v = vals[n];
-        const sx = toSx(n);
-        const sy = toSy(v);
-        ctx.shape(layer, "rect", {
-          x: sx - 13,
-          y: sy,
-          width: 26,
-          height: Math.max(2, yZero - sy),
-          rx: 5,
-          fill: "var(--cb-svg-mint-fill)",
-          opacity: 0.72,
-          stroke: "var(--cb-svg-mint)",
-          "stroke-width": 1.8,
-        });
-      }
-
-      C.axes(
+      const xMin = -0.55;
+      const xMax = 6.55;
+      const yMax = maxV * 1.15;
+      const map = C.axes(
         ctx,
         layer,
         plotRect,
         { x: [xMin, xMax], y: [0, yMax] },
-        { frame: false, xLabel: "n", yLabel: "[zⁿ]f" },
+        { frame: false, ticks: false },
       );
+
+      // Draw y-ticks cleanly to the left of plotRect so they never overlap the n=0 bar
+      const yStep = C.niceStep(yMax, 5);
+      const yDec = yStep < 1 ? Math.min(2, Math.ceil(-Math.log10(yStep))) : 0;
+      for (let ty = yStep; ty <= yMax + 1e-9; ty += yStep) {
+        const sy = map.toSvgY(ty);
+        if (sy < plotRect.y + 8 || sy > plotRect.y + plotRect.h - 4) continue;
+        ctx.shape(
+          layer,
+          "text",
+          {
+            x: plotRect.x - 6,
+            y: sy + 3.5,
+            "text-anchor": "end",
+            "font-size": 10.5,
+            "font-weight": 700,
+            fill: "var(--muted)",
+          },
+          H.fmt(ty, yDec),
+        );
+      }
+      ctx.shape(
+        layer,
+        "text",
+        { x: plotRect.x, y: plotRect.y - 8, "text-anchor": "start", "font-size": 11.5, "font-weight": 800 },
+        "[zⁿ]f(z)",
+      );
+      ctx.shape(
+        layer,
+        "text",
+        { x: plotRect.x + plotRect.w + 6, y: plotRect.y + plotRect.h + 4, "text-anchor": "start", "font-size": 11.5, "font-weight": 800 },
+        "n",
+      );
+
+      const yZero = map.toSvgY(0);
+      for (let n = 0; n <= 6; n++) {
+        const v = vals[n];
+        const sx = map.toSvgX(n);
+        const sy = map.toSvgY(v);
+        ctx.shape(layer, "rect", {
+          x: sx - 12,
+          y: sy,
+          width: 24,
+          height: Math.max(2, yZero - sy),
+          rx: 5,
+          fill: "var(--cb-svg-mint-fill)",
+          opacity: 0.85,
+          stroke: "var(--cb-svg-mint)",
+          "stroke-width": 1.8,
+        });
+        ctx.shape(
+          layer,
+          "text",
+          { x: sx, y: plotRect.y + plotRect.h + 15, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "var(--muted)" },
+          String(n),
+        );
+      }
 
       ctx.shape(layer, "text", { x: 460, y: 344, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, `[z⁶]f(z) = ${H.fmt(vals[6], 2)} ~ ρ⁻⁶ · n^(${alpha - 1})`);
 

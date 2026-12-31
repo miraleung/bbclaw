@@ -826,10 +826,11 @@
       drawWaveArc(clamp(rP, 4, 460), "var(--civ-svg-blue)", "6 4");
       drawWaveArc(clamp(rS, 4, 460), "var(--civ-svg-coral)", null, rS < 168 ? "var(--civ-svg-coral-soft)" : "none");
 
-      // Epicenter & City
+      // Epicenter & City (distinct vertical callout lanes so 15 km min distance has 0 overlap)
+      ctx.shape(mapLayer, "line", { x1: epiX, y1: cityY, x2: cityX, y2: cityY, stroke: "var(--civ-svg-muted)", "stroke-width": 2, "stroke-dasharray": "4 4" });
       ctx.shape(mapLayer, "circle", { cx: epiX, cy: cityY, r: 9, fill: "#be123c", stroke: "#ffffff", "stroke-width": 2 });
-      callout(ctx, labelLayer, epiX, cityY - 26, "Fault Epicenter", { fontSize: 11 });
-      callout(ctx, labelLayer, cityX, cityY - 34, `City (${distKm} km) · Lead ${leadTime.toFixed(1)} s`, { fontSize: 11.5, color: leadTime > 5 ? "var(--civ-svg-green)" : "var(--civ-svg-coral)" });
+      callout(ctx, labelLayer, epiX, cityY + 42, "Fault Epicenter", { fontSize: 11 });
+      callout(ctx, labelLayer, cityX, cityY - 46, `City (${distKm} km) · Lead ${leadTime.toFixed(1)} s`, { fontSize: 11.5, color: leadTime > 5 ? "var(--civ-svg-green)" : "var(--civ-svg-coral)" });
 
       moveHandle(cityHandle, cityX, cityY);
 

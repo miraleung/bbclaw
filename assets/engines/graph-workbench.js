@@ -245,12 +245,15 @@
   }
 
   function normalPdf(x, mu = 0, sigma = 1) {
-    const s = Math.max(1e-6, Math.abs(sigma));
+    if (!Number.isFinite(x) || !Number.isFinite(mu)) return 0;
+    const s = Math.max(1e-6, Number.isFinite(sigma) ? Math.abs(sigma) : 1);
     const z = (x - mu) / s;
-    return Math.exp(-0.5 * z * z) / (s * Math.sqrt(2 * Math.PI));
+    const out = Math.exp(-0.5 * z * z) / (s * Math.sqrt(2 * Math.PI));
+    return Number.isFinite(out) ? out : 0;
   }
 
   function erfApprox(x) {
+    if (!Number.isFinite(x)) return x === Infinity ? 1 : x === -Infinity ? -1 : 0;
     const sign = x >= 0 ? 1 : -1;
     const ax = Math.abs(x);
     const t = 1 / (1 + 0.3275911 * ax);
@@ -263,8 +266,10 @@
   }
 
   function normalCdf(x, mu = 0, sigma = 1) {
-    const s = Math.max(1e-6, Math.abs(sigma));
-    return 0.5 * (1 + erfApprox((x - mu) / (s * Math.SQRT2)));
+    if (!Number.isFinite(x) || !Number.isFinite(mu)) return 0;
+    const s = Math.max(1e-6, Number.isFinite(sigma) ? Math.abs(sigma) : 1);
+    const out = 0.5 * (1 + erfApprox((x - mu) / (s * Math.SQRT2)));
+    return Number.isFinite(out) ? out : 0;
   }
 
   function buildSegmentedPath(points, map, asymptotesOut = null) {

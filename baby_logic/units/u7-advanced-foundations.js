@@ -342,18 +342,19 @@
       svgBtn(ctx, layer, 424, 78, 170, 70, "BrokenWing(Tweety)", () => { brokenWing = !brokenWing; ctx.sfx.whoosh(); render(); }, { sub: brokenWing ? "Exception ON" : "Healthy", active: brokenWing });
 
       ctx.shape(layer, "rect", {
-        x: 64,
+        x: 44,
         y: 184,
-        width: 512,
-        height: 158,
+        width: 552,
+        height: 168,
         rx: 18,
         fill: flies ? "var(--l-on-soft)" : "var(--l-amber-soft)",
         stroke: flies ? "var(--l-on)" : "var(--l-amber)",
         "stroke-width": 2.4,
       });
-      ctx.shape(layer, "text", { x: 320, y: 236, "text-anchor": "middle", "font-size": 34, fill: "var(--l-ink)" }, flies ? "🐦✈️" : "🐧");
-      ctx.shape(layer, "text", { x: 320, y: 280, "text-anchor": "middle", "font-size": 17, "font-weight": 900, fill: flies ? "var(--l-on-ink)" : "var(--l-amber-ink)" }, flies ? "Extension: Flies(Tweety) = TRUE" : "Conclusion Retracted! ¬Flies(Tweety)");
-      ctx.shape(layer, "text", { x: 320, y: 312, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--l-muted)" }, "Adding new facts SHRANK the set of conclusions — violating classical monotonicity!");
+      ctx.shape(layer, "text", { x: 320, y: 234, "text-anchor": "middle", "font-size": 34, fill: "var(--l-ink)" }, flies ? "🐦✈️" : "🐧");
+      ctx.shape(layer, "text", { x: 320, y: 276, "text-anchor": "middle", "font-size": 17, "font-weight": 900, fill: flies ? "var(--l-on-ink)" : "var(--l-amber-ink)" }, flies ? "Extension: Flies(Tweety) = TRUE" : "Conclusion Retracted! ¬Flies(Tweety)");
+      ctx.shape(layer, "text", { x: 320, y: 306, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--l-muted)" }, "Adding new facts SHRANK the set of conclusions");
+      ctx.shape(layer, "text", { x: 320, y: 326, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--l-muted)" }, "— violating classical monotonicity!");
 
       ctx.status(flies ? "Default extension fires: Tweety flies." : "New exception retracted Flies(Tweety)!", flies ? "good" : "warn");
       addReadout(ctx, [

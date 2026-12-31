@@ -522,7 +522,7 @@
 
       ctx.shape(lLayer, "rect", { x: 66, y: 238, width: 508, height: 108, rx: 16, fill: "var(--fr-svg-card)", stroke: "var(--line)", "stroke-width": 1.6 });
       ctx.shape(lLayer, "text", { x: 320, y: 274, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--fr-c-green)" }, `q_${nTerms} = 10^${qExp}   ⇒   |L − p/q| < 2 / q^(${ratioBeat})`);
-      ctx.shape(lLayer, "text", { x: 320, y: 312, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Exponent ${ratioBeat} grows unboundedly — beats every degree-d algebraic bound!`);
+      ctx.shape(lLayer, "text", { x: 320, y: 312, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--muted)" }, `Exponent ${ratioBeat} beats every degree-d algebraic bound!`);
 
       ctx.status(`At n=${nTerms}, truncation beats 1/q^${ratioBeat}! By Liouville's Theorem, L is transcendental!`, "good");
       addReadout(ctx, [

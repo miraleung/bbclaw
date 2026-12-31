@@ -706,16 +706,38 @@
       for (let i = 0; i < 3; i++) {
         const x1 = 110 + i * 140;
         const x2 = x1 + 140;
-        const g = ctx.shape(layer, "g", { style: "cursor:pointer" });
-        g.addEventListener("click", () => {
+        const cx = (x1 + x2) / 2;
+        const g = ctx.shape(layer, "g", {
+          role: "button",
+          tabindex: "0",
+          "aria-label": `SWAP qubits ${map[i]} and ${map[i + 1]}`,
+          style: "cursor:pointer",
+        });
+        const doSwap = () => {
           [map[i], map[i + 1]] = [map[i + 1], map[i]];
           swaps++;
           if (adjacentTarget()) playWin(ctx);
           else ctx.sfx.pop();
           render();
+        };
+        g.addEventListener("click", doSwap);
+        g.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            doSwap();
+          }
+        });
+        ctx.shape(g, "rect", {
+          x: cx - 44,
+          y: 122,
+          width: 88,
+          height: 82,
+          rx: 12,
+          fill: "transparent",
+          "pointer-events": "all",
         });
         ctx.shape(g, "line", { x1, y1: 185, x2, y2: 185, stroke: "var(--rob-violet)", "stroke-width": 5 });
-        callout(ctx, g, (x1 + x2) / 2, 145, "⇄ SWAP", { bg: "var(--rob-card)", stroke: "var(--rob-violet)", fontSize: 11 });
+        callout(ctx, g, cx, 145, "⇄ SWAP", { bg: "var(--rob-card)", stroke: "var(--rob-violet)", fontSize: 11 });
       }
 
       map.forEach((qlbl, phys) => {

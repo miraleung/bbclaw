@@ -57,14 +57,14 @@
       ctx.shape(layer, "text", { x: 153, y: 350, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--m-green-ink)" }, "Green = Primitive triple");
 
       ctx.shape(layer, "rect", { x: 300, y: 20, width: 316, height: 356, rx: 16, fill: "var(--m-svg-card)", stroke: "var(--m-svg-line)" });
-      const scale = Math.min(210 / Math.max(a, b), 180 / Math.max(a, b));
-      const tx0 = 350, ty0 = 266, wPx = b * scale, hPx = a * scale;
+      const scale = Math.min(185 / Math.max(a, b), 180 / Math.max(a, b));
+      const tx0 = 374, ty0 = 266, wPx = b * scale, hPx = a * scale;
 
       ctx.shape(layer, "polygon", { points: `${tx0},${ty0} ${tx0 + wPx},${ty0} ${tx0},${ty0 - hPx}`, fill: "var(--m-blue-soft)", stroke: "var(--m-blue)", "stroke-width": 3 });
       ctx.shape(layer, "rect", { x: tx0, y: ty0 - 14, width: 14, height: 14, fill: "none", stroke: "var(--m-blue)", "stroke-width": 2 });
-      ctx.shape(layer, "text", { x: tx0 + wPx / 2, y: ty0 + 22, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--m-blue-ink)" }, `b = ${b}`);
-      ctx.shape(layer, "text", { x: tx0 - 10, y: ty0 - hPx / 2, "text-anchor": "end", "font-size": 14, "font-weight": 900, fill: "var(--m-orange-ink)" }, `a = ${a}`);
-      ctx.shape(layer, "text", { x: tx0 + wPx / 2 + 12, y: ty0 - hPx / 2 - 6, "font-size": 14, "font-weight": 900, fill: "var(--m-green-ink)" }, `c = ${c}`);
+      ctx.shape(layer, "text", { x: tx0 + wPx / 2, y: ty0 + 22, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--m-blue-ink)" }, `b = ${b}`);
+      ctx.shape(layer, "text", { x: tx0 - 8, y: ty0 - hPx / 2 + 4, "text-anchor": "end", "font-size": 13.5, "font-weight": 900, fill: "var(--m-orange-ink)" }, `a = ${a}`);
+      ctx.shape(layer, "text", { x: Math.min(562, tx0 + wPx / 2 + 10), y: ty0 - hPx / 2 - 6, "font-size": 13.5, "font-weight": 900, fill: "var(--m-green-ink)" }, `c = ${c}`);
       ctx.shape(layer, "text", { x: 458, y: 318, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--m-svg-ink)" }, `${a}² + ${b}² = ${c}²`);
       ctx.shape(layer, "text", { x: 458, y: 344, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--m-purple-ink)" }, `${a * a} + ${b * b} = ${c * c}`);
 

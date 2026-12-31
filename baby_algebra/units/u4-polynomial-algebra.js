@@ -671,18 +671,20 @@
         maxAbs = Math.max(maxAbs, Math.abs(val));
       }
 
-      const zeroY = 200;
-      const maxH = 104;
-      const barW = Math.min(64, Math.floor(480 / (n + 1)) - 8);
-      const totalW = (n + 1) * (barW + 8) - 8;
+      const zeroY = 186;
+      const maxH = 74;
+      const gap = 10;
+      const barW = Math.min(68, Math.floor((544 - n * gap) / (n + 1)));
+      const totalW = (n + 1) * (barW + gap) - gap;
       const startX = 320 - totalW / 2;
+      const sup = (v) => String(v).replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]);
 
-      ctx.shape(sceneLayer, "line", { x1: 52, y1: zeroY, x2: 588, y2: zeroY, stroke: "var(--alg-ink)", "stroke-width": 2 });
+      ctx.shape(sceneLayer, "line", { x1: 42, y1: zeroY, x2: 598, y2: zeroY, stroke: "var(--alg-ink)", "stroke-width": 2 });
 
       for (let k = 0; k <= n; k++) {
         const t = terms[k];
         const h = clamp((Math.abs(t.val) / maxAbs) * maxH, 3, maxH);
-        const bx = startX + k * (barW + 8);
+        const bx = startX + k * (barW + gap);
         const by = t.val >= 0 ? zeroY - h : zeroY;
         ctx.shape(sceneLayer, "rect", {
           x: bx,
@@ -694,7 +696,7 @@
           opacity: 0.85,
         });
         ctx.shape(sceneLayer, "text", { x: bx + barW / 2, y: t.val >= 0 ? by - 7 : by + h + 15, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--alg-ink)" }, fmt(t.val, 2));
-        ctx.shape(sceneLayer, "text", { x: bx + barW / 2, y: 292, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--alg-ink-blue)" }, `${t.c}a^${n - k}b^${k}`);
+        ctx.shape(sceneLayer, "text", { x: bx + barW / 2, y: 298, "text-anchor": "middle", "font-size": n >= 6 ? 10 : 11, "font-weight": 800, fill: "var(--alg-ink-blue)" }, `${t.c}a${sup(n - k)}b${sup(k)}`);
       }
 
       const expected = Math.pow(a + b, n);

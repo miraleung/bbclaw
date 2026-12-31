@@ -295,23 +295,23 @@
       moveHandle(hWeb, cx + twPx / 2, cy + 16);
 
       // Right: Target Challenge Bars
-      shape(scene, "rect", { x: 344, y: 48, width: 248, height: 300, rx: 14, fill: "var(--mech-svg-panel-alt)", stroke: "var(--mech-svg-panel-stroke)" });
-      shape(scene, "text", { x: 468, y: 74, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, "Challenge Targets");
+      shape(scene, "rect", { x: 344, y: 48, width: 260, height: 300, rx: 14, fill: "var(--mech-svg-panel-alt)", stroke: "var(--mech-svg-panel-stroke)" });
+      shape(scene, "text", { x: 474, y: 74, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, "Challenge Targets");
 
       // Mass bar
-      shape(scene, "text", { x: 364, y: 112, "font-size": 12, "font-weight": 800 }, `Mass: ${massPct.toFixed(0)}% (Goal ≤ 60%)`);
-      shape(scene, "rect", { x: 364, y: 122, width: 208, height: 24, rx: 6, fill: "#cbd5e1" });
-      shape(scene, "rect", { x: 364, y: 122, width: clamp((massPct / 100) * 208, 6, 208), height: 24, rx: 6, fill: passMass ? "#047857" : "#d97706" });
-      shape(scene, "line", { x1: 364 + 0.6 * 208, y1: 116, x2: 364 + 0.6 * 208, y2: 152, stroke: "#0f172a", "stroke-width": 2.5 });
+      shape(scene, "text", { x: 362, y: 112, "font-size": 11.5, "font-weight": 800 }, `Mass: ${massPct.toFixed(0)}% (Goal ≤ 60%)`);
+      shape(scene, "rect", { x: 362, y: 122, width: 224, height: 24, rx: 6, fill: "#cbd5e1" });
+      shape(scene, "rect", { x: 362, y: 122, width: clamp((massPct / 100) * 224, 6, 224), height: 24, rx: 6, fill: passMass ? "#047857" : "#d97706" });
+      shape(scene, "line", { x1: 362 + 0.6 * 224, y1: 116, x2: 362 + 0.6 * 224, y2: 152, stroke: "#0f172a", "stroke-width": 2.5 });
 
       // Stress bar
-      shape(scene, "text", { x: 364, y: 204, "font-size": 12, "font-weight": 800 }, `Max Stress: ${sigMax.toFixed(0)} MPa (Goal ≤ 250)`);
-      shape(scene, "rect", { x: 364, y: 214, width: 208, height: 24, rx: 6, fill: "#cbd5e1" });
-      shape(scene, "rect", { x: 364, y: 214, width: clamp((sigMax / 400) * 208, 6, 208), height: 24, rx: 6, fill: passStress ? "#047857" : "#be123c" });
-      shape(scene, "line", { x1: 364 + (250 / 400) * 208, y1: 208, x2: 364 + (250 / 400) * 208, y2: 244, stroke: "#0f172a", "stroke-width": 2.5 });
+      shape(scene, "text", { x: 362, y: 204, "font-size": 11.5, "font-weight": 800 }, `Stress: ${sigMax.toFixed(0)} MPa (Goal ≤ ${SIG_Y})`);
+      shape(scene, "rect", { x: 362, y: 214, width: 224, height: 24, rx: 6, fill: "#cbd5e1" });
+      shape(scene, "rect", { x: 362, y: 214, width: clamp((sigMax / 400) * 224, 6, 224), height: 24, rx: 6, fill: passStress ? "#047857" : "#be123c" });
+      shape(scene, "line", { x1: 362 + (250 / 400) * 224, y1: 208, x2: 362 + (250 / 400) * 224, y2: 244, stroke: "#0f172a", "stroke-width": 2.5 });
 
-      callout(ctx, scene, 468, 304, pass ? "🏆 CHALLENGE PASSED!" : "Make beam taller + thinner web!", {
-        stroke: pass ? "var(--mech-svg-green)" : "var(--mech-svg-amber)", fontSize: 12.5,
+      callout(ctx, scene, 474, 304, pass ? "🏆 CHALLENGE PASSED!" : "Make beam taller + thinner web!", {
+        stroke: pass ? "var(--mech-svg-green)" : "var(--mech-svg-amber)", fontSize: 12,
       });
 
       addReadout(ctx, [

@@ -18,7 +18,7 @@
     const handleLayer = ctx.shape(svg, "g", {});
 
     const bx0 = 72, bw = 496;
-    const hPrior = ctx.handle(handleLayer, bx0 + (priorNum / priorDen) * bw, 118, {
+    const hPrior = ctx.handle(handleLayer, bx0 + (priorNum / priorDen) * bw, 148, {
       color: "#d97706",
       r: 13,
       hitR: 24,
@@ -55,16 +55,17 @@
       // Top bar: Prior P(H) vs P(~H)
       const wH = pH * bw;
       ctx.shape(bLayer, "text", { x: bx0, y: 92, "font-size": 13, "font-weight": 800, fill: "var(--ink)" }, `1) Prior P(H) = ${priorNum}/${priorDen}  (Odds ${oddsRed.p} : ${oddsRed.q})`);
-      ctx.shape(bLayer, "rect", { x: bx0, y: 102, width: wH, height: 34, rx: 6, fill: "#fde68a", stroke: "#b45309", "stroke-width": 1.8 });
-      ctx.shape(bLayer, "rect", { x: bx0 + wH, y: 102, width: bw - wH, height: 34, rx: 6, fill: "#e2e8f0", stroke: "#64748b", "stroke-width": 1.5 });
-      moveHandle(hPrior, bx0 + wH, 119);
+      ctx.shape(bLayer, "rect", { x: bx0, y: 100, width: wH, height: 30, rx: 6, fill: "#fde68a", stroke: "#b45309", "stroke-width": 1.8 });
+      ctx.shape(bLayer, "rect", { x: bx0 + wH, y: 100, width: bw - wH, height: 30, rx: 6, fill: "#e2e8f0", stroke: "#64748b", "stroke-width": 1.5 });
+      ctx.shape(bLayer, "line", { x1: bx0, y1: 148, x2: bx0 + bw, y2: 148, stroke: "var(--line-strong)", "stroke-width": 4, "stroke-linecap": "round" });
+      moveHandle(hPrior, bx0 + wH, 148);
 
       // Middle: Likelihood ratio boxes (H scaled by lrNum, ~H scaled by lrDen)
       const scaleH = Math.min(1, lrNum / Math.max(lrNum, lrDen));
       const scaleNot = Math.min(1, lrDen / Math.max(lrNum, lrDen));
-      ctx.shape(bLayer, "text", { x: bx0, y: 170, "font-size": 13, "font-weight": 800, fill: "var(--ink)" }, `2) Evidence Likelihood Ratio = ${lrNum} : ${lrDen}`);
-      ctx.shape(bLayer, "rect", { x: bx0, y: 180, width: wH, height: 54 * scaleH, rx: 6, fill: "#34d399", stroke: "#047857", "stroke-width": 1.8 });
-      ctx.shape(bLayer, "rect", { x: bx0 + wH, y: 180, width: bw - wH, height: 54 * scaleNot, rx: 6, fill: "#bae6fd", stroke: "#0284c7", "stroke-width": 1.6 });
+      ctx.shape(bLayer, "text", { x: bx0, y: 184, "font-size": 13, "font-weight": 800, fill: "var(--ink)" }, `2) Evidence Likelihood Ratio = ${lrNum} : ${lrDen}`);
+      ctx.shape(bLayer, "rect", { x: bx0, y: 194, width: wH, height: 50 * scaleH, rx: 6, fill: "#34d399", stroke: "#047857", "stroke-width": 1.8 });
+      ctx.shape(bLayer, "rect", { x: bx0 + wH, y: 194, width: bw - wH, height: 50 * scaleNot, rx: 6, fill: "#bae6fd", stroke: "#0284c7", "stroke-width": 1.6 });
 
       // Bottom: Posterior P(H|E) bar
       const postFrac = postProb.p / postProb.q;
@@ -211,7 +212,7 @@
       const p = winNum / winDen;
       const probK = ruinWinProb(k, p);
 
-      ctx.shape(walkLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 15.5, "font-weight": 800, fill: "var(--ink)" }, `Gambler's Ruin on [0, ${N}]: Start k=${k}, Step Win p = ${winNum}/${winDen} → P(hit ${N}) = ${(probK * 100).toFixed(1)}%`);
+      ctx.shape(walkLayer, "text", { x: 320, y: 58, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800, fill: "var(--ink)" }, `Gambler's Ruin [0, ${N}]: k=${k}, p=${winNum}/${winDen} → P(hit ${N}) = ${(probK * 100).toFixed(1)}%`);
 
       ctx.shape(walkLayer, "line", { x1: gx0, y1: gy1, x2: gx1, y2: gy1, stroke: "var(--ink)", "stroke-width": 2 });
       ctx.shape(walkLayer, "line", { x1: gx0, y1: gy0, x2: gx0, y2: gy1, stroke: "var(--ink)", "stroke-width": 2 });
@@ -660,7 +661,7 @@
         ctx.shape(mhLayer, "text", { x: bx + 48, y: 234, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: v >= 2 ? "var(--fr-card-mint-ink)" : "var(--muted)" }, `|·|_${p} = ${val === 0 ? "0" : `1/${Math.pow(p, v)}`}`);
       }
 
-      ctx.shape(mhLayer, "text", { x: 320, y: 318, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--accent)" }, `Because C(x, n) maps ℤ → ℤ and |a_n|_${p} → 0, ∑ a_n C(x, n) converges on all of ℤ_${p}!`);
+      ctx.shape(mhLayer, "text", { x: 320, y: 318, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--accent)" }, `C(x, n) ∈ ℤ and |a_n|_${p} → 0  ⇒  ∑ a_n C(x, n) converges on ℤ_${p}!`);
 
       ctx.status(`Evaluating Mahler basis C(${xVal}, n) mod powers of ${p}!`, "good");
       addReadout(ctx, [

@@ -262,7 +262,7 @@
     const svg = ctx.svg("Field-Oriented Control id-iq current circle", "0 0 640 400");
     ctx.stage.append(svg);
 
-    const cx = 242, cy = 212, sc = 112; // I_max = 1.0 pu -> 112 px
+    const cx = 252, cy = 216, sc = 104; // I_max = 1.0 pu -> 104 px
     const state = { id: -0.2, iq: 0.75, speedPu: 0.8 };
     ctx.shape(svg, "rect", { x: 18, y: 18, width: 604, height: 364, rx: 22, fill: "#0f172a", stroke: "#334155", "stroke-width": 2 });
 
@@ -273,10 +273,12 @@
 
     ctx.shape(svg, "circle", { cx, cy, r: sc, fill: "rgba(56, 189, 248, 0.08)", stroke: "#38bdf8", "stroke-width": 2.5 });
     const voltCircle = ctx.shape(svg, "circle", { cx: cx - 65, cy, r: sc * 0.85, fill: "rgba(74, 222, 128, 0.08)", stroke: "#4ade80", "stroke-width": 2.2, "stroke-dasharray": "5 4", "clip-path": "url(#foc-clip)" });
-    ctx.shape(svg, "line", { x1: cx - 150, y1: cy, x2: cx + 80, y2: cy, stroke: "#475569", "stroke-width": 1.6 });
-    ctx.shape(svg, "line", { x1: cx, y1: cy - 148, x2: cx, y2: cy + 135, stroke: "#475569", "stroke-width": 1.6 });
-    ctx.shape(svg, "text", { x: cx - 145, y: cy - 8, "font-size": 11.5, "font-weight": 800, fill: "#38bdf8", text: "−id (Flux Weak)" });
-    ctx.shape(svg, "text", { x: cx + 10, y: cy - 135, "font-size": 11.5, "font-weight": 800, fill: "#4ade80", text: "+iq (Torque)" });
+    ctx.shape(svg, "line", { x1: cx - 120, y1: cy, x2: cx + 80, y2: cy, stroke: "#475569", "stroke-width": 1.6 });
+    ctx.shape(svg, "line", { x1: cx, y1: cy - 128, x2: cx, y2: cy + 125, stroke: "#475569", "stroke-width": 1.6 });
+    if (C.callout) {
+      C.callout(ctx, svg, 84, cy, "−id (Flux Weak)", { fontSize: 11, fontWeight: 800, bg: "#1e293b", color: "#38bdf8", stroke: "#38bdf8", bounds: { minX: 24, maxX: 142, minY: 40, maxY: 360 } });
+      C.callout(ctx, svg, cx, 66, "+iq (Torque)", { fontSize: 11, fontWeight: 800, bg: "#1e293b", color: "#4ade80", stroke: "#4ade80", bounds: { minX: 150, maxX: 380, minY: 30, maxY: 102 } });
+    }
 
     const iVec = ctx.shape(svg, "line", { x1: cx, y1: cy, x2: cx, y2: cy - 100, stroke: "#facc15", "stroke-width": 4.5, "stroke-linecap": "round" });
 
@@ -284,9 +286,9 @@
     ctx.shape(svg, "rect", { x: 405, y: 58, width: 198, height: 284, rx: 16, fill: "#1e293b", stroke: "#334155", "stroke-width": 2 });
     ctx.shape(svg, "text", { x: 504, y: 88, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "#f8fafc", text: "PMSM Torque & Speed" });
     const torqueBar = ctx.shape(svg, "rect", { x: 432, y: 120, width: 100, height: 26, rx: 8, fill: "#4ade80" });
-    const torqueTxt = ctx.shape(svg, "text", { x: 504, y: 168, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "#f8fafc", text: "τ = 0.75 pu" });
-    const voltTxt = ctx.shape(svg, "text", { x: 504, y: 222, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#38bdf8", text: "V_s = 0.85 pu" });
-    const limTxt = ctx.shape(svg, "text", { x: 504, y: 274, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#4ade80", text: "Inside Limits ✓" });
+    const torqueTxt = ctx.shape(svg, "text", { x: 504, y: 168, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "#f8fafc", text: "τ_e = 0.75 pu" });
+    const voltTxt = ctx.shape(svg, "text", { x: 504, y: 222, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#38bdf8", text: "|V_s| = 0.85 / 1.05 pu" });
+    const limTxt = ctx.shape(svg, "text", { x: 504, y: 274, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#4ade80", text: "Inside Limits ✓" });
 
     const iqHandle = ctx.handle(svg, cx + state.id * sc, cy - state.iq * sc, {
       color: "#facc15",
@@ -358,9 +360,9 @@
 
       torqueBar.setAttribute("width", fmt(clamp(Math.abs(torque) * 110, 6, 152), 1));
       torqueBar.setAttribute("fill", torque >= 0 ? "#4ade80" : "#38bdf8");
-      torqueTxt.textContent = `Torque τ_e = ${fmt(torque, 2)} pu`;
-      voltTxt.textContent = `Stator |V_s| = ${fmt(vMag, 2)} / 1.05 pu`;
-      limTxt.textContent = vOk ? "Voltage Limit OK ✓" : "Overvoltage! Add −id!";
+      torqueTxt.textContent = `τ_e = ${fmt(torque, 2)} pu`;
+      voltTxt.textContent = `|V_s| = ${fmt(vMag, 2)} / 1.05 pu`;
+      limTxt.textContent = vOk ? "Voltage Limit OK ✓" : "Overvolt! Add −id";
       limTxt.setAttribute("fill", vOk ? "#4ade80" : "#f87171");
 
       ctx.status(

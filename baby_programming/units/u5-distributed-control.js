@@ -40,11 +40,23 @@
       ["x1", "x2", "x3"].forEach((vk, i) => {
         const bx = 66 + i * 188;
         const val = vars[vk];
-        const g = ctx.shape(layer, "g", { style: "cursor:pointer" });
-        g.addEventListener("click", () => {
+        const g = ctx.shape(layer, "g", {
+          role: "button",
+          tabindex: "0",
+          "aria-label": `Toggle variable ${vk}`,
+          style: "cursor:pointer",
+        });
+        const toggleVar = () => {
           vars[vk] = !vars[vk];
           ctx.sfx.pop();
           render();
+        };
+        g.addEventListener("click", toggleVar);
+        g.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleVar();
+          }
         });
         ctx.shape(g, "line", { x1: bx, y1: 68, x2: bx + 84, y2: 68, stroke: "var(--rob-line-strong)", "stroke-width": 3 });
         ctx.shape(g, "circle", { cx: bx, cy: 68, r: 22, fill: val ? "var(--rob-green-soft)" : "var(--rob-card)", stroke: val ? "var(--rob-green)" : "var(--rob-line)", "stroke-width": 2.5 });
@@ -180,11 +192,23 @@
 
       nodes.forEach((n, idx) => {
         const isLeader = idx === leaderIdx && n.alive;
-        const g = ctx.shape(layer, "g", { style: "cursor:pointer" });
-        g.addEventListener("click", () => {
+        const g = ctx.shape(layer, "g", {
+          role: "button",
+          tabindex: "0",
+          "aria-label": `Toggle node ${n.id} (${n.alive ? "alive" : "crashed"})`,
+          style: "cursor:pointer",
+        });
+        const toggleNode = () => {
           n.alive = !n.alive;
           ctx.sfx.pop();
           render();
+        };
+        g.addEventListener("click", toggleNode);
+        g.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleNode();
+          }
         });
         ctx.shape(g, "circle", {
           cx: n.x,
@@ -272,12 +296,24 @@
       EVENTS.forEach((ev) => {
         const y = ys[ev.p];
         const isSel = ev.id === selA || ev.id === selB;
-        const g = ctx.shape(layer, "g", { style: "cursor:pointer" });
-        g.addEventListener("click", () => {
+        const g = ctx.shape(layer, "g", {
+          role: "button",
+          tabindex: "0",
+          "aria-label": `Select event ${ev.label}`,
+          style: "cursor:pointer",
+        });
+        const selectEv = () => {
           selA = selB;
           selB = ev.id;
           ctx.sfx.pop();
           render();
+        };
+        g.addEventListener("click", selectEv);
+        g.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            selectEv();
+          }
         });
         ctx.shape(g, "circle", {
           cx: ev.x,
