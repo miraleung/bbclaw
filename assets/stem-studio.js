@@ -14,6 +14,25 @@ window.StemStudio = (() => {
   };
 
   const TIER_ORDER = ["3-6", "7-12", "hs", "ug", "ms", "phd"];
+  const LEVELS = [...TIER_ORDER];
+
+  const unitRegistry = new Map();
+  const inFlightUnitLoads = new Map();
+
+  function makeUnitKey(appId, unitId) {
+    return `${String(appId || "")}::${String(unitId || "")}`;
+  }
+
+  function registerUnit(appId, unitId, chapters) {
+    const key = makeUnitKey(appId, unitId);
+    const list = Array.isArray(chapters)
+      ? chapters.slice()
+      : chapters && typeof chapters === "object"
+        ? Object.values(chapters)
+        : [];
+    unitRegistry.set(key, list);
+    return list;
+  }
 
   const LANG_META = [
     { code: "en", label: "EN", lang: "en-CA", ownReading: false },
@@ -59,19 +78,128 @@ window.StemStudio = (() => {
 
   function mount(container, config) {
     if (!container) throw new Error("StemStudio.mount requires a container element.");
-    const chapters = Array.isArray(config?.chapters) ? config.chapters : [];
-    if (!chapters.length) throw new Error("StemStudio requires at least one chapter.");
+    const appId = String(config?.id || "");
+    const isUnitMode = Array.isArray(config?.units) && config.units.length > 0;
+
+    const rawBase = config?.unitBaseUrl != null ? String(config.unitBaseUrl) : "./";
+    const normalizedBase = rawBase === "" ? "./" : rawBase.endsWith("/") ? rawBase : rawBase + "/";
+
+    function resolveUnitSrc(scriptPath) {
+      const pathStr = String(scriptPath || "");
+      try {
+        const baseUrl = new URL(normalizedBase, location.href);
+        return new URL(pathStr, baseUrl).href;
+      } catch {
+        return normalizedBase + pathStr;
+      }
+    }
+
+    const units = [];
+    const flatChapters = [];
+
+    if (isUnitMode) {
+      const initialMap = new Map();
+      for (const ch of Array.isArray(config.initialChapters) ? config.initialChapters : []) {
+        if (ch && ch.id) initialMap.set(ch.id, ch);
+      }
+      for (const ch of Array.isArray(config.chapters) ? config.chapters : []) {
+        if (ch && ch.id && !initialMap.has(ch.id)) initialMap.set(ch.id, ch);
+      }
+
+      config.units.forEach((rawUnit, unitIndex) => {
+        const regList = unitRegistry.get(makeUnitKey(appId, rawUnit.id));
+        const regMap = new Map((regList || []).map((c) => [c.id, c]));
+        const unitChapters = (Array.isArray(rawUnit.chapters) ? rawUnit.chapters : []).map((stub) => {
+          const full =
+            regMap.get(stub.id) ||
+            initialMap.get(stub.id) ||
+            (typeof stub.mount === "function" ? stub : null);
+          const hasImpl =
+            regMap.has(stub.id) ||
+            initialMap.has(stub.id) ||
+            typeof stub.mount === "function" ||
+            !rawUnit.script;
+          return {
+            ...stub,
+            ...(full || {}),
+            id: stub.id,
+            tier: full?.tier || stub.tier || rawUnit.level || "3-6",
+            isExtra: Boolean(full?.isExtra ?? stub.isExtra ?? rawUnit.isExtra),
+            formula: full?.biggerIdea?.formula || stub.formula || "",
+            keywords: full?.keywords || stub.keywords || "",
+            _loaded: Boolean(hasImpl),
+          };
+        });
+        const unit = {
+          id: rawUnit.id || `unit-${unitIndex + 1}`,
+          level: rawUnit.level || unitChapters[0]?.tier || "3-6",
+          course: rawUnit.course || "",
+          title: rawUnit.title || `Unit ${unitIndex + 1}`,
+          shortTitle: rawUnit.shortTitle || "",
+          icon: rawUnit.icon || "",
+          isExtra: Boolean(rawUnit.isExtra),
+          script: rawUnit.script || "",
+          loaded: Boolean(!rawUnit.script || regList || (unitChapters.length > 0 && unitChapters.every((c) => c._loaded))),
+          chapters: unitChapters,
+        };
+        units.push(unit);
+        unit.chapters.forEach((ch, localIndex) => {
+          flatChapters.push({
+            chapter: ch,
+            unit,
+            unitIndex,
+            localIndex,
+            globalIndex: flatChapters.length,
+          });
+        });
+      });
+    } else {
+      const legacyChapters = Array.isArray(config?.chapters) ? config.chapters : [];
+      const unitChapters = legacyChapters.map((ch) => ({
+        ...ch,
+        tier: ch.tier || "3-6",
+        isExtra: Boolean(ch.isExtra),
+        _loaded: true,
+      }));
+      const unit = {
+        id: "__flat__",
+        level: unitChapters[0]?.tier || "3-6",
+        course: config?.title || "",
+        title: config?.title || "Chapters",
+        shortTitle: "",
+        icon: config?.icon || "",
+        isExtra: false,
+        script: "",
+        loaded: true,
+        chapters: unitChapters,
+      };
+      units.push(unit);
+      unit.chapters.forEach((ch, localIndex) => {
+        flatChapters.push({
+          chapter: ch,
+          unit,
+          unitIndex: 0,
+          localIndex,
+          globalIndex: flatChapters.length,
+        });
+      });
+    }
+
+    if (!flatChapters.length) throw new Error("StemStudio requires at least one chapter.");
 
     let unmounted = false;
     let activeIndex = 0;
+    let lastLoadedIndex = null;
+    let renderedUnitIndex = -1;
+    let openRequestSeq = 0;
     let chapterCleanups = [];
     let globalCleanups = [];
 
     const params = new URLSearchParams(location.search);
     const requestedChapter = params.get("chapter");
     if (requestedChapter) {
-      const idx = chapters.findIndex(
-        (ch, i) => ch.id === requestedChapter || String(i) === requestedChapter,
+      const idx = flatChapters.findIndex(
+        (entry, i) => entry.chapter.id === requestedChapter || String(i) === requestedChapter,
       );
       if (idx >= 0) activeIndex = idx;
     }
@@ -79,8 +207,8 @@ window.StemStudio = (() => {
     container.classList.add("has-stem-studio");
 
     const root = E("div", {
-      class: "stem-app",
-      "data-stem-id": config.id || "",
+      class: "stem-app" + (isUnitMode ? " is-unit-mode" : ""),
+      "data-stem-id": appId,
     });
 
     // Top chapter navigation bar
@@ -96,6 +224,21 @@ window.StemStudio = (() => {
       "aria-label": "Next chapter",
       text: "Next ▶",
     });
+    const unitBtnLabel = isUnitMode ? E("span", { class: "stem-unit-label" }) : null;
+    const unitBtnCaret = isUnitMode
+      ? E("span", { class: "stem-unit-caret", "aria-hidden": "true", text: "▾" })
+      : null;
+    const unitBtn = isUnitMode
+      ? E(
+          "button",
+          {
+            type: "button",
+            class: "stem-unit-btn",
+            "aria-haspopup": "dialog",
+          },
+          [unitBtnLabel, unitBtnCaret],
+        )
+      : null;
     const pillsTrack = E("div", {
       class: "stem-chapter-pills",
       role: "tablist",
@@ -104,11 +247,14 @@ window.StemStudio = (() => {
     const allChaptersBtn = E("button", {
       type: "button",
       class: "stem-all-btn",
-      text: `▦ All Chapters (${chapters.length})`,
+      text: isUnitMode
+        ? `▦ All (${flatChapters.length})`
+        : `▦ All Chapters (${flatChapters.length})`,
     });
 
     const chapterBar = E("nav", { class: "stem-chapter-bar", "aria-label": "Chapter navigation" }, [
       prevBtn,
+      ...(unitBtn ? [unitBtn] : []),
       pillsTrack,
       allChaptersBtn,
       nextBtn,
@@ -225,9 +371,13 @@ window.StemStudio = (() => {
 
     let dialogTierFilter = "all";
     const tierFilterBtns = [];
+    const hasExtraChapters = units.some(
+      (u) => u.isExtra || u.chapters.some((c) => c.isExtra),
+    );
     const filterSpecs = [
-      { id: "all", label: "All (" + chapters.length + ")" },
+      { id: "all", label: "All (" + flatChapters.length + ")" },
       ...TIER_ORDER.map((id) => ({ id, label: TIERS[id].label })),
+      ...(hasExtraChapters ? [{ id: "extra", label: "🌟 Extra" }] : []),
     ];
     for (const spec of filterSpecs) {
       const btn = E("button", {
@@ -248,47 +398,150 @@ window.StemStudio = (() => {
       dialogTierRow.append(btn);
     }
 
-    function renderDialogCards() {
-      const query = dialogSearch.value.trim().toLowerCase();
-      dialogGrid.replaceChildren();
-      chapters.forEach((ch, idx) => {
-        if (dialogTierFilter !== "all" && ch.tier !== dialogTierFilter) return;
-        const info = tierInfo(ch.tier);
-        const haystack = [
-          ch.title,
-          ch.prompt,
-          ch.id,
-          info.name,
-          info.short,
-          ch.biggerIdea?.summary,
-          ch.biggerIdea?.formula,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (query && !haystack.includes(query)) return;
-
-        const card = E("button", {
+    function buildDialogCard(entry) {
+      const ch = entry.chapter;
+      const idx = entry.globalIndex;
+      const info = tierInfo(ch.tier);
+      const badgeList = [];
+      if (ch.isExtra && !entry.unit.isExtra) {
+        badgeList.push(E("span", { class: "stem-tier-badge", "data-tier": "extra", text: "🌟 Extra" }));
+      }
+      badgeList.push(E("span", { class: "stem-tier-badge", "data-tier": ch.tier, text: info.label }));
+      return E(
+        "button",
+        {
           type: "button",
           class: "stem-dialog-card" + (idx === activeIndex ? " is-active" : ""),
+          "data-chapter-id": ch.id,
           "data-tier": ch.tier,
           onclick: () => {
             chapterDialog.close();
             openChapter(idx);
           },
-        }, [
+        },
+        [
           E("div", { class: "stem-dialog-card-top" }, [
             E("span", { class: "stem-dialog-card-num", text: String(idx + 1).padStart(2, "0") }),
-            E("span", { class: "stem-tier-badge", "data-tier": ch.tier, text: info.label }),
+            E("span", { class: "stem-dialog-card-badges" }, badgeList),
           ]),
           E("div", { class: "stem-dialog-card-title" }, [
             E("span", { class: "stem-dialog-card-icon", "aria-hidden": "true", text: ch.icon || "✨" }),
             E("span", { text: ch.title }),
           ]),
           E("p", { class: "stem-dialog-card-prompt", text: ch.prompt || "" }),
-        ]);
-        dialogGrid.append(card);
-      });
+        ],
+      );
+    }
+
+    function renderDialogCards() {
+      const query = dialogSearch.value.trim().toLowerCase();
+      dialogGrid.replaceChildren();
+      dialogGrid.classList.toggle("is-unit-grouped", isUnitMode);
+
+      if (isUnitMode) {
+        for (let uIdx = 0; uIdx < units.length; uIdx++) {
+          const unit = units[uIdx];
+          const unitInfo = tierInfo(unit.level);
+          const matchingEntries = [];
+          for (let lIdx = 0; lIdx < unit.chapters.length; lIdx++) {
+            const ch = unit.chapters[lIdx];
+            const isExtra = Boolean(ch.isExtra || unit.isExtra);
+            if (dialogTierFilter === "extra") {
+              if (!isExtra) continue;
+            } else if (dialogTierFilter !== "all" && ch.tier !== dialogTierFilter) {
+              continue;
+            }
+            const info = tierInfo(ch.tier);
+            const haystack = [
+              ch.title,
+              ch.prompt,
+              ch.id,
+              info.name,
+              info.short,
+              unit.course,
+              unit.title,
+              unitInfo.name,
+              ch.formula,
+              ch.keywords,
+              ch.biggerIdea?.summary,
+              ch.biggerIdea?.formula,
+              ch.biggerIdea?.note,
+            ]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase();
+            if (query && !haystack.includes(query)) continue;
+            const globalEntry = flatChapters.find(
+              (e) => e.unitIndex === uIdx && e.localIndex === lIdx,
+            );
+            if (globalEntry) matchingEntries.push(globalEntry);
+          }
+          if (!matchingEntries.length) continue;
+
+          const headChildren = [
+            E("span", { class: "stem-tier-badge", "data-tier": unit.level, text: unitInfo.label }),
+            ...(unit.course
+              ? [E("span", { class: "stem-dialog-unit-course", text: unit.course })]
+              : []),
+            E("strong", {
+              class: "stem-dialog-unit-title",
+              text: (unit.icon ? unit.icon + " " : "") + unit.title,
+            }),
+            ...(unit.isExtra
+              ? [E("span", { class: "stem-tier-badge", "data-tier": "extra", text: "🌟 Extra" })]
+              : []),
+            E("span", {
+              class: "stem-dialog-unit-count",
+              text: `${matchingEntries.length} ch`,
+            }),
+          ];
+
+          const groupEl = E(
+            "section",
+            {
+              class: "stem-dialog-unit-group",
+              "data-unit-id": unit.id,
+              "data-level": unit.level,
+            },
+            [
+              E("div", { class: "stem-dialog-unit-head" }, headChildren),
+              E(
+                "div",
+                { class: "stem-dialog-unit-cards" },
+                matchingEntries.map((entry) => buildDialogCard(entry)),
+              ),
+            ],
+          );
+          dialogGrid.append(groupEl);
+        }
+      } else {
+        for (const entry of flatChapters) {
+          const ch = entry.chapter;
+          if (dialogTierFilter === "extra") {
+            if (!ch.isExtra) continue;
+          } else if (dialogTierFilter !== "all" && ch.tier !== dialogTierFilter) {
+            continue;
+          }
+          const info = tierInfo(ch.tier);
+          const haystack = [
+            ch.title,
+            ch.prompt,
+            ch.id,
+            info.name,
+            info.short,
+            ch.formula,
+            ch.keywords,
+            ch.biggerIdea?.summary,
+            ch.biggerIdea?.formula,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          if (query && !haystack.includes(query)) continue;
+          dialogGrid.append(buildDialogCard(entry));
+        }
+      }
+
       if (!dialogGrid.children.length) {
         dialogGrid.append(E("p", { class: "stem-dialog-empty", text: "No matching chapters." }));
       }
@@ -299,37 +552,70 @@ window.StemStudio = (() => {
     chapterDialog.addEventListener("click", (event) => {
       if (event.target === chapterDialog) chapterDialog.close();
     });
-    allChaptersBtn.addEventListener("click", () => {
+
+    function openDirectory({ scrollToActiveUnit = false } = {}) {
+      if (scrollToActiveUnit && dialogTierFilter !== "all") {
+        dialogTierFilter = "all";
+        tierFilterBtns.forEach((b) =>
+          b.setAttribute("aria-pressed", String(b.dataset.tier === "all")),
+        );
+      }
       renderDialogCards();
       chapterDialog.showModal();
-    });
+      if (scrollToActiveUnit && isUnitMode) {
+        const activeEntry = flatChapters[activeIndex];
+        if (activeEntry) {
+          requestAnimationFrame(() => {
+            const targetGroup = [...dialogGrid.querySelectorAll(".stem-dialog-unit-group")].find(
+              (el) => el.dataset.unitId === activeEntry.unit.id,
+            );
+            targetGroup?.scrollIntoView?.({ block: "start" });
+          });
+        }
+      }
+    }
 
-    // Build quick-jump chapter pills
-    const pillButtons = chapters.map((ch, idx) => {
-      const btn = E("button", {
-        type: "button",
-        class: "stem-chapter-pill",
-        role: "tab",
-        "aria-label": ch.title,
-        "aria-selected": "false",
-        "aria-current": "false",
-        "data-chapter-id": ch.id,
-        "data-tier": ch.tier,
-        onclick: () => openChapter(idx),
-      }, [
-        E("span", { class: "stem-pill-num", "aria-hidden": "true", text: String(idx + 1) }),
-        E("span", { class: "stem-pill-icon", "aria-hidden": "true", text: ch.icon || "✨" }),
-        E("span", { class: "stem-pill-title", text: ch.title }),
-      ]);
-      pillsTrack.append(btn);
-      return btn;
-    });
+    allChaptersBtn.addEventListener("click", () => openDirectory({ scrollToActiveUnit: false }));
+    if (unitBtn) {
+      unitBtn.addEventListener("click", () => openDirectory({ scrollToActiveUnit: true }));
+    }
+
+    // Build quick-jump chapter pills (either all flat chapters or active unit's chapters)
+    let pillButtons = [];
+    function renderChapterPills(unitIndex) {
+      const unit = units[unitIndex] || units[0];
+      const baseGlobalIdx = flatChapters.findIndex((e) => e.unitIndex === unitIndex);
+      pillsTrack.replaceChildren();
+      pillButtons = unit.chapters.map((ch, localIdx) => {
+        const globalIdx = baseGlobalIdx + localIdx;
+        const btn = E("button", {
+          type: "button",
+          class: "stem-chapter-pill",
+          role: "tab",
+          "aria-label": ch.title,
+          "aria-selected": "false",
+          "aria-current": "false",
+          "data-chapter-id": ch.id,
+          "data-tier": ch.tier,
+          onclick: () => openChapter(globalIdx),
+        }, [
+          E("span", { class: "stem-pill-num", "aria-hidden": "true", text: String(localIdx + 1) }),
+          E("span", { class: "stem-pill-icon", "aria-hidden": "true", text: ch.icon || "✨" }),
+          E("span", { class: "stem-pill-title", text: ch.title }),
+        ]);
+        pillsTrack.append(btn);
+        return btn;
+      });
+      renderedUnitIndex = unitIndex;
+    }
+
+    renderChapterPills(0);
 
     prevBtn.addEventListener("click", () => {
-      openChapter((activeIndex - 1 + chapters.length) % chapters.length);
+      openChapter((activeIndex - 1 + flatChapters.length) % flatChapters.length);
     });
     nextBtn.addEventListener("click", () => {
-      openChapter((activeIndex + 1) % chapters.length);
+      openChapter((activeIndex + 1) % flatChapters.length);
     });
 
     function runChapterCleanups() {
@@ -362,7 +648,7 @@ window.StemStudio = (() => {
     }
 
     function speakCue(overrideSpeech = null, preferredLang = "en") {
-      const ch = chapters[activeIndex];
+      const ch = flatChapters[activeIndex]?.chapter;
       const payload = overrideSpeech ?? ch?.speech ?? ch?.prompt ?? ch?.title;
       B.stop();
       if (!payload) return Promise.resolve(false);
@@ -385,7 +671,7 @@ window.StemStudio = (() => {
 
     for (const item of LANG_META) {
       langButtons[item.code].addEventListener("click", () => {
-        const ch = chapters[activeIndex];
+        const ch = flatChapters[activeIndex]?.chapter;
         const speech = ch?.speech || {};
         let raw;
         if (item.code === "zh") raw = speech.zh || "";
@@ -670,24 +956,244 @@ window.StemStudio = (() => {
       };
     }
 
-    function openChapter(idOrIdx) {
-      if (unmounted) return;
-      let nextIdx = activeIndex;
-      if (typeof idOrIdx === "number" && Number.isFinite(idOrIdx)) {
-        nextIdx = ((Math.trunc(idOrIdx) % chapters.length) + chapters.length) % chapters.length;
-      } else if (typeof idOrIdx === "string") {
-        const found = chapters.findIndex((ch) => ch.id === idOrIdx);
-        if (found >= 0) nextIdx = found;
-        else if (/^\d+$/.test(idOrIdx)) {
-          const parsed = Number(idOrIdx);
-          if (parsed >= 0 && parsed < chapters.length) nextIdx = parsed;
+    function mergeRegisteredUnit(unit, registeredChapters) {
+      const regMap = new Map((registeredChapters || []).map((c) => [c.id, c]));
+      for (const ch of unit.chapters) {
+        const full = regMap.get(ch.id);
+        if (full) {
+          Object.assign(ch, full, {
+            id: ch.id,
+            tier: full.tier || ch.tier || unit.level || "3-6",
+            isExtra: Boolean(full.isExtra ?? ch.isExtra ?? unit.isExtra),
+            formula: full.biggerIdea?.formula || ch.formula || "",
+            keywords: full.keywords || ch.keywords || "",
+            _loaded: true,
+          });
         }
       }
+      unit.loaded = true;
+    }
 
+    function ensureUnitLoaded(unit) {
+      if (!unit || unit.loaded || !unit.script) return Promise.resolve(unit);
+      const key = makeUnitKey(appId, unit.id);
+      if (unitRegistry.has(key)) {
+        mergeRegisteredUnit(unit, unitRegistry.get(key));
+        return Promise.resolve(unit);
+      }
+      if (inFlightUnitLoads.has(key)) {
+        return inFlightUnitLoads.get(key).then((regs) => {
+          mergeRegisteredUnit(unit, regs);
+          return unit;
+        });
+      }
+      const src = resolveUnitSrc(unit.script);
+      const p = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.async = true;
+        script.src = src;
+        script.dataset.stemApp = appId;
+        script.dataset.stemUnit = unit.id;
+
+        const cleanup = () => {
+          script.onload = null;
+          script.onerror = null;
+          inFlightUnitLoads.delete(key);
+        };
+
+        script.onload = () => {
+          cleanup();
+          const regs = unitRegistry.get(key);
+          if (Array.isArray(regs)) {
+            resolve(regs);
+          } else {
+            script.remove();
+            reject(new Error(`Unit "${unit.id}" did not register chapters via StemStudio.registerUnit.`));
+          }
+        };
+
+        script.onerror = () => {
+          cleanup();
+          script.remove();
+          reject(new Error(`Failed to load unit script: ${src}`));
+        };
+
+        document.head.append(script);
+      });
+      inFlightUnitLoads.set(key, p);
+      return p.then((regs) => {
+        mergeRegisteredUnit(unit, regs);
+        return unit;
+      });
+    }
+
+    const compactMedia =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(max-width: 420px)")
+        : null;
+    const ultraCompactMedia =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(max-width: 360px)")
+        : null;
+
+    function formatUnitButtonText(entry) {
+      const u = entry.unit;
+      const tInfo = tierInfo(u.level);
+      const rawShort =
+        u.shortTitle ||
+        (u.title ? u.title.split("·")[0].trim() : `Unit ${entry.unitIndex + 1}`);
+      if (ultraCompactMedia?.matches) {
+        const compactUnit = rawShort.replace(/^Unit\s+(\d+)\b/i, "U$1");
+        return `${tInfo.icon} ${compactUnit} (${entry.localIndex + 1}/${u.chapters.length})`;
+      }
+      if (compactMedia?.matches) {
+        const compactUnit = rawShort.replace(/^Unit\s+(\d+)\b/i, "U$1");
+        return `${tInfo.label} · ${compactUnit} (${entry.localIndex + 1}/${u.chapters.length})`;
+      }
+      return `${tInfo.label} · ${rawShort} (${entry.localIndex + 1}/${u.chapters.length})`;
+    }
+
+    function updateUnitButton(entry) {
+      if (!unitBtn || !unitBtnLabel || !entry) return;
+      const u = entry.unit;
+      const tInfo = tierInfo(u.level);
+      unitBtnLabel.textContent = formatUnitButtonText(entry);
+      unitBtn.setAttribute(
+        "aria-label",
+        `${tInfo.name}, ${u.title}, chapter ${entry.localIndex + 1} of ${u.chapters.length}. Switch unit or chapter`,
+      );
+      unitBtn.title = `${tInfo.name}${u.course ? " · " + u.course : ""} · ${u.title}`;
+    }
+
+    for (const mql of [compactMedia, ultraCompactMedia]) {
+      if (!mql || !unitBtn) continue;
+      const onCompactChange = () => {
+        const currentEntry = flatChapters[activeIndex];
+        if (currentEntry) updateUnitButton(currentEntry);
+      };
+      if (typeof mql.addEventListener === "function") {
+        mql.addEventListener("change", onCompactChange);
+        globalCleanups.push(() => mql.removeEventListener("change", onCompactChange));
+      } else if (typeof mql.addListener === "function") {
+        mql.addListener(onCompactChange);
+        globalCleanups.push(() => mql.removeListener(onCompactChange));
+      }
+    }
+
+    function updateBarSelection(entry) {
+      if (isUnitMode && renderedUnitIndex !== entry.unitIndex) {
+        renderChapterPills(entry.unitIndex);
+      }
+      if (unitBtn) {
+        updateUnitButton(entry);
+      }
+      pillButtons.forEach((btn, idx) => {
+        const isCurrent = idx === entry.localIndex;
+        btn.classList.toggle("is-active", isCurrent);
+        btn.setAttribute("aria-selected", String(isCurrent));
+        btn.setAttribute("aria-current", isCurrent ? "true" : "false");
+        if (isCurrent) {
+          btn.scrollIntoView?.({ block: "nearest", inline: "center" });
+        }
+      });
+    }
+
+    function buildFooterText(entry) {
+      const info = tierInfo(entry.chapter.tier);
+      if (!isUnitMode) return info.name;
+      return entry.chapter.isExtra ? `${info.name} · Extra Material` : info.name;
+    }
+
+    function renderLoadingPlaceholder(entry) {
       runChapterCleanups();
       B.stop();
-      activeIndex = nextIdx;
-      const ch = chapters[activeIndex];
+      const ch = entry.chapter;
+      const unit = entry.unit;
+      updateBarSelection(entry);
+      promptIcon.textContent = ch.icon || unit.icon || "⏳";
+      promptText.textContent = ch.prompt || ch.title || unit.title;
+      tierFooter.textContent = buildFooterText(entry);
+      biggerIdea.open = false;
+      ideaSummary.textContent = "";
+      ideaFormula.textContent = "";
+      ideaFormula.hidden = true;
+      ideaNote.textContent = "";
+      ideaNote.hidden = true;
+      controls.replaceChildren();
+      readout.replaceChildren();
+      setStatus("Loading unit…");
+      stage.replaceChildren(
+        E("div", { class: "stem-stage-loading", role: "status", "aria-live": "polite" }, [
+          E("span", {
+            class: "stem-stage-loading-icon",
+            "aria-hidden": "true",
+            text: unit.icon || ch.icon || "📚",
+          }),
+          E("strong", { text: `Loading ${unit.title || ch.title}…` }),
+          E("span", { class: "stem-stage-loading-sub", text: ch.title || "" }),
+        ]),
+      );
+    }
+
+    function renderLoadError(entry, targetIdx) {
+      runChapterCleanups();
+      B.stop();
+      const ch = entry.chapter;
+      const unit = entry.unit;
+      updateBarSelection(entry);
+      promptIcon.textContent = ch.icon || unit.icon || "⚠️";
+      promptText.textContent = ch.title || unit.title || "Chapter unavailable";
+      tierFooter.textContent = buildFooterText(entry);
+      biggerIdea.open = false;
+      ideaSummary.textContent = "";
+      ideaFormula.textContent = "";
+      ideaFormula.hidden = true;
+      ideaNote.textContent = "";
+      ideaNote.hidden = true;
+      controls.replaceChildren();
+      readout.replaceChildren();
+      setStatus("Couldn't load unit. Tap Retry.", "warn");
+      const retryBtn = E("button", {
+        type: "button",
+        class: "stem-btn primary stem-retry-btn",
+        text: "↻ Retry",
+        onclick: () => openChapter(targetIdx),
+      });
+      const fallbackIdx =
+        lastLoadedIndex != null && lastLoadedIndex !== targetIdx
+          ? lastLoadedIndex
+          : targetIdx !== 0
+            ? 0
+            : null;
+      const actionButtons = [
+        ...(fallbackIdx != null
+          ? [
+              E("button", {
+                type: "button",
+                class: "stem-btn stem-back-btn",
+                text: "◀ Back",
+                onclick: () => openChapter(fallbackIdx),
+              }),
+            ]
+          : []),
+        retryBtn,
+      ];
+      stage.replaceChildren(
+        E("div", { class: "stem-stage-error", role: "alert" }, [
+          E("strong", { text: `Couldn't load ${unit.title || "this unit"}` }),
+          E("p", { text: "Check your connection and try loading this unit again." }),
+          E("div", { class: "stem-error-actions" }, actionButtons),
+        ]),
+      );
+    }
+
+    function mountResolvedChapter(targetIdx) {
+      runChapterCleanups();
+      B.stop();
+      activeIndex = targetIdx;
+      lastLoadedIndex = targetIdx;
+      const entry = flatChapters[activeIndex];
+      const ch = entry.chapter;
       const info = tierInfo(ch.tier);
 
       // Sync ?chapter=<id> via history.replaceState
@@ -697,21 +1203,12 @@ window.StemStudio = (() => {
         history.replaceState(history.state, "", url.pathname + url.search + url.hash);
       } catch {}
 
-      // Update chapter bar UI
-      pillButtons.forEach((btn, idx) => {
-        const isCurrent = idx === activeIndex;
-        btn.classList.toggle("is-active", isCurrent);
-        btn.setAttribute("aria-selected", String(isCurrent));
-        btn.setAttribute("aria-current", isCurrent ? "true" : "false");
-        if (isCurrent) {
-          btn.scrollIntoView?.({ block: "nearest", inline: "center" });
-        }
-      });
+      updateBarSelection(entry);
 
       // Update prompt, footer, & bigger idea
       promptIcon.textContent = ch.icon || "✨";
       promptText.textContent = ch.prompt || ch.title;
-      tierFooter.textContent = info.name;
+      tierFooter.textContent = buildFooterText(entry);
 
       biggerIdea.open = false;
       ideaSummary.textContent = ch.biggerIdea?.summary || "";
@@ -733,13 +1230,53 @@ window.StemStudio = (() => {
       }
     }
 
+    function openChapter(idOrIdx) {
+      if (unmounted) return;
+      let nextIdx = activeIndex;
+      if (typeof idOrIdx === "number" && Number.isFinite(idOrIdx)) {
+        nextIdx = ((Math.trunc(idOrIdx) % flatChapters.length) + flatChapters.length) % flatChapters.length;
+      } else if (typeof idOrIdx === "string") {
+        const found = flatChapters.findIndex((entry) => entry.chapter.id === idOrIdx);
+        if (found >= 0) nextIdx = found;
+        else if (/^\d+$/.test(idOrIdx)) {
+          const parsed = Number(idOrIdx);
+          if (parsed >= 0 && parsed < flatChapters.length) nextIdx = parsed;
+        }
+      }
+
+      const token = ++openRequestSeq;
+      activeIndex = nextIdx;
+      const entry = flatChapters[nextIdx];
+      if (entry.chapter._loaded || entry.unit.loaded) {
+        mountResolvedChapter(nextIdx);
+        return;
+      }
+
+      renderLoadingPlaceholder(entry);
+      return ensureUnitLoaded(entry.unit).then(
+        () => {
+          if (unmounted || token !== openRequestSeq) return;
+          mountResolvedChapter(nextIdx);
+        },
+        () => {
+          if (unmounted || token !== openRequestSeq) return;
+          renderLoadError(entry, nextIdx);
+        },
+      );
+    }
+
     root.append(chapterBar, workspace, chapterDialog);
     container.append(root);
     openChapter(activeIndex);
 
+    function getLoadedUnits() {
+      return units.filter((u) => u.loaded).map((u) => u.id);
+    }
+
     function unmount() {
       if (unmounted) return;
       unmounted = true;
+      openRequestSeq++;
       runChapterCleanups();
       const gList = globalCleanups.splice(0);
       for (let i = gList.length - 1; i >= 0; i--) {
@@ -757,7 +1294,7 @@ window.StemStudio = (() => {
       container.classList.remove("has-stem-studio");
     }
 
-    return { unmount, openChapter };
+    return { unmount, destroy: unmount, openChapter, getLoadedUnits };
   }
 
   function create(config) {
@@ -772,5 +1309,5 @@ window.StemStudio = (() => {
     return mount(main, config);
   }
 
-  return { TIERS, mount, create };
+  return { TIERS, LEVELS, registerUnit, mount, create };
 })();
