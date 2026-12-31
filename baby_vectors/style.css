@@ -1,0 +1,216 @@
+/* Vectors · Arrow Adventure — GM3 Expressive 12-chapter vector workbench */
+
+:root {
+  --vec-svg-ink: #17211f;
+  --vec-svg-muted: #425257;
+  --vec-svg-grid: #cbd5e1;
+  --vec-svg-axis: #475569;
+  --vec-svg-panel: #ffffff;
+  --vec-svg-panel-stroke: #cbd5e1;
+  --vec-svg-blue: #0369a1;
+  --vec-svg-blue-fill: rgba(3, 105, 161, 0.2);
+  --vec-svg-amber: #9a4504;
+  --vec-svg-amber-stroke: #b45309;
+  --vec-svg-amber-fill: rgba(180, 83, 9, 0.2);
+  --vec-svg-green: #0a5c47;
+  --vec-svg-green-fill: rgba(10, 92, 71, 0.2);
+  --vec-svg-violet: #5b21b6;
+  --vec-svg-violet-fill: rgba(91, 33, 182, 0.18);
+  --vec-svg-coral: #be123c;
+  --vec-svg-coral-fill: rgba(190, 18, 60, 0.18);
+}
+
+:root[data-theme="dark"] {
+  --vec-svg-ink: #f1f5f9;
+  --vec-svg-muted: #cbd5e1;
+  --vec-svg-grid: #2c3e50;
+  --vec-svg-axis: #94a3b8;
+  --vec-svg-panel: #16222e;
+  --vec-svg-panel-stroke: #3b5268;
+  --vec-svg-blue: #38bdf8;
+  --vec-svg-blue-fill: rgba(56, 189, 248, 0.22);
+  --vec-svg-amber: #fbbf24;
+  --vec-svg-amber-stroke: #fbbf24;
+  --vec-svg-amber-fill: rgba(251, 191, 36, 0.22);
+  --vec-svg-green: #34d399;
+  --vec-svg-green-fill: rgba(52, 211, 153, 0.22);
+  --vec-svg-violet: #c4b5fd;
+  --vec-svg-violet-fill: rgba(196, 181, 253, 0.2);
+  --vec-svg-coral: #fda4af;
+  --vec-svg-coral-fill: rgba(253, 164, 175, 0.2);
+}
+
+.stem-app[data-stem-id="vectors"] {
+  --vec-stage-a: #fbf8f1;
+  --vec-stage-b: #eef5f8;
+  --vec-grid: rgba(3, 105, 161, 0.08);
+  --vec-mint: #d4f3e5;
+  --vec-mint-ink: #0a4634;
+  --vec-sky: #d9effd;
+  --vec-sky-ink: #0b4166;
+  --vec-amber: #fde9c6;
+  --vec-amber-ink: #662d04;
+  --vec-violet: #ede6fe;
+  --vec-violet-ink: #4c1d95;
+  --vec-coral: #ffe4e6;
+  --vec-coral-ink: #881337;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="vectors"] {
+  --vec-stage-a: #121a22;
+  --vec-stage-b: #15242f;
+  --vec-grid: rgba(56, 189, 248, 0.08);
+  --vec-mint: #10382b;
+  --vec-mint-ink: #a7f3d0;
+  --vec-sky: #103046;
+  --vec-sky-ink: #bae6fd;
+  --vec-amber: #3d2b10;
+  --vec-amber-ink: #fde68a;
+  --vec-violet: #2b214a;
+  --vec-violet-ink: #ddd6fe;
+  --vec-coral: #4c1d2a;
+  --vec-coral-ink: #fecdd3;
+}
+
+.stem-app[data-stem-id="vectors"] .stem-stage {
+  background:
+    linear-gradient(var(--vec-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--vec-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--vec-stage-a), var(--vec-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="vectors"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.vec-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.vec-ctrl-row .stem-btn,
+.vec-ctrl-row .stem-chip {
+  flex: 1 1 68px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.vec-btn-mint {
+  background: var(--vec-mint);
+  color: var(--vec-mint-ink);
+  border-color: color-mix(in srgb, var(--vec-mint-ink) 24%, transparent);
+}
+
+.vec-btn-amber {
+  background: var(--vec-amber);
+  color: var(--vec-amber-ink);
+  border-color: color-mix(in srgb, var(--vec-amber-ink) 24%, transparent);
+}
+
+.vec-btn-sky {
+  background: var(--vec-sky);
+  color: var(--vec-sky-ink);
+  border-color: color-mix(in srgb, var(--vec-sky-ink) 24%, transparent);
+}
+
+.vec-btn-violet {
+  background: var(--vec-violet);
+  color: var(--vec-violet-ink);
+  border-color: color-mix(in srgb, var(--vec-violet-ink) 24%, transparent);
+}
+
+.vec-btn-coral {
+  background: var(--vec-coral);
+  color: var(--vec-coral-ink);
+  border-color: color-mix(in srgb, var(--vec-coral-ink) 24%, transparent);
+}
+
+.vec-svg-panel {
+  fill: var(--vec-svg-panel);
+  stroke: var(--vec-svg-panel-stroke);
+}
+
+/* Tablet portrait (768x1024): ensure comfortable side-panel spacing & zero overflow */
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="vectors"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.04fr) minmax(0, 1fr);
+  }
+  .stem-app[data-stem-id="vectors"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px 10px;
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-bigger-idea {
+    padding: 3px 8px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-bigger-idea summary {
+    min-height: 44px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-bigger-idea-body {
+    max-height: 11dvh;
+    overflow-y: auto;
+  }
+}
+
+/* Compact landscape (800x600) */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="vectors"] .stem-side-panel {
+    gap: 3px;
+    padding: 5px 7px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-controls,
+  .stem-app[data-stem-id="vectors"] .stem-chip-group,
+  .stem-app[data-stem-id="vectors"] .vec-ctrl-row {
+    gap: 4px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-controls .stem-chip,
+  .stem-app[data-stem-id="vectors"] .vec-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="vectors"] .vec-ctrl-row .stem-chip {
+    flex: 1 1 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 5px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 4px 8px;
+    gap: 2px 8px;
+    font-size: 11.5px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-bigger-idea {
+    padding: 1px 8px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-bigger-idea summary {
+    min-height: 44px;
+  }
+  .stem-app[data-stem-id="vectors"] .stem-bigger-idea-body {
+    max-height: 10dvh;
+    overflow-y: auto;
+  }
+}
+
+/* Phone (390x844) */
+@media (max-width: 640px) {
+  .vec-ctrl-row .stem-btn,
+  .vec-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

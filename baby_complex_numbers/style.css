@@ -1,0 +1,259 @@
+/* Complex Numbers · Turning Numbers — Argand, Polar, Spirals, Conformal & Riemann Workbench */
+
+:root {
+  --cx-ink: #19221f;
+  --cx-muted: #475569;
+  --cx-grid: #cbd5e1;
+  --cx-axis: #475569;
+  --cx-panel: #ffffff;
+  --cx-panel-alt: #f4efe4;
+  --cx-panel-stroke: #cbd5e1;
+  --cx-mint: #0f6e56;
+  --cx-mint-ink: #0a4634;
+  --cx-mint-fill: rgba(15, 110, 86, 0.20);
+  --cx-blue: #0369a1;
+  --cx-blue-ink: #0b4166;
+  --cx-blue-fill: rgba(3, 105, 161, 0.18);
+  --cx-amber: #9a4504;
+  --cx-amber-ink: #662d04;
+  --cx-amber-fill: rgba(180, 83, 9, 0.18);
+  --cx-violet: #5b21b6;
+  --cx-violet-ink: #4c1d95;
+  --cx-violet-fill: rgba(91, 33, 182, 0.16);
+  --cx-coral: #be123c;
+  --cx-coral-ink: #881337;
+  --cx-coral-fill: rgba(190, 18, 60, 0.16);
+  --cx-gold: #b45309;
+  --cx-sphere-fill: rgba(3, 105, 161, 0.10);
+  --cx-sphere-shade: rgba(15, 110, 86, 0.08);
+  --cx-plane-fill: rgba(244, 239, 228, 0.65);
+}
+
+:root[data-theme="dark"] {
+  --cx-ink: #f1f5f9;
+  --cx-muted: #cbd5e1;
+  --cx-grid: #334155;
+  --cx-axis: #94a3b8;
+  --cx-panel: #131c26;
+  --cx-panel-alt: #182330;
+  --cx-panel-stroke: #3e556b;
+  --cx-mint: #34d399;
+  --cx-mint-ink: #a7f3d0;
+  --cx-mint-fill: rgba(52, 211, 153, 0.22);
+  --cx-blue: #38bdf8;
+  --cx-blue-ink: #bae6fd;
+  --cx-blue-fill: rgba(56, 189, 248, 0.20);
+  --cx-amber: #fbbf24;
+  --cx-amber-ink: #fde68a;
+  --cx-amber-fill: rgba(251, 191, 36, 0.20);
+  --cx-violet: #c4b5fd;
+  --cx-violet-ink: #ddd6fe;
+  --cx-violet-fill: rgba(196, 181, 253, 0.18);
+  --cx-coral: #fb7185;
+  --cx-coral-ink: #fecdd3;
+  --cx-coral-fill: rgba(251, 113, 133, 0.20);
+  --cx-gold: #fbbf24;
+  --cx-sphere-fill: rgba(56, 189, 248, 0.14);
+  --cx-sphere-shade: rgba(52, 211, 153, 0.10);
+  --cx-plane-fill: rgba(24, 35, 48, 0.72);
+}
+
+.stem-app[data-stem-id="complex_numbers"] {
+  --cx-stage-a: #fbf8f1;
+  --cx-stage-b: #eef5fb;
+  --cx-stage-grid: rgba(3, 105, 161, 0.07);
+  --cx-btn-mint-bg: #d4f3e5;
+  --cx-btn-mint-fg: #0a4634;
+  --cx-btn-sky-bg: #d9effd;
+  --cx-btn-sky-fg: #0b4166;
+  --cx-btn-amber-bg: #fde9c6;
+  --cx-btn-amber-fg: #662d04;
+  --cx-btn-violet-bg: #ede6fe;
+  --cx-btn-violet-fg: #4c1d95;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="complex_numbers"] {
+  --cx-stage-a: #121b24;
+  --cx-stage-b: #162232;
+  --cx-stage-grid: rgba(56, 189, 248, 0.08);
+  --cx-btn-mint-bg: #10382b;
+  --cx-btn-mint-fg: #a7f3d0;
+  --cx-btn-sky-bg: #103046;
+  --cx-btn-sky-fg: #bae6fd;
+  --cx-btn-amber-bg: #3d2b10;
+  --cx-btn-amber-fg: #fde68a;
+  --cx-btn-violet-bg: #2b214a;
+  --cx-btn-violet-fg: #ddd6fe;
+}
+
+.stem-app[data-stem-id="complex_numbers"] .stem-stage {
+  background:
+    linear-gradient(var(--cx-stage-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cx-stage-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--cx-stage-a), var(--cx-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="complex_numbers"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.cx-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.cx-ctrl-row .stem-btn,
+.cx-ctrl-row .stem-chip {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.cx-ctrl-row .stem-chip-group .stem-chip {
+  flex: 1 1 46px;
+}
+
+.cx-btn-mint {
+  background: var(--cx-btn-mint-bg);
+  color: var(--cx-btn-mint-fg);
+  border-color: color-mix(in srgb, var(--cx-btn-mint-fg) 24%, transparent);
+}
+
+.cx-btn-amber {
+  background: var(--cx-btn-amber-bg);
+  color: var(--cx-btn-amber-fg);
+  border-color: color-mix(in srgb, var(--cx-btn-amber-fg) 24%, transparent);
+}
+
+.cx-btn-sky {
+  background: var(--cx-btn-sky-bg);
+  color: var(--cx-btn-sky-fg);
+  border-color: color-mix(in srgb, var(--cx-btn-sky-fg) 24%, transparent);
+}
+
+.cx-btn-violet {
+  background: var(--cx-btn-violet-bg);
+  color: var(--cx-btn-violet-fg);
+  border-color: color-mix(in srgb, var(--cx-btn-violet-fg) 24%, transparent);
+}
+
+/* Stacked Canvas + SVG overlay for Mandelbrot Orbit Tracer */
+.cx-mandel-stack {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 640 / 400;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.cx-mandel-stack canvas,
+.cx-mandel-stack .stem-svg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.cx-mandel-stack .stem-svg {
+  position: relative;
+  z-index: 2;
+  background: transparent;
+}
+
+.cx-clickable {
+  cursor: pointer;
+}
+
+/* Compact 800x600 / 960x600 tuning */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="complex_numbers"] .stem-side-panel {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-controls,
+  .stem-app[data-stem-id="complex_numbers"] .cx-ctrl-row {
+    gap: 4px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .cx-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="complex_numbers"] .cx-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-readout {
+    padding: 4px 8px;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-bigger-idea {
+    padding: 2px 8px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-bigger-idea summary {
+    min-height: 44px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-bigger-idea-body {
+    max-height: 13dvh;
+  }
+}
+
+/* Portrait tablet (768x1024) tuning so .stem-side-panel never overflows */
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="complex_numbers"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr);
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 10px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-controls {
+    gap: 5px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .cx-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="complex_numbers"] .cx-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 5px 10px;
+    gap: 3px 14px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-bigger-idea {
+    padding: 3px 8px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-bigger-idea summary {
+    min-height: 44px;
+  }
+  .stem-app[data-stem-id="complex_numbers"] .stem-bigger-idea-body {
+    max-height: 11dvh;
+  }
+}
+
+/* Phone <= 640px */
+@media (max-width: 640px) {
+  .cx-ctrl-row .stem-btn,
+  .cx-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

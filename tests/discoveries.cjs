@@ -123,21 +123,33 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     await page
       .getByRole("button", { name: "Quarter-turn", exact: false })
       .click();
-  assert.equal(
-    await page.locator(".lesson-equation").textContent(),
-    "1.00 + 0.00i",
+  assert.match(
+    await page.locator(".stem-readout").textContent(),
+    /1\.00 \+ 0\.00i/,
+  );
+  assert.match(
+    await page.locator(".stem-status-pill").textContent(),
+    /1\.00 \+ 0\.00i/,
   );
   await visit("vectors");
-  await slide("Gold across", -2);
-  await slide("Gold up", -1);
-  assert.match(await page.locator(".discovery-prompt").textContent(), /home/);
+  const vecBefore = await page.locator(".stem-readout").textContent();
+  const vecStatusBefore = await page.locator(".stem-status-pill").textContent();
+  const vecHandle = await page.locator(".stem-stage .stem-handle").first().boundingBox();
+  assert.ok(vecHandle);
+  await page.mouse.move(vecHandle.x + vecHandle.width / 2, vecHandle.y + vecHandle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(vecHandle.x + vecHandle.width / 2 - 76, vecHandle.y + vecHandle.height / 2 + 38, { steps: 5 });
+  await page.mouse.up();
+  assert.notEqual(await page.locator(".stem-readout").textContent(), vecBefore);
+  assert.notEqual(await page.locator(".stem-status-pill").textContent(), vecStatusBefore);
   await visit("combinatorics");
-  assert.match(await page.locator(".lesson-equation").textContent(), /0 \/ 6/);
+  assert.match(await page.locator(".stem-readout").textContent(), /0 \/ 6/);
   for (const button of await page.locator(".outfit-card").all())
     await button.click();
+  assert.match(await page.locator(".stem-readout").textContent(), /6 \/ 6/);
   assert.match(
-    await page.locator(".discovery-prompt").textContent(),
-    /every outfit/,
+    await page.locator(".stem-status-pill").textContent(),
+    /Found all 6\/6 outfits!/,
   );
   await visit("differential_equations");
   await page

@@ -1,0 +1,270 @@
+:root {
+  --cb-svg-ink: #172126;
+  --cb-svg-muted: #475569;
+  --cb-svg-grid: #cbd5e1;
+  --cb-svg-panel: #ffffff;
+  --cb-svg-panel-soft: #f8fafc;
+  --cb-svg-panel-stroke: #cbd5e1;
+  --cb-svg-mint: #0f6e56;
+  --cb-svg-mint-ink: #0a4634;
+  --cb-svg-mint-fill: #d1fae5;
+  --cb-svg-blue: #0369a1;
+  --cb-svg-blue-ink: #0c4a6e;
+  --cb-svg-blue-fill: #dbeafe;
+  --cb-svg-amber: #b45309;
+  --cb-svg-amber-ink: #78350f;
+  --cb-svg-amber-fill: #fef3c7;
+  --cb-svg-violet: #6d28d9;
+  --cb-svg-violet-ink: #4c1d95;
+  --cb-svg-violet-fill: #ede9fe;
+  --cb-svg-coral: #be123c;
+  --cb-svg-coral-ink: #881337;
+  --cb-svg-coral-fill: #ffe4e6;
+  --cb-svg-venn-a: rgba(3, 105, 161, 0.18);
+  --cb-svg-venn-b: rgba(180, 83, 9, 0.18);
+  --cb-svg-venn-c: rgba(109, 40, 217, 0.18);
+  --cb-svg-sea: rgba(3, 105, 161, 0.14);
+}
+
+:root[data-theme="dark"] {
+  --cb-svg-ink: #f1f5f9;
+  --cb-svg-muted: #cbd5e1;
+  --cb-svg-grid: #334155;
+  --cb-svg-panel: #16212c;
+  --cb-svg-panel-soft: #1e2c3a;
+  --cb-svg-panel-stroke: #3e556b;
+  --cb-svg-mint: #34d399;
+  --cb-svg-mint-ink: #a7f3d0;
+  --cb-svg-mint-fill: rgba(16, 185, 129, 0.24);
+  --cb-svg-blue: #38bdf8;
+  --cb-svg-blue-ink: #bae6fd;
+  --cb-svg-blue-fill: rgba(56, 189, 248, 0.22);
+  --cb-svg-amber: #fbbf24;
+  --cb-svg-amber-ink: #fde68a;
+  --cb-svg-amber-fill: rgba(251, 191, 36, 0.22);
+  --cb-svg-violet: #c4b5fd;
+  --cb-svg-violet-ink: #ede9fe;
+  --cb-svg-violet-fill: rgba(167, 139, 250, 0.22);
+  --cb-svg-coral: #fb7185;
+  --cb-svg-coral-ink: #fecdd3;
+  --cb-svg-coral-fill: rgba(244, 63, 94, 0.24);
+  --cb-svg-venn-a: rgba(56, 189, 248, 0.22);
+  --cb-svg-venn-b: rgba(251, 191, 36, 0.22);
+  --cb-svg-venn-c: rgba(196, 181, 253, 0.22);
+  --cb-svg-sea: rgba(56, 189, 248, 0.16);
+}
+
+/* Combinatorics · Outfit Factory — GM3 Expressive counting & discrete math workbench */
+
+.stem-app[data-stem-id="combinatorics"] {
+  --cb-stage-a: #fbf8f1;
+  --cb-stage-b: #eef6f2;
+  --cb-grid: rgba(15, 110, 86, 0.08);
+  --cb-mint: #d4f3e5;
+  --cb-mint-ink: #0a4634;
+  --cb-sky: #d9effd;
+  --cb-sky-ink: #0b4166;
+  --cb-amber: #fde9c6;
+  --cb-amber-ink: #662d04;
+  --cb-violet: #ede6fe;
+  --cb-violet-ink: #4c1d95;
+  --cb-coral: #ffe4e6;
+  --cb-coral-ink: #881337;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="combinatorics"] {
+  --cb-stage-a: #121c24;
+  --cb-stage-b: #16262e;
+  --cb-grid: rgba(52, 211, 153, 0.08);
+  --cb-mint: #10382b;
+  --cb-mint-ink: #a7f3d0;
+  --cb-sky: #103046;
+  --cb-sky-ink: #bae6fd;
+  --cb-amber: #3d2b10;
+  --cb-amber-ink: #fde68a;
+  --cb-violet: #2b214a;
+  --cb-violet-ink: #ddd6fe;
+  --cb-coral: #4c1625;
+  --cb-coral-ink: #fecdd3;
+}
+
+.stem-app[data-stem-id="combinatorics"] .stem-stage {
+  background:
+    linear-gradient(var(--cb-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cb-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--cb-stage-a), var(--cb-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="combinatorics"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.cb-clickable,
+.outfit-card {
+  cursor: pointer;
+}
+
+.cb-clickable:focus-visible,
+.outfit-card:focus-visible {
+  outline: none;
+}
+
+.cb-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.cb-ctrl-row .stem-btn,
+.cb-ctrl-row .stem-chip {
+  flex: 1 1 68px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.cb-ctrl-row .stem-chip-group .stem-chip {
+  flex: 1 1 48px;
+}
+
+.cb-btn-mint {
+  background: var(--cb-mint);
+  color: var(--cb-mint-ink);
+  border-color: color-mix(in srgb, var(--cb-mint-ink) 24%, transparent);
+}
+
+.cb-btn-amber {
+  background: var(--cb-amber);
+  color: var(--cb-amber-ink);
+  border-color: color-mix(in srgb, var(--cb-amber-ink) 24%, transparent);
+}
+
+.cb-btn-sky {
+  background: var(--cb-sky);
+  color: var(--cb-sky-ink);
+  border-color: color-mix(in srgb, var(--cb-sky-ink) 24%, transparent);
+}
+
+.cb-btn-violet {
+  background: var(--cb-violet);
+  color: var(--cb-violet-ink);
+  border-color: color-mix(in srgb, var(--cb-violet-ink) 24%, transparent);
+}
+
+.cb-btn-coral {
+  background: var(--cb-coral);
+  color: var(--cb-coral-ink);
+  border-color: color-mix(in srgb, var(--cb-coral-ink) 24%, transparent);
+}
+
+.cb-note {
+  margin: 0;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+/* Portrait tablet 768x1024 */
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="combinatorics"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.02fr) minmax(0, 1fr);
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-side-panel {
+    gap: 4px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-controls,
+  .stem-app[data-stem-id="combinatorics"] .cb-ctrl-row,
+  .stem-app[data-stem-id="combinatorics"] .stem-chip-group {
+    gap: 4px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .cb-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="combinatorics"] .cb-ctrl-row .stem-chip,
+  .stem-app[data-stem-id="combinatorics"] .stem-chip-group .stem-chip {
+    min-height: 44px;
+    padding: 4px 7px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 4px 8px;
+    gap: 2px 12px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-bigger-idea {
+    padding: 3px 8px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-bigger-idea-body {
+    max-height: 11dvh;
+    overflow-y: auto;
+    font-size: 12px;
+  }
+}
+
+/* Compact 800x600 */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="combinatorics"] .stem-side-panel {
+    gap: 2px;
+    padding: 4px 7px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-controls,
+  .stem-app[data-stem-id="combinatorics"] .cb-ctrl-row,
+  .stem-app[data-stem-id="combinatorics"] .stem-chip-group {
+    gap: 3px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .cb-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="combinatorics"] .cb-ctrl-row .stem-chip,
+  .stem-app[data-stem-id="combinatorics"] .stem-chip-group .stem-chip {
+    min-height: 44px;
+    padding: 3px 6px;
+    font-size: 11.5px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-readout {
+    padding: 3px 7px;
+    gap: 1px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-bigger-idea {
+    padding: 2px 7px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-bigger-idea-body {
+    max-height: 8dvh;
+    overflow-y: auto;
+    padding-top: 3px;
+    gap: 3px;
+    font-size: 11px;
+  }
+  .stem-app[data-stem-id="combinatorics"] .stem-tier-footer {
+    font-size: 10px;
+    line-height: 1.1;
+  }
+}
+
+/* Phone <= 640px (390x844) */
+@media (max-width: 640px) {
+  .cb-ctrl-row .stem-btn,
+  .cb-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}
