@@ -612,6 +612,13 @@
   overflow-wrap: anywhere;
 }
 
+:root:not([data-theme="dark"]) .stem-readout {
+  --sky: #0369A1;
+  --coral: #B91C1C;
+  --success: #116631;
+  --yellow: #92400E;
+}
+
 .stem-readout:empty {
   display: none;
 }

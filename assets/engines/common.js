@@ -451,40 +451,12 @@
     }
 
     if (opts.ticks !== false) {
-      // Place x tick labels inside bottom edge of rect or just below zero axis, clamped inside [r.y + 12, r.y + r.h - 4]
-      const xLabelY = clamp(
-        zeroYIn && axisY + 14 < r.y + r.h - 2 ? axisY + 14 : r.y + r.h - 5,
-        r.y + 12,
-        r.y + r.h - 4,
-      );
-      const nearXLabelVert = Boolean(xLabelText) && Math.abs(xLabelPosY - xLabelY) < 18;
-      for (const tx of xTicks) {
-        if (zeroXIn && zeroYIn && Math.abs(tx) < xStep * 1e-5) continue;
-        const tickStr = opts.xTickFmt ? opts.xTickFmt(tx) : fmt(tx, xDecimals);
-        const sx = clamp(toSvgX(tx), r.x + 14, r.x + r.w - 14);
-        const tickHalfW = estimateTextWidth(tickStr, 10.5, 700) * 0.5 + 4;
-        if (nearXLabelVert && sx + tickHalfW > xLabelLeftEdge) continue;
-        svgEl(
-          ctx,
-          g,
-          "text",
-          {
-            x: fmt(sx, 1),
-            y: fmt(xLabelY, 1),
-            "text-anchor": "middle",
-            "font-size": 10.5,
-            "font-weight": 700,
-            fill: "var(--muted)",
-            "pointer-events": "none",
-          },
-          tickStr,
-        );
-      }
-
       const yAnchorLeft = zeroXIn && axisX - 30 > r.x + 6;
       const yLabelX = yAnchorLeft ? axisX - 6 : r.x + 6;
       const yTextAnchor = yAnchorLeft ? "end" : "start";
       let topYTickRightEdge = 0;
+      const yTickBoxes = [];
+
       for (const ty of yTicks) {
         if (zeroXIn && zeroYIn && Math.abs(ty) < yStep * 1e-5) continue;
         const tickStr = opts.yTickFmt ? opts.yTickFmt(ty) : fmt(ty, yDecimals);
@@ -504,19 +476,34 @@
           },
           tickStr,
         );
-        if (!yAnchorLeft && sy < r.y + 34) {
-          let rightEdge = yLabelX + estimateTextWidth(tickStr, 10.5, 700) + 8;
-          try {
-            if (typeof yNode.getBBox === "function") {
-              const yb = yNode.getBBox();
-              if (yb && Number.isFinite(yb.width) && yb.width > 0) {
-                rightEdge = Math.max(rightEdge, yb.x + yb.width + 8);
-              }
+        const estW = estimateTextWidth(tickStr, 10.5, 700);
+        let box = {
+          left: yAnchorLeft ? yLabelX - estW : yLabelX,
+          right: yAnchorLeft ? yLabelX : yLabelX + estW,
+          top: sy - 10.5,
+          bottom: sy + 2.5,
+          sy,
+        };
+        try {
+          if (typeof yNode.getBBox === "function") {
+            const yb = yNode.getBBox();
+            if (yb && Number.isFinite(yb.width) && yb.width > 0) {
+              box = {
+                left: yb.x,
+                right: yb.x + yb.width,
+                top: yb.y,
+                bottom: yb.y + yb.height,
+                sy,
+              };
             }
-          } catch {}
-          topYTickRightEdge = Math.max(topYTickRightEdge, rightEdge);
+          }
+        } catch {}
+        yTickBoxes.push(box);
+        if (!yAnchorLeft && sy < r.y + 34) {
+          topYTickRightEdge = Math.max(topYTickRightEdge, box.right + 8);
         }
       }
+
       if (opts.yLabel) {
         const yTitleX = clamp(
           Math.max(axisX + 8, topYTickRightEdge),
@@ -537,6 +524,46 @@
             "pointer-events": "none",
           },
           sanitizeText(opts.yLabel, "y"),
+        );
+      }
+
+      // Place x tick labels inside bottom edge of rect or just below zero axis, clamped inside [r.y + 12, r.y + r.h - 4]
+      const xLabelY = clamp(
+        zeroYIn && axisY + 14 < r.y + r.h - 2 ? axisY + 14 : r.y + r.h - 5,
+        r.y + 12,
+        r.y + r.h - 4,
+      );
+      const nearXLabelVert = Boolean(xLabelText) && Math.abs(xLabelPosY - xLabelY) < 24;
+      for (const tx of xTicks) {
+        if (zeroXIn && zeroYIn && Math.abs(tx) < xStep * 1e-5) continue;
+        const tickStr = opts.xTickFmt ? opts.xTickFmt(tx) : fmt(tx, xDecimals);
+        const sx = clamp(toSvgX(tx), r.x + 14, r.x + r.w - 14);
+        const tickHalfW = estimateTextWidth(tickStr, 10.5, 700) * 0.5 + 4;
+        if (nearXLabelVert && sx + tickHalfW > xLabelLeftEdge) continue;
+        const xTop = xLabelY - 11;
+        const xBot = xLabelY + 3;
+        const hitsYTick = yTickBoxes.some(
+          (yb) =>
+            xBot >= yb.top - 4 &&
+            xTop <= yb.bottom + 4 &&
+            sx - tickHalfW < yb.right + 8 &&
+            sx + tickHalfW > yb.left - 8,
+        );
+        if (hitsYTick) continue;
+        svgEl(
+          ctx,
+          g,
+          "text",
+          {
+            x: fmt(sx, 1),
+            y: fmt(xLabelY, 1),
+            "text-anchor": "middle",
+            "font-size": 10.5,
+            "font-weight": 700,
+            fill: "var(--muted)",
+            "pointer-events": "none",
+          },
+          tickStr,
         );
       }
     } else if (opts.yLabel) {
