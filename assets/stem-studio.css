@@ -115,18 +115,6 @@
   box-shadow: var(--shadow-xs);
 }
 
-.stem-pill-tier {
-  padding: 1px 6px;
-  font-size: 10.5px;
-  line-height: 1.3;
-}
-
-.stem-chapter-pill.is-active .stem-pill-tier {
-  background: color-mix(in srgb, var(--accent-on) 20%, transparent);
-  color: var(--accent-on);
-  border-color: transparent;
-}
-
 .stem-pill-num {
   display: inline-grid;
   place-items: center;
@@ -197,16 +185,6 @@
   background: var(--tier-phd-bg);
   color: var(--tier-phd-ink);
   border-color: color-mix(in srgb, var(--tier-phd-ink) 22%, transparent);
-}
-
-.stem-bar-tier {
-  display: none;
-}
-
-@media (min-width: 900px) {
-  .stem-bar-tier {
-    display: inline-flex;
-  }
 }
 
 /* Main workspace grid */
@@ -296,8 +274,9 @@
 }
 
 .stem-speak-btn {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 45px;
+  min-width: 45px;
+  flex-shrink: 0;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: var(--soft);
@@ -317,8 +296,9 @@
 }
 
 .stem-lang-pill {
-  min-height: 44px;
-  min-width: 44px;
+  min-height: 45px;
+  min-width: 45px;
+  flex-shrink: 0;
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   font-size: 12px;
@@ -624,6 +604,17 @@
   margin: 0;
   color: var(--muted);
   font-size: 12.5px;
+}
+
+.stem-tier-footer {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+  opacity: 0.85;
+  flex-shrink: 0;
 }
 
 /* All-Chapters Modal Dialog */

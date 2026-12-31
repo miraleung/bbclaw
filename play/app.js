@@ -74,7 +74,17 @@
     answer = text;
     displayAnswer();
   }
-  side.append(card, toggle);
+  const tierFootText = {
+    "3-6": "Ages 3–6",
+    "7-12": "Ages 7–12",
+    hs: "High School",
+    ug: "Undergraduate",
+    ms: "Master's",
+    phd: "PhD",
+    deep: "High School → PhD",
+  };
+  const tierFoot = E("p", { class: "play-tier-foot" });
+  side.append(card, toggle, tierFoot);
   main.append(row, E("div", { class: "game-spread" }, [stage, side]), feedback);
   const next = E("button", {
     text: "New game ↻",
@@ -266,6 +276,7 @@
     onListen,
   };
   if (window.Hands[id]) {
+    tierFoot.textContent = "Ages 3–6 → 7–12";
     const teardown = window.Hands[id](api);
     if (typeof teardown === "function") onCleanup(teardown);
     else if (teardown && typeof teardown.then === "function") {
@@ -506,15 +517,7 @@
         "data-tier": t,
         onclick: () => openChapter(i),
       },
-      [
-        E("span", { class: "chapter-pill-name", text: c.name }),
-        E("span", {
-          class: "tier-badge",
-          "aria-hidden": "true",
-          "data-tier": t,
-          text: tierBadge[t] || t,
-        }),
-      ],
+      [E("span", { class: "chapter-pill-name", text: c.name })],
     );
   });
   chapterBar.append(...barButtons);
@@ -592,6 +595,7 @@
     stage.replaceChildren();
     feedback.textContent = "";
     const c = chapters[chapter];
+    tierFoot.textContent = tierFootText[chapterTier(c)] || "";
     modes.hidden = !!c.play;
     if (c.play) {
       c.play(api, round);

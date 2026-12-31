@@ -91,10 +91,6 @@ window.StemStudio = (() => {
       "aria-label": "Next chapter",
       text: "Next ▶",
     });
-    const activeTierBadge = E("span", {
-      class: "stem-tier-badge stem-bar-tier",
-      "aria-live": "polite",
-    });
     const pillsTrack = E("div", {
       class: "stem-chapter-pills",
       role: "tablist",
@@ -108,14 +104,12 @@ window.StemStudio = (() => {
 
     const chapterBar = E("nav", { class: "stem-chapter-bar", "aria-label": "Chapter navigation" }, [
       prevBtn,
-      activeTierBadge,
       pillsTrack,
       allChaptersBtn,
       nextBtn,
     ]);
 
     // Stage card (left/top)
-    const promptTier = E("span", { class: "stem-tier-badge" });
     const promptIcon = E("span", { class: "stem-prompt-icon", "aria-hidden": "true" });
     const promptText = E("span", { class: "stem-prompt-text" });
     const speakAllBtn = E("button", {
@@ -140,7 +134,7 @@ window.StemStudio = (() => {
     }
 
     const promptRow = E("div", { class: "stem-prompt-row" }, [
-      E("div", { class: "stem-prompt-main" }, [promptTier, promptIcon, promptText]),
+      E("div", { class: "stem-prompt-main" }, [promptIcon, promptText]),
       E("div", { class: "stem-speech-bar" }, [speakAllBtn, langPillsWrap]),
     ]);
 
@@ -186,11 +180,14 @@ window.StemStudio = (() => {
         })
       : null;
 
+    const tierFooter = E("p", { class: "stem-tier-footer" });
+
     const sidePanel = E("aside", { class: "stem-side-panel", "aria-label": "Controls and telemetry" }, [
       controls,
       readout,
       biggerIdea,
       ...(companionChip ? [companionChip] : []),
+      tierFooter,
     ]);
 
     const workspace = E("div", { class: "stem-workspace" }, [stageCard, sidePanel]);
@@ -304,7 +301,6 @@ window.StemStudio = (() => {
 
     // Build quick-jump chapter pills
     const pillButtons = chapters.map((ch, idx) => {
-      const info = tierInfo(ch.tier);
       const btn = E("button", {
         type: "button",
         class: "stem-chapter-pill",
@@ -319,7 +315,6 @@ window.StemStudio = (() => {
         E("span", { class: "stem-pill-num", "aria-hidden": "true", text: String(idx + 1) }),
         E("span", { class: "stem-pill-icon", "aria-hidden": "true", text: ch.icon || "✨" }),
         E("span", { class: "stem-pill-title", text: ch.title }),
-        E("span", { class: "stem-tier-badge stem-pill-tier", "aria-hidden": "true", "data-tier": ch.tier, text: info.short }),
       ]);
       pillsTrack.append(btn);
       return btn;
@@ -695,8 +690,6 @@ window.StemStudio = (() => {
       } catch {}
 
       // Update chapter bar UI
-      activeTierBadge.dataset.tier = ch.tier;
-      activeTierBadge.textContent = info.label;
       pillButtons.forEach((btn, idx) => {
         const isCurrent = idx === activeIndex;
         btn.classList.toggle("is-active", isCurrent);
@@ -707,11 +700,10 @@ window.StemStudio = (() => {
         }
       });
 
-      // Update prompt & bigger idea
-      promptTier.dataset.tier = ch.tier;
-      promptTier.textContent = info.label;
+      // Update prompt, footer, & bigger idea
       promptIcon.textContent = ch.icon || "✨";
       promptText.textContent = ch.prompt || ch.title;
+      tierFooter.textContent = info.name;
 
       biggerIdea.open = false;
       ideaSummary.textContent = ch.biggerIdea?.summary || "";

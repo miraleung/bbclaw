@@ -3,6 +3,8 @@
 .game-board {display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-height:min(44dvh,360px);gap:10px;text-align:center}
 .game-board h2,.game-board p {margin:0}
 .answer-panel {display:flex;flex-direction:column;justify-content:center;gap:10px;background:var(--surface-low,var(--soft))}
+.play-tier-foot {margin:2px 0 0;font-size:11px;line-height:1.2;color:var(--muted);font-weight:600;text-align:center}
+@media(min-width:621px){.answer-card{margin-top:auto}.play-tier-foot{margin-top:auto}}
 .answer-card {display:grid;gap:12px;align-content:center;min-height:140px;max-height:56dvh;overflow:auto;background:var(--yellow-soft,#FDECC8);color:var(--yellow-ink,#5E3405);border:1.5px solid color-mix(in srgb,var(--yellow,#E5A018) 45%,transparent);border-radius:var(--radius-lg,22px)}
 .answer-card[aria-expanded=false] {background:linear-gradient(135deg,#4f46e5,#6d28d9);color:#ffffff;border-color:transparent}
 .answer-card small,.concept {text-transform:uppercase;letter-spacing:.1em;font-weight:bold;font-size:.8rem}
@@ -16,7 +18,7 @@
 .feedback {min-height:24px;text-align:center;font-weight:bold;margin:6px}
 .game-board svg,.draw-pad {width:100%;height:min(32dvh,260px);touch-action:none;user-select:none}
 .picture-example {font-size:clamp(26px,4vw,46px);letter-spacing:.05em;line-height:1.2;overflow-wrap:anywhere}
-@media(max-width:620px){.game-spread{grid-template-columns:1fr}.answer-panel{flex-direction:row;align-items:center;padding:6px}.answer-card{min-height:70px;flex:1}.game-board{min-height:30dvh}.app-main{padding:8px}.app-main select{max-width:100%}}
+@media(max-width:620px){.game-spread{grid-template-columns:1fr}.answer-panel{flex-direction:row;flex-wrap:wrap;align-items:center;padding:6px}.answer-card{min-height:70px;flex:1}.play-tier-foot{flex:1 0 100%;margin:2px 0 0}.game-board{min-height:30dvh}.app-main{padding:8px}.app-main select{max-width:100%}}
 .draw-pad,.paper {background:white;border:2px solid #c6dacf;border-radius:16px}
 .game-board:has(.paper) {gap:8px;padding:10px 14px}
 .game-board .paper {height:min(44dvh,350px)}
@@ -120,7 +122,7 @@
 .game-board .machine-trip svg {height:min(19dvh,130px);background:var(--surface-low,var(--soft));border-radius:14px}
 .game-board>.matrix-plane {height:min(29dvh,250px)}
 .matrix-array {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;margin:0 auto;border:2px solid var(--line);border-radius:14px;padding:4px;min-width:0}
-.matrix-array select,.matrix-array button {min-width:42px;min-height:44px;text-align:center;padding:3px;border-radius:6px}
+.matrix-array select,.matrix-array button {min-width:44px;min-height:44px;text-align:center;padding:3px;border-radius:6px}
 .matrix-array .operand,.matrix-array button[aria-pressed=true] {background:#ffdf9e;color:#30362c}
 .matrix-formula {flex-wrap:nowrap}.matrix-formula fieldset{flex:1}
 .matrix-choice,.matrix-readout {font-weight:700}
@@ -308,13 +310,9 @@
   border:1.5px solid var(--line);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
   transition:border-radius .24s var(--ease-spring),transform .24s var(--ease-spring),background .18s ease,border-color .18s ease;
 }
-.chapter-pill .tier-badge {margin-left:0;font-size:10.5px;padding:1px 7px}
 .chapter-pill[aria-current="true"] {
   border-radius:var(--radius-md,14px);background:var(--accent);color:var(--accent-on);
   border-color:var(--accent);box-shadow:var(--shadow-xs);
-}
-.chapter-pill[aria-current="true"] .tier-badge {
-  background:color-mix(in srgb,var(--accent-on) 20%,transparent);color:var(--accent-on);
 }
 .rail-arrow {
   flex:0 0 44px;min-width:44px;min-height:44px;padding:0;border-radius:var(--radius-pill,9999px);

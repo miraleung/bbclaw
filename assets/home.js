@@ -485,6 +485,12 @@
   let group = "All";
   let level = "all";
 
+  const cleanTierRange = (raw) =>
+    String(raw || "3–6 → PhD")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
   cards.forEach((card) => {
     const href = card.getAttribute("href") || "";
     const slug = href.includes("mode=robotics")
@@ -498,7 +504,7 @@
       : [
           catalog[id].category,
           playMeta?.subject || id.replaceAll("_", " "),
-          playMeta?.tierLabel || "🌱 3–6 → 🔬 PhD",
+          playMeta?.tierLabel || "3–6 → PhD",
           playMeta?.levels || ["3-6", "7-12", "hs", "ug", "ms", "phd"],
           playMeta?.keywords || "",
         ];
@@ -507,11 +513,12 @@
     card.dataset.levels = levels.join(",");
     card.dataset.keywords = keywords;
 
-    const metaRow = E("div", { class: "card-meta-row" }, [
-      E("span", { class: "subject-label", text: subject }),
-      E("span", { class: "card-tier-pill", text: tierLabel }),
-    ]);
-    card.querySelector("h2").before(metaRow);
+    card.append(
+      E("span", {
+        class: "card-tier-foot",
+        text: cleanTierRange(tierLabel),
+      }),
+    );
   });
 
   const norm = (s) =>
