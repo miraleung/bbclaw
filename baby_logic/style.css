@@ -1,0 +1,321 @@
+/* Logic Lab — GM3 Expressive Workbench across 8 Units (Ages 3–6 to PhD + Extra) */
+
+.stem-app[data-stem-id="logic"] {
+  --l-stage-a: #fbf8f1;
+  --l-stage-b: #eef6f4;
+  --l-grid: rgba(15, 110, 86, 0.07);
+  --l-panel: #f4efe4;
+  --l-card: #ffffff;
+  --l-line: #cfc4af;
+  --l-axis: #334155;
+  --l-ink: #19221f;
+  --l-muted: #46544f;
+
+  --l-on: #0f6e56;
+  --l-on-soft: #d4f3e5;
+  --l-on-ink: #0a4634;
+
+  --l-off: #64748b;
+  --l-off-soft: #e2e8f0;
+  --l-off-ink: #334155;
+
+  --l-amber: #b45309;
+  --l-amber-soft: #fde9c6;
+  --l-amber-ink: #662d04;
+
+  --l-sky: #0369a1;
+  --l-sky-soft: #d9effd;
+  --l-sky-ink: #0b4166;
+
+  --l-violet: #6d28d9;
+  --l-violet-soft: #ede6fe;
+  --l-violet-ink: #4c1d95;
+
+  --l-coral: #b91c1c;
+  --l-coral-soft: #fee2e2;
+  --l-coral-ink: #7f1d1d;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="logic"] {
+  --l-stage-a: #101922;
+  --l-stage-b: #16232e;
+  --l-grid: rgba(74, 217, 164, 0.08);
+  --l-panel: #17222d;
+  --l-card: #1b2836;
+  --l-line: #33485c;
+  --l-axis: #9cb0c3;
+  --l-ink: #f1f5f7;
+  --l-muted: #b0c2d3;
+
+  --l-on: #4ad9a4;
+  --l-on-soft: #10382b;
+  --l-on-ink: #a7f3d0;
+
+  --l-off: #94a3b8;
+  --l-off-soft: #1e293b;
+  --l-off-ink: #cbd5e1;
+
+  --l-amber: #fbbf24;
+  --l-amber-soft: #3d2b10;
+  --l-amber-ink: #fde68a;
+
+  --l-sky: #38bdf8;
+  --l-sky-soft: #103046;
+  --l-sky-ink: #bae6fd;
+
+  --l-violet: #c4b5fd;
+  --l-violet-soft: #2b214a;
+  --l-violet-ink: #ddd6fe;
+
+  --l-coral: #f87171;
+  --l-coral-soft: #4c1818;
+  --l-coral-ink: #fecaca;
+}
+
+.stem-app[data-stem-id="logic"] .stem-stage {
+  background:
+    linear-gradient(var(--l-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--l-grid) 1px, transparent 1px),
+    radial-gradient(circle at 20% 15%, var(--l-stage-a), var(--l-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="logic"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.l-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.l-ctrl-row .stem-btn,
+.l-ctrl-row .stem-chip {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 1.15;
+  border-radius: 14px;
+  white-space: normal;
+}
+
+.l-gate-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  width: 100%;
+}
+
+.l-gate-chips .stem-chip {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px 4px;
+  font-size: 12.5px;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+.l-clickable {
+  cursor: pointer;
+}
+
+.l-clickable:hover {
+  filter: brightness(1.06);
+}
+
+.l-clickable:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Ch.0 Light Lab stage: interactive SVG circuit + compact 4-row truth table */
+.logic-ch0-wrap {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  justify-items: center;
+}
+
+.logic-ch0-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+}
+
+.logic-table-wrap {
+  width: 100%;
+  max-width: 480px;
+  min-width: 0;
+  background: var(--surface-lowest);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 4px 8px 6px;
+  box-shadow: var(--shadow-xs);
+}
+
+.logic-truth-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.logic-truth-table caption {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--l-muted);
+  padding: 1px 0 3px;
+}
+
+.logic-truth-table th,
+.logic-truth-table td {
+  padding: 3px 8px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.25;
+}
+
+.logic-truth-table th {
+  font-weight: 800;
+  color: var(--l-muted);
+  background: var(--surface-low);
+}
+
+.logic-truth-table tbody tr {
+  cursor: pointer;
+  color: var(--l-ink);
+  transition: background 0.14s ease;
+}
+
+.logic-truth-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.logic-truth-table tbody tr.active {
+  background: var(--l-on-soft);
+  color: var(--l-on-ink);
+  font-weight: 800;
+}
+
+/* Compact 800x600 tuning */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="logic"] .stem-side-panel {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-controls,
+  .stem-app[data-stem-id="logic"] .l-ctrl-row,
+  .stem-app[data-stem-id="logic"] .stem-chip-group,
+  .stem-app[data-stem-id="logic"] .l-gate-chips {
+    gap: 4px;
+  }
+  .stem-app[data-stem-id="logic"] .l-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="logic"] .l-ctrl-row .stem-chip,
+  .stem-app[data-stem-id="logic"] .stem-chip-group .stem-chip,
+  .stem-app[data-stem-id="logic"] .l-gate-chips .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-readout {
+    padding: 4px 8px;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-bigger-idea {
+    padding: 2px 8px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-bigger-idea-body {
+    max-height: 11dvh;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-tier-footer {
+    font-size: 10.5px;
+    line-height: 1.1;
+  }
+  .logic-table-wrap {
+    padding: 2px 6px 4px;
+  }
+  .logic-truth-table {
+    font-size: 11px;
+  }
+  .logic-truth-table th,
+  .logic-truth-table td {
+    padding: 2px 6px;
+  }
+}
+
+/* Portrait tablet (768x1024) tuning */
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="logic"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.06fr) minmax(0, 1fr);
+  }
+  .stem-app[data-stem-id="logic"] .stem-side-panel {
+    gap: 4px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-controls,
+  .stem-app[data-stem-id="logic"] .l-ctrl-row,
+  .stem-app[data-stem-id="logic"] .stem-chip-group,
+  .stem-app[data-stem-id="logic"] .l-gate-chips {
+    gap: 4px;
+  }
+  .stem-app[data-stem-id="logic"] .l-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="logic"] .l-ctrl-row .stem-chip,
+  .stem-app[data-stem-id="logic"] .stem-chip-group .stem-chip,
+  .stem-app[data-stem-id="logic"] .l-gate-chips .stem-chip {
+    min-height: 44px;
+    padding: 4px 7px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-readout {
+    padding: 4px 8px;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-bigger-idea {
+    padding: 3px 8px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .stem-app[data-stem-id="logic"] .stem-bigger-idea-body {
+    max-height: 108px;
+    overflow-y: auto;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .l-gate-chips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .l-ctrl-row .stem-btn,
+  .l-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+  .logic-ch0-wrap {
+    gap: 6px;
+  }
+  .logic-ch0-svg {
+    min-height: 145px;
+  }
+}
