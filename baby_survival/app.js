@@ -1,40 +1,31 @@
+/* Wilderness Camp — 68 interactive chapters across 8 units from Ages 3–6 to PhD + Extra Material. */
 (() => {
   const S = window.StemStudio;
+  const EC = window.StemEngines?.common;
+
+  const clamp = (v, lo, hi) => (EC ? EC.clamp(v, lo, hi) : Math.max(lo, Math.min(hi, v)));
+  const lerp = (a, b, t) => (EC ? EC.lerp(a, b, t) : a + (b - a) * t);
+  const safeDiv = (n, d, fb = 0) =>
+    EC ? EC.safeDiv(n, d, fb) : !Number.isFinite(n) || !Number.isFinite(d) || d === 0 ? fb : n / d;
+  const fmt = (v, d = 2, fb = "0") => {
+    if (EC) return EC.fmt(v, d, fb);
+    if (!Number.isFinite(v)) return fb;
+    const n = Math.abs(v) < 1e-9 ? 0 : v;
+    return n.toFixed(d);
+  };
+  const fmtInt = (v) => {
+    if (!Number.isFinite(v)) return "0";
+    const r = Math.round(v * 10) / 10;
+    return Math.abs(r - Math.round(r)) < 1e-6 ? String(Math.round(r)) : r.toFixed(1);
+  };
+
+  function dist(ax, ay, bx, by) {
+    return Math.hypot(bx - ax, by - ay);
+  }
 
   function playWin(ctx) {
     if (ctx.sfx?.win) ctx.sfx.win();
     else ctx.sfx?.pop?.();
-  }
-
-  function wrapCtx(ctx) {
-    const origShape = ctx.shape;
-    ctx.shape = (parent, tag, attrs, text) =>
-      origShape(
-        parent,
-        tag,
-        tag === "text" ? { fill: "#0f172a", ...(attrs || {}) } : attrs,
-        text,
-      );
-    return ctx;
-  }
-
-  function setReadout(ctx, rows) {
-    ctx.readout.replaceChildren(
-      ...rows.map(([label, val]) =>
-        ctx.E("div", { class: "stem-readout-row" }, [
-          ctx.E("span", { class: "stem-readout-label", text: label }),
-          ctx.E("span", { class: "stem-readout-val", text: val }),
-        ]),
-      ),
-    );
-  }
-
-  function clamp(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-  }
-
-  function dist(ax, ay, bx, by) {
-    return Math.hypot(bx - ax, by - ay);
   }
 
   function playWhistleTone(freq = 2850, dur = 0.22) {
@@ -58,7 +49,210 @@
     } catch {}
   }
 
-  // 1. 3-6: Rule of 3s Priority Triage
+  function wrapCtx(ctx) {
+    if (ctx._survWrapped) return ctx;
+    const origShape = ctx.shape;
+    ctx.shape = (parent, tag, attrs, text) =>
+      origShape(
+        parent,
+        tag,
+        tag === "text" ? { fill: "var(--surv-svg-ink)", ...(attrs || {}) } : attrs,
+        text,
+      );
+    const origStatus = ctx.status;
+    ctx.status = (msg, tone = "") => {
+      const s = String(msg || "");
+      origStatus(s.length > 76 ? s.slice(0, 75) + "…" : s, tone);
+    };
+    ctx._survWrapped = true;
+    return ctx;
+  }
+
+  function wrapCtxLight(ctx) {
+    if (ctx._survLightWrapped) return ctx;
+    const origShape = ctx.shape;
+    ctx.shape = (parent, tag, attrs, text) =>
+      origShape(
+        parent,
+        tag,
+        tag === "text" ? { fill: "#0f172a", ...(attrs || {}) } : attrs,
+        text,
+      );
+    const origStatus = ctx.status;
+    ctx.status = (msg, tone = "") => {
+      const s = String(msg || "");
+      origStatus(s.length > 76 ? s.slice(0, 75) + "…" : s, tone);
+    };
+    ctx._survLightWrapped = true;
+    return ctx;
+  }
+
+  function moveHandle(g, x, y, color = null) {
+    if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    for (const c of g.querySelectorAll("circle")) {
+      c.setAttribute("cx", x);
+      c.setAttribute("cy", y);
+      if (color) {
+        if (c.classList.contains("stem-handle-halo")) c.setAttribute("fill", color);
+        if (c.classList.contains("stem-handle-core")) c.setAttribute("stroke", color);
+      }
+    }
+    const t = g.querySelector("text");
+    if (t) {
+      t.setAttribute("x", x);
+      t.setAttribute("y", Number(y) + 5);
+    }
+  }
+
+  function addReadout(ctx, rows) {
+    if (EC?.readout) {
+      EC.readout(ctx, rows);
+      return;
+    }
+    ctx.readout.replaceChildren(
+      ...rows.map(([label, val, color]) => {
+        const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
+        if (color) vNode.style.color = color;
+        return ctx.E("div", { class: "stem-readout-row" }, [
+          ctx.E("span", { class: "stem-readout-label", text: label }),
+          vNode,
+        ]);
+      }),
+    );
+  }
+
+  function ctrlRow(ctx, nodes) {
+    for (const n of nodes) {
+      if (n && n.tagName === "BUTTON") {
+        n.style.flex = "1 1 auto";
+        n.style.whiteSpace = "normal";
+        n.style.lineHeight = "1.15";
+      }
+    }
+    const row = ctx.E("div", { class: "surv-ctrl-row" }, nodes);
+    ctx.controls.append(row);
+    return row;
+  }
+
+  function pathFromPoints(pts) {
+    if (!Array.isArray(pts) || !pts.length) return "";
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+      out.push((out.length === 0 ? "M " : "L ") + p[0].toFixed(1) + " " + p[1].toFixed(1));
+    }
+    return out.join(" ");
+  }
+
+  function makeClip(ctx, svg, id, x = 36, y = 16, width = 568, height = 368, rx = 14) {
+    const defs = ctx.shape(svg, "defs", {});
+    const clip = ctx.shape(defs, "clipPath", { id });
+    ctx.shape(clip, "rect", { x, y, width, height, rx });
+    return `url(#${id})`;
+  }
+
+  function drawArrow(ctx, parent, x1, y1, x2, y2, color, opts = {}) {
+    const { width = 3.5, dash = "", headSize = 11, opacity = 1 } = opts;
+    if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) return;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 2) {
+      ctx.shape(parent, "circle", { cx: x1, cy: y1, r: 4, fill: color, opacity });
+      return;
+    }
+    const ux = dx / len;
+    const uy = dy / len;
+    const hs = Math.min(headSize, len * 0.65);
+    const sx = x2 - ux * (hs * 0.72);
+    const sy = y2 - uy * (hs * 0.72);
+    const attrs = {
+      x1: fmt(x1, 1),
+      y1: fmt(y1, 1),
+      x2: fmt(sx, 1),
+      y2: fmt(sy, 1),
+      stroke: color,
+      "stroke-width": width,
+      "stroke-linecap": "round",
+      opacity,
+    };
+    if (dash) attrs["stroke-dasharray"] = dash;
+    ctx.shape(parent, "line", attrs);
+    const ang = Math.atan2(dy, dx);
+    const p1 = `${x2.toFixed(1)},${y2.toFixed(1)}`;
+    const p2 = `${(x2 - hs * Math.cos(ang - 0.44)).toFixed(1)},${(y2 - hs * Math.sin(ang - 0.44)).toFixed(1)}`;
+    const p3 = `${(x2 - hs * Math.cos(ang + 0.44)).toFixed(1)},${(y2 - hs * Math.sin(ang + 0.44)).toFixed(1)}`;
+    ctx.shape(parent, "polygon", { points: `${p1} ${p2} ${p3}`, fill: color, opacity });
+  }
+
+  function callout(ctx, parent, x, y, text, opts = {}) {
+    if (EC?.callout) {
+      return EC.callout(ctx, parent, x, y, text, {
+        bg: "var(--surv-svg-panel)",
+        stroke: "var(--surv-svg-panel-stroke)",
+        color: "var(--surv-svg-ink)",
+        ...opts,
+      });
+    }
+    return ctx.shape(parent, "text", {
+      x: clamp(x, 42, 598),
+      y: clamp(y, 24, 378),
+      "text-anchor": "middle",
+      "font-size": opts.fontSize || 12,
+      "font-weight": 800,
+      fill: opts.color || "var(--surv-svg-ink)",
+    }, text);
+  }
+
+  function makeStageBtn(ctx, parent, label, onActivate, attrs = {}) {
+    const g = ctx.shape(parent, "g", {
+      class: ("surv-stage-btn " + (attrs.class || "")).trim(),
+      role: "button",
+      tabindex: "0",
+      "aria-label": label,
+      style: "cursor:pointer",
+      ...attrs,
+      onclick: (e) => {
+        e?.stopPropagation?.();
+        onActivate(e);
+      },
+      onkeydown: (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onActivate(e);
+        }
+      },
+    });
+    return g;
+  }
+
+  window.BabySurvKit = {
+    clamp,
+    lerp,
+    safeDiv,
+    fmt,
+    fmtInt,
+    dist,
+    playWin,
+    playWhistleTone,
+    wrapCtx,
+    wrapCtxLight,
+    moveHandle,
+    addReadout,
+    ctrlRow,
+    pathFromPoints,
+    makeClip,
+    drawArrow,
+    callout,
+    makeStageBtn,
+  };
+
+  // =========================================================================
+  // UNIT 1 (Ages 3–6, Synchronous): Little Explorer Camp (9 chapters)
+  // =========================================================================
+
+  // 1.1 (Preserved Ch.0): Rule of 3s Priority Triage
   function mountRuleOfThrees(ctx) {
     const svg = ctx.svg("Rule of 3s survival priority board", "0 0 640 400");
     ctx.stage.append(svg);
@@ -67,7 +261,7 @@
       blizzard: {
         label: "❄️ Blizzard",
         bg: "#e0f2fe",
-        accent: "#0284c7",
+        accent: "#0369a1",
         hint: "Freezing wind! Air first, then warm shelter & fire.",
         slots: ["3 min · Air", "3 hr · Shelter", "Heat · Warmth", "3 day · Water"],
         accept: [
@@ -80,7 +274,7 @@
       desert: {
         label: "☀️ Desert",
         bg: "#fef3c7",
-        accent: "#d97706",
+        accent: "#b45309",
         hint: "Blazing sun! Shade shelter stops sweat loss.",
         slots: ["3 min · Air", "3 hr · Shade", "3 day · Water", "3 wk · Food"],
         accept: [["air"], ["shelter"], ["water"], ["food", "fire"]],
@@ -96,11 +290,11 @@
     };
 
     const cards = [
-      { id: "air", icon: "🌬️", label: "Air", timer: "3 min", color: "#0284c7", x: 64, y: 322 },
-      { id: "shelter", icon: "⛺", label: "Shelter", timer: "3 hr", color: "#16a34a", x: 184, y: 322 },
-      { id: "water", icon: "💧", label: "Water", timer: "3 day", color: "#2563eb", x: 304, y: 322 },
-      { id: "fire", icon: "🔥", label: "Fire", timer: "Heat", color: "#ea580c", x: 424, y: 322 },
-      { id: "food", icon: "🍲", label: "Food", timer: "3 wk", color: "#9333ea", x: 544, y: 322 },
+      { id: "air", icon: "🌬️", label: "Air", timer: "3 min", color: "#0369a1", x: 64, y: 322 },
+      { id: "shelter", icon: "⛺", label: "Shelter", timer: "3 hr", color: "#15803d", x: 184, y: 322 },
+      { id: "water", icon: "💧", label: "Water", timer: "3 day", color: "#1d4ed8", x: 304, y: 322 },
+      { id: "fire", icon: "🔥", label: "Fire", timer: "Heat", color: "#c2410c", x: 424, y: 322 },
+      { id: "food", icon: "🍲", label: "Food", timer: "3 wk", color: "#7e22ce", x: 544, y: 322 },
     ];
 
     const slotCoords = [
@@ -129,7 +323,7 @@
       "text-anchor": "middle",
       "font-size": 13.5,
       "font-weight": 700,
-      fill: "#475569",
+      fill: "#334155",
     });
 
     const slotsLayer = ctx.shape(svg, "g", {});
@@ -179,6 +373,9 @@
         const card = cards.find((c) => c.id === cardId);
         const isGood = card && sc.accept[idx].includes(card.id);
         const g = ctx.shape(slotsLayer, "g", {
+          role: "button",
+          tabindex: "0",
+          "aria-label": `Priority slot ${idx + 1}: ${sc.slots[idx]}`,
           style: "cursor:pointer",
           onclick: () => {
             if (selectedCard) {
@@ -189,6 +386,17 @@
               render();
             }
           },
+          onkeydown: (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              if (selectedCard) placeCardInSlot(selectedCard, idx);
+              else if (placed[idx]) {
+                placed[idx] = null;
+                ctx.sfx.pop();
+                render();
+              }
+            }
+          },
         });
         ctx.shape(g, "rect", {
           x: box.x,
@@ -196,7 +404,7 @@
           width: box.w,
           height: box.h,
           rx: 16,
-          fill: card ? "#ffffff" : "rgba(255,255,255,0.68)",
+          fill: card ? "#ffffff" : "rgba(255,255,255,0.75)",
           stroke: card ? (isGood ? "#16a34a" : "#d97706") : sc.accent,
           "stroke-width": card ? 3 : 2,
           "stroke-dasharray": card ? "none" : "6 4",
@@ -233,7 +441,7 @@
             "text-anchor": "middle",
             "font-size": 13,
             "font-weight": 700,
-            fill: "#64748b",
+            fill: "#475569",
             text: "Drop or tap",
           });
         }
@@ -249,6 +457,9 @@
 
         const g = ctx.shape(cardsLayer, "g", {
           class: "stem-draggable",
+          role: "button",
+          tabindex: "0",
+          "aria-label": `${card.label} (${card.timer})`,
           opacity: isPlaced && !isDragging ? 0.42 : 1,
         });
         ctx.shape(g, "rect", {
@@ -315,11 +526,11 @@
       });
 
       const { filled, correct } = scorePlacement();
-      setReadout(ctx, [
+      addReadout(ctx, [
         ["Scenario", sc.label],
         ["Slots Filled", `${filled} / 4`],
         ["Priority Match", `${correct} / 4`],
-        ["Rule of 3s", "3m Air · 3h Shelter · 3d Water · 3w Food"],
+        ["Rule of 3s", "3m Air · 3h Shelter · 3d Water"],
       ]);
     }
 
@@ -343,7 +554,7 @@
     render();
   }
 
-  // 2. 3-6: Water Filter & Boiling
+  // 1.2 (Preserved): Water Filter & Boiling
   function mountWaterPurify(ctx) {
     const svg = ctx.svg("Water filter and boiling pot stage", "0 0 640 400");
     ctx.stage.append(svg);
@@ -355,8 +566,8 @@
       { id: "gravel", label: "Gravel", color: "#cbd5e1", stroke: "#64748b", icon: "🔘" },
     ];
 
-    let bottleSlots = [null, null, null, null]; // index 0 = bottom neck, 3 = top mouth
-    let turbidity = 100; // 100 muddy -> 5 clear
+    let bottleSlots = [null, null, null, null];
+    let turbidity = 100;
     let potOnFire = false;
     let solarMode = false;
     let tempC = 20;
@@ -401,7 +612,7 @@
         ctx.status(
           orderScore === 4
             ? "Crystal clear filtered water! Now boil it to kill microbes!"
-            : `Filtered (${count}/4 layers). Tip: Cloth at neck -> Charcoal -> Sand -> Gravel at top!`,
+            : `Filtered (${count}/4 layers). Tip: Cloth -> Charcoal -> Sand -> Gravel!`,
           orderScore === 4 ? "good" : "warn",
         );
       }
@@ -409,7 +620,6 @@
     }
 
     function render() {
-      // Bottle filter (left x=40..172) + stage clickable material trays (x=188..304)
       bottleGroup.replaceChildren();
       ctx.shape(bottleGroup, "text", { x: 106, y: 38, "text-anchor": "middle", "font-size": 15, "font-weight": 800, text: "1. Bottle Filter" });
       ctx.shape(bottleGroup, "path", {
@@ -418,7 +628,6 @@
         stroke: "#0284c7",
         "stroke-width": 3,
       });
-      // Draw 4 layer slots from bottom (0) to top (3)
       for (let i = 0; i < 4; i++) {
         const y = 196 - i * 34;
         const item = layersMeta.find((m) => m.id === bottleSlots[i]);
@@ -444,12 +653,14 @@
         });
       }
 
-      // Stage clickable material trays
       ctx.shape(bottleGroup, "text", { x: 246, y: 52, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#0369a1", text: "Tap Material:" });
       layersMeta.forEach((m, idx) => {
         const ty = 64 + idx * 54;
         const used = bottleSlots.includes(m.id);
         const tg = ctx.shape(bottleGroup, "g", {
+          role: "button",
+          tabindex: "0",
+          "aria-label": `Add ${m.label} filter layer`,
           style: "cursor:pointer",
           opacity: used ? 0.48 : 1,
           onclick: () => addLayer(m.id),
@@ -475,7 +686,6 @@
         });
       });
 
-      // Catch cup under bottle (clickable to pour!)
       ctx.shape(bottleGroup, "rect", {
         x: 61,
         y: 295,
@@ -492,7 +702,6 @@
       ctx.shape(bottleGroup, "rect", { x: 65, y: 315, width: 82, height: 44, rx: 6, fill: waterHex, opacity: 0.78, "pointer-events": "none" });
       ctx.shape(bottleGroup, "text", { x: 106, y: 382, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: `Turbidity: ${turbidity}%` });
 
-      // Pot & Fire (right x=335..520)
       potGroup.replaceChildren();
       ctx.shape(potGroup, "text", { x: 430, y: 38, "text-anchor": "middle", "font-size": 15, "font-weight": 800, text: "2. Boil or Solar Pasteurize" });
 
@@ -523,7 +732,6 @@
         text: potOnFire ? "Pot on Heat (Tap to lift)" : "Tap Pot or 'Heat Water'",
       });
 
-      // Fire / Sun below pot
       fireGroup.replaceChildren();
       if (solarMode) {
         ctx.shape(fireGroup, "circle", { cx: 430, cy: 332, r: 30, fill: "#fbbf24", stroke: "#d97706", "stroke-width": 3 });
@@ -538,7 +746,6 @@
         }
       }
 
-      // Microbes & bubbles inside pot
       microbesGroup.replaceChildren();
       for (let m = 0; m < microbes; m++) {
         const mx = 372 + ((m * 31 + Math.sin(animPhase + m) * 10) % 116);
@@ -553,7 +760,6 @@
         }
       }
 
-      // Thermometer
       thermoGroup.replaceChildren();
       ctx.shape(thermoGroup, "rect", { x: 554, y: 92, width: 28, height: 196, rx: 14, fill: "#ffffff", stroke: "#475569", "stroke-width": 2.5 });
       const fillH = Math.round(((tempC - 15) / 90) * 170);
@@ -572,11 +778,11 @@
         "text-anchor": "middle",
         "font-size": 12,
         "font-weight": 800,
-        fill: microbes === 0 && turbidity <= 25 ? "#16a34a" : "#b45309",
+        fill: microbes === 0 && turbidity <= 25 ? "#15803d" : "#b45309",
         text: microbes === 0 ? "✅ Safe!" : `${microbes} germs`,
       });
 
-      setReadout(ctx, [
+      addReadout(ctx, [
         ["Filter Layers", `${bottleSlots.filter(Boolean).length} / 4`],
         ["Water Clarity", `${100 - turbidity}%`],
         ["Temperature", `${Math.round(tempC)} °C`],
@@ -608,16 +814,19 @@
     }, 90);
     ctx.onCleanup(() => clearInterval(timer));
 
-    layersMeta.forEach((m) => {
-      ctx.controls.append(ctx.btn(`${m.icon} + ${m.label}`, () => addLayer(m.id)));
-    });
-    ctx.controls.append(
-      ctx.btn("💧 Pour Muddy Water", pourWater, { primary: true }),
+    ctrlRow(
+      ctx,
+      layersMeta.map((m) => ctx.btn(`${m.icon} + ${m.label}`, () => addLayer(m.id))),
+    );
+    ctrlRow(ctx, [
+      ctx.btn("💧 Pour Water", pourWater, { primary: true }),
       ctx.btn("🔥 Heat / Lift Pot", () => {
         potOnFire = !potOnFire;
         ctx.sfx.pop();
         render();
       }),
+    ]);
+    ctrlRow(ctx, [
       ctx.btn("☀️ Solar / Fire", () => {
         solarMode = !solarMode;
         ctx.sfx.pop();
@@ -632,1678 +841,1047 @@
         ctx.sfx.pop();
         render();
       }),
-    );
+    ]);
     render();
   }
 
-  // 3. 7-12: Shelter Building & Ground Insulation
-  function mountShelterLoft(ctx) {
-    const svg = ctx.svg("Wilderness shelter loft and heat loss lab", "0 0 640 400");
+  // 1.3: Cozy Layer-Up Clothing (3-6)
+  function mountCozyLayerUp(ctx) {
+    const svg = ctx.svg("Layer-up clothing warmth puzzle", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let hasRidgepole = true;
-    let hasTarp = false;
-    let padDepth = 2; // 0, 8, 18 cm
-    let pitchDeg = 35; // 20..65
-    let windSpeed = 28; // km/h
-    let tick = 0;
-
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#e0f2fe", stroke: "#0284c7", "stroke-width": 2 });
-    const weatherLayer = ctx.shape(svg, "g", {});
-    const groundLayer = ctx.shape(svg, "g", {});
-    const shelterLayer = ctx.shape(svg, "g", {});
-
-    // Draggable roof pitch handle
-    const handlePos = () => {
-      const rad = (pitchDeg * Math.PI) / 180;
-      return { x: 280, y: 295 - Math.tan(rad) * 140 };
+    const weatherModes = {
+      sunny: { label: "☀️ Mild Sun", ambC: 18, wind: 5, target: [1, 2], sky: "var(--surv-sky)" },
+      windy: { label: "💨 Breezy Ridge", ambC: 6, wind: 26, target: [2.2, 3.5], sky: "var(--surv-mint)" },
+      snowy: { label: "❄️ Snowy Trail", ambC: -8, wind: 20, target: [3.2, 4.6], sky: "var(--surv-amber)" },
     };
-    const p0 = handlePos();
-    const pitchHandle = ctx.handle(svg, p0.x, p0.y, {
-      color: "#0284c7",
-      r: 13,
-      label: "⛰",
-      pulse: true,
-      onDrag: (x, y) => {
-        const dy = clamp(295 - y, 50, 210);
-        pitchDeg = Math.round(clamp((Math.atan2(dy, 140) * 180) / Math.PI, 20, 62));
-        render();
-      },
-    });
 
-    function computeThermal() {
-      const condLoss = Math.round(120 / (1 + padDepth * 0.38)); // W
-      const tarpFactor = hasTarp ? (pitchDeg >= 35 && pitchDeg <= 55 ? 0.18 : 0.38) : 1.0;
-      const convLoss = Math.round(windSpeed * 4.2 * tarpFactor);
-      const totalLoss = condLoss + convLoss;
-      const rainShed = hasTarp && pitchDeg >= 32 ? "Sheds Rain ✅" : hasTarp ? "Water Pools ⚠️" : "Exposed 🌧️";
-      return { condLoss, convLoss, totalLoss, rainShed };
+    const gearList = [
+      { id: "base", label: "Wool Shirt", icon: "👕", clo: 1.0, windBlock: 0.1, x: 96, y: 112 },
+      { id: "fleece", label: "Cozy Fleece", icon: "🧥", clo: 1.4, windBlock: 0.2, x: 96, y: 202 },
+      { id: "shell", label: "Wind Shell", icon: "🪁", clo: 0.5, windBlock: 0.75, x: 544, y: 112 },
+      { id: "hat", label: "Knit Hat", icon: "🧢", clo: 0.9, windBlock: 0.4, x: 544, y: 202 },
+    ];
+
+    let weatherKey = "snowy";
+    let worn = { base: false, fleece: false, shell: false, hat: false };
+    let dragItem = null;
+
+    const layer = ctx.shape(svg, "g", {});
+
+    function calcWarmth() {
+      const w = weatherModes[weatherKey];
+      const rawClo = gearList.reduce((acc, g) => acc + (worn[g.id] ? g.clo : 0), 0.3);
+      const windCut = gearList.reduce((acc, g) => acc + (worn[g.id] ? g.windBlock : 0), 0);
+      const windPenalty = (w.wind / 30) * Math.max(0.15, 1 - windCut * 0.75);
+      const effClo = rawClo / (1 + windPenalty * 0.55);
+      const needClo = clamp((32 - w.ambC) / 10 + w.wind * 0.02, 1.0, 4.5);
+      const skinTemp = clamp(34 + (effClo - needClo) * 2.1, 27, 39.5);
+      const cozy = skinTemp >= 33.2 && skinTemp <= 36.8;
+      return { rawClo, effClo, needClo, skinTemp, cozy };
+    }
+
+    function toggleGear(id) {
+      worn[id] = !worn[id];
+      const st = calcWarmth();
+      if (st.cozy) playWin(ctx);
+      else ctx.sfx.pop();
+      render();
     }
 
     function render() {
-      const pos = handlePos();
-      pitchHandle.querySelectorAll("circle").forEach((c) => {
-        c.setAttribute("cx", pos.x);
-        c.setAttribute("cy", pos.y);
+      layer.replaceChildren();
+      const w = weatherModes[weatherKey];
+      const st = calcWarmth();
+
+      // Backdrop panel
+      ctx.shape(layer, "rect", {
+        x: 18,
+        y: 16,
+        width: 604,
+        height: 368,
+        rx: 20,
+        fill: "var(--surv-svg-panel)",
+        stroke: "var(--surv-svg-panel-stroke)",
+        "stroke-width": 2,
       });
-      pitchHandle.querySelector("text")?.setAttribute("x", pos.x);
-      pitchHandle.querySelector("text")?.setAttribute("y", pos.y + 5);
 
-      weatherLayer.replaceChildren();
-      for (let i = 0; i < 6; i++) {
-        const wx = 30 + ((tick * 16 + i * 95) % 580);
-        const wy = 46 + (i % 3) * 32;
-        ctx.shape(weatherLayer, "path", {
-          d: `M ${wx} ${wy} L ${wx + 34} ${wy}`,
-          stroke: "#0284c7",
-          "stroke-width": 2.5,
-          "stroke-linecap": "round",
-          opacity: 0.55,
-        });
-        const rx = 60 + ((i * 88 + tick * 7) % 520);
-        const ry = 35 + ((tick * 24 + i * 50) % 240);
-        ctx.shape(weatherLayer, "line", {
-          x1: rx,
-          y1: ry,
-          x2: rx - 7,
-          y2: ry + 14,
-          stroke: "#38bdf8",
-          "stroke-width": 2,
-          opacity: 0.65,
-        });
+      // Weather header pill
+      callout(ctx, layer, 320, 42, `${w.label} · ${w.ambC}°C · Wind ${w.wind} km/h`, {
+        fontSize: 13,
+        color: "var(--surv-svg-blue)",
+      });
+
+      // Camper drop zone in center
+      const zoneColor = st.cozy ? "var(--surv-svg-green)" : st.skinTemp < 33.2 ? "var(--surv-svg-blue)" : "var(--surv-svg-coral)";
+      ctx.shape(layer, "rect", {
+        x: 204,
+        y: 72,
+        width: 232,
+        height: 244,
+        rx: 22,
+        fill: "var(--surv-svg-panel-alt)",
+        stroke: zoneColor,
+        "stroke-width": 3,
+        "stroke-dasharray": st.cozy ? "none" : "7 5",
+      });
+
+      // Camper torso & head
+      ctx.shape(layer, "circle", { cx: 320, cy: 146, r: 30, fill: "#fed7aa", stroke: "var(--surv-svg-ink)", "stroke-width": 2.5 });
+      if (worn.hat) {
+        ctx.shape(layer, "path", { d: "M 290 138 Q 320 98 350 138 Z", fill: "#dc2626", stroke: "var(--surv-svg-ink)", "stroke-width": 2 });
+      }
+      // Face expression
+      const face = st.cozy ? "😊" : st.skinTemp < 33.2 ? "🥶" : "🥵";
+      ctx.shape(layer, "text", { x: 320, y: 155, "text-anchor": "middle", "font-size": 24, text: face });
+
+      // Body layers stacked visually
+      ctx.shape(layer, "rect", {
+        x: 278,
+        y: 184,
+        width: 84,
+        height: 82,
+        rx: 18,
+        fill: worn.shell ? "#0284c7" : worn.fleece ? "#d97706" : worn.base ? "#16a34a" : "#cbd5e1",
+        stroke: "var(--surv-svg-ink)",
+        "stroke-width": 2.5,
+      });
+      if (worn.base) {
+        ctx.shape(layer, "rect", { x: 288, y: 194, width: 64, height: 18, rx: 6, fill: "#bbf7d0" });
+      }
+      if (worn.fleece) {
+        ctx.shape(layer, "rect", { x: 284, y: 214, width: 72, height: 22, rx: 8, fill: "#fde68a" });
+      }
+      if (worn.shell) {
+        ctx.shape(layer, "rect", { x: 280, y: 238, width: 80, height: 20, rx: 8, fill: "#bae6fd" });
       }
 
-      groundLayer.replaceChildren();
-      ctx.shape(groundLayer, "rect", { x: 10, y: 295, width: 620, height: 95, rx: 14, fill: "#78350f" });
-      ctx.shape(groundLayer, "text", { x: 320, y: 374, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#fde68a", text: "Cold Damp Ground (Conduction Drain)" });
-
-      // Dry leaf/pine pad
-      if (padDepth > 0) {
-        ctx.shape(groundLayer, "rect", {
-          x: 185,
-          y: 295 - padDepth * 1.4,
-          width: 190,
-          height: padDepth * 1.4,
-          rx: 8,
-          fill: "#ca8a04",
-          stroke: "#fde047",
-          "stroke-width": 2,
-        });
-      }
-
-      shelterLayer.replaceChildren();
-      // Hiker sleeping pad
-      ctx.shape(shelterLayer, "ellipse", { cx: 280, cy: 282 - padDepth * 1.4, rx: 46, ry: 12, fill: "#ef4444" });
-      ctx.shape(shelterLayer, "circle", { cx: 230, cy: 277 - padDepth * 1.4, r: 12, fill: "#fed7aa", stroke: "#7c2d12", "stroke-width": 2 });
-
-      // Ridgepole & Tarp
-      if (hasRidgepole) {
-        ctx.shape(shelterLayer, "line", { x1: 150, y1: 295, x2: pos.x, y2: pos.y, stroke: "#92400e", "stroke-width": 8, "stroke-linecap": "round" });
-        ctx.shape(shelterLayer, "line", { x1: 410, y1: 295, x2: pos.x, y2: pos.y, stroke: "#92400e", "stroke-width": 8, "stroke-linecap": "round" });
-      }
-      if (hasTarp) {
-        ctx.shape(shelterLayer, "polygon", {
-          points: `145,295 ${pos.x},${pos.y} 415,295`,
-          fill: "rgba(22, 163, 74, 0.34)",
-          stroke: "#15803d",
-          "stroke-width": 5,
-        });
-      }
-
-      // Heat loss bars on right
-      const { condLoss, convLoss, totalLoss, rainShed } = computeThermal();
-      ctx.shape(shelterLayer, "rect", { x: 455, y: 55, width: 155, height: 170, rx: 14, fill: "rgba(255,255,255,0.92)", stroke: "#cbd5e1", "stroke-width": 2 });
-      ctx.shape(shelterLayer, "text", { x: 532, y: 78, "text-anchor": "middle", "font-size": 13, "font-weight": 800, text: "Heat Loss (Watts)" });
-      ctx.shape(shelterLayer, "text", { x: 468, y: 105, "font-size": 12, "font-weight": 700, text: `Ground: ${condLoss} W` });
-      ctx.shape(shelterLayer, "rect", { x: 468, y: 112, width: clamp(condLoss, 8, 128), height: 14, rx: 7, fill: "#ea580c" });
-      ctx.shape(shelterLayer, "text", { x: 468, y: 148, "font-size": 12, "font-weight": 700, text: `Wind: ${convLoss} W` });
-      ctx.shape(shelterLayer, "rect", { x: 468, y: 155, width: clamp(convLoss, 8, 128), height: 14, rx: 7, fill: "#0284c7" });
-      ctx.shape(shelterLayer, "text", {
-        x: 532,
-        y: 205,
+      ctx.shape(layer, "text", {
+        x: 320,
+        y: 296,
         "text-anchor": "middle",
-        "font-size": 13,
+        "font-size": 13.5,
         "font-weight": 800,
-        fill: totalLoss < 60 ? "#16a34a" : "#dc2626",
-        text: totalLoss < 60 ? "✅ Warm Shelter!" : `Total: ${totalLoss} W`,
+        fill: zoneColor,
+        text: st.cozy ? "✅ Just Right & Cozy!" : st.skinTemp < 33.2 ? "Needs More Warmth!" : "Too Hot — Drop a Layer!",
       });
 
-      setReadout(ctx, [
-        ["Roof Pitch", `${pitchDeg}° (${rainShed})`],
-        ["Ground Pad", `${padDepth} cm dry loft`],
-        ["Conduction Loss", `${condLoss} W`],
-        ["Convection Loss", `${convLoss} W`],
-      ]);
+      // Comfort thermometer bar along bottom
+      ctx.shape(layer, "rect", { x: 84, y: 336, width: 472, height: 22, rx: 11, fill: "var(--surv-svg-panel-alt)", stroke: "var(--surv-svg-panel-stroke)", "stroke-width": 1.8 });
+      ctx.shape(layer, "rect", { x: 266, y: 336, width: 112, height: 22, rx: 6, fill: "var(--surv-svg-green-soft)" });
+      const markerX = clamp(84 + ((st.skinTemp - 27) / 12.5) * 472, 92, 548);
+      ctx.shape(layer, "circle", { cx: markerX, cy: 347, r: 10, fill: zoneColor, stroke: "#ffffff", "stroke-width": 2.5 });
+      ctx.shape(layer, "text", { x: 118, y: 374, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--surv-svg-blue)", text: "Chilly" });
+      ctx.shape(layer, "text", { x: 322, y: 374, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--surv-svg-green)", text: "Cozy Zone" });
+      ctx.shape(layer, "text", { x: 522, y: 374, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--surv-svg-coral)", text: "Sweaty" });
 
-      if (hasTarp && padDepth >= 16 && pitchDeg >= 35 && pitchDeg <= 55) {
-        ctx.status("Low ground conduction + windbreak shed! Warm dry shelter ready.", "good");
-      } else {
-        ctx.status("Drag peak handle for 40°–50° roof pitch & add thick dry ground loft.");
-      }
-    }
-
-    const timer = setInterval(() => {
-      tick++;
-      render();
-    }, 110);
-    ctx.onCleanup(() => clearInterval(timer));
-
-    ctx.controls.append(
-      ctx.btn("⛺ Toggle Windbreak Tarp", () => {
-        hasTarp = !hasTarp;
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("🍂 Ground Pad: Thin / Thick", () => {
-        padDepth = padDepth === 0 ? 8 : padDepth === 8 ? 18 : 0;
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("💨 Wind: 14 / 28 / 48 km/h", () => {
-        windSpeed = windSpeed === 14 ? 28 : windSpeed === 28 ? 48 : 14;
-        ctx.sfx.pop();
-        render();
-      }),
-    );
-    render();
-  }
-
-  // 4. 7-12: Safe Fire Triangle & Extinguish
-  function mountFireTriangle(ctx) {
-    const svg = ctx.svg("Fire triangle and safe extinguish lab", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let cleared = false;
-    let tinder = false;
-    let kindling = false;
-    let logs = false;
-    let airGap = true;
-    let lit = false;
-    let doused = false;
-    let stirred = false;
-    let feltCold = false;
-
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#fefce8", stroke: "#ca8a04", "stroke-width": 2 });
-    const triLayer = ctx.shape(svg, "g", {});
-    const pitLayer = ctx.shape(svg, "g", {});
-
-    function clearRingAction() {
-      cleared = true;
-      ctx.sfx.pop();
-      ctx.status("Mineral soil ring cleared! Now stack Tinder & Kindling.");
-      render();
-    }
-    function stackFuelAction() {
-      if (!cleared) return ctx.status("Clear a rock ring away from dry grass first!", "warn");
-      tinder = true;
-      kindling = true;
-      logs = true;
-      ctx.sfx.pop();
-      ctx.status("Teepee fuel stack ready! Strike a spark to ignite.");
-      render();
-    }
-    function toggleAirGapAction() {
-      airGap = !airGap;
-      if (!airGap && lit) {
-        lit = false;
-        ctx.status("No oxygen! Fire smothered.", "warn");
-      }
-      ctx.sfx.pop();
-      render();
-    }
-    function strikeSparkAction() {
-      if (!cleared || !tinder || !kindling) return ctx.status("Clear ring and stack tinder + kindling first!", "warn");
-      if (!airGap) return ctx.status("Wood packed too tight — open the air gap for oxygen!", "warn");
-      lit = true;
-      doused = false;
-      stirred = false;
-      feltCold = false;
-      playWin(ctx);
-      ctx.status("Fire lit! Now practice safe Douse -> Stir -> Feel Cold.", "good");
-      render();
-    }
-    function douseAction() {
-      if (!lit) return ctx.status("Light the fire first before dousing.", "warn");
-      lit = false;
-      doused = true;
-      ctx.sfx.pop();
-      ctx.status("Water poured! Now stir ashes to expose hidden embers.");
-      render();
-    }
-    function stirColdAction() {
-      if (!doused) return ctx.status("Douse flames with water first!", "warn");
-      stirred = true;
-      feltCold = true;
-      playWin(ctx);
-      ctx.status("Dead out and cold to the touch! Campfire safe.", "good");
-      render();
-    }
-    function resetFireAction() {
-      cleared = false;
-      tinder = false;
-      kindling = false;
-      logs = false;
-      airGap = true;
-      lit = false;
-      doused = false;
-      stirred = false;
-      feltCold = false;
-      ctx.sfx.pop();
-      ctx.status("Reset! Tap the grass ring on stage to clear a safe pit.");
-      render();
-    }
-
-    function render() {
-      triLayer.replaceChildren();
-      // Fire triangle on left
-      const hasFuel = tinder && kindling;
-      const hasOxygen = airGap;
-      const hasHeat = lit;
-      ctx.shape(triLayer, "polygon", {
-        points: "145,74 58,230 232,230",
-        fill: lit ? "rgba(251, 146, 60, 0.28)" : "rgba(226, 232, 240, 0.5)",
-        stroke: lit ? "#ea580c" : "#64748b",
-        "stroke-width": 4,
-      });
-      ctx.shape(triLayer, "text", { x: 145, y: 56, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: hasHeat ? "#dc2626" : "#475569", text: `⚡ Heat ${hasHeat ? "✅" : "○"}` });
-      ctx.shape(triLayer, "text", { x: 75, y: 256, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: hasFuel ? "#15803d" : "#475569", text: `🌲 Fuel ${hasFuel ? "✅" : "○"}` });
-      ctx.shape(triLayer, "text", { x: 215, y: 256, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: hasOxygen ? "#0284c7" : "#dc2626", text: `🌬️ O₂ ${hasOxygen ? "✅" : "Smothered"}` });
-
-      // Stage clickable quick-action tiles below triangle
-      const stageActions = [
-        { label: "⚡ Spark", x: 35, y: 288, w: 94, fill: "#fef3c7", stroke: "#d97706", fn: strikeSparkAction },
-        { label: "🌬️ Air Gap", x: 139, y: 288, w: 102, fill: airGap ? "#e0f2fe" : "#fee2e2", stroke: "#0284c7", fn: toggleAirGapAction },
-        { label: "💧 Douse", x: 35, y: 336, w: 94, fill: "#dbeafe", stroke: "#2563eb", fn: douseAction },
-        { label: "🔄 Stir Cold", x: 139, y: 336, w: 102, fill: "#dcfce7", stroke: "#16a34a", fn: stirColdAction },
-      ];
-      stageActions.forEach((act) => {
-        const g = ctx.shape(triLayer, "g", { style: "cursor:pointer", onclick: act.fn });
-        ctx.shape(g, "rect", { x: act.x, y: act.y, width: act.w, height: 38, rx: 10, fill: act.fill, stroke: act.stroke, "stroke-width": 2 });
-        ctx.shape(g, "text", { x: act.x + act.w / 2, y: act.y + 24, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: act.label });
-      });
-
-      // Campfire ring on right (clickable directly on stage!)
-      pitLayer.replaceChildren();
-      const cx = 435, cy = 225;
-      const pitG = ctx.shape(pitLayer, "g", {
-        style: "cursor:pointer",
-        onclick: () => {
-          if (!cleared) clearRingAction();
-          else if (!tinder) stackFuelAction();
-          else if (!lit && !doused) strikeSparkAction();
-          else if (lit) douseAction();
-          else if (doused && !stirred) stirColdAction();
-        },
-      });
-      ctx.shape(pitG, "circle", { cx, cy, r: 108, fill: cleared ? "#e7e5e4" : "#bbf7d0", stroke: cleared ? "#78716c" : "#16a34a", "stroke-width": 3 });
-      if (!cleared) {
-        ctx.shape(pitG, "text", { x: cx, y: cy + 6, "text-anchor": "middle", "font-size": 14, "font-weight": 800, text: "Tap to Clear Safe Ring!" });
-      } else {
-        for (let a = 0; a < 12; a++) {
-          const ang = (a * Math.PI * 2) / 12;
-          ctx.shape(pitG, "circle", {
-            cx: cx + Math.cos(ang) * 98,
-            cy: cy + Math.sin(ang) * 98,
-            r: 14,
-            fill: "#78716c",
-            stroke: "#44403c",
-            "stroke-width": 2,
-          });
-        }
-        if (!tinder) {
-          ctx.shape(pitG, "text", { x: cx, y: cy + 6, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, text: "Tap Pit to Stack Fuel 🌲" });
-        }
-        if (tinder) ctx.shape(pitG, "ellipse", { cx, cy: cy + 16, rx: 38, ry: 16, fill: "#d97706" });
-        if (kindling) {
-          ctx.shape(pitG, "line", { x1: cx - 44, y1: cy + 18, x2: cx + 10, y2: cy - 30, stroke: "#92400e", "stroke-width": 6, "stroke-linecap": "round" });
-          ctx.shape(pitG, "line", { x1: cx + 44, y1: cy + 18, x2: cx - 10, y2: cy - 30, stroke: "#92400e", "stroke-width": 6, "stroke-linecap": "round" });
-        }
-        if (logs) {
-          ctx.shape(pitG, "line", { x1: cx - 55, y1: cy + 28, x2: cx + 55, y2: cy + 28, stroke: "#451a03", "stroke-width": 12, "stroke-linecap": "round" });
-          if (!airGap) ctx.shape(pitG, "rect", { x: cx - 45, y: cy - 10, width: 90, height: 34, rx: 8, fill: "#451a03", opacity: 0.9 });
-        }
-        if (lit) {
-          ctx.shape(pitG, "text", { x: cx, y: cy - 12, "text-anchor": "middle", "font-size": 58, text: "🔥" });
-        } else if (doused && !stirred) {
-          ctx.shape(pitG, "circle", { cx: cx + 12, cy: cy + 10, r: 8, fill: "#ef4444" });
-          ctx.shape(pitG, "text", { x: cx, y: cy - 32, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#dc2626", text: "Hidden ember glowing! Stir ashes!" });
-        } else if (feltCold) {
-          ctx.shape(pitG, "text", { x: cx, y: cy - 20, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#16a34a", text: "✅ Dead Out & Cold!" });
-        }
-      }
-
-      setReadout(ctx, [
-        ["Cleared Ring", cleared ? "Yes ✅" : "No"],
-        ["Fuel Stack", [tinder && "Tinder", kindling && "Kindling", logs && "Logs"].filter(Boolean).join(" + ") || "Empty"],
-        ["Oxygen Gap", airGap ? "Open 🌬️" : "Smothered ⚠️"],
-        ["Fire State", lit ? "Burning 🔥" : feltCold ? "Cold & Safe ✅" : "Ready"],
-      ]);
-    }
-
-    ctx.controls.append(
-      ctx.btn("1. Clear Ring", clearRingAction),
-      ctx.btn("2. Stack Tinder+Kindling", stackFuelAction),
-      ctx.btn("🌬️ Air Gap", toggleAirGapAction),
-      ctx.btn("⚡ Strike Spark", strikeSparkAction, { primary: true }),
-      ctx.btn("💧 Douse", douseAction),
-      ctx.btn("🔄 Stir & Feel Cold", stirColdAction),
-      ctx.btn("↺ Reset", resetFireAction),
-    );
-    render();
-  }
-
-  // 5. HS: Interactive Knot Tying & Lashing
-  function mountKnotTying(ctx) {
-    const svg = ctx.svg("Interactive knot tying waypoint board", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    const knots = {
-      bowline: {
-        name: "Bowline (Rescue Loop)",
-        pts: [
-          { x: 165, y: 310, label: "1. Make Loop" },
-          { x: 255, y: 155, label: "2. Up Rabbit Hole" },
-          { x: 375, y: 120, label: "3. Round Tree" },
-          { x: 265, y: 215, label: "4. Down Hole" },
-        ],
-        anchor: { x: 155, y: 70 },
-        summary: "Creates a non-slip rescue loop that never jams under heavy load.",
-      },
-      square: {
-        name: "Square (Reef) Knot",
-        pts: [
-          { x: 205, y: 210, label: "1. Right Over Left" },
-          { x: 315, y: 130, label: "2. Tuck Under" },
-          { x: 420, y: 210, label: "3. Left Over Right" },
-          { x: 315, y: 270, label: "4. Cinch Flat" },
-        ],
-        anchor: { x: 105, y: 210 },
-        summary: "Joins two equal-diameter ropes symmetrically.",
-      },
-      clove: {
-        name: "Clove Hitch",
-        pts: [
-          { x: 215, y: 135, label: "1. Wrap Post" },
-          { x: 415, y: 165, label: "2. Cross Diagonal" },
-          { x: 215, y: 220, label: "3. Second Wrap" },
-          { x: 350, y: 245, label: "4. Tuck Under X" },
-        ],
-        anchor: { x: 120, y: 175 },
-        summary: "Binds a rope fast to a tent pole or spar under tension.",
-      },
-    };
-
-    let knotKey = "bowline";
-    let step = 0; // 0..4 waypoints hit
-    let pullLoad = 0; // 0..150 kgf
-    let dragPt = null;
-
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#f8fafc", stroke: "#64748b", "stroke-width": 2 });
-    const bgGroup = ctx.shape(svg, "g", {});
-    const ropeLayer = ctx.shape(svg, "g", {});
-    const wpLayer = ctx.shape(svg, "g", {});
-
-    const k0 = knots[knotKey];
-    const ropeHandle = ctx.handle(svg, k0.anchor.x, k0.anchor.y, {
-      color: "#ea580c",
-      r: 14,
-      label: "➰",
-      pulse: true,
-      onDrag: (x, y) => {
-        dragPt = { x: clamp(x, 30, 610), y: clamp(y, 30, 370) };
-        const spec = knots[knotKey];
-        if (step < spec.pts.length) {
-          const target = spec.pts[step];
-          if (dist(dragPt.x, dragPt.y, target.x, target.y) < 34) {
-            step++;
-            ctx.sfx.pop();
-            if (step === spec.pts.length) {
-              playWin(ctx);
-              ctx.status(`${spec.name} tied! Now run the Pull-Load Test!`, "good");
-            } else {
-              ctx.status(`Step ${step}/${spec.pts.length}: Next guide -> ${spec.pts[step].label}`);
-            }
-          }
-        }
-        render();
-      },
-    });
-
-    function render() {
-      const spec = knots[knotKey];
-      const curHandlePos =
-        dragPt ||
-        (step === 0 ? spec.anchor : spec.pts[Math.min(step - 1, spec.pts.length - 1)]);
-      ropeHandle.querySelectorAll("circle").forEach((c) => {
-        c.setAttribute("cx", curHandlePos.x);
-        c.setAttribute("cy", curHandlePos.y);
-      });
-      ropeHandle.querySelector("text")?.setAttribute("x", curHandlePos.x);
-      ropeHandle.querySelector("text")?.setAttribute("y", curHandlePos.y + 5);
-
-      bgGroup.replaceChildren();
-      if (knotKey === "clove") {
-        ctx.shape(bgGroup, "rect", { x: 280, y: 55, width: 64, height: 290, rx: 14, fill: "#a16207", stroke: "#713f12", "stroke-width": 3 });
-      } else {
-        ctx.shape(bgGroup, "circle", { cx: 255, cy: 175, r: 42, fill: "none", stroke: "#cbd5e1", "stroke-width": 8, "stroke-dasharray": "8 6" });
-      }
-      ctx.shape(bgGroup, "text", { x: 320, y: 40, "text-anchor": "middle", "font-size": 16, "font-weight": 800, text: spec.name });
-
-      ropeLayer.replaceChildren();
-      const pathPts = [spec.anchor, ...spec.pts.slice(0, step)];
-      if (dragPt) pathPts.push(dragPt);
-      if (pathPts.length >= 2) {
-        let d = `M ${pathPts[0].x} ${pathPts[0].y}`;
-        for (let i = 1; i < pathPts.length; i++) {
-          const prev = pathPts[i - 1];
-          const curr = pathPts[i];
-          const mx = (prev.x + curr.x) / 2;
-          d += ` Q ${mx} ${prev.y - 22} ${curr.x} ${curr.y}`;
-        }
-        ctx.shape(ropeLayer, "path", {
-          d,
-          fill: "none",
-          stroke: pullLoad > 0 && step < spec.pts.length ? "#dc2626" : "#ea580c",
-          "stroke-width": 10,
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
+      // Draggable & clickable garment cards
+      for (const gear of gearList) {
+        const isDrag = dragItem && dragItem.id === gear.id;
+        const gx = isDrag ? dragItem.x : gear.x;
+        const gy = isDrag ? dragItem.y : gear.y;
+        const active = worn[gear.id];
+        const g = ctx.shape(layer, "g", {
+          class: "stem-draggable",
+          role: "button",
+          tabindex: "0",
+          "aria-label": `${gear.label} (${active ? "worn" : "pack"})`,
         });
-        ctx.shape(ropeLayer, "path", {
-          d,
-          fill: "none",
-          stroke: "#fed7aa",
-          "stroke-width": 3,
-          "stroke-dasharray": "7 9",
-          "stroke-linecap": "round",
+        ctx.shape(g, "rect", {
+          x: gx - 64,
+          y: gy - 36,
+          width: 128,
+          height: 72,
+          rx: 14,
+          fill: active ? "var(--surv-svg-green-soft)" : "var(--surv-svg-panel-alt)",
+          stroke: active ? "var(--surv-svg-green)" : "var(--surv-svg-panel-stroke)",
+          "stroke-width": active ? 3 : 2,
         });
-      }
+        ctx.shape(g, "text", { x: gx, y: gy - 4, "text-anchor": "middle", "font-size": 26, text: gear.icon });
+        ctx.shape(g, "text", { x: gx, y: gy + 22, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: (active ? "✓ " : "") + gear.label });
 
-      wpLayer.replaceChildren();
-      spec.pts.forEach((pt, idx) => {
-        const done = idx < step;
-        const isNext = idx === step;
-        const g = ctx.shape(wpLayer, "g", {
-          style: "cursor:pointer",
-          onclick: () => {
-            if (idx === step) {
-              step++;
-              dragPt = null;
-              ctx.sfx.pop();
-              if (step === spec.pts.length) ctx.status(`${spec.name} tied! Run Pull-Load Test!`, "good");
-              render();
+        let moved = false;
+        ctx.drag(g, {
+          onStart: (x, y) => {
+            moved = false;
+            dragItem = { id: gear.id, x, y };
+          },
+          onMove: (x, y) => {
+            if (Math.hypot(x - gear.x, y - gear.y) > 8) moved = true;
+            dragItem = { id: gear.id, x: clamp(x, 76, 564), y: clamp(y, 56, 344) };
+            render();
+          },
+          onEnd: (x, y) => {
+            dragItem = null;
+            if (!moved) {
+              toggleGear(gear.id);
+              return;
             }
+            const inCenter = x >= 200 && x <= 440 && y >= 70 && y <= 316;
+            worn[gear.id] = inCenter;
+            if (calcWarmth().cozy) playWin(ctx);
+            else ctx.sfx.pop();
+            render();
           },
         });
-        ctx.shape(g, "circle", {
-          cx: pt.x,
-          cy: pt.y,
-          r: 22,
-          fill: done ? "#dcfce7" : isNext ? "#fef3c7" : "#f1f5f9",
-          stroke: done ? "#16a34a" : isNext ? "#d97706" : "#94a3b8",
-          "stroke-width": isNext ? 3.5 : 2,
-        });
-        ctx.shape(g, "text", {
-          x: pt.x,
-          y: pt.y + 5,
-          "text-anchor": "middle",
-          "font-size": 14,
-          "font-weight": 800,
-          text: done ? "✓" : String(idx + 1),
-        });
-        ctx.shape(g, "text", {
-          x: pt.x,
-          y: idx === 1 ? pt.y - 30 : pt.y + 38,
-          "text-anchor": "middle",
-          "font-size": 12,
-          "font-weight": 800,
-          text: pt.label,
-        });
-      });
+      }
 
-      const tied = step === spec.pts.length;
-      setReadout(ctx, [
-        ["Knot", spec.name],
-        ["Waypoints", `${step} / ${spec.pts.length}`],
-        ["Load Applied", `${pullLoad} kgf`],
-        ["Integrity", pullLoad === 0 ? (tied ? "Ready" : "Incomplete") : tied ? "Holds 100% ✅" : "Slipped! ⚠️"],
+      ctx.status(
+        st.cozy
+          ? "Cozy balance! Layers trap warm air without overheating."
+          : "Drag or tap layers onto the camper to match the weather!",
+        st.cozy ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Weather", w.label],
+        ["Warmth (clo)", `${fmt(st.effClo, 2)} / ${fmt(st.needClo, 2)}`],
+        ["Comfort Temp", `${fmt(st.skinTemp, 1)} °C`],
       ]);
     }
 
-    ctx.controls.append(
+    ctrlRow(ctx, [
       ctx.chipGroup(
-        [
-          ["bowline", "Bowline"],
-          ["square", "Square Knot"],
-          ["clove", "Clove Hitch"],
-        ],
-        knotKey,
-        (val) => {
-          knotKey = val;
-          step = 0;
-          pullLoad = 0;
-          dragPt = null;
+        Object.entries(weatherModes).map(([k, v]) => ({ value: k, label: v.label })),
+        weatherKey,
+        (v) => {
+          weatherKey = v;
           render();
         },
       ),
-      ctx.btn("🏋️ Pull-Load Test (150 kgf)", () => {
-        pullLoad = 150;
-        const tied = step === knots[knotKey].pts.length;
-        ctx.sfx.pop();
-        ctx.status(
-          tied
-            ? `${knots[knotKey].name} holds 150 kgf without slipping!`
-            : "Incomplete knot slipped under load! Route all 4 waypoints.",
-          tied ? "good" : "danger",
-        );
-        render();
-      }, { primary: true }),
-      ctx.btn("↺ Untie", () => {
-        step = 0;
-        pullLoad = 0;
-        dragPt = null;
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("↺ Strip All Layers", () => {
+        worn = { base: false, fleece: false, shell: false, hat: false };
         ctx.sfx.pop();
         render();
       }),
-    );
+    ]);
     render();
   }
 
-  // 6. HS: Compass, Triangulation & Polaris Navigation
-  function mountCompassNav(ctx) {
-    const svg = ctx.svg("Compass triangulation and Polaris star navigation", "0 0 640 400");
+  // 1.4: Shade-Tree Sun Shelter (3-6)
+  function mountShadeTreeShelter(ctx) {
+    const svg = ctx.svg("Sun shadow and shade tree shelter playground", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let mode = "compass"; // "compass" | "polaris"
-    let bezelDeg = 0; // 0..359
-    let bearing1 = null; // to Pine Peak (true ~38 deg from camp)
-    let bearing2 = null; // to Eagle Crag (true ~305 deg from camp)
-    let polarisFound = false;
-    let skyCursor = { x: 255, y: 180 };
+    let sunX = 460;
+    let treeX = 320;
+    const hikerX = 280;
+    const groundY = 308;
 
-    const camp = { x: 250, y: 290 };
-    const peak1 = { x: 380, y: 95, name: "⛰️ Pine Peak", trueDeg: 35 };
-    const peak2 = { x: 95, y: 135, name: "⛰️ Eagle Crag", trueDeg: 315 };
+    const sceneLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
 
-    const sceneLayer = ctx.shape(svg, "g", {});
-    const dialCenter = { x: 525, y: 205 };
+    function sunYForX(x) {
+      const t = (x - 320) / 240;
+      return 62 + t * t * 75;
+    }
 
-    const bezelHandle = ctx.handle(svg, dialCenter.x, dialCenter.y - 72, {
-      color: "#dc2626",
-      r: 12,
-      label: "N",
+    const sunHandle = ctx.handle(handleLayer, sunX, sunYForX(sunX), {
+      color: "#d97706",
+      r: 15,
+      hitR: 26,
+      label: "☀️",
       pulse: true,
-      onDrag: (x, y) => {
-        if (mode === "compass") {
-          const ang = (Math.atan2(x - dialCenter.x, dialCenter.y - y) * 180) / Math.PI;
-          bezelDeg = (Math.round(ang) + 360) % 360;
-        } else {
-          skyCursor = { x: clamp(x, 40, 600), y: clamp(y, 35, 365) };
-          if (dist(skyCursor.x, skyCursor.y, 455, 75) < 34) {
-            if (!polarisFound) {
-              polarisFound = true;
-              playWin(ctx);
-              ctx.status("Polaris North Star locked! 5× pointer distance from Merak→Dubhe.", "good");
-            }
-          }
-        }
+      attrs: { "aria-label": "Drag sun across sky" },
+      onDrag: (px) => {
+        sunX = clamp(px, 85, 555);
+        render();
+      },
+    });
+
+    const treeHandle = ctx.handle(handleLayer, treeX, 198, {
+      color: "#0d7a5f",
+      r: 14,
+      hitR: 26,
+      label: "🌳",
+      attrs: { "aria-label": "Drag shade canopy left or right" },
+      onDrag: (px) => {
+        treeX = clamp(px, 110, 530);
         render();
       },
     });
 
     function render() {
       sceneLayer.replaceChildren();
-      if (mode === "compass") {
-        const hRad = (bezelDeg * Math.PI) / 180;
-        const hx = dialCenter.x + Math.sin(hRad) * 72;
-        const hy = dialCenter.y - Math.cos(hRad) * 72;
-        bezelHandle.querySelectorAll("circle").forEach((c) => {
-          c.setAttribute("cx", hx);
-          c.setAttribute("cy", hy);
-        });
-        bezelHandle.querySelector("text")?.setAttribute("x", hx);
-        bezelHandle.querySelector("text")?.setAttribute("y", hy + 5);
+      const sy = sunYForX(sunX);
+      moveHandle(sunHandle, sunX, sy);
+      moveHandle(treeHandle, treeX, 198);
 
-        ctx.shape(sceneLayer, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#ecfdf5", stroke: "#059669", "stroke-width": 2 });
-        // Topo contour lines
-        [75, 115, 155].forEach((r) => {
-          ctx.shape(sceneLayer, "ellipse", { cx: peak1.x, cy: peak1.y + 10, rx: r * 0.7, ry: r * 0.45, fill: "none", stroke: "#a7f3d0", "stroke-width": 1.5 });
-          ctx.shape(sceneLayer, "ellipse", { cx: peak2.x, cy: peak2.y + 10, rx: r * 0.65, ry: r * 0.42, fill: "none", stroke: "#a7f3d0", "stroke-width": 1.5 });
-        });
-        ctx.shape(sceneLayer, "text", { x: peak1.x, y: peak1.y, "text-anchor": "middle", "font-size": 24, text: "⛰️" });
-        ctx.shape(sceneLayer, "text", { x: peak1.x, y: peak1.y + 22, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: `Pine Peak (${peak1.trueDeg}°)` });
-        ctx.shape(sceneLayer, "text", { x: peak2.x, y: peak2.y, "text-anchor": "middle", "font-size": 24, text: "⛰️" });
-        ctx.shape(sceneLayer, "text", { x: peak2.x, y: peak2.y + 22, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: `Eagle Crag (${peak2.trueDeg}°)` });
+      // Sky & Meadow
+      ctx.shape(sceneLayer, "rect", { x: 14, y: 14, width: 612, height: groundY - 14, rx: 20, fill: "var(--surv-sky)" });
+      ctx.shape(sceneLayer, "rect", { x: 14, y: groundY - 12, width: 612, height: 86, rx: 16, fill: "var(--surv-mint)" });
 
-        // Sighted LOP lines
-        if (bearing1 !== null) {
-          const r1 = (bearing1 * Math.PI) / 180;
-          ctx.shape(sceneLayer, "line", {
-            x1: peak1.x,
-            y1: peak1.y,
-            x2: peak1.x - Math.sin(r1) * 320,
-            y2: peak1.y + Math.cos(r1) * 320,
-            stroke: "#0284c7",
-            "stroke-width": 2.5,
-            "stroke-dasharray": "6 4",
-          });
-        }
-        if (bearing2 !== null) {
-          const r2 = (bearing2 * Math.PI) / 180;
-          ctx.shape(sceneLayer, "line", {
-            x1: peak2.x,
-            y1: peak2.y,
-            x2: peak2.x - Math.sin(r2) * 320,
-            y2: peak2.y + Math.cos(r2) * 320,
-            stroke: "#7c3aed",
-            "stroke-width": 2.5,
-            "stroke-dasharray": "6 4",
-          });
-        }
-        if (bearing1 !== null && bearing2 !== null) {
-          ctx.shape(sceneLayer, "circle", { cx: camp.x, cy: camp.y, r: 10, fill: "#ef4444", stroke: "#ffffff", "stroke-width": 2.5 });
-          ctx.shape(sceneLayer, "text", { x: camp.x, y: camp.y + 26, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#dc2626", text: "📍 Triangulated Camp!" });
-        }
+      // Canopy edges at y = 198, half-width = 64
+      const canL = treeX - 64;
+      const canR = treeX + 64;
+      const canY = 198;
+      // Project sun rays through canopy edges down to groundY
+      const proj = (cx) => clamp(sunX + ((cx - sunX) * (groundY - sy)) / Math.max(20, canY - sy), 24, 616);
+      const shL = proj(canL);
+      const shR = proj(canR);
+      const minSh = Math.min(shL, shR);
+      const maxSh = Math.max(shL, shR);
 
-        // Compass dial
-        ctx.shape(sceneLayer, "circle", { cx: dialCenter.x, cy: dialCenter.y, r: 72, fill: "#ffffff", stroke: "#334155", "stroke-width": 4 });
-        const redInShed = bezelDeg <= 12 || bezelDeg >= 348;
-        // Orienting shed outline rotated with bezel
-        ctx.shape(sceneLayer, "path", {
-          d: `M ${dialCenter.x} ${dialCenter.y - 44} L ${dialCenter.x - 10} ${dialCenter.y - 18} L ${dialCenter.x + 10} ${dialCenter.y - 18} Z`,
-          fill: "none",
-          stroke: redInShed ? "#16a34a" : "#dc2626",
-          "stroke-width": 3,
-          transform: `rotate(${bezelDeg} ${dialCenter.x} ${dialCenter.y})`,
-        });
-        // Magnetic North needle (always points true/mag north up)
-        ctx.shape(sceneLayer, "polygon", {
-          points: `${dialCenter.x},${dialCenter.y - 40} ${dialCenter.x - 6},${dialCenter.y} ${dialCenter.x + 6},${dialCenter.y}`,
-          fill: "#dc2626",
-        });
-        ctx.shape(sceneLayer, "polygon", {
-          points: `${dialCenter.x},${dialCenter.y + 40} ${dialCenter.x - 6},${dialCenter.y} ${dialCenter.x + 6},${dialCenter.y}`,
-          fill: "#94a3b8",
-        });
-        ctx.shape(sceneLayer, "text", {
-          x: dialCenter.x,
-          y: dialCenter.y + 102,
-          "text-anchor": "middle",
-          "font-size": 13,
-          "font-weight": 800,
-          fill: redInShed ? "#16a34a" : "#0f172a",
-          text: redInShed ? "Red in the Shed! (0°)" : `Bezel: ${bezelDeg}°`,
-        });
+      // Sun rays
+      ctx.shape(sceneLayer, "line", { x1: sunX, y1: sy, x2: shL, y2: groundY, stroke: "#f59e0b", "stroke-width": 2, "stroke-dasharray": "6 5", opacity: 0.7 });
+      ctx.shape(sceneLayer, "line", { x1: sunX, y1: sy, x2: shR, y2: groundY, stroke: "#f59e0b", "stroke-width": 2, "stroke-dasharray": "6 5", opacity: 0.7 });
 
-        setReadout(ctx, [
-          ["Compass Bezel", `${bezelDeg}°`],
-          ["Pine Peak LOP", bearing1 !== null ? `${bearing1}°` : "Not sighted"],
-          ["Eagle Crag LOP", bearing2 !== null ? `${bearing2}°` : "Not sighted"],
-          ["Position Fix", bearing1 !== null && bearing2 !== null ? "Triangulated ✅" : "Sight 2 peaks"],
-        ]);
-      } else {
-        // Polaris night sky
-        bezelHandle.querySelectorAll("circle").forEach((c) => {
-          c.setAttribute("cx", skyCursor.x);
-          c.setAttribute("cy", skyCursor.y);
-        });
-        bezelHandle.querySelector("text")?.setAttribute("x", skyCursor.x);
-        bezelHandle.querySelector("text")?.setAttribute("y", skyCursor.y + 5);
-
-        ctx.shape(sceneLayer, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#0f172a", stroke: "#38bdf8", "stroke-width": 2 });
-        // Big Dipper: handle (0..3) + bowl (3..6), Merak=dipper[5] (215,315), Dubhe=dipper[6] (255,275)
-        // Pointer vector Merak->Dubhe = (40, -40); 5x from Dubhe lands exactly at Polaris (455, 75)
-        const dipper = [
-          [75, 255],
-          [115, 245],
-          [155, 255],
-          [190, 272],
-          [178, 312],
-          [215, 315],
-          [255, 275],
-        ];
-        for (let i = 0; i < dipper.length - 1; i++) {
-          ctx.shape(sceneLayer, "line", { x1: dipper[i][0], y1: dipper[i][1], x2: dipper[i + 1][0], y2: dipper[i + 1][1], stroke: "#38bdf8", "stroke-width": 2, opacity: 0.7 });
-        }
-        ctx.shape(sceneLayer, "line", { x1: dipper[3][0], y1: dipper[3][1], x2: dipper[6][0], y2: dipper[6][1], stroke: "#38bdf8", "stroke-width": 2, opacity: 0.7 });
-        dipper.forEach(([sx, sy]) => ctx.shape(sceneLayer, "circle", { cx: sx, cy: sy, r: 4.5, fill: "#fef08a" }));
-        ctx.shape(sceneLayer, "text", { x: 175, y: 356, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "#93c5fd", text: "Big Dipper · Pointer Stars (Merak → Dubhe)" });
-
-        // Polaris target at exact 5x collinear point (455, 75)
-        ctx.shape(sceneLayer, "circle", { cx: 455, cy: 75, r: polarisFound ? 14 : 9, fill: polarisFound ? "#fbbf24" : "#e2e8f0" });
-        ctx.shape(sceneLayer, "text", { x: 455, y: 50, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "#fde047", text: polarisFound ? "⭐ Polaris · True North (000°)" : "⭐ Find North Star" });
-
-        // Sighting ray from Merak through Dubhe to cursor handle
-        ctx.shape(sceneLayer, "line", { x1: 215, y1: 315, x2: 255, y2: 275, stroke: "#38bdf8", "stroke-width": 2.5, opacity: 0.9 });
-        ctx.shape(sceneLayer, "line", { x1: 255, y1: 275, x2: skyCursor.x, y2: skyCursor.y, stroke: "#facc15", "stroke-width": 2.5, "stroke-dasharray": "7 5" });
-        setReadout(ctx, [
-          ["Mode", "Night Sky · Polaris"],
-          ["Pointer Rule", "5× bowl edge distance"],
-          ["True North", polarisFound ? "000° Locked ✅" : "Drag ray to Polaris"],
-        ]);
-      }
-    }
-
-    ctx.controls.append(
-      ctx.chipGroup(
-        [
-          ["compass", "🧭 Peak Triangulation"],
-          ["polaris", "⭐ Polaris Night Sky"],
-        ],
-        mode,
-        (val) => {
-          mode = val;
-          render();
-        },
-      ),
-      ctx.btn("⛰️ Sight Pine Peak", () => {
-        mode = "compass";
-        bearing1 = peak1.trueDeg;
-        bezelDeg = peak1.trueDeg;
-        ctx.sfx.pop();
-        ctx.status(`Pine Peak sighted at ${peak1.trueDeg}°! Now sight Eagle Crag.`);
-        render();
-      }),
-      ctx.btn("⛰️ Sight Eagle Crag", () => {
-        mode = "compass";
-        bearing2 = peak2.trueDeg;
-        bezelDeg = peak2.trueDeg;
-        playWin(ctx);
-        ctx.status("Both bearings intersect at your exact camp coordinates!", "good");
-        render();
-      }),
-    );
-    render();
-  }
-
-  // 7. UG: Wilderness First Aid & Hypothermia
-  function mountFirstAid(ctx) {
-    const svg = ctx.svg("Wilderness first aid and hypothermia treatment stage", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    const cases = {
-      wound: {
-        title: "Fracture & Deep Trail Scrape",
-        steps: [
-          { id: "irrigate", label: "1. Irrigate Wound (Clean Water)", icon: "💧" },
-          { id: "dress", label: "2. Apply Sterile Dressing", icon: "⬜" },
-          { id: "splint", label: "3. Pad & Splint Above/Below Joint", icon: "📏" },
-          { id: "pulse", label: "4. Check Distal Pulse & Warmth", icon: "❤️" },
-        ],
-      },
-      hypo: {
-        title: "Moderate Hypothermia Rescue",
-        steps: [
-          { id: "shelter", label: "1. Move Out of Wind + Pad Ground", icon: "⛺" },
-          { id: "strip", label: "2. Remove Wet Clothes", icon: "👕" },
-          { id: "wrap", label: "3. Dry Wool + Vapor Wrap", icon: "🧣" },
-          { id: "sip", label: "4. Warm Sweet Drink (Alert Only)", icon: "🍲" },
-        ],
-      },
-    };
-
-    let caseKey = "wound";
-    let stepDone = 0;
-
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#fff1f2", stroke: "#e11d48", "stroke-width": 2 });
-    const artLayer = ctx.shape(svg, "g", {});
-
-    function render() {
-      const spec = cases[caseKey];
-      artLayer.replaceChildren();
-      ctx.shape(artLayer, "text", { x: 320, y: 42, "text-anchor": "middle", "font-size": 17, "font-weight": 800, text: `➕ ${spec.title}` });
-
-      // Visual patient / limb diagram
-      ctx.shape(artLayer, "rect", { x: 55, y: 66, width: 530, height: 185, rx: 18, fill: "#ffffff", stroke: "#fda4af", "stroke-width": 2 });
-      if (caseKey === "wound") {
-        // Forearm + scrape + splint layers
-        ctx.shape(artLayer, "rect", { x: 120, y: 132, width: 320, height: 52, rx: 24, fill: "#fed7aa", stroke: "#c2410c", "stroke-width": 2.5 });
-        ctx.shape(artLayer, "ellipse", { cx: 245, cy: 158, rx: 26, ry: 12, fill: stepDone >= 1 ? "#fecaca" : "#991b1b" });
-        if (stepDone >= 2) {
-          ctx.shape(artLayer, "rect", { x: 210, y: 135, width: 70, height: 46, rx: 8, fill: "#f8fafc", stroke: "#0284c7", "stroke-width": 2.5 });
-        }
-        if (stepDone >= 3) {
-          ctx.shape(artLayer, "rect", { x: 135, y: 186, width: 295, height: 16, rx: 6, fill: "#0d7a5f" });
-          ctx.shape(artLayer, "text", { x: 282, y: 218, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#0d7a5f", text: "Padded Splint Immobilizing Joint" });
-        }
-        if (stepDone >= 4) {
-          ctx.shape(artLayer, "text", { x: 475, y: 166, "font-size": 28, text: "❤️" });
-          ctx.shape(artLayer, "text", { x: 515, y: 164, "font-size": 13, "font-weight": 800, fill: "#16a34a", text: "Pulse OK" });
-        }
-      } else {
-        // Hiker hypothermia cocoon
-        if (stepDone >= 1) {
-          ctx.shape(artLayer, "rect", { x: 120, y: 212, width: 380, height: 18, rx: 8, fill: "#ca8a04" });
-        }
-        ctx.shape(artLayer, "ellipse", {
-          cx: 310,
-          cy: 168,
-          rx: 130,
-          ry: 38,
-          fill: stepDone >= 3 ? "#dc2626" : stepDone >= 2 ? "#fdba74" : "#38bdf8",
-          stroke: "#334155",
-          "stroke-width": 3,
-        });
-        ctx.shape(artLayer, "circle", { cx: 175, cy: 158, r: 22, fill: "#fed7aa", stroke: "#7c2d12", "stroke-width": 2.5 });
-        ctx.shape(artLayer, "text", {
-          x: 310,
-          y: 174,
-          "text-anchor": "middle",
-          "font-size": 14,
-          "font-weight": 800,
-          fill: "#ffffff",
-          text: stepDone === 0 ? "Wet & Shivering (33.5°C)" : stepDone === 4 ? "Warm Core Stabilized (36.2°C) ✅" : "Rewarming Safely...",
-        });
-      }
-
-      // Checklist progress boxes at bottom
-      spec.steps.forEach((st, idx) => {
-        const bx = 42 + idx * 144;
-        const done = idx < stepDone;
-        const next = idx === stepDone;
-        ctx.shape(artLayer, "rect", {
-          x: bx,
-          y: 274,
-          width: 132,
-          height: 92,
-          rx: 14,
-          fill: done ? "#dcfce7" : next ? "#fef3c7" : "#f1f5f9",
-          stroke: done ? "#16a34a" : next ? "#d97706" : "#cbd5e1",
-          "stroke-width": next ? 3 : 2,
-          style: "cursor:pointer",
-          onclick: () => attemptStep(idx),
-        });
-        ctx.shape(artLayer, "text", { x: bx + 66, y: 312, "text-anchor": "middle", "font-size": 26, text: done ? "✅" : st.icon });
-        ctx.shape(artLayer, "text", { x: bx + 66, y: 342, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, text: st.label.slice(3, 20) });
+      // Cast shadow on ground
+      ctx.shape(sceneLayer, "polygon", {
+        points: `${canL},${canY} ${canR},${canY} ${shR},${groundY} ${shL},${groundY}`,
+        fill: "rgba(15, 23, 42, 0.14)",
+      });
+      ctx.shape(sceneLayer, "ellipse", {
+        cx: (minSh + maxSh) / 2,
+        cy: groundY + 6,
+        rx: Math.max(24, (maxSh - minSh) / 2),
+        ry: 12,
+        fill: "#0f766e",
+        opacity: 0.35,
       });
 
-      setReadout(ctx, [
-        ["Protocol", spec.title],
-        ["Completed", `${stepDone} / 4 steps`],
-        ["Next Care", stepDone < 4 ? spec.steps[stepDone].label : "Complete ✅"],
-      ]);
-    }
+      // Tree trunk & leafy canopy
+      ctx.shape(sceneLayer, "rect", { x: treeX - 13, y: 214, width: 26, height: groundY - 212, rx: 6, fill: "#92400e" });
+      ctx.shape(sceneLayer, "ellipse", { cx: treeX, cy: 186, rx: 66, ry: 42, fill: "#15803d", stroke: "#14532d", "stroke-width": 2.5 });
 
-    function attemptStep(idx) {
-      if (idx === stepDone) {
-        stepDone++;
-        ctx.sfx.pop();
-        if (stepDone === 4) {
-          playWin(ctx);
-          ctx.status("All 4 care steps completed in safe clinical order!", "good");
-        } else {
-          ctx.status(`Good! Next: ${cases[caseKey].steps[stepDone].label}`);
-        }
-      } else if (idx > stepDone) {
-        ctx.status(`Wait — complete "${cases[caseKey].steps[stepDone].label}" first!`, "warn");
-      }
-      render();
-    }
+      // Camper on picnic blanket
+      const inShade = hikerX >= minSh + 10 && hikerX <= maxSh - 10;
+      ctx.shape(sceneLayer, "rect", { x: hikerX - 34, y: groundY - 6, width: 68, height: 14, rx: 7, fill: "#ef4444" });
+      ctx.shape(sceneLayer, "circle", { cx: hikerX, cy: groundY - 26, r: 17, fill: "#fed7aa", stroke: "#7c2d12", "stroke-width": 2 });
+      ctx.shape(sceneLayer, "text", { x: hikerX, y: groundY - 20, "text-anchor": "middle", "font-size": 18, text: inShade ? "😎" : "🥵" });
 
-    function buildControls() {
-      ctx.controls.replaceChildren();
-      ctx.controls.append(
-        ctx.chipGroup(
-          [
-            ["wound", "➕ Wound & Splint"],
-            ["hypo", "❄️ Hypothermia"],
-          ],
-          caseKey,
-          (val) => {
-            caseKey = val;
-            stepDone = 0;
-            buildControls();
-            render();
-          },
-        ),
-        ...cases[caseKey].steps.map((st, idx) => ctx.btn(st.icon + " " + st.label, () => attemptStep(idx))),
-        ctx.btn("↺ Reset", () => {
-          stepDone = 0;
-          ctx.sfx.pop();
-          render();
-        }),
+      callout(
+        ctx,
+        sceneLayer,
+        320,
+        40,
+        inShade ? "Cool Shade! Sun Rays Blocked ✅" : "Camper in Hot Sun — Move the Tree!",
+        { color: inShade ? "var(--surv-svg-green)" : "var(--surv-svg-coral)", fontSize: 13.5 },
       );
-    }
 
-    buildControls();
-    render();
-  }
-
-  // 8. UG: Emergency Signaling (Mirror, Whistle, SOS)
-  function mountEmergencySignal(ctx) {
-    const svg = ctx.svg("Emergency signaling mirror whistle and SOS lab", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let planeX = 80;
-    let planeDir = 1;
-    let aim = { x: 240, y: 95 };
-    let flashLock = 0;
-    let sosPlaced = [false, false, false];
-    let whistleTaps = [];
-    let whistleDone = false;
-    let waveTick = 0;
-
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#bae6fd", stroke: "#0284c7", "stroke-width": 2 });
-    ctx.shape(svg, "rect", { x: 10, y: 235, width: 620, height: 155, rx: 14, fill: "#dcfce7" });
-    ctx.shape(svg, "circle", { cx: 565, cy: 58, r: 28, fill: "#fde047" });
-    ctx.shape(svg, "text", { x: 565, y: 67, "text-anchor": "middle", "font-size": 28, text: "☀️" });
-
-    const skyLayer = ctx.shape(svg, "g", {});
-    const groundLayer = ctx.shape(svg, "g", {});
-
-    const aimHandle = ctx.handle(svg, aim.x, aim.y, {
-      color: "#f59e0b",
-      r: 14,
-      label: "✦",
-      pulse: true,
-      onDrag: (x, y) => {
-        aim = { x: clamp(x, 40, 600), y: clamp(y, 35, 220) };
-        render();
-      },
-    });
-
-    function triggerWhistle() {
-      const now = Date.now();
-      playWhistleTone(2800, 0.2);
-      waveTick = 6;
-      whistleTaps = whistleTaps.filter((t) => now - t < 4500);
-      whistleTaps.push(now);
-      if (whistleTaps.length >= 3) {
-        whistleDone = true;
-        playWin(ctx);
-        ctx.status("3-Blast International Distress Whistle Signal sent!", "good");
-      } else {
-        ctx.status(`Whistle blast ${whistleTaps.length}/3 — tap 3 times cleanly!`);
-      }
-      render();
-    }
-
-    function render() {
-      aimHandle.querySelectorAll("circle").forEach((c) => {
-        c.setAttribute("cx", aim.x);
-        c.setAttribute("cy", aim.y);
-      });
-      aimHandle.querySelector("text")?.setAttribute("x", aim.x);
-      aimHandle.querySelector("text")?.setAttribute("y", aim.y + 5);
-
-      skyLayer.replaceChildren();
-      // Sun -> Mirror -> Aim beam
-      ctx.shape(skyLayer, "line", { x1: 565, y1: 58, x2: 110, y2: 315, stroke: "#fef08a", "stroke-width": 4, opacity: 0.7 });
-      ctx.shape(skyLayer, "line", { x1: 110, y1: 315, x2: aim.x, y2: aim.y, stroke: "#facc15", "stroke-width": 6, opacity: 0.75 });
-      ctx.shape(skyLayer, "rect", { x: 88, y: 298, width: 44, height: 30, rx: 6, fill: "#e2e8f0", stroke: "#475569", "stroke-width": 3 });
-
-      // Moving plane
-      const hitPlane = dist(aim.x, aim.y, planeX, 82) < 42;
-      ctx.shape(skyLayer, "text", { x: planeX, y: 92, "text-anchor": "middle", "font-size": 36, text: "✈️" });
-      if (hitPlane) {
-        ctx.shape(skyLayer, "circle", { cx: planeX, cy: 82, r: 28, fill: "rgba(250, 204, 21, 0.45)", stroke: "#ca8a04", "stroke-width": 2.5 });
-      }
-      if (waveTick > 0) {
-        ctx.shape(skyLayer, "circle", { cx: 110, cy: 310, r: 24 + (6 - waveTick) * 18, fill: "none", stroke: "#0ea5e9", "stroke-width": 3, opacity: waveTick / 6 });
-      }
-
-      groundLayer.replaceChildren();
-      ["S", "O", "S"].forEach((letter, idx) => {
-        const bx = 250 + idx * 102;
-        const on = sosPlaced[idx];
-        ctx.shape(groundLayer, "rect", {
-          x: bx,
-          y: 266,
-          width: 82,
-          height: 82,
-          rx: 14,
-          fill: on ? "#f97316" : "rgba(255,255,255,0.65)",
-          stroke: on ? "#7c2d12" : "#64748b",
-          "stroke-width": 3,
-          "stroke-dasharray": on ? "none" : "6 4",
-          style: "cursor:pointer",
-          onclick: () => {
-            sosPlaced[idx] = !sosPlaced[idx];
-            ctx.sfx.pop();
-            render();
-          },
-        });
-        ctx.shape(groundLayer, "text", {
-          x: bx + 41,
-          y: 324,
-          "text-anchor": "middle",
-          "font-size": 44,
-          "font-weight": 900,
-          fill: on ? "#ffffff" : "#64748b",
-          text: letter,
-        });
-      });
-
-      const sosDone = sosPlaced.every(Boolean);
-      setReadout(ctx, [
-        ["Mirror Flash Lock", `${Math.min(100, flashLock)}%`],
-        ["Whistle Cadence", whistleDone ? "3-Blast SOS ✅" : `${whistleTaps.length} / 3 blasts`],
-        ["Ground SOS", sosDone ? "High Contrast ✅" : `${sosPlaced.filter(Boolean).length} / 3 letters`],
+      ctx.status(
+        inShade ? "Hiker is cool in the shadow! Try moving the sun!" : "Drag the tree canopy to cover the camper with shade!",
+        inShade ? "good" : "warn",
+      );
+      addReadout(ctx, [
+        ["Sun Position", sunX < 240 ? "Morning East" : sunX > 400 ? "Afternoon West" : "High Noon"],
+        ["Ground Temp", inShade ? "24 °C (Cool Shade)" : "41 °C (Hot Sun)"],
+        ["UV Exposure", inShade ? "Low (Blocked)" : "High (Direct)"],
       ]);
     }
 
-    const timer = setInterval(() => {
-      planeX += planeDir * 5.2;
-      if (planeX > 560) planeDir = -1;
-      if (planeX < 80) planeDir = 1;
-      if (dist(aim.x, aim.y, planeX, 82) < 42) {
-        flashLock = Math.min(100, flashLock + 8);
-        if (flashLock === 100) ctx.status("Pilot spotted your heliograph mirror flash!", "good");
-      }
-      if (waveTick > 0) waveTick--;
-      render();
-    }, 90);
-    ctx.onCleanup(() => clearInterval(timer));
-
-    ctx.controls.append(
-      ctx.btn("📣 Whistle Blast (Tap 3×)", triggerWhistle, { primary: true }),
-      ctx.btn("⛺ Lay SOS Markers", () => {
-        sosPlaced = [true, true, true];
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("↺ Reset Signals", () => {
-        flashLock = 0;
-        whistleTaps = [];
-        whistleDone = false;
-        sosPlaced = [false, false, false];
-        ctx.sfx.pop();
-        render();
-      }),
-    );
+    ctrlRow(ctx, [
+      ctx.btn("🌅 Morning", () => { sunX = 130; ctx.sfx.pop(); render(); }),
+      ctx.btn("☀️ Noon", () => { sunX = 320; ctx.sfx.pop(); render(); }),
+      ctx.btn("🌇 Afternoon", () => { sunX = 505; ctx.sfx.pop(); render(); }),
+    ]);
     render();
   }
 
-  // 9. MS: Weather Hazards (Flash Flood & Lightning)
-  function mountWeatherHazards(ctx) {
-    const svg = ctx.svg("Weather hazards barometer and terrain positioning lab", "0 0 640 400");
+  // 1.5: Stay-Together Buddy Whistle (3-6)
+  function mountBuddyWhistle(ctx) {
+    const svg = ctx.svg("Stay-together buddy trail and whistle signal", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let hikerX = 505; // start near dry wash!
-    let posture = "standing"; // "standing" | "crouch"
-    let stormTick = 0;
-    let simulated = false;
+    const leader = { x: 155, y: 245 };
+    let buddy = { x: 485, y: 155 };
+    let ringR = 0;
+    let blasts = 0;
+    let rafId = null;
 
-    const zones = [
-      { id: "summit", name: "Exposed Summit Ridge", xMin: 20, xMax: 165, y: 120, hazard: "Direct Lightning Strike ⚡" },
-      { id: "tree", name: "Tall Lone Tree", xMin: 165, xMax: 280, y: 215, hazard: "Side-Flash & Ground Current ⚡" },
-      { id: "mid", name: "Low Mid-Slope Woods", xMin: 280, xMax: 430, y: 255, hazard: "Safe Zone ✅" },
-      { id: "wash", name: "Dry Canyon Wash", xMin: 430, xMax: 615, y: 318, hazard: "Flash Flood Surge 🌊" },
-    ];
+    ctx.onCleanup(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+    });
 
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#cbd5e1", stroke: "#475569", "stroke-width": 2 });
-    const skyLayer = ctx.shape(svg, "g", {});
-    const terrainLayer = ctx.shape(svg, "g", {});
+    const sceneLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
 
-    function terrainY(x) {
-      if (x < 165) return 115 + ((x - 20) / 145) * 95;
-      if (x < 290) return 210 + ((x - 165) / 125) * 40;
-      if (x < 430) return 250 + ((x - 290) / 140) * 65;
-      return 315;
-    }
-
-    const hikerHandle = ctx.handle(svg, hikerX, terrainY(hikerX), {
-      color: "#0d7a5f",
+    const buddyHandle = ctx.handle(handleLayer, buddy.x, buddy.y, {
+      color: "#d97706",
       r: 15,
-      label: "⛺",
+      hitR: 26,
+      label: "🎒",
       pulse: true,
-      onDrag: (x) => {
-        hikerX = clamp(x, 45, 585);
-        simulated = false;
+      attrs: { "aria-label": "Drag buddy hiker closer to trail leader" },
+      onDrag: (px, py) => {
+        buddy = { x: clamp(px, 55, 585), y: clamp(py, 55, 345) };
         render();
       },
     });
 
-    function activeZone() {
-      return zones.find((z) => hikerX >= z.xMin && hikerX <= z.xMax) || zones[2];
-    }
-
-    function render() {
-      const hy = terrainY(hikerX);
-      hikerHandle.querySelectorAll("circle").forEach((c) => {
-        c.setAttribute("cx", hikerX);
-        c.setAttribute("cy", hy - 14);
-      });
-      const lbl = hikerHandle.querySelector("text");
-      if (lbl) {
-        lbl.setAttribute("x", hikerX);
-        lbl.setAttribute("y", hy - 9);
-        lbl.textContent = posture === "crouch" ? "🛡️" : "⛺";
-      }
-
-      skyLayer.replaceChildren();
-      // Anvil cloud & upstream rain
-      ctx.shape(skyLayer, "path", {
-        d: "M 95 64 Q 145 18 250 32 Q 360 15 495 36 Q 585 45 550 88 L 110 88 Z",
-        fill: "#475569",
-      });
-      // Barometer gauge top right
-      ctx.shape(skyLayer, "rect", { x: 448, y: 18, width: 172, height: 68, rx: 12, fill: "rgba(255,255,255,0.92)", stroke: "#334155", "stroke-width": 2 });
-      ctx.shape(skyLayer, "text", { x: 534, y: 39, "text-anchor": "middle", "font-size": 12, "font-weight": 800, text: "Barometer: 989 hPa ⬇" });
-      ctx.shape(skyLayer, "text", { x: 534, y: 58, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#dc2626", text: "-4.5 hPa/hr (Storm!)" });
-      ctx.shape(skyLayer, "text", { x: 534, y: 76, "text-anchor": "middle", "font-size": 11, "font-weight": 700, text: "Upstream Canyon Rain" });
-
-      if (simulated) {
-        ctx.shape(skyLayer, "path", { d: "M 105 88 L 90 112 L 104 114 L 88 140", fill: "none", stroke: "#facc15", "stroke-width": 4.5 });
-        ctx.shape(skyLayer, "path", { d: "M 225 88 L 220 135 L 232 138 L 222 175", fill: "none", stroke: "#facc15", "stroke-width": 4.5 });
-      }
-
-      terrainLayer.replaceChildren();
-      ctx.shape(terrainLayer, "polygon", {
-        points: "10,390 10,115 165,210 290,250 430,315 630,315 630,390",
-        fill: "#65a30d",
-        stroke: "#365314",
-        "stroke-width": 3,
-      });
-      // Lone tall tree
-      ctx.shape(terrainLayer, "rect", { x: 218, y: 170, width: 10, height: 55, fill: "#78350f" });
-      ctx.shape(terrainLayer, "text", { x: 223, y: 175, "text-anchor": "middle", "font-size": 44, text: "🌲" });
-      // Safe mid-slope small scrub
-      ctx.shape(terrainLayer, "text", { x: 350, y: 266, "text-anchor": "middle", "font-size": 24, text: "🌱" });
-      // Flash flood surge in dry wash
-      ctx.shape(terrainLayer, "rect", {
-        x: 432,
-        y: simulated ? 286 : 312,
-        width: 196,
-        height: simulated ? 32 : 8,
-        rx: 6,
-        fill: simulated ? "#0284c7" : "#a8a29e",
-      });
-      zones.forEach((z) => {
-        ctx.shape(terrainLayer, "text", {
-          x: (z.xMin + z.xMax) / 2,
-          y: 368,
-          "text-anchor": "middle",
-          "font-size": 11.5,
-          "font-weight": 800,
-          fill: "#ffffff",
-          text: z.name.split(" ")[0],
-        });
-      });
-
-      const z = activeZone();
-      const safe = z.id === "mid" && posture === "crouch";
-      setReadout(ctx, [
-        ["Barometer", "989 hPa (Rapid Drop)"],
-        ["Selected Site", z.name],
-        ["Posture", posture === "crouch" ? "⚡ Lightning Crouch" : "Standing / Tent"],
-        ["Risk Assessment", z.id === "mid" ? (safe ? "Minimal Risk ✅" : "Low Terrain — Crouch!") : z.hazard],
-      ]);
-    }
-
-    ctx.controls.append(
-      ctx.btn("⚡ Toggle Lightning Crouch", () => {
-        posture = posture === "crouch" ? "standing" : "crouch";
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("⛈️ Simulate Storm", () => {
-        simulated = true;
-        const z = activeZone();
-        const ok = z.id === "mid" && posture === "crouch";
-        if (ok) {
-          playWin(ctx);
-          ctx.status("Safe mid-slope + lightning crouch avoided flood & strike!", "good");
-        } else {
-          ctx.status(`Hazard at ${z.name}: ${z.hazard}! Move to Mid-Slope & Crouch.`, "danger");
-        }
-        render();
-      }, { primary: true }),
-    );
-    render();
-  }
-
-  // 10. MS: Hydration, Electrolytes & Caloric Budget
-  function mountRationBudget(ctx) {
-    const svg = ctx.svg("Hydration electrolytes and caloric budget simulator", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let env = "desert"; // "desert" | "alpine"
-    let waterPerDay = 2.0; // L/day out of 6.0 L
-    let elecPerDay = 2; // tabs/day out of 6
-    let kcalPerDay = 1500; // kcal/day out of 4500
-    let pace = "steady"; // "rest" | "steady" | "forced"
-
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#fefce8", stroke: "#ca8a04", "stroke-width": 2 });
-    const artLayer = ctx.shape(svg, "g", {});
-
-    function simulate3Days() {
-      const sweatRate =
-        (env === "desert" ? 2.4 : 1.4) * (pace === "forced" ? 1.55 : pace === "steady" ? 1.0 : 0.6);
-      const energyNeed =
-        (env === "alpine" ? 3100 : 2400) * (pace === "forced" ? 1.35 : pace === "steady" ? 1.0 : 0.72);
-      const totalWaterUsed = waterPerDay * 3;
-      const totalElecUsed = elecPerDay * 3;
-      const totalKcalUsed = kcalPerDay * 3;
-
-      const overLimit = totalWaterUsed > 6.0 || totalElecUsed > 6 || totalKcalUsed > 4500;
-      const hydrationPct = Math.round(clamp((waterPerDay / sweatRate) * 100, 30, 125));
-      // Hyponatremia if drinking lots of water with too few electrolytes
-      const sodiumMmol = Math.round(clamp(140 + (elecPerDay - waterPerDay * 0.85) * 4.2, 124, 152));
-      const kcalBalance = Math.round(kcalPerDay - energyNeed);
-
-      let stateMsg = "Balanced 3-Day Ration ✅";
-      let tone = "good";
-      if (overLimit) {
-        stateMsg = "Exceeds Pack Supply! Reduce daily allotment.";
-        tone = "danger";
-      } else if (sodiumMmol < 135) {
-        stateMsg = "Hyponatremia Risk (Low Na+)! Add electrolytes or pace down.";
-        tone = "danger";
-      } else if (hydrationPct < 75) {
-        stateMsg = "Dehydration Risk! Slow pace or increase water.";
-        tone = "warn";
-      } else if (kcalBalance < -1200) {
-        stateMsg = "Severe Caloric Deficit! Slow pace or increase kcal.";
-        tone = "warn";
-      }
-      return {
-        sweatRate,
-        energyNeed,
-        totalWaterUsed,
-        totalElecUsed,
-        totalKcalUsed,
-        hydrationPct,
-        sodiumMmol,
-        kcalBalance,
-        stateMsg,
-        tone,
-      };
-    }
-
-    function drawGauge(x, y, label, pct, color, valText) {
-      ctx.shape(artLayer, "rect", { x, y, width: 170, height: 112, rx: 14, fill: "#ffffff", stroke: "#cbd5e1", "stroke-width": 2 });
-      ctx.shape(artLayer, "text", { x: x + 85, y: y + 26, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, text: label });
-      ctx.shape(artLayer, "rect", { x: x + 16, y: y + 48, width: 138, height: 18, rx: 9, fill: "#e2e8f0" });
-      ctx.shape(artLayer, "rect", { x: x + 16, y: y + 48, width: clamp(pct * 1.38, 6, 138), height: 18, rx: 9, fill: color });
-      ctx.shape(artLayer, "text", { x: x + 85, y: y + 92, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: color, text: valText });
-    }
-
-    function render() {
-      const sim = simulate3Days();
-      artLayer.replaceChildren();
-      ctx.shape(artLayer, "text", {
-        x: 320,
-        y: 44,
-        "text-anchor": "middle",
-        "font-size": 17,
-        "font-weight": 800,
-        text: `${env === "desert" ? "☀️ Desert" : "❄️ Alpine"} · Pack: 6.0L Water · 6 Na+ Tabs · 4500 kcal`,
-      });
-
-      drawGauge(42, 74, "💧 Hydration", sim.hydrationPct, sim.hydrationPct >= 78 ? "#0284c7" : "#dc2626", `${sim.hydrationPct}% (${sim.totalWaterUsed.toFixed(1)}/6L)`);
-      drawGauge(235, 74, "⚡ Serum Na+", ((sim.sodiumMmol - 122) / 30) * 100, sim.sodiumMmol >= 135 && sim.sodiumMmol <= 146 ? "#16a34a" : "#dc2626", `${sim.sodiumMmol} mmol/L`);
-      drawGauge(428, 74, "🥪 Energy", clamp((kcalPerDay / sim.energyNeed) * 100, 10, 100), sim.kcalBalance >= -1100 ? "#d97706" : "#dc2626", `${kcalPerDay} / ${Math.round(sim.energyNeed)} kcal`);
-
-      // Interactive visual bottles/tabs/bars on bottom
-      ctx.shape(artLayer, "rect", { x: 42, y: 215, width: 556, height: 150, rx: 16, fill: "#ffffff", stroke: "#cbd5e1", "stroke-width": 2 });
-      ctx.shape(artLayer, "text", {
-        x: 320,
-        y: 252,
-        "text-anchor": "middle",
-        "font-size": 15.5,
-        "font-weight": 800,
-        fill: sim.tone === "good" ? "#16a34a" : sim.tone === "warn" ? "#d97706" : "#dc2626",
-        text: sim.stateMsg,
-      });
-      ctx.shape(artLayer, "text", {
-        x: 320,
-        y: 288,
-        "text-anchor": "middle",
-        "font-size": 13.5,
-        "font-weight": 700,
-        text: `Daily Budget: ${waterPerDay.toFixed(1)} L Water · ${elecPerDay} Na+ Tabs · ${kcalPerDay} kcal · Pace: ${pace.toUpperCase()}`,
-      });
-      ctx.shape(artLayer, "text", {
-        x: 320,
-        y: 322,
-        "text-anchor": "middle",
-        "font-size": 12.5,
-        fill: "#475569",
-        text: `Sweat loss: ${sim.sweatRate.toFixed(1)} L/day · 3-Day Pack Total: ${sim.totalWaterUsed.toFixed(1)}L, ${sim.totalElecUsed} tabs, ${sim.totalKcalUsed} kcal`,
-      });
-
-      ctx.status(sim.stateMsg, sim.tone);
-      setReadout(ctx, [
-        ["Water / Day", `${waterPerDay.toFixed(1)} L (${sim.totalWaterUsed.toFixed(1)}/6L)`],
-        ["Serum Na+", `${sim.sodiumMmol} mmol/L`],
-        ["Caloric Net", `${sim.kcalBalance >= 0 ? "+" : ""}${sim.kcalBalance} kcal/d`],
-      ]);
-    }
-
-    ctx.controls.append(
-      ctx.chipGroup(
-        [
-          ["desert", "☀️ Desert"],
-          ["alpine", "❄️ Alpine"],
-        ],
-        env,
-        (v) => {
-          env = v;
-          render();
-        },
-      ),
-      ctx.chipGroup(
-        [
-          ["rest", "Rest"],
-          ["steady", "Steady"],
-          ["forced", "Forced"],
-        ],
-        pace,
-        (v) => {
-          pace = v;
-          render();
-        },
-      ),
-      ctx.btn("💧 Water ±", () => {
-        waterPerDay = waterPerDay >= 2.5 ? 1.0 : Number((waterPerDay + 0.5).toFixed(1));
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("⚡ Na+ Tabs ±", () => {
-        elecPerDay = (elecPerDay + 1) % 4;
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("🥪 Food kcal ±", () => {
-        kcalPerDay = kcalPerDay >= 2000 ? 1000 : kcalPerDay + 500;
-        ctx.sfx.pop();
-        render();
-      }),
-    );
-    render();
-  }
-
-  // 11. PhD: Bayesian Search-and-Rescue (SAR)
-  function mountBayesianSAR(ctx) {
-    const svg = ctx.svg("Bayesian search and rescue posterior map", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    const sectorDefs = [
-      { id: 0, name: "A · North Ridge", k: 0.72, prior: 0.40, x: 25, y: 55, w: 285, h: 150 },
-      { id: 1, name: "B · Creek Bed", k: 0.45, prior: 0.30, x: 330, y: 55, w: 285, h: 150 },
-      { id: 2, name: "C · Pine Forest", k: 0.28, prior: 0.20, x: 25, y: 222, w: 285, h: 150 },
-      { id: 3, name: "D · Old Trail", k: 0.88, prior: 0.10, x: 330, y: 222, w: 285, h: 150 },
-    ];
-
-    let poa = sectorDefs.map((s) => s.prior);
-    let efforts = [0, 0, 0, 0];
-    let selectedSector = 0;
-    let totalHours = 0;
-    let posTotal = 0;
-    let found = false;
-    let trueSector = 1; // Creek Bed
-
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#f0fdf4", stroke: "#15803d", "stroke-width": 2 });
-    const mapLayer = ctx.shape(svg, "g", {});
-
-    function podFor(idx, hrs) {
-      return 1 - Math.exp(-sectorDefs[idx].k * hrs);
-    }
-
-    function dispatchSweep(hours) {
-      if (found) return;
-      const j = selectedSector;
-      const pod = podFor(j, hours);
-      efforts[j] += hours;
-      totalHours += hours;
-
-      // Probabilistic or guaranteed find once cumulative effort in trueSector is strong
-      const cumPod = podFor(j, efforts[j]);
-      if (j === trueSector && (cumPod > 0.72 || Math.random() < pod)) {
-        found = true;
-        posTotal = 1;
+    function blowWhistle() {
+      playWhistleTone(2780, 0.22);
+      blasts = (blasts % 3) + 1;
+      ringR = 24;
+      // Gently pull buddy 35% closer toward leader when whistle sounds!
+      buddy.x = lerp(buddy.x, leader.x + 70, 0.35);
+      buddy.y = lerp(buddy.y, leader.y, 0.35);
+      if (dist(leader.x, leader.y, buddy.x, buddy.y) <= 135 && blasts === 3) {
         playWin(ctx);
-        ctx.status(`Hiker located in ${sectorDefs[j].name} after ${totalHours} team-hours!`, "good");
-        render();
-        return;
       }
-
-      // Bayesian posterior update given negative detection in sector j
-      const denom = 1 - poa[j] * pod;
-      posTotal = 1 - (1 - posTotal) * denom;
-      poa = poa.map((p, i) => (i === j ? (p * (1 - pod)) / denom : p / denom));
-      ctx.sfx.pop();
-      ctx.status(`Negative sweep in ${sectorDefs[j].name} (POD ${(pod * 100).toFixed(0)}%). Posterior shifted!`);
+      if (!rafId) {
+        const tick = () => {
+          ringR += 10;
+          render();
+          if (ringR < 260) rafId = requestAnimationFrame(tick);
+          else {
+            ringR = 0;
+            rafId = null;
+            render();
+          }
+        };
+        rafId = requestAnimationFrame(tick);
+      }
       render();
     }
 
     function render() {
-      mapLayer.replaceChildren();
-      ctx.shape(mapLayer, "text", {
-        x: 320,
-        y: 38,
-        "text-anchor": "middle",
-        "font-size": 16,
-        "font-weight": 800,
-        text: "Tap Sector -> Dispatch Team -> Bayesian Posterior Update",
+      sceneLayer.replaceChildren();
+      moveHandle(buddyHandle, buddy.x, buddy.y);
+
+      ctx.shape(sceneLayer, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 22, fill: "var(--surv-mint)", stroke: "var(--surv-svg-green)", "stroke-width": 2 });
+      // Winding forest trail
+      ctx.shape(sceneLayer, "path", {
+        d: "M 40 270 Q 190 235 320 205 T 600 135",
+        fill: "none",
+        stroke: "#d97706",
+        "stroke-width": 28,
+        "stroke-linecap": "round",
+        opacity: 0.38,
       });
 
-      sectorDefs.forEach((sec, idx) => {
-        const p = poa[idx];
-        const isSel = idx === selectedSector;
-        const fillAlpha = clamp(0.12 + p * 0.75, 0.1, 0.85);
-        const g = ctx.shape(mapLayer, "g", {
-          style: "cursor:pointer",
-          onclick: () => {
-            selectedSector = idx;
-            ctx.sfx.pop();
-            render();
-          },
-        });
-        ctx.shape(g, "rect", {
-          x: sec.x,
-          y: sec.y,
-          width: sec.w,
-          height: sec.h,
-          rx: 16,
-          fill: found && idx === trueSector ? "#bbf7d0" : `rgba(234, 88, 12, ${fillAlpha.toFixed(2)})`,
-          stroke: isSel ? "#0f172a" : "#64748b",
-          "stroke-width": isSel ? 4 : 2,
-        });
-        ctx.shape(g, "text", { x: sec.x + 16, y: sec.y + 30, "font-size": 15, "font-weight": 800, text: sec.name });
-        ctx.shape(g, "text", {
-          x: sec.x + 16,
-          y: sec.y + 68,
-          "font-size": 28,
-          "font-weight": 900,
-          text: found && idx === trueSector ? "🏕️ FOUND!" : `POA ${(p * 100).toFixed(1)}%`,
-        });
-        ctx.shape(g, "text", {
-          x: sec.x + 16,
-          y: sec.y + 102,
-          "font-size": 13,
-          "font-weight": 700,
-          text: `Visibility k=${sec.k} · Effort: ${efforts[idx]} hr`,
-        });
-        ctx.shape(g, "text", {
-          x: sec.x + 16,
-          y: sec.y + 126,
-          "font-size": 12.5,
-          "font-weight": 700,
-          fill: "#1e293b",
-          text: `Next 2h POD: ${(podFor(idx, 2) * 100).toFixed(0)}%`,
-        });
+      // Safe sightline circle around leader
+      const dPx = dist(leader.x, leader.y, buddy.x, buddy.y);
+      const dMeters = Math.round(dPx / 9);
+      const together = dPx <= 135;
+
+      ctx.shape(sceneLayer, "circle", {
+        cx: leader.x,
+        cy: leader.y,
+        r: 135,
+        fill: together ? "rgba(13, 122, 95, 0.14)" : "rgba(190, 18, 60, 0.08)",
+        stroke: together ? "var(--surv-svg-green)" : "var(--surv-svg-coral)",
+        "stroke-width": 2.5,
+        "stroke-dasharray": "7 5",
       });
 
-      const bestIdx = poa.indexOf(Math.max(...poa));
-      setReadout(ctx, [
-        ["Selected Sector", sectorDefs[selectedSector].name],
-        ["Highest Posterior", `${sectorDefs[bestIdx].name} (${(poa[bestIdx] * 100).toFixed(1)}%)`],
-        ["Cumulative POS", `${(posTotal * 100).toFixed(1)}%`],
-        ["Total Team Hours", `${totalHours} hr`],
-      ]);
-    }
-
-    ctx.controls.append(
-      ctx.btn("🔍 Search 1 hr", () => dispatchSweep(1)),
-      ctx.btn("🔎 Search 2 hr", () => dispatchSweep(2), { primary: true }),
-      ctx.btn("↺ New SAR Mission", () => {
-        poa = sectorDefs.map((s) => s.prior);
-        efforts = [0, 0, 0, 0];
-        totalHours = 0;
-        posTotal = 0;
-        found = false;
-        trueSector = Math.floor(Math.random() * 4);
-        ctx.sfx.pop();
-        render();
-      }),
-    );
-    render();
-  }
-
-  // 12. PhD: Thermoregulation & Exposure Modeling
-  function mountThermoregulation(ctx) {
-    const svg = ctx.svg("Thermoregulation ODE and wind chill curve", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let fabric = "wool"; // "wool" (2.1 clo) | "cotton" (0.25 clo wet)
-    let windKmh = 25;
-    let ambC = -5;
-    let activity = "rest"; // "rest" (90W) | "walk" (240W)
-
-    ctx.shape(svg, "rect", { x: 10, y: 10, width: 620, height: 380, rx: 22, fill: "#f8fafc", stroke: "#0284c7", "stroke-width": 2 });
-    const plotLayer = ctx.shape(svg, "g", {});
-
-    function simulateODE() {
-      const cloBase = fabric === "wool" ? 2.1 : 0.25;
-      const cloEff = cloBase / (1 + windKmh * 0.012);
-      const R_total = cloEff * 0.155 + 0.08 / (1 + Math.sqrt(windKmh) * 0.18); // m2*K/W
-      const area = 1.85; // m2
-      const C_body = 240000; // J/K (70 kg * 3470 J/kgK)
-      const M_base = activity === "walk" ? 240 : 90;
-
-      const pts = [];
-      let T = 37.0;
-      const dt = 60; // 1 min steps for 360 min (6 hrs)
-      let hypoMin = null;
-      let criticalMin = null;
-
-      for (let m = 0; m <= 360; m += 1) {
-        if (m % 5 === 0) pts.push({ tMin: m, T });
-        if (hypoMin === null && T < 35.0) hypoMin = m;
-        if (criticalMin === null && T < 30.0) criticalMin = m;
-
-        // Shivering thermogenesis peaks at 34.5C (+220W), exhausts below 31C
-        let M_shiv = 0;
-        if (T < 36.6 && T > 30.5) {
-          M_shiv = 220 * Math.exp(-Math.pow((T - 34.5) / 1.8, 2));
-        }
-        const Q_loss = (area * (T - ambC)) / R_total;
-        const dT = ((M_base + M_shiv - Q_loss) / C_body) * dt;
-        T = clamp(T + dT, 24.0, 38.2);
+      // Expanding acoustic wave ring
+      if (ringR > 0) {
+        ctx.shape(sceneLayer, "circle", {
+          cx: leader.x,
+          cy: leader.y,
+          r: ringR,
+          fill: "none",
+          stroke: "var(--surv-svg-blue)",
+          "stroke-width": 3.5,
+          opacity: clamp(1 - ringR / 260, 0.1, 0.9),
+        });
       }
-      const wc =
-        windKmh >= 5 && ambC <= 10
-          ? 13.12 + 0.6215 * ambC - 11.37 * Math.pow(windKmh, 0.16) + 0.3965 * ambC * Math.pow(windKmh, 0.16)
-          : ambC;
-      return { pts, finalT: T, hypoMin, criticalMin, wc, cloEff };
-    }
 
-    function render() {
-      const sim = simulateODE();
-      plotLayer.replaceChildren();
+      // Sightline dashed line
+      ctx.shape(sceneLayer, "line", {
+        x1: leader.x,
+        y1: leader.y,
+        x2: buddy.x,
+        y2: buddy.y,
+        stroke: together ? "var(--surv-svg-green)" : "var(--surv-svg-coral)",
+        "stroke-width": 2.5,
+        "stroke-dasharray": "5 5",
+      });
 
-      ctx.shape(plotLayer, "text", {
-        x: 320,
-        y: 38,
+      // Leader character
+      ctx.shape(sceneLayer, "circle", { cx: leader.x, cy: leader.y, r: 24, fill: "#ffffff", stroke: "var(--surv-svg-green)", "stroke-width": 3 });
+      ctx.shape(sceneLayer, "text", { x: leader.x, y: leader.y + 8, "text-anchor": "middle", "font-size": 24, text: "🥾" });
+
+      // Clickable big stage whistle button
+      const wBtn = makeStageBtn(ctx, sceneLayer, "Blow buddy whistle", blowWhistle);
+      ctx.shape(wBtn, "rect", {
+        x: 34,
+        y: 34,
+        width: 170,
+        height: 48,
+        rx: 16,
+        fill: "var(--surv-svg-panel)",
+        stroke: "var(--surv-svg-blue)",
+        "stroke-width": 2.5,
+      });
+      ctx.shape(wBtn, "text", {
+        x: 119,
+        y: 64,
         "text-anchor": "middle",
         "font-size": 14,
         "font-weight": 800,
-        text: `Core Temperature ODE (6h · T_amb ${ambC}°C · Wind ${windKmh} km/h)`,
+        fill: "var(--surv-svg-blue)",
+        text: `📣 Whistle (${blasts}/3)`,
       });
 
-      // Plot axes x=75..595, y=64..320 (T=38 down to 26)
-      const x0 = 75, y0 = 64, w = 520, h = 256;
-      ctx.shape(plotLayer, "rect", { x: x0, y: y0, width: w, height: h, fill: "#ffffff", stroke: "#cbd5e1", "stroke-width": 2 });
-
-      // Danger shading < 35C and < 30C
-      const y35 = y0 + ((38 - 35) / 12) * h;
-      const y30 = y0 + ((38 - 30) / 12) * h;
-      ctx.shape(plotLayer, "rect", { x: x0, y: y35, width: w, height: y30 - y35, fill: "rgba(245, 158, 11, 0.14)" });
-      ctx.shape(plotLayer, "rect", { x: x0, y: y30, width: w, height: y0 + h - y30, fill: "rgba(220, 38, 38, 0.14)" });
-
-      [38, 35, 32, 30, 26].forEach((temp) => {
-        const yy = y0 + ((38 - temp) / 12) * h;
-        ctx.shape(plotLayer, "line", { x1: x0, y1: yy, x2: x0 + w, y2: yy, stroke: "#e2e8f0", "stroke-width": 1 });
-        ctx.shape(plotLayer, "text", { x: x0 - 8, y: yy + 4, "text-anchor": "end", "font-size": 12, "font-weight": 700, text: `${temp}°C` });
-      });
-      [0, 1, 2, 3, 4, 5, 6].forEach((hr) => {
-        const xx = x0 + (hr / 6) * w;
-        ctx.shape(plotLayer, "text", { x: xx, y: y0 + h + 20, "text-anchor": "middle", "font-size": 12, "font-weight": 700, text: `${hr}h` });
-      });
-
-      const d = sim.pts
-        .map((pt, i) => {
-          const px = x0 + (pt.tMin / 360) * w;
-          const py = y0 + ((38 - pt.T) / 12) * h;
-          return `${i === 0 ? "M" : "L"} ${px.toFixed(1)} ${py.toFixed(1)}`;
-        })
-        .join(" ");
-      ctx.shape(plotLayer, "path", {
-        d,
-        fill: "none",
-        stroke: sim.finalT >= 35 ? "#16a34a" : sim.finalT >= 30 ? "#d97706" : "#dc2626",
-        "stroke-width": 4,
-        "stroke-linecap": "round",
-      });
-      ctx.shape(plotLayer, "text", { x: x0 + 12, y: y35 - 6, "font-size": 11.5, "font-weight": 800, fill: "#b45309", text: "35°C Mild Hypothermia" });
-      ctx.shape(plotLayer, "text", { x: x0 + 12, y: y30 - 6, "font-size": 11.5, "font-weight": 800, fill: "#b91c1c", text: "30°C Critical (Shivering Fails)" });
-
-      ctx.status(
-        sim.hypoMin !== null
-          ? `Hypothermia (<35°C) at ${sim.hypoMin} min! Upgrade to Dry Wool or reduce wind.`
-          : sim.finalT < 35.5
-            ? `Core temp cooled to ${sim.finalT.toFixed(1)}°C at 6h — stay active or shelter.`
-            : `Dry insulation preserves core temp (${sim.finalT.toFixed(1)}°C at 6h).`,
-        sim.finalT >= 35.5 ? "good" : sim.finalT >= 30 ? "warn" : "danger",
+      callout(
+        ctx,
+        sceneLayer,
+        420,
+        54,
+        together ? `Buddy Safe in Sight (${dMeters} m) ✅` : `Too Far (${dMeters} m) — Blow Whistle!`,
+        { color: together ? "var(--surv-svg-green)" : "var(--surv-svg-coral)", fontSize: 13 },
       );
 
-      setReadout(ctx, [
-        ["Insulation", `${fabric === "wool" ? "Dry Wool" : "Wet Cotton"} (${sim.cloEff.toFixed(2)} clo)`],
-        ["Wind Chill", `${sim.wc.toFixed(1)} °C`],
-        ["6-Hr Core T", `${sim.finalT.toFixed(1)} °C`],
-        ["<35°C Time", sim.hypoMin !== null ? `${sim.hypoMin} min` : "Safe (>6 hr)"],
+      ctx.status(
+        together ? "Buddies stay inside sight & earshot on every trail!" : "Tap the whistle or drag your buddy inside the green circle!",
+        together ? "good" : "warn",
+      );
+      addReadout(ctx, [
+        ["Trail Distance", `${dMeters} m`],
+        ["Sight Zone", together ? "In Sight ✅" : "Lost Sight ⚠️"],
+        ["Whistle Blasts", `${blasts} / 3`],
       ]);
     }
 
-    ctx.controls.append(
-      ctx.chipGroup(
-        [
-          ["wool", "🧣 Dry Wool"],
-          ["cotton", "💧 Wet Cotton"],
-        ],
-        fabric,
-        (v) => {
-          fabric = v;
-          render();
-        },
-      ),
-      ctx.chipGroup(
-        [
-          ["rest", "Rest (90W)"],
-          ["walk", "Brisk (240W)"],
-        ],
-        activity,
-        (v) => {
-          activity = v;
-          render();
-        },
-      ),
-      ctx.btn("💨 Wind: 5 / 25 / 45 km/h", () => {
-        windKmh = windKmh === 5 ? 25 : windKmh === 25 ? 45 : 5;
+    ctrlRow(ctx, [
+      ctx.btn("📣 Blow Whistle", blowWhistle, { primary: true }),
+      ctx.btn("↺ Wander Buddy", () => {
+        buddy = { x: 515, y: 120 };
+        blasts = 0;
         ctx.sfx.pop();
         render();
       }),
-      ctx.btn("🌡️ Air: +5 / -5 / -15°C", () => {
-        ambC = ambC === 5 ? -5 : ambC === -5 ? -15 : 5;
-        ctx.sfx.pop();
-        render();
-      }),
-    );
+    ]);
     render();
   }
 
-  const chapters = [
+  // 1.6: Safe Berry vs Look-Alike Check (3-6)
+  function mountSafeBerryCheck(ctx) {
+    const svg = ctx.svg("Magnifying lens botanical berry safety check", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const bushes = [
+      {
+        id: "blueberry",
+        name: "Wild Blueberry",
+        safe: true,
+        x: 135,
+        y: 195,
+        berryColor: "#1d4ed8",
+        clue: "5-point star crown · Single smooth oval leaves",
+        shortClue: "Star crown on berry",
+        choice: null,
+        inspected: false,
+      },
+      {
+        id: "baneberry",
+        name: "White Baneberry",
+        safe: false,
+        x: 320,
+        y: 195,
+        berryColor: "#f8fafc",
+        clue: "Dark dot 'doll eye' · Bright red thick stem",
+        shortClue: "Black dot + red stem!",
+        choice: null,
+        inspected: false,
+      },
+      {
+        id: "holly",
+        name: "Wild Holly",
+        safe: false,
+        x: 505,
+        y: 195,
+        berryColor: "#dc2626",
+        clue: "Spiky sharp leaf points · Bitter toxic berry",
+        shortClue: "Spiky sharp leaves!",
+        choice: null,
+        inspected: false,
+      },
+    ];
+
+    let lens = { x: 220, y: 115 };
+    const sceneLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const lensHandle = ctx.handle(handleLayer, lens.x, lens.y, {
+      color: "#0369a1",
+      r: 16,
+      hitR: 26,
+      label: "🔍",
+      pulse: true,
+      attrs: { "aria-label": "Drag magnifying glass over berry bushes" },
+      onDrag: (px, py) => {
+        lens = { x: clamp(px, 50, 590), y: clamp(py, 50, 320) };
+        for (const b of bushes) {
+          if (dist(lens.x, lens.y, b.x, b.y) < 64 && !b.inspected) {
+            b.inspected = true;
+            ctx.sfx.pop();
+          }
+        }
+        render();
+      },
+    });
+
+    function markBush(idx, pickSafe) {
+      const b = bushes[idx];
+      if (!b.inspected) {
+        ctx.status("Slide the 🔍 lens over that bush first to inspect its clues!", "warn");
+        return;
+      }
+      b.choice = pickSafe;
+      const right = b.choice === b.safe;
+      if (right && bushes.every((x) => x.choice === x.safe)) playWin(ctx);
+      else ctx.sfx.pop();
+      render();
+    }
+
+    function render() {
+      sceneLayer.replaceChildren();
+      moveHandle(lensHandle, lens.x, lens.y);
+
+      ctx.shape(sceneLayer, "rect", {
+        x: 14,
+        y: 14,
+        width: 612,
+        height: 372,
+        rx: 22,
+        fill: "var(--surv-svg-panel)",
+        stroke: "var(--surv-svg-green)",
+        "stroke-width": 2,
+      });
+
+      callout(ctx, sceneLayer, 320, 42, "Rule: Never eat wild berries without inspecting with an adult!", {
+        color: "var(--surv-svg-ink)",
+        fontSize: 13,
+      });
+
+      const activeBush = bushes.find((b) => dist(lens.x, lens.y, b.x, b.y) < 68);
+
+      bushes.forEach((b, idx) => {
+        const focused = activeBush === b;
+        ctx.shape(sceneLayer, "ellipse", {
+          cx: b.x,
+          cy: b.y,
+          rx: 68,
+          ry: 56,
+          fill: "var(--surv-mint)",
+          stroke: focused ? "var(--surv-svg-blue)" : "var(--surv-svg-green)",
+          "stroke-width": focused ? 3.5 : 2,
+        });
+
+        // Leaves (spiky for holly, smooth for others)
+        if (b.id === "holly") {
+          ctx.shape(sceneLayer, "polygon", {
+            points: `${b.x - 36},${b.y - 10} ${b.x - 18},${b.y - 34} ${b.x},${b.y - 14} ${b.x + 18},${b.y - 34} ${b.x + 36},${b.y - 10}`,
+            fill: "#15803d",
+          });
+        } else if (b.id === "baneberry") {
+          ctx.shape(sceneLayer, "line", { x1: b.x - 20, y1: b.y + 18, x2: b.x + 20, y2: b.y - 10, stroke: "#dc2626", "stroke-width": 5, "stroke-linecap": "round" });
+        }
+
+        // Berry cluster
+        [[-16, -4], [4, -14], [18, 6]].forEach(([dx, dy]) => {
+          ctx.shape(sceneLayer, "circle", {
+            cx: b.x + dx,
+            cy: b.y + dy,
+            r: 12,
+            fill: b.berryColor,
+            stroke: "#0f172a",
+            "stroke-width": 1.8,
+          });
+          if (b.id === "baneberry") {
+            ctx.shape(sceneLayer, "circle", { cx: b.x + dx, cy: b.y + dy, r: 3.5, fill: "#0f172a" });
+          } else if (b.id === "blueberry") {
+            ctx.shape(sceneLayer, "circle", { cx: b.x + dx, cy: b.y + dy - 5, r: 2.5, fill: "#93c5fd" });
+          }
+        });
+
+        ctx.shape(sceneLayer, "text", {
+          x: b.x,
+          y: b.y + 78,
+          "text-anchor": "middle",
+          "font-size": 12.5,
+          "font-weight": 800,
+          text: b.inspected ? b.shortClue : "Drag 🔍 here",
+        });
+
+        // Two compact stage decision buttons below each bush
+        const safeBtn = makeStageBtn(ctx, sceneLayer, `Mark bush ${idx + 1} safe`, () => markBush(idx, true));
+        ctx.shape(safeBtn, "rect", {
+          x: b.x - 62,
+          y: 294,
+          width: 58,
+          height: 40,
+          rx: 10,
+          fill: b.choice === true ? "#bbf7d0" : "var(--surv-svg-panel-alt)",
+          stroke: b.choice === true ? "#15803d" : "var(--surv-svg-panel-stroke)",
+          "stroke-width": 2,
+        });
+        ctx.shape(safeBtn, "text", { x: b.x - 33, y: 319, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: b.choice === true ? "#0f172a" : "var(--surv-svg-ink)", text: "🧺 Safe" });
+
+        const noBtn = makeStageBtn(ctx, sceneLayer, `Mark bush ${idx + 1} do not eat`, () => markBush(idx, false));
+        ctx.shape(noBtn, "rect", {
+          x: b.x + 4,
+          y: 294,
+          width: 58,
+          height: 40,
+          rx: 10,
+          fill: b.choice === false ? "#fecdd3" : "var(--surv-svg-panel-alt)",
+          stroke: b.choice === false ? "#be123c" : "var(--surv-svg-panel-stroke)",
+          "stroke-width": 2,
+        });
+        ctx.shape(noBtn, "text", { x: b.x + 33, y: 319, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: b.choice === false ? "#0f172a" : "var(--surv-svg-ink)", text: "🚫 Wild" });
+      });
+
+      if (activeBush) {
+        callout(ctx, sceneLayer, 320, 362, `Lens Clue: ${activeBush.clue}`, {
+          color: activeBush.safe ? "var(--surv-svg-green)" : "var(--surv-svg-coral)",
+          fontSize: 12.5,
+        });
+      }
+
+      const solved = bushes.filter((b) => b.choice === b.safe).length;
+      ctx.status(
+        solved === 3
+          ? "All 3 bushes checked safely! Leave look-alikes untouched!"
+          : "Drag 🔍 over each bush to inspect leaves & stems before sorting.",
+        solved === 3 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Inspected", `${bushes.filter((b) => b.inspected).length} / 3 bushes`],
+        ["Sorted Right", `${solved} / 3`],
+        ["Active Clue", activeBush ? activeBush.name : "Move 🔍"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("↺ Reset Check", () => {
+        bushes.forEach((b) => {
+          b.inspected = false;
+          b.choice = null;
+        });
+        lens = { x: 220, y: 115 };
+        ctx.sfx.pop();
+        render();
+      }),
+    ]);
+    render();
+  }
+
+  // 1.7: Flashlight Shadow Signal (3-6)
+  function mountFlashlightSignal(ctx) {
+    const svg = ctx.svg("Night campfire flashlight beam and shadow signal", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let aim = { x: 465, y: 128 };
+    let lightOn = true;
+    let flashes = [];
+    const target = { x: 515, y: 115 };
+
+    const sceneLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const beamHandle = ctx.handle(handleLayer, aim.x, aim.y, {
+      color: "#eab308",
+      r: 14,
+      hitR: 26,
+      label: "🔦",
+      pulse: true,
+      attrs: { "aria-label": "Aim flashlight beam across the night hill" },
+      onDrag: (px, py) => {
+        aim = { x: clamp(px, 160, 595), y: clamp(py, 48, 320) };
+        render();
+      },
+    });
+
+    function sendPulse(kind) {
+      lightOn = true;
+      flashes.push(kind);
+      if (flashes.length > 6) flashes.shift();
+      const locked = dist(aim.x, aim.y, target.x, target.y) < 58;
+      if (locked && flashes.length >= 3) playWin(ctx);
+      else ctx.sfx.tone(kind === "•" ? 660 : 440, kind === "•" ? 0.08 : 0.22);
+      render();
+    }
+
+    function render() {
+      sceneLayer.replaceChildren();
+      moveHandle(beamHandle, aim.x, aim.y);
+
+      // Night sky
+      ctx.shape(sceneLayer, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 22, fill: "#0f172a", stroke: "#38bdf8", "stroke-width": 2 });
+      // Stars
+      [[90, 62], [170, 44], [290, 76], [410, 48], [565, 62]].forEach(([sx, sy]) => {
+        ctx.shape(sceneLayer, "circle", { cx: sx, cy: sy, r: 2.5, fill: "#fde047" });
+      });
+      // Ridge
+      ctx.shape(sceneLayer, "polygon", { points: "14,386 14,295 250,260 440,175 626,175 626,386", fill: "#1e293b" });
+
+      // Flashlight origin & beam (drawn behind tower)
+      const fx = 95;
+      const fy = 285;
+      const locked = lightOn && dist(aim.x, aim.y, target.x, target.y) < 58;
+
+      if (lightOn) {
+        const ang = Math.atan2(aim.y - fy, aim.x - fx);
+        const spread = 0.22;
+        const len = dist(fx, fy, aim.x, aim.y) + 28;
+        const p1x = fx + Math.cos(ang - spread) * len;
+        const p1y = fy + Math.sin(ang - spread) * len;
+        const p2x = fx + Math.cos(ang + spread) * len;
+        const p2y = fy + Math.sin(ang + spread) * len;
+        ctx.shape(sceneLayer, "polygon", {
+          points: `${fx},${fy} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}`,
+          fill: locked ? "rgba(250, 204, 21, 0.42)" : "rgba(253, 224, 71, 0.26)",
+        });
+      }
+
+      // Ranger lookout tower on hill
+      ctx.shape(sceneLayer, "rect", { x: target.x - 16, y: target.y + 18, width: 32, height: 46, fill: "#475569" });
+      ctx.shape(sceneLayer, "rect", { x: target.x - 24, y: target.y - 8, width: 48, height: 28, rx: 6, fill: "#fde047", stroke: "#ca8a04", "stroke-width": 2 });
+      ctx.shape(sceneLayer, "text", { x: target.x, y: target.y + 12, "text-anchor": "middle", "font-size": 18, text: "🗼" });
+
+      ctx.shape(sceneLayer, "rect", { x: fx - 24, y: fy - 12, width: 42, height: 24, rx: 8, fill: "#ef4444", stroke: "#ffffff", "stroke-width": 2 });
+      ctx.shape(sceneLayer, "text", { x: fx - 3, y: fy + 5, "text-anchor": "middle", "font-size": 14, text: "🔦" });
+
+      // Stage quick-pulse buttons
+      const shortBtn = makeStageBtn(ctx, sceneLayer, "Send short flash", () => sendPulse("•"));
+      ctx.shape(shortBtn, "rect", { x: 42, y: 328, width: 112, height: 42, rx: 12, fill: "#1e293b", stroke: "#fde047", "stroke-width": 2 });
+      ctx.shape(shortBtn, "text", { x: 98, y: 354, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#fde047", text: "• Short Flash" });
+
+      const longBtn = makeStageBtn(ctx, sceneLayer, "Send long flash", () => sendPulse("—"));
+      ctx.shape(longBtn, "rect", { x: 168, y: 328, width: 112, height: 42, rx: 12, fill: "#1e293b", stroke: "#38bdf8", "stroke-width": 2 });
+      ctx.shape(longBtn, "text", { x: 224, y: 354, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#38bdf8", text: "— Long Flash" });
+
+      ctx.shape(sceneLayer, "text", {
+        x: 455,
+        y: 354,
+        "text-anchor": "middle",
+        "font-size": 15,
+        "font-weight": 800,
+        fill: "#f8fafc",
+        text: flashes.length ? `Signal: ${flashes.join(" ")}` : "Aim at 🗼 & tap • or —",
+      });
+
+      ctx.status(
+        locked ? "Ranger tower sees your flashlight beam! Send 3 flashes!" : "Drag the yellow beam handle onto the glowing lookout tower!",
+        locked ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Beam Lock", locked ? "On Tower ✅" : "Aim at 🗼"],
+        ["Flash Pattern", flashes.join(" ") || "None yet"],
+        ["Night Visibility", lightOn ? "High Contrast" : "Beam Off"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("• Short Flash", () => sendPulse("•")),
+      ctx.btn("— Long Flash", () => sendPulse("—")),
+      ctx.btn("💡 Light On/Off", () => { lightOn = !lightOn; ctx.sfx.pop(); render(); }),
+    ]);
+    render();
+  }
+
+  // 1.8: Warm Campfire Circle Distance (3-6)
+  function mountCampfireCircle(ctx) {
+    const svg = ctx.svg("Campfire warmth and safety circle distance", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const fire = { x: 320, y: 205 };
+    let seat = { x: 525, y: 205 };
+
+    const sceneLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const seatHandle = ctx.handle(handleLayer, seat.x, seat.y, {
+      color: "#0d7a5f",
+      r: 15,
+      hitR: 26,
+      label: "🪑",
+      pulse: true,
+      attrs: { "aria-label": "Drag camper seat closer or farther from campfire" },
+      onDrag: (px, py) => {
+        seat = { x: clamp(px, 60, 580), y: clamp(py, 60, 345) };
+        render();
+      },
+    });
+
+    function render() {
+      sceneLayer.replaceChildren();
+      moveHandle(seatHandle, seat.x, seat.y);
+
+      ctx.shape(sceneLayer, "rect", {
+        x: 14,
+        y: 14,
+        width: 612,
+        height: 372,
+        rx: 22,
+        fill: "var(--surv-svg-panel)",
+        stroke: "var(--surv-svg-panel-stroke)",
+        "stroke-width": 2,
+      });
+
+      // Outer cold, Cozy Gold ring, Inner Danger spark ring
+      ctx.shape(sceneLayer, "circle", { cx: fire.x, cy: fire.y, r: 162, fill: "var(--surv-svg-green-soft)", stroke: "var(--surv-svg-green)", "stroke-width": 2.5, "stroke-dasharray": "7 5" });
+      ctx.shape(sceneLayer, "circle", { cx: fire.x, cy: fire.y, r: 78, fill: "var(--surv-svg-coral-soft)", stroke: "var(--surv-svg-coral)", "stroke-width": 2.5 });
+
+      // Stone ring & fire
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        ctx.shape(sceneLayer, "circle", { cx: fire.x + Math.cos(a) * 34, cy: fire.y + Math.sin(a) * 34, r: 9, fill: "#64748b" });
+      }
+      ctx.shape(sceneLayer, "text", { x: fire.x, y: fire.y + 12, "text-anchor": "middle", "font-size": 40, text: "🔥" });
+
+      const rPx = dist(fire.x, fire.y, seat.x, seat.y);
+      const rMeters = clamp(rPx / 65, 0.3, 4.5);
+      const heatWm2 = clamp(1200 / (rMeters * rMeters), 60, 4500);
+      const zone = rPx < 78 ? "spark" : rPx <= 162 ? "cozy" : "chilly";
+
+      ctx.shape(sceneLayer, "line", {
+        x1: fire.x,
+        y1: fire.y,
+        x2: seat.x,
+        y2: seat.y,
+        stroke: zone === "cozy" ? "var(--surv-svg-green)" : zone === "spark" ? "var(--surv-svg-coral)" : "var(--surv-svg-blue)",
+        "stroke-width": 2.5,
+      });
+
+      callout(
+        ctx,
+        sceneLayer,
+        320,
+        36,
+        zone === "cozy"
+          ? `Cozy Safety Circle (${fmt(rMeters, 1)} m) ✅`
+          : zone === "spark"
+            ? "Too Close — Step Back from Sparks! ⚠️"
+            : "Too Far — Slide Seat into Green Ring!",
+        { color: zone === "cozy" ? "var(--surv-svg-green)" : zone === "spark" ? "var(--surv-svg-coral)" : "var(--surv-svg-blue)", fontSize: 13 },
+      );
+
+      ctx.status(
+        zone === "cozy" ? "Warmth feels cozy and safe from popping sparks!" : "Drag the chair into the green circle!",
+        zone === "cozy" ? "good" : zone === "spark" ? "danger" : "warn",
+      );
+      addReadout(ctx, [
+        ["Seat Distance", `${fmt(rMeters, 2)} m`],
+        ["Radiant Heat", `${Math.round(heatWm2)} W/m²`],
+        ["Safety Zone", zone === "cozy" ? "Cozy Ring ✅" : zone === "spark" ? "Too Close ⚠️" : "Chilly"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("🪑 Move to Safe Ring", () => {
+        seat = { x: 440, y: 205 };
+        playWin(ctx);
+        render();
+      }, { primary: true }),
+      ctx.btn("↺ Step Back", () => {
+        seat = { x: 545, y: 205 };
+        ctx.sfx.pop();
+        render();
+      }),
+    ]);
+    render();
+  }
+
+  // 1.9: Bandage Clean-and-Cover (3-6)
+  function mountBandageCare(ctx) {
+    const svg = ctx.svg("Clean rinse dry and bandage knee care board", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let step = 0; // 0: dirty -> 1: rinsed -> 2: patted dry -> 3: bandaged
+    const tools = [
+      { id: "rinse", label: "1. Clean Water", icon: "💧", x: 120, y: 315 },
+      { id: "dry", label: "2. Soft Dab", icon: "🧻", x: 320, y: 315 },
+      { id: "band", label: "3. Bandage", icon: "🩹", x: 520, y: 315 },
+    ];
+
+    const sceneLayer = ctx.shape(svg, "g", {});
+
+    function applyTool(idx) {
+      if (idx === step) {
+        step++;
+        if (step === 3) playWin(ctx);
+        else ctx.sfx.pop();
+      } else if (idx > step) {
+        ctx.status(`First use: ${tools[step].label}!`, "warn");
+      }
+      render();
+    }
+
+    function render() {
+      sceneLayer.replaceChildren();
+      ctx.shape(sceneLayer, "rect", {
+        x: 14,
+        y: 14,
+        width: 612,
+        height: 372,
+        rx: 22,
+        fill: "var(--surv-svg-panel)",
+        stroke: "var(--surv-svg-panel-stroke)",
+        "stroke-width": 2,
+      });
+
+      callout(ctx, sceneLayer, 320, 42, "First Aid Care: Rinse Mud -> Pat Dry -> Cover Cleanly", { fontSize: 13.5 });
+
+      // Knee / arm skin pad
+      ctx.shape(sceneLayer, "rect", { x: 140, y: 82, width: 360, height: 146, rx: 46, fill: "#fed7aa", stroke: "#c2410c", "stroke-width": 3 });
+      // Scrape area
+      ctx.shape(sceneLayer, "ellipse", { cx: 320, cy: 155, rx: 52, ry: 24, fill: step >= 1 ? "#fda4af" : "#991b1b" });
+      if (step === 0) {
+        // Mud specks before rinse
+        [[-22, -6], [-5, 8], [16, -4], [28, 6]].forEach(([dx, dy]) => {
+          ctx.shape(sceneLayer, "circle", { cx: 320 + dx, cy: 155 + dy, r: 4.5, fill: "#78350f" });
+        });
+      }
+      if (step === 1) {
+        // Water droplets before drying
+        [[-18, -10], [10, 8], [26, -6]].forEach(([dx, dy]) => {
+          ctx.shape(sceneLayer, "circle", { cx: 320 + dx, cy: 155 + dy, r: 4.5, fill: "#38bdf8" });
+        });
+      }
+      if (step >= 3) {
+        // Cozy bandage!
+        ctx.shape(sceneLayer, "rect", { x: 248, y: 124, width: 144, height: 62, rx: 22, fill: "#fef3c7", stroke: "#d97706", "stroke-width": 2.5 });
+        ctx.shape(sceneLayer, "rect", { x: 292, y: 132, width: 56, height: 46, rx: 10, fill: "#ffffff", stroke: "#cbd5e1", "stroke-width": 1.5 });
+        ctx.shape(sceneLayer, "text", { x: 320, y: 162, "text-anchor": "middle", "font-size": 20, text: "😊" });
+      }
+
+      // Clickable / draggable care tool cards
+      tools.forEach((tool, idx) => {
+        const done = idx < step;
+        const next = idx === step;
+        const btn = makeStageBtn(ctx, sceneLayer, tool.label, () => applyTool(idx));
+        ctx.shape(btn, "rect", {
+          x: tool.x - 76,
+          y: tool.y - 44,
+          width: 152,
+          height: 82,
+          rx: 16,
+          fill: done ? "var(--surv-svg-green-soft)" : next ? "var(--surv-svg-amber-soft)" : "var(--surv-svg-panel-alt)",
+          stroke: done ? "var(--surv-svg-green)" : next ? "var(--surv-svg-amber)" : "var(--surv-svg-panel-stroke)",
+          "stroke-width": next ? 3 : 2,
+        });
+        ctx.shape(btn, "text", { x: tool.x, y: tool.y - 6, "text-anchor": "middle", "font-size": 26, text: done ? "✅" : tool.icon });
+        ctx.shape(btn, "text", { x: tool.x, y: tool.y + 24, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: tool.label });
+      });
+
+      ctx.status(
+        step === 3 ? "Clean, dry, and covered! Ready to hike again!" : `Tap ${tools[step].label} to care for the scrape.`,
+        step === 3 ? "good" : "",
+      );
+      addReadout(ctx, [
+        ["Care Step", `${step} / 3 complete`],
+        ["Wound State", step === 0 ? "Muddy" : step === 1 ? "Rinsed" : step === 2 ? "Dry" : "Protected ✅"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ...tools.map((t, idx) => ctx.btn(`${t.icon} ${t.label}`, () => applyTool(idx))),
+      ctx.btn("↺ Reset", () => { step = 0; ctx.sfx.pop(); render(); }),
+    ]);
+    render();
+  }
+
+  // =========================================================================
+  // Unit 1 Export & 8-Unit Textbook Manifest (68 Chapters Total)
+  // =========================================================================
+
+  const unit1Chapters = [
     {
       id: "rule-of-threes",
       tier: "3-6",
@@ -2317,12 +1895,11 @@
         yue: "缺氧三分鐘，失溫三小時，缺水三日。",
       },
       biggerIdea: {
-        summary:
-          "Survival triage ranks threats by how fast they harm the body: airway/oxygen (~3 min), extreme cold/heat shelter (~3 hr), hydration (~3 days), and food (~3 weeks).",
+        summary: "Survival triage ranks threats by how fast they harm the body: airway (~3 min), extreme cold/heat shelter (~3 hr), hydration (~3 days), and food (~3 weeks).",
         formula: "Priority = argmin(Time-to-Critical-Failure)",
         note: "Smoke shifts Air to #1 immediately; a blizzard elevates windproof shelter and heat far above food.",
       },
-      mount: mountRuleOfThrees,
+      mount: (ctx) => mountRuleOfThrees(wrapCtxLight(ctx)),
     },
     {
       id: "water-purify",
@@ -2337,224 +1914,322 @@
         yue: "先過濾泥沙，再煲滾啲水殺菌。",
       },
       biggerIdea: {
-        summary:
-          "Sand, gravel, and charcoal strain suspended sediment and absorb chemicals, while heat above 65°C pasteurizes and 100°C boiling kills pathogens.",
+        summary: "Sand, gravel, and charcoal strain sediment and absorb chemicals, while heating above 65°C pasteurizes and 100°C boiling kills pathogens.",
         formula: "Filtration (Turbidity ↓) + Pasteurization (T ≥ 65°C / 100°C Boil)",
-        note: "Never rely on clear appearance alone—microbes are invisible and still require heat or UV/chemical treatment.",
+        note: "Clear water can still hide invisible microbes—always purify with heat, UV, or filtration.",
       },
-      mount: mountWaterPurify,
+      mount: (ctx) => mountWaterPurify(wrapCtxLight(ctx)),
     },
     {
-      id: "shelter-loft",
-      tier: "7-12",
-      icon: "⛺",
-      title: "Shelter & Loft",
-      prompt: "Drag the roof peak and add dry ground padding to stop heat loss.",
+      id: "cozy-layer-up",
+      tier: "3-6",
+      icon: "🧥",
+      title: "Cozy Layer-Up",
+      prompt: "Drag warm layers onto the camper to stay cozy in sun, wind, or snow!",
       speech: {
-        en: "A dry leaf pad stops the cold ground, and a sloped tarp blocks wind and rain.",
-        fr: "Un matelas de feuilles isole du sol froid et la bâche coupe le vent.",
-        zh: "干燥的树叶垫隔绝地面寒气，倾斜的遮雨布挡风挡雨。",
-        yue: "乾樹葉墊隔開凍地，斜篷布可以擋風擋雨。",
+        en: "Stack cozy layers in cold wind, and shed layers before you sweat in the sun!",
+        fr: "Ajoute des couches douillettes au vent froid et retire-les au soleil !",
+        zh: "大风雪天穿上保暖层，大太阳时脱掉多余外套别出汗！",
+        yue: "大風雪著多幾層保暖，曬太陽就除返啲衫免得出汗！",
       },
       biggerIdea: {
-        summary:
-          "Trapped dead air is a great thermal insulator. Ground conduction drains body heat far faster than air unless you build thick dry loft underneath.",
-        formula: "Q_cond = k·A·ΔT / d   |   Q_conv = h(v_wind)·A·ΔT",
-        note: "Roof angles around 40°–50° shed rain cleanly without catching excessive wind load.",
+        summary: "Dressing in thin layers traps warm air between fabrics while a wind shell blocks cold gusts from blowing your cozy heat pocket away.",
+        formula: "R_cloth ≈ Σ R_layer / (1 + wind_leak)",
+        note: "Sweating inside heavy coats wets your shirt and steals heat later when you rest.",
       },
-      mount: mountShelterLoft,
+      mount: (ctx) => mountCozyLayerUp(wrapCtx(ctx)),
     },
     {
-      id: "fire-triangle",
-      tier: "7-12",
-      icon: "🔥",
-      title: "Fire Triangle",
-      prompt: "Clear a ring, balance fuel + air gap, spark it, then douse & stir cold.",
+      id: "shade-tree-shelter",
+      tier: "3-6",
+      icon: "🌳",
+      title: "Shade-Tree Shelter",
+      prompt: "Drag the sun and tree canopy so the camper stays inside cool shadow!",
       speech: {
-        en: "Fire needs fuel, oxygen, and heat. Always douse and stir ashes until cold.",
-        fr: "Le feu demande combustible, oxygène et chaleur. Éteins et remue jusqu'au froid.",
-        zh: "燃烧需要燃料、氧气和热量。熄火一定要浇水搅凉。",
-        yue: "生火需要燃料、氧氣同熱力。熄火一定要淋水攪凍。",
+        en: "As the sun moves across the sky, slide the leafy canopy to keep your camp cool!",
+        fr: "Quand le soleil bouge dans le ciel, déplace l'arbre pour garder l'ombre fraîche !",
+        zh: "太阳在空中移动时，挪动大树把阴凉留在帐篷上！",
+        yue: "太陽喺天上移動，拉動大樹等陰涼遮住營地！",
       },
       biggerIdea: {
-        summary:
-          "Combustion stops whenever any side of the Fire Triangle (Fuel, Oxygen, Heat) is removed. Safe extinguishing removes heat with water and exposes hidden embers by stirring.",
-        formula: "Combustion ⟺ Fuel ∧ O₂ ∧ Heat(T ≥ T_ignition)",
-        note: "Always feel ashes with the back of your hand from a safe distance before leaving camp.",
+        summary: "Sunlight travels in straight rays! Blocking direct rays with leaves or a tarp drops surface temperature and keeps your body from losing water to sweat.",
+        formula: "x_shadow = x_sun + (x_canopy − x_sun) · Δy_total / Δy_canopy",
+        note: "Shadows swing eastward in late afternoon as the sun sinks in the west.",
       },
-      mount: mountFireTriangle,
+      mount: (ctx) => mountShadeTreeShelter(wrapCtx(ctx)),
     },
     {
-      id: "knot-tying",
-      tier: "hs",
-      icon: "➰",
-      title: "Knot Tying Lab",
-      prompt: "Drag the rope end through waypoints 1 → 4, then pull-test 150 kgf.",
-      speech: {
-        en: "Tie a strong bowline loop through each step and test the load.",
-        fr: "Fais un nœud de chaise étape par étape et teste la charge.",
-        zh: "按步骤系好布林结并测试承重拉力。",
-        yue: "跟住步驟綁好稱人結，再測試拉力。",
-      },
-      biggerIdea: {
-        summary:
-          "Knots convert tension into capstan friction across rope crossings. A Bowline forms a secure loop that won't slip or jam even after heavy rescue loading.",
-        formula: "T_hold = T_tail · exp(μ · θ_wrap)",
-        note: "Over-under crossing geometry determines whether friction locks cleanly or spills under cyclic load.",
-      },
-      mount: mountKnotTying,
-    },
-    {
-      id: "compass-nav",
-      tier: "hs",
-      icon: "🧭",
-      title: "Compass & Polaris",
-      prompt: "Sight two mountain peaks to triangulate camp, or locate Polaris.",
-      speech: {
-        en: "Put red in the shed, sight two peaks, or follow the Big Dipper to Polaris.",
-        fr: "Mets le rouge dans la cabane, vise deux sommets ou cherche l'Étoile Polaire.",
-        zh: "红针入框测双峰交会，或在夜空用北斗星找北极星。",
-        yue: "紅針對正框測雙峰交匯，或者夜晚搵北極星。",
-      },
-      biggerIdea: {
-        summary:
-          "Intersecting two known Lines of Position (LOPs) from distinct landmarks fixes your 2D map coordinates. At night, extending 5× the Big Dipper bowl edge locates True North.",
-        formula: "p = p₁ + t₁·u(θ₁) = p₂ + t₂·u(θ₂)",
-        note: "Choose landmarks separated by ~60°–120° so intersection error stays small.",
-      },
-      mount: mountCompassNav,
-    },
-    {
-      id: "first-aid",
-      tier: "ug",
-      icon: "➕",
-      title: "First Aid & Hypothermia",
-      prompt: "Follow the safe clinical care order for wounds, splints, and hypothermia.",
-      speech: {
-        en: "Clean the wound, splint above and below the joint, and insulate gently.",
-        fr: "Nettoie la plaie, pose une attelle sur les articulations et isole au sec.",
-        zh: "先冲洗伤口再跨关节固定，失温时脱湿衣保暖。",
-        yue: "先沖洗傷口再跨關節固定，失溫時換乾衫保暖。",
-      },
-      biggerIdea: {
-        summary:
-          "Irrigating debris prevents infection; splinting both adjacent joints stops fracture motion; dry insulation + vapor barriers prevent cold afterdrop in hypothermia.",
-        formula: "Splint Span = Joint_proximal + Fracture + Joint_distal",
-        note: "Never rub frostbitten tissue or give fluids to an unresponsive hypothermia patient.",
-      },
-      mount: mountFirstAid,
-    },
-    {
-      id: "emergency-signal",
-      tier: "ug",
+      id: "buddy-whistle-stay",
+      tier: "3-6",
       icon: "📣",
-      title: "Rescue Signaling",
-      prompt: "Aim the mirror dot onto the plane, tap 3 whistle blasts, and set SOS.",
+      title: "Buddy Whistle",
+      prompt: "Keep your buddy inside the green sight circle and blow 3 whistle blasts!",
       speech: {
-        en: "Flash the mirror at the airplane, blow three whistle blasts, and build SOS.",
-        fr: "Envoie l'éclat du miroir vers l'avion, siffle trois coups et trace SOS.",
-        zh: "用反光镜瞄准飞机，吹三声哨子，摆出求救标志。",
-        yue: "用反光鏡射向飛機，吹三聲哨子，擺出求救標誌。",
+        en: "Stay where you can see your trail buddy, and blow three short whistles if separated!",
+        fr: "Reste près de ton ami sur le sentier et siffle trois coups pour te signaler !",
+        zh: "和伙伴保持在视线之内，走散时吹三声清脆的哨子！",
+        yue: "同夥伴保持喺視線入面，走散時吹三聲哨子聯絡！",
       },
       biggerIdea: {
-        summary:
-          "A heliograph mirror reflects ~7 million candela over 30 km. Three uniform signals (whistle blasts, fires, or high-contrast ground letters) mark international distress.",
-        formula: "θ_reflect = θ_incident   |   Distress = 3 × Signal",
-        note: "Clearings with strong figure-ground contrast maximize aerial search detection.",
+        summary: "Staying within sight and earshot keeps trail teams safe. Three sharp whistle blasts carry much farther through trees than shouting and save your voice.",
+        formula: "Distress Signal = 3 × Sharp Whistle Blasts",
+        note: "Hug-a-tree rule: if you ever lose the trail, stay in one bright spot and answer whistles.",
       },
-      mount: mountEmergencySignal,
+      mount: (ctx) => mountBuddyWhistle(wrapCtx(ctx)),
     },
     {
-      id: "weather-hazards",
-      tier: "ms",
-      icon: "⛈️",
-      title: "Weather Hazards",
-      prompt: "Read the falling barometer and move camp away from wash and ridge.",
+      id: "safe-berry-check",
+      tier: "3-6",
+      icon: "🔍",
+      title: "Safe Berry Check",
+      prompt: "Slide the magnifying glass over each bush to inspect clues before sorting!",
       speech: {
-        en: "Watch the falling barometer! Stay out of dry canyons and high ridges.",
-        fr: "Surveille le baromètre en baisse. Évite les ravins secs et les crêtes.",
-        zh: "注意气压骤降！远离干涸河谷与暴露山脊。",
-        yue: "留意氣壓急跌！遠離乾涸河谷同高地山脊。",
+        en: "Look closely with the magnifying glass! Never eat wild berries without an expert adult.",
+        fr: "Observe bien à la loupe ! Ne mange jamais de baies sauvages sans un adulte expert.",
+        zh: "用放大镜仔细观察叶子和茎，没有大人确认绝不乱吃野果！",
+        yue: "用放大鏡睇清楚葉同莖，冇大人確認千祈唔好食野果！",
       },
       biggerIdea: {
-        summary:
-          "Rapid pressure drops (>3 hPa/hr) and anvil cumulonimbus clouds signal severe convection: flash floods strike dry canyons from distant rain, while ridges attract lightning.",
-        formula: "ΔP/Δt < -3 hPa/hr  ⇒  Evacuate Wash & Ridge",
-        note: "Lightning crouch on an insulated pad minimizes step-potential current across the body.",
+        summary: "Many toxic plants copy the colors of safe berries! Botanists check leaf edges, stem colors, and berry crowns carefully before ever tasting anything.",
+        formula: "Safe Foraging = 100% Positive ID + Adult Check",
+        note: "White baneberry has black 'doll-eye' dots and red stems; holly has sharp spiky leaves.",
       },
-      mount: mountWeatherHazards,
+      mount: (ctx) => mountSafeBerryCheck(wrapCtx(ctx)),
     },
     {
-      id: "ration-budget",
-      tier: "ms",
-      icon: "🥪",
-      title: "Ration & Electrolyte",
-      prompt: "Balance 3 days of water, sodium tabs, and calories for your pace.",
+      id: "flashlight-shadow-signal",
+      tier: "3-6",
+      icon: "🔦",
+      title: "Flashlight Signal",
+      prompt: "Aim the flashlight beam onto the lookout tower and flash short or long bursts!",
       speech: {
-        en: "Balance water, salt tablets, and food energy across three trail days.",
-        fr: "Équilibre eau, électrolytes et calories sur trois jours de marche.",
-        zh: "合理分配三天的饮水、电解质盐片和食物热量。",
-        yue: "合理分配三日嘅飲水、電解質同食物熱量。",
+        en: "Point your flashlight at the tower and blink three bright flashes across the dark hill!",
+        fr: "Pointe ta lampe vers la tour et envoie trois éclats lumineux dans la nuit !",
+        zh: "把电筒光束对准山头瞭望塔，发出三下明亮的闪烁信号！",
+        yue: "將電筒光束對準山頭瞭望塔，閃三下求救信號！",
       },
       biggerIdea: {
-        summary:
-          "Heavy sweating depletes both water and sodium. Drinking large volumes of plain water without electrolytes dilutes serum Na+ (<135 mmol/L), risking dangerous hyponatremia.",
-        formula: "[Na⁺]_serum ≈ Na_total / TBW   (Target: 135–145 mmol/L)",
-        note: "Lowering exertion pace during peak desert heat sharply cuts water requirement.",
+        summary: "A focused beam of light cuts through darkness for miles! Aiming carefully onto a high lookout lets rescuers spot tiny flashes right away.",
+        formula: "Signal Visibility ∝ Beam Brightness / Distance²",
+        note: "Short flashes (•) and long flashes (—) spell clear messages even without sound.",
       },
-      mount: mountRationBudget,
+      mount: (ctx) => mountFlashlightSignal(wrapCtx(ctx)),
     },
     {
-      id: "bayesian-sar",
-      tier: "phd",
-      icon: "🗺️",
-      title: "Bayesian Search Theory",
-      prompt: "Select a terrain sector and allocate search hours to update POA.",
+      id: "campfire-circle-distance",
+      tier: "3-6",
+      icon: "🔥",
+      title: "Campfire Circle",
+      prompt: "Slide the seat into the green warmth ring—warm enough, yet safe from sparks!",
       speech: {
-        en: "Search high-probability sectors and watch Bayes' theorem update the map.",
-        fr: "Explore les zones probables et observe la mise à jour bayésienne.",
-        zh: "分配搜救时间，观察贝叶斯定理如何实时更新概率地图。",
-        yue: "分配搜救時間，觀察貝葉斯定理點樣更新概率地圖。",
+        en: "Sit inside the green campfire circle: cozy warm, yet safely back from popping sparks!",
+        fr: "Assieds-toi dans le cercle vert du feu : bien au chaud, loin des étincelles !",
+        zh: "坐在绿色安全圈里：既能烤暖身体，又不会被火星溅到！",
+        yue: "坐喺綠色安全圈入面：夠暖又唔會俾火星彈到！",
       },
       biggerIdea: {
-        summary:
-          "Koopman search theory models detection probability POD = 1 - exp(-k·E). A negative sweep lowers that sector's posterior POA and boosts unsearched sectors.",
-        formula: "P(S_i | ¬D_j) = P(S_i)(1 - δ_ij·POD_j) / (1 - P(S_j)·POD_j)",
-        note: "Optimal allocation maximizes marginal POS gain per team-hour: k_i · POA_i · exp(-k_i·E_i).",
+        summary: "Campfire heat spreads outward in glowing waves! Getting twice as far drops the heat to one-fourth, creating a sweet cozy ring around the stones.",
+        formula: "q_rad ∝ 1 / r²   (Safe Zone: r_spark < r < r_cold)",
+        note: "Always walk around the outside of the stone circle, never step inside.",
       },
-      mount: mountBayesianSAR,
+      mount: (ctx) => mountCampfireCircle(wrapCtx(ctx)),
     },
     {
-      id: "thermoregulation",
-      tier: "phd",
-      icon: "🌡️",
-      title: "Thermoregulation ODE",
-      prompt: "Compare dry wool vs wet cotton clo insulation under wind chill.",
+      id: "bandage-clean-cover",
+      tier: "3-6",
+      icon: "🩹",
+      title: "Bandage Clean-Cover",
+      prompt: "Rinse mud with clean water, pat dry gently, and cover the scrape with a bandage!",
       speech: {
-        en: "Simulate core body temperature across wet cotton, dry wool, and wind chill.",
-        fr: "Simule la température centrale selon l'isolation sèche ou mouillée et le vent.",
-        zh: "模拟湿棉衣、干羊毛与风寒效应下的核心体温微分方程曲线。",
-        yue: "模擬濕棉衫、乾羊毛同風寒效應下嘅核心體溫曲線。",
+        en: "First rinse dirt away with clean water, pat dry, then stick on a cozy bandage!",
+        fr: "Rince d'abord la terre à l'eau propre, sèche doucement et pose un pansement !",
+        zh: "先用清水冲掉泥沙，轻轻拍干，再贴上干净创可贴！",
+        yue: "先用清水沖走泥沙，輕輕印乾，再貼上乾淨膠布！",
       },
       biggerIdea: {
-        summary:
-          "Human core temperature follows an energy-balance ODE combining basal metabolism and shivering thermogenesis against convective/conductive heat loss through clo insulation.",
-        formula: "C_b · dT_c/dt = M_base + M_shiver(T_c) - A·(T_c - T_a) / R_total(clo, v)",
-        note: "Wet cotton collapses thermal resistance (~0.25 clo) and accelerates evaporative cooling.",
+        summary: "Rinsing grit out first keeps germs out before sealing a scrape! Patting dry helps the bandage adhesive grip cleanly onto skin.",
+        formula: "Clean Care = 1. Rinse → 2. Dry → 3. Seal",
+        note: "Clean running drinking water is best for washing away trail dirt.",
       },
-      mount: mountThermoregulation,
+      mount: (ctx) => mountBandageCare(wrapCtx(ctx)),
     },
   ];
+
+  window.BabySurvUnit1Chapters = unit1Chapters;
+
+  const units = [
+    {
+      id: "u1-early-camp",
+      level: "3-6",
+      course: "Little Explorer Camp",
+      title: "Unit 1 · Cozy Layers, Clean Water & Signals",
+      shortTitle: "Unit 1 · Camp",
+      icon: "🏕️",
+      script: "units/u1-early-camp.js",
+      chapters: unit1Chapters.map((c) => ({
+        id: c.id,
+        tier: c.tier,
+        title: c.title,
+        icon: c.icon,
+        prompt: c.prompt,
+        formula: c.biggerIdea.formula,
+      })),
+    },
+    {
+      id: "u2-field-skills",
+      level: "7-12",
+      course: "Junior Ranger Field Skills",
+      title: "Unit 2 · Shelters, Fire, Stills & Trails",
+      shortTitle: "Unit 2 · Ranger",
+      icon: "⛺",
+      script: "units/u2-field-skills.js",
+      chapters: [
+        { id: "shelter-loft", tier: "7-12", title: "Shelter & Loft", icon: "⛺", prompt: "Drag the roof peak and add dry ground padding to stop heat loss.", formula: "Q_cond = k·A·ΔT / d | Q_conv = h(v)·A·ΔT" },
+        { id: "fire-triangle", tier: "7-12", title: "Fire Triangle", icon: "🔥", prompt: "Clear a ring, balance fuel + air gap, spark it, then douse & stir cold.", formula: "Combustion ⟺ Fuel ∧ O₂ ∧ Heat(T ≥ T_ign)" },
+        { id: "knot-tying", tier: "7-12", title: "Knot Tying Lab", icon: "➰", prompt: "Drag the rope end through waypoints 1 → 4, then pull-test 150 kgf.", formula: "T_hold = T_tail · exp(μ · θ_wrap)" },
+        { id: "shadow-stick-compass", tier: "7-12", title: "Shadow-Stick Compass", icon: "🧭", prompt: "Drag the sun from morning to noon to mark two shadow tips and find West–East!", formula: "Tip₁ → Tip₂ = West → East" },
+        { id: "solar-still-condensation", tier: "7-12", title: "Solar Still Moisture", icon: "☀️", prompt: "Place the pebble weight and leafy greens to condense clean sun-distilled water!", formula: "Evaporation + Cool Film Condensation → Pure H₂O" },
+        { id: "windchill-wet-fabric", tier: "7-12", title: "Windchill & Wet Fabric", icon: "🌬️", prompt: "Compare soaked cotton vs dry wool in rising wind gusts on the chill meter!", formula: "T_wc = 13.12 + 0.62T − 11.37v^{0.16} + 0.40Tv^{0.16}" },
+        { id: "water-boil-uv-drops", tier: "7-12", title: "Boil vs UV & Drops", icon: "💧", prompt: "Tune elevation, cloudiness, and drop wait time to neutralize waterborne germs!", formula: "T_boil(z) ≈ 100 − 3.3·z_km | UV Dose = I·t" },
+        { id: "trail-blaze-cairns", tier: "7-12", title: "Trail Blazes & Cairns", icon: "⛰️", prompt: "Align blaze rectangles and stone cairn ducks to guide hikers safely past forks!", formula: "Blaze Offset = Turn Direction | 3-Stone Stack = Trail" },
+      ],
+    },
+    {
+      id: "u3-physics-wilderness",
+      level: "hs",
+      course: "Wilderness Physics & Orienteering",
+      title: "Unit 3 · Contours, Insulation, Osmosis & Waves",
+      shortTitle: "Unit 3 · HS Field",
+      icon: "🧭",
+      script: "units/u3-physics-wilderness.js",
+      chapters: [
+        { id: "compass-nav", tier: "hs", title: "Compass & Polaris", icon: "🧭", prompt: "Sight two mountain peaks to triangulate camp, or locate Polaris.", formula: "p = p₁ + t₁·u(θ₁) = p₂ + t₂·u(θ₂)" },
+        { id: "thermoregulation", tier: "hs", title: "Thermoregulation ODE", icon: "🌡️", prompt: "Compare dry wool vs wet cotton clo insulation under wind chill.", formula: "C_b dT_c/dt = M_base + M_shiv − A(T_c − T_a)/R" },
+        { id: "ember-friction-heat", tier: "hs", title: "Ember Friction Heat", icon: "🔥", prompt: "Pump bow-drill speed and downward pressure to cross the 380°C wood char threshold!", formula: "P_fric = μ · F_n · v_spin | T_char ≥ 380°C" },
+        { id: "filtration-pore-physics", tier: "hs", title: "Pore Size Filtration", icon: "🔬", prompt: "Dial filter pore diameter from 20 µm to 0.02 µm to trap Giardia, bacteria, and viruses!", formula: "d_pore < d_pathogen (Giardia 10µm > Bacteria 0.5µm > Virus 0.03µm)" },
+        { id: "electrolyte-osmosis", tier: "hs", title: "Electrolyte Osmosis", icon: "🧂", prompt: "Compare seawater, plain water, and balanced ORS across a red blood cell membrane!", formula: "Π = i M R T | Isotonic ≈ 280–300 mOsm/L" },
+        { id: "lightning-acoustic-range", tier: "hs", title: "Lightning 30-30 Range", icon: "⚡", prompt: "Drag air temperature and flash-to-bang delay Δt to compute storm strike distance!", formula: "d = v_s(T) · Δt ≈ (331.3 + 0.606 T_C) · Δt" },
+        { id: "morse-heliograph", tier: "hs", title: "Morse & Heliograph", icon: "✦", prompt: "Aim the sunlight mirror and key real Morse • / — pulses across the canyon!", formula: "Dash = 3 · Dot | θ_reflect = θ_incident" },
+      ],
+    },
+    {
+      id: "u4-ug-field-science",
+      level: "ug",
+      course: "Undergraduate Field Engineering & Medicine",
+      title: "Unit 4 · Hydrology, Sextant, Avalanche & Triage",
+      shortTitle: "Unit 4 · UG Core",
+      icon: "🎓",
+      script: "units/u4-ug-field-science.js",
+      chapters: [
+        { id: "first-aid", tier: "ug", title: "First Aid & Hypothermia", icon: "➕", prompt: "Follow the safe clinical care order for wounds, splints, and hypothermia.", formula: "Splint Span = Joint_proximal + Fracture + Joint_distal" },
+        { id: "emergency-signal", tier: "ug", title: "Rescue Signaling", icon: "📣", prompt: "Aim the mirror dot onto the plane, tap 3 whistle blasts, and set SOS.", formula: "θ_reflect = θ_incident | Distress = 3 × Signal" },
+        { id: "penman-evapotranspiration", tier: "ug", title: "Penman-Monteith ET₀", icon: "🌾", prompt: "Drag net radiation R_n and humidity to model desert evapotranspiration water loss!", formula: "ET₀ = [Δ(R_n−G) + ρc_p VPD/r_a] / [λ(Δ + γ(1 + r_s/r_a))]" },
+        { id: "sextant-celestial-fix", tier: "ug", title: "Celestial Sextant Fix", icon: "🔭", prompt: "Align horizon mirror altitude and UTC sun-noon clock to fix latitude & longitude!", formula: "φ = alt_Polaris | λ = 15° · (12:00 − UTC_noon)" },
+        { id: "wet-bulb-heat-stroke", tier: "ug", title: "Wet-Bulb Limit 35°C", icon: "🌡️", prompt: "Drag dry-bulb T and relative humidity RH across the fatal 35°C wet-bulb frontier!", formula: "T_w = 35°C ⇒ Sweat evaporation ceases (Δh = 0)" },
+        { id: "avalanche-slab-shear", tier: "ug", title: "Avalanche Slab Shear", icon: "🏔️", prompt: "Tilt mountain slope angle θ through 30°–45° to compare slab shear stress vs snow cohesion!", formula: "τ = ρ g h sinθ cosθ | FS = (c + σ_n tanφ) / τ" },
+        { id: "river-froude-crossing", tier: "ug", title: "River Drag & Froude", icon: "🌊", prompt: "Drag river depth h and flow velocity v to test hydrodynamic drag & Froude stability!", formula: "F_d = ½ ρ C_d A v², Fr = v / √(gh)" },
+        { id: "altitude-alveolar-oxygen", tier: "ug", title: "Alveolar O₂ P_AO2", icon: "⛰️", prompt: "Ascend from sea level to 8000 m and observe barometric pressure and alveolar O₂ drop!", formula: "P_AO₂ = F_IO₂(P_B − 47) − P_aCO₂ / R" },
+        { id: "solar-lifepo4-offgrid", tier: "ug", title: "Solar + LiFePO4 Sizing", icon: "🔋", prompt: "Drag tilt angle, peak sun hours, and autonomy days to size off-grid panels & battery!", formula: "E_batt = (P_load · t_autonomy) / (η · DoD)" },
+        { id: "start-wilderness-triage", tier: "ug", title: "START MCI Triage", icon: "🚑", prompt: "Inspect Respirations, Perfusion, and Mental status on 4 hikers to assign START color tags!", formula: "START: Walk→Green | RR>30 or CRT>2s or !Obey→Red" },
+        { id: "carbon-biosand-isotherm", tier: "ug", title: "Carbon Adsorption Isotherm", icon: "⚗️", prompt: "Tune toxin concentration C_e and residence time to trace Langmuir & Freundlich curves!", formula: "q_e = (q_m K C_e) / (1 + K C_e)" },
+      ],
+    },
+    {
+      id: "u5-ms-systems-odes",
+      level: "ms",
+      course: "Graduate Physiological & Environmental Systems",
+      title: "Unit 5 · Gagge ODE, RO Desalination, Hydro & Plumes",
+      shortTitle: "Unit 5 · MS Systems",
+      icon: "⚙️",
+      script: "units/u5-ms-systems-odes.js",
+      chapters: [
+        { id: "weather-hazards", tier: "ms", title: "Weather Hazards", icon: "⛈️", prompt: "Read the falling barometer and move camp away from wash and ridge.", formula: "ΔP/Δt < −3 hPa/hr ⇒ Evacuate Wash & Ridge" },
+        { id: "ration-budget", tier: "ms", title: "Ration & Electrolyte", icon: "🥪", prompt: "Balance 3 days of water, sodium tabs, and calories for your pace.", formula: "[Na⁺]_serum ≈ Na_total / TBW (135–145 mmol/L)" },
+        { id: "gagge-two-node-ode", tier: "ms", title: "Gagge 2-Node Thermo ODE", icon: "📈", prompt: "Simulate coupled Core & Skin nodes via RK4 across clo, sweat, and skin blood flow!", formula: "C_c Ṫ_c = M−E_res−Q_cs | C_s Ṫ_s = Q_cs−Q_dry−E_sk" },
+        { id: "ro-desalination-osmosis", tier: "ms", title: "RO Desalination Π = iMRT", icon: "🌊", prompt: "Drive pump pressure ΔP past seawater osmotic pressure Π ≈ 27 bar for freshwater flux!", formula: "J_w = A_w (ΔP − ΔΠ),  Π = i M R T" },
+        { id: "micro-hydro-pelton", tier: "ms", title: "Micro-Hydro Pelton Power", icon: "⚡", prompt: "Drag penstock head H and flow Q while balancing Darcy-Weisbach pipe friction loss!", formula: "P_elec = η ρ g Q (H − h_f),  h_f = f(L/D)(v²/2g)" },
+        { id: "aquaponics-nitrogen-loop", tier: "ms", title: "Aquaponics N-Cycle ODE", icon: "🐟", prompt: "Balance fish feed, Nitrosomonas/Nitrobacter biofilter, and plant uptake without NH₃ spikes!", formula: "NH₃ → NO₂⁻ → NO₃⁻ → Plant Biomass" },
+        { id: "wildfire-gaussian-plume", tier: "ms", title: "Wildfire Smoke Plume", icon: "💨", prompt: "Drag wind speed and stability class to map downwind PM2.5 Gaussian dispersion & embers!", formula: "C(x,y) = [Q/(π u σ_y σ_z)] exp(−y²/2σ_y²) exp(−H²/2σ_z²)" },
+        { id: "anaerobic-biodigester", tier: "ms", title: "Biodigester Methane Yield", icon: "♻️", prompt: "Tune digester temperature (mesophilic vs thermophilic) and C:N ratio to maximize CH₄!", formula: "C₆H₁₂O₆ → 3 CH₄ + 3 CO₂  (Target C:N ≈ 25:1)" },
+      ],
+    },
+    {
+      id: "u6-coupled-resilience",
+      level: "phd",
+      course: "Coupled Transport, Epidemics & Resilience",
+      title: "Unit 6 · Membranes, Koopman SAR, ECLSS & Grids",
+      shortTitle: "Unit 6 · Coupled",
+      icon: "🕸️",
+      script: "units/u6-coupled-resilience.js",
+      chapters: [
+        { id: "vapor-membrane-transfer", tier: "ms", title: "Breathable Membrane Flux", icon: "🧥", prompt: "Balance MVTR vapor diffusion vs hydrostatic rain head across ePTFE microporous layers!", formula: "J_v = −D_eff ∂C/∂x | ΔP_entry = −2γ cosθ / r_pore" },
+        { id: "koopman-sar-sweep", tier: "ms", title: "Koopman Multi-Agent SAR", icon: "🚁", prompt: "Allocate 3 search teams across terrain sectors to maximize global probability of detection!", formula: "max Σ p_i(1 − e^{−k_i E_i}) s.t. Σ E_i = E_tot" },
+        { id: "eclss-sabatier-co2", tier: "ms", title: "ECLSS Sabatier Loop", icon: "🛸", prompt: "Tune crew size, Bosch/Sabatier H₂ recovery, and electrolysis to close the O₂–H₂O loop!", formula: "CO₂ + 4 H₂ → CH₄ + 2 H₂O | 2 H₂O → 2 H₂ + O₂" },
+        { id: "camp-sir-quarantine", tier: "ms", title: "Camp SIR & Quarantine", icon: "🏥", prompt: "Adjust sanitation R₀ and quarantine isolation rate γ_q to flatten a waterborne outbreak!", formula: "R_eff = β S / (γ + γ_q) < 1" },
+        { id: "igloo-arch-snowload", tier: "phd", title: "Igloo Catenary Arch Stress", icon: "❄️", prompt: "Shape snow-dome height/span ratio and wall thickness to keep snowpack compression safe!", formula: "y(x) = a cosh(x/a) | σ_c = w R / (2 t) < σ_yield" },
+        { id: "mof-atmospheric-water", tier: "phd", title: "MOF Desert Air Harvesting", icon: "🏜️", prompt: "Cycle night RH capture and daytime solar desorption on a MOF-801 isotherm!", formula: "Δq = q(RH_night, T_cool) − q(RH_day, T_solar)" },
+        { id: "tsunami-wave-shoaling", tier: "phd", title: "Tsunami Wave Shoaling", icon: "🌊", prompt: "Watch deep-ocean wavelength shrink and Green's Law amplitude surge as depth drops!", formula: "c = √(gh),  H₂/H₁ = (h₁/h₂)^{1/4}" },
+        { id: "grid-resilience-percolation", tier: "phd", title: "Grid Resilience Percolation", icon: "🔗", prompt: "Click nodes/links to test camp microgrid & pipe network giant-component percolation p_c!", formula: "p > p_c ⇒ Giant Connected Component Survives" },
+      ],
+    },
+    {
+      id: "u7-phd-frontiers",
+      level: "phd",
+      course: "Doctoral Resilience & Inference Frontiers",
+      title: "Unit 7 · Stochastic PDEs, Ecology, GEV & Biosphere",
+      shortTitle: "Unit 7 · PhD",
+      icon: "🔬",
+      script: "units/u7-phd-frontiers.js",
+      chapters: [
+        { id: "bayesian-sar", tier: "phd", title: "Bayesian Search Theory", icon: "🗺️", prompt: "Select a terrain sector and allocate search hours or drone thermal sweeps to update POA.", formula: "P(S_i|¬D_j) = P(S_i)(1 − δ_ij POD_j) / (1 − P(S_j)POD_j)" },
+        { id: "heatwave-stochastic-pde", tier: "phd", title: "Heat-Wave Survivability PDE", icon: "🔥", prompt: "Run the coupled humidity-radiation-metabolism 2D PDE canvas across shaded vs urban blocks!", formula: "∂T_core/∂t = D∇²T + (M − E_max(T_w, v))/C_b" },
+        { id: "ir-stealth-emissivity", tier: "phd", title: "IR Emissivity & Stealth", icon: "📡", prompt: "Tune mylar shelter emissivity ε and air gap to drop radiant thermal signature P = εσT⁴!", formula: "M_bb = ε σ T⁴ (W/m²),  λ_peak = 2898 / T" },
+        { id: "lotka-volterra-foraging", tier: "phd", title: "Foraging Lotka-Volterra", icon: "🦌", prompt: "Drag initial predator-prey state on the phase portrait to avoid ecological harvest collapse!", formula: "ẋ = rx(1−x/K) − αxy,  ẏ = βxy − δy" },
+        { id: "commons-watershed-game", tier: "phd", title: "Watershed Commons Game", icon: "💧", prompt: "Adjust upstream extraction vs cooperative quota to compare Nash tragedy vs Pareto optimum!", formula: "U_i = a q_i − c(Σ q_j)²  (q_Nash > q_Pareto)" },
+        { id: "extreme-value-flood-drought", tier: "phd", title: "Non-Stationary GEV Floods", icon: "⛈️", prompt: "Shift climate location trend μ(t) and shape ξ to see 100-year flood return levels shrink!", formula: "F(x) = exp(−[1 + ξ(x−μ(t))/σ]^{−1/ξ})" },
+        { id: "electro-osmotic-remediation", tier: "phd", title: "Electro-Osmotic Soil Clean", icon: "⚡", prompt: "Drag DC field gradient E across clay soil to drive Helmholtz-Smoluchowski toxin flushing!", formula: "v_eo = −(ε ζ / η) E" },
+        { id: "biosphere-o2-co2-sink", tier: "phd", title: "Biosphere-2 O₂/CO₂ Sink", icon: "🌐", prompt: "Simulate closed-dome respiration vs concrete carbonation O₂ sequestration over 500 days!", formula: "dO₂/dt = P_photo − R_soil − k_concrete [CO₂]" },
+      ],
+    },
+    {
+      id: "u8-extra-expeditions",
+      level: "phd",
+      course: "Extra Material · Historical Expeditions & Challenge Labs",
+      title: "Unit 8 · Extra Material: Endurance, Apollo 13 & Frontiers",
+      shortTitle: "Unit 8 · Extra",
+      icon: "🌟",
+      isExtra: true,
+      script: "units/u8-extra-expeditions.js",
+      chapters: [
+        { id: "shackleton-weddell-nav", tier: "3-6", isExtra: true, title: "Case Study: Shackleton's James Caird", icon: "⛵", prompt: "Steer the lifeboat across Southern Ocean swells and sight noon sun for South Georgia!", formula: "φ = 90° − h_noon + δ_sun" },
+        { id: "apollo13-lioh-scrubber", tier: "7-12", isExtra: true, title: "Case Study: Apollo 13 CO₂ Adapter", icon: "🚀", prompt: "Tape plastic, hose, and cardboard to fit square CM canisters onto round LM CO₂ ports!", formula: "2 LiOH + CO₂ → Li₂CO₃ + H₂O" },
+        { id: "thai-cave-dive-budget", tier: "hs", isExtra: true, title: "Case Study: Tham Luang Cave Dive", icon: "🤿", prompt: "Balance diver trim buoyancy, tank pressure bar, and O₂ consumption through flooded sumps!", formula: "t_air = (P_tank · V_cyl) / (RMV · (1 + d/10))" },
+        { id: "challenge-72h-ice-storm", tier: "hs", isExtra: true, title: "Challenge: 72h Freezing Rainstorm", icon: "🏆", prompt: "Survive 72 hours with limited dry fuel, tarp, and rations without core temp dropping <35.5°C!", formula: "Survive 72h: T_core ≥ 35.5°C ∧ Hydration ≥ 70%" },
+        { id: "everest-death-zone-o2", tier: "ug", isExtra: true, title: "Case Study: Everest Death-Zone O₂", icon: "🏔️", prompt: "Optimize bottled O₂ flow L/min at 8848 m so arterial SpO₂ stays safe until summit & back!", formula: "F_IO₂,eff ≈ 0.21 + (Q_O₂ / V̇_E) · 0.79" },
+        { id: "polynesian-star-swell", tier: "ms", isExtra: true, title: "Case Study: Polynesian Wayfinding", icon: "⭐", prompt: "Read the star compass and island-refracted ocean swell interference to steer the waʻa!", formula: "θ_swell,refract = arcsin((c₂/c₁) sin θ₁)" },
+        { id: "atacama-fog-harp", tier: "ms", isExtra: true, title: "Frontier: Atacama Fog-Harp", icon: "🌫️", prompt: "Tune vertical harp wire spacing vs mesh clogging to maximize Stokes droplet capture!", formula: "η_capture = Stk² / (Stk + 0.7)²" },
+        { id: "radiation-shielding-decay", tier: "phd", isExtra: true, title: "Case Study: Radiation Shielding", icon: "☢️", prompt: "Move behind lead/concrete half-value layers and step distance r to obey 1/r² decay!", formula: "D(r, x) = D₀ (r₀/r)² · 2^{−x / HVL} · e^{−λt}" },
+        { id: "mcmurdo-whiteout-dr", tier: "phd", isExtra: true, title: "Frontier: McMurdo Whiteout DR", icon: "🧭", prompt: "Fuse sastrugi wind-ridge heading, wheel odometry, and cross-track drift without GPS!", formula: "x_{k+1} = x_k + v_k Δt cos(ψ_k) + w_drift" },
+      ],
+    },
+  ];
+
+  const hadChapterParam = new URLSearchParams(location.search).has("chapter");
+  const initialUrl = location.pathname + location.search + location.hash;
 
   S.create({
     id: "survival",
     title: "Wilderness Camp",
     icon: "🏕️",
-    subtitle: "Filter water, tie knots, navigate, and stay warm.",
-    help: "Filter muddy water, tie rescue knots, read the stars, and keep warm across 12 outdoor challenges from ages 3–6 up to PhD modeling. Drag handles, tap slots, and open 'The bigger idea' any time for formulas and deeper principles.",
-    chapters: chapters.map((ch) => ({
-      ...ch,
-      mount: (ctx) => ch.mount(wrapCtx(ctx)),
-    })),
+    subtitle: "68 interactive labs from cozy camp layers to thermoregulation PDEs & Bayesian SAR.",
+    help: "Drag handles, build filters, navigate by stars, and explore 68 outdoor survival labs from ages 3–6 up to PhD modeling. Open 'The bigger idea' any time for equations.",
+    units,
+    initialChapters: unit1Chapters,
   });
+
+  if (!hadChapterParam) {
+    try {
+      history.replaceState(history.state, "", initialUrl);
+    } catch {}
+  }
 })();

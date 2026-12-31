@@ -1,28 +1,292 @@
+/* Autopilot Lab — 66 interactive chapters across 8 units from Ages 3–6 to PhD + Extra Material. */
 (() => {
   const S = window.StemStudio;
+  const EC = window.StemEngines?.common;
 
-  function clamp(v, min, max) {
-    return Math.max(min, Math.min(max, v));
+  const clamp = (v, lo, hi) => (EC ? EC.clamp(v, lo, hi) : Math.max(lo, Math.min(hi, v)));
+  const lerp = (a, b, t) => (EC ? EC.lerp(a, b, t) : a + (b - a) * t);
+  const safeDiv = (n, d, fb = 0) =>
+    EC ? EC.safeDiv(n, d, fb) : !Number.isFinite(n) || !Number.isFinite(d) || d === 0 ? fb : n / d;
+  const fmt = (v, d = 2, fb = "0") => {
+    if (EC) return EC.fmt(v, d, fb);
+    if (!Number.isFinite(v)) return fb;
+    const n = Math.abs(v) < 1e-9 ? 0 : v;
+    return n.toFixed(d);
+  };
+  const fmtInt = (v) => {
+    if (!Number.isFinite(v)) return "0";
+    const r = Math.round(v * 10) / 10;
+    return Math.abs(r - Math.round(r)) < 1e-6 ? String(Math.round(r)) : r.toFixed(1);
+  };
+
+  function wrapCtx(ctx) {
+    if (ctx._sdWrapped) return ctx;
+    const origShape = ctx.shape;
+    ctx.shape = (parent, tag, attrs, text) =>
+      origShape(
+        parent,
+        tag,
+        tag === "text" ? { fill: "var(--sd-ink)", ...(attrs || {}) } : attrs,
+        text,
+      );
+    const origStatus = ctx.status;
+    ctx.status = (msg, tone = "") => {
+      const clean = EC ? EC.sanitizeText(msg, "") : String(msg || "");
+      origStatus(clean.length > 76 ? clean.slice(0, 75) + "…" : clean, tone);
+    };
+    ctx._sdWrapped = true;
+    return ctx;
   }
 
-  function setReadout(ctx, rows) {
-    ctx.readout.replaceChildren();
-    for (const [label, val] of rows) {
-      ctx.readout.append(
-        ctx.E("div", { class: "stem-readout-row" }, [
-          ctx.E("span", { class: "stem-readout-label", text: label }),
-          ctx.E("span", { class: "stem-readout-val", text: String(val) }),
-        ]),
-      );
+  function setHandlePos(g, x, y, color = null) {
+    if (!g || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    for (const c of g.querySelectorAll("circle")) {
+      c.setAttribute("cx", x.toFixed(1));
+      c.setAttribute("cy", y.toFixed(1));
+      if (color) {
+        if (c.classList.contains("stem-handle-halo")) c.setAttribute("fill", color);
+        if (c.classList.contains("stem-handle-core")) c.setAttribute("stroke", color);
+      }
+    }
+    const t = g.querySelector("text");
+    if (t) {
+      t.setAttribute("x", x.toFixed(1));
+      t.setAttribute("y", (Number(y) + 5).toFixed(1));
     }
   }
 
   function moveHandle(g, nx, ny) {
+    if (!g || !Number.isFinite(nx) || !Number.isFinite(ny)) return;
     g.setAttribute("transform", `translate(${nx.toFixed(1)},${ny.toFixed(1)})`);
   }
 
-  const chapters = [
-    // 1. 3-6 · Signs, Crosswalks & Ultrasonic Stop
+  function addReadout(ctx, rows) {
+    if (EC?.readout) {
+      EC.readout(ctx, rows);
+      return;
+    }
+    ctx.readout.replaceChildren(
+      ...rows.map(([label, val, color]) => {
+        const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
+        if (color) vNode.style.color = color;
+        return ctx.E("div", { class: "stem-readout-row" }, [
+          ctx.E("span", { class: "stem-readout-label", text: label }),
+          vNode,
+        ]);
+      }),
+    );
+  }
+
+  function makeButton(el, onPress, ariaLabel = "") {
+    if (!el) return el;
+    el.setAttribute("role", "button");
+    el.setAttribute("tabindex", "0");
+    if (ariaLabel) el.setAttribute("aria-label", ariaLabel);
+    el.style.cursor = "pointer";
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation?.();
+      onPress(ev);
+    });
+    el.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        onPress(ev);
+      }
+    });
+    return el;
+  }
+
+  function ctrlRow(ctx, nodes) {
+    for (const n of nodes) {
+      if (n && n.tagName === "BUTTON") {
+        n.style.flex = "1 1 auto";
+        n.style.whiteSpace = "normal";
+        n.style.lineHeight = "1.15";
+      }
+    }
+    const row = ctx.E("div", { class: "sd-ctrl-row" }, nodes);
+    ctx.controls.append(row);
+    return row;
+  }
+
+  function pathFromPoints(pts) {
+    if (!Array.isArray(pts) || !pts.length) return "";
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+      out.push((out.length === 0 ? "M " : "L ") + p[0].toFixed(1) + " " + p[1].toFixed(1));
+    }
+    return out.join(" ");
+  }
+
+  function makeClip(ctx, svg, id, x = 14, y = 14, width = 612, height = 372, rx = 14) {
+    const defs = ctx.shape(svg, "defs", {});
+    const clip = ctx.shape(defs, "clipPath", { id });
+    ctx.shape(clip, "rect", { x, y, width, height, rx });
+    return `url(#${id})`;
+  }
+
+  function drawArrow(ctx, parent, x1, y1, x2, y2, color, opts = {}) {
+    const { width = 3, dash = "", headSize = 10, opacity = 1 } = opts;
+    if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) return;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 2) {
+      ctx.shape(parent, "circle", { cx: x1, cy: y1, r: 3.5, fill: color, opacity });
+      return;
+    }
+    const ux = dx / len;
+    const uy = dy / len;
+    const hs = Math.min(headSize, len * 0.65);
+    const sx = x2 - ux * (hs * 0.72);
+    const sy = y2 - uy * (hs * 0.72);
+    const attrs = {
+      x1: fmt(x1, 1),
+      y1: fmt(y1, 1),
+      x2: fmt(sx, 1),
+      y2: fmt(sy, 1),
+      stroke: color,
+      "stroke-width": width,
+      "stroke-linecap": "round",
+      opacity,
+    };
+    if (dash) attrs["stroke-dasharray"] = dash;
+    ctx.shape(parent, "line", attrs);
+    const ang = Math.atan2(dy, dx);
+    const p1 = `${x2.toFixed(1)},${y2.toFixed(1)}`;
+    const p2 = `${(x2 - hs * Math.cos(ang - 0.44)).toFixed(1)},${(y2 - hs * Math.sin(ang - 0.44)).toFixed(1)}`;
+    const p3 = `${(x2 - hs * Math.cos(ang + 0.44)).toFixed(1)},${(y2 - hs * Math.sin(ang + 0.44)).toFixed(1)}`;
+    ctx.shape(parent, "polygon", { points: `${p1} ${p2} ${p3}`, fill: color, opacity });
+  }
+
+  function callout(ctx, parent, x, y, text, opts = {}) {
+    if (EC?.callout) {
+      return EC.callout(ctx, parent, x, y, text, {
+        bg: opts.dark ? "#0f172a" : "var(--sd-panel)",
+        stroke: opts.dark ? "#475569" : "var(--sd-panel-stroke)",
+        color: opts.dark ? "#f8fafc" : "var(--sd-ink)",
+        ...opts,
+      });
+    }
+    return ctx.shape(
+      parent,
+      "text",
+      {
+        x: clamp(x, 42, 598),
+        y: clamp(y, 24, 378),
+        "text-anchor": "middle",
+        "font-size": opts.fontSize || 12,
+        "font-weight": 800,
+        fill: opts.color || "var(--sd-ink)",
+      },
+      text,
+    );
+  }
+
+  function drawCarTop(ctx, parent, x, y, angleDeg = 0, opts = {}) {
+    const { color = "var(--accent)", label = "EGO", w = 48, h = 26, lidar = true } = opts;
+    const isLightBody =
+      color === "#f97316" ||
+      color === "#38bdf8" ||
+      color === "#f59e0b" ||
+      color === "#eab308" ||
+      color === "#22c55e" ||
+      color === "#4ade80";
+    const labelFill = opts.labelColor || (color === "var(--accent)" ? "var(--accent-on)" : isLightBody ? "#0f172a" : "#ffffff");
+    const g = ctx.shape(parent, "g", {
+      transform: `translate(${fmt(x, 1)},${fmt(y, 1)}) rotate(${fmt(angleDeg, 1)})`,
+    });
+    ctx.shape(g, "rect", {
+      x: -w / 2,
+      y: -h / 2,
+      width: w,
+      height: h,
+      rx: 7,
+      fill: color,
+      stroke: "#ffffff",
+      "stroke-width": 2,
+    });
+    // Windshield towards +x
+    ctx.shape(g, "rect", {
+      x: w * 0.14,
+      y: -h * 0.36,
+      width: w * 0.22,
+      height: h * 0.72,
+      rx: 3,
+      fill: "#bae6fd",
+    });
+    if (lidar) {
+      ctx.shape(g, "circle", { cx: -w * 0.04, cy: 0, r: 4, fill: "#38bdf8", stroke: "#ffffff", "stroke-width": 1.3 });
+    }
+    if (label) {
+      const availW = Math.max(18, w * 0.54);
+      const fontSize = Math.min(8.5, Math.max(6.2, availW / Math.max(1, label.length * 0.7)));
+      ctx.shape(
+        g,
+        "text",
+        {
+          x: -w * 0.21,
+          y: Number((fontSize * 0.36).toFixed(1)),
+          "text-anchor": "middle",
+          "font-size": Number(fontSize.toFixed(1)),
+          "font-weight": 800,
+          fill: labelFill,
+          "pointer-events": "none",
+        },
+        label,
+      );
+    }
+    return g;
+  }
+
+  function canvasStage(ctx, ariaLabel = "Interactive simulation stage") {
+    const W = 640;
+    const H = 400;
+    const wrap = ctx.E("div", {
+      style: "position:relative;width:100%;height:100%;display:grid;place-items:center;",
+    });
+    const canvas = ctx.E("canvas", {
+      width: W,
+      height: H,
+      style: "width:100%;height:100%;display:block;border-radius:14px;",
+    });
+    const svg = ctx.svg(ariaLabel, "0 0 640 400");
+    svg.style.position = "absolute";
+    svg.style.inset = "0";
+    svg.style.width = "100%";
+    svg.style.height = "100%";
+    wrap.append(canvas, svg);
+    ctx.stage.append(wrap);
+    return { wrap, canvas, g2d: canvas.getContext("2d"), svg, W, H };
+  }
+
+  window.BabySelfDrivingKit = {
+    clamp,
+    lerp,
+    safeDiv,
+    fmt,
+    fmtInt,
+    wrapCtx,
+    setHandlePos,
+    moveHandle,
+    addReadout,
+    makeButton,
+    ctrlRow,
+    pathFromPoints,
+    makeClip,
+    drawArrow,
+    callout,
+    drawCarTop,
+    canvasStage,
+  };
+
+  // ============================================================
+  // UNIT 1 (Ages 3–6): Perception & Street Friends (8 chapters, synchronous)
+  // ============================================================
+  const unit1Chapters = [
+    // 1.1 (Original Ch.0 preserved!) · Signs & Ultrasonic Stop
     {
       id: "signs-stop",
       tier: "3-6",
@@ -36,15 +300,16 @@
         yue: "睇住車頭超聲波由綠變黃再變紅，喺停車線前安全煞停架車。",
       },
       biggerIdea: {
-        summary: "Ultrasonic bumper sensors send sound pulses that bounce off obstacles—shorter echo time means closer distance, triggering safe braking before the stop line.",
+        summary: "Ultrasonic bumper sensors send gentle sound pulses that bounce off obstacles—shorter echo time means closer distance, triggering smooth braking before the stop line.",
         formula: "d = (v_sound · Δt) / 2   (v_sound ≈ 343 m/s)",
-        note: "Green (>4 m), Yellow (1.5–4 m), Red (<1.5 m) zones help prevent collisions at crosswalks.",
+        note: "Green (>4 m), Yellow (1.5–4 m), and Red (<1.5 m) zones prevent collisions at crosswalks.",
       },
       mount(ctx) {
+        wrapCtx(ctx);
         const svg = ctx.svg("Autonomous Street Stop Sign, Traffic Light, and Duck Crosswalk");
         ctx.stage.append(svg);
 
-        let hazard = "stop"; // stop, red, ducks, green
+        let hazard = "stop";
         let carX = 76;
         let speed = 2.0;
         let driving = true;
@@ -52,29 +317,38 @@
         let braked = false;
         let rafId = null;
 
-        // Sky & Street
         ctx.shape(svg, "rect", { x: 14, y: 16, width: 612, height: 150, rx: 16, fill: "var(--sky-soft)" });
         ctx.shape(svg, "rect", { x: 14, y: 166, width: 612, height: 170, rx: 12, fill: "#334155" });
         ctx.shape(svg, "line", { x1: 24, y1: 252, x2: 616, y2: 252, stroke: "#fde047", "stroke-width": 4, "stroke-dasharray": "18 14" });
-        // Crosswalk & Stop Line
         ctx.shape(svg, "rect", { x: 428, y: 172, width: 10, height: 158, fill: "#ffffff" });
         for (let y = 178; y < 326; y += 26) {
           ctx.shape(svg, "rect", { x: 452, y, width: 52, height: 14, rx: 3, fill: "#f8fafc" });
         }
 
-        // Hazard Sign / Light / Ducks at x=478
         const signG = ctx.shape(svg, "g", {});
-        const stopHex = ctx.shape(signG, "polygon", { points: "478,48 498,48 512,62 512,82 498,96 478,96 464,82 464,62", fill: "#ef4444", stroke: "#fff", "stroke-width": 3 });
-        const stopTxt = ctx.shape(signG, "text", { x: 488, y: 77, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "STOP");
+        ctx.shape(signG, "polygon", { points: "478,48 498,48 512,62 512,82 498,96 478,96 464,82 464,62", fill: "#b91c1c", stroke: "#fff", "stroke-width": 3 });
+        ctx.shape(signG, "text", { x: 488, y: 77, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "STOP");
+        makeButton(signG, () => {
+          hazard = hazard === "stop" ? "red" : "stop";
+          braked = false;
+          ctx.sfx.pop();
+          render();
+        }, "Switch street hazard");
 
         const lightBox = ctx.shape(svg, "g", {});
         ctx.shape(lightBox, "rect", { x: 468, y: 36, width: 40, height: 84, rx: 10, fill: "#1e293b", stroke: "#94a3b8", "stroke-width": 2 });
         const redBulb = ctx.shape(lightBox, "circle", { cx: 488, cy: 58, r: 12, fill: "#ef4444" });
         const greenBulb = ctx.shape(lightBox, "circle", { cx: 488, cy: 96, r: 12, fill: "#14532d" });
+        makeButton(lightBox, () => {
+          hazard = hazard === "red" ? "green" : "red";
+          braked = false;
+          if (hazard === "green") driving = true;
+          ctx.sfx.pop();
+          render();
+        }, "Toggle traffic light red or green");
 
         const duckTxt = ctx.shape(svg, "text", { x: 478, y: 244, "text-anchor": "middle", "font-size": 34 }, "🦆🦆");
 
-        // Ultrasonic arcs + Draggable Car
         const arc1 = ctx.shape(svg, "path", { fill: "none", stroke: "#22c55e", "stroke-width": 4, "stroke-linecap": "round" });
         const arc2 = ctx.shape(svg, "path", { fill: "none", stroke: "#22c55e", "stroke-width": 4, "stroke-linecap": "round" });
         const arc3 = ctx.shape(svg, "path", { fill: "none", stroke: "#22c55e", "stroke-width": 4, "stroke-linecap": "round" });
@@ -126,7 +400,9 @@
         function render() {
           carG.setAttribute("transform", `translate(${carX.toFixed(1)},0)`);
           signG.setAttribute("opacity", hazard === "stop" ? "1" : "0");
+          signG.style.pointerEvents = hazard === "stop" ? "auto" : "none";
           lightBox.setAttribute("opacity", hazard === "red" || hazard === "green" ? "1" : "0");
+          lightBox.style.pointerEvents = hazard === "red" || hazard === "green" ? "auto" : "none";
           redBulb.setAttribute("fill", hazard === "red" ? "#ef4444" : "#450a0a");
           greenBulb.setAttribute("fill", hazard === "green" ? "#22c55e" : "#052e16");
           duckTxt.setAttribute("opacity", hazard === "ducks" ? "1" : "0");
@@ -145,16 +421,16 @@
 
           const crossed = stopNeeded && frontX > 432;
           if (crossed) {
-            ctx.status("⚠️ Crossed the stop line! Pull back or tap Reset.", "danger");
+            ctx.status("Crossed the stop line! Drag the car back or tap Drive.", "danger");
           } else if (stopNeeded && !driving && distPx <= 32) {
-            ctx.status("✅ Stopped safely before the line!", "good");
+            ctx.status("Stopped safely before the line!", "good");
           } else if (!stopNeeded) {
             ctx.status("Green Light! Clear path ahead — cruising smoothly.", "good");
           } else {
             ctx.status(`Distance to line: ${distM} m · Ultrasonic ${arcColor === "#ef4444" ? "RED" : arcColor === "#eab308" ? "YELLOW" : "GREEN"}`);
           }
 
-          setReadout(ctx, [
+          addReadout(ctx, [
             ["Street Hazard", hazard === "stop" ? "STOP Sign" : hazard === "red" ? "Red Light" : hazard === "ducks" ? "Duck Crosswalk" : "Green Go!"],
             ["Ultrasonic Dist", `${distM} m`],
             ["Auto-Stop", autoStop ? "Armed (ON)" : "Manual Brake"],
@@ -166,7 +442,7 @@
             { value: "stop", label: "🛑 Stop" },
             { value: "red", label: "🔴 Red" },
             { value: "ducks", label: "🦆 Ducks" },
-            { value: "green", label: "Go!" },
+            { value: "green", label: "🟢 Go!" },
           ],
           "stop",
           (v) => {
@@ -177,33 +453,424 @@
           },
         );
 
-        ctx.controls.append(
-          hzChips,
-          ctx.btn("▶ Drive / Resume", () => {
+        ctx.controls.append(hzChips);
+        ctrlRow(ctx, [
+          ctx.btn("▶ Drive", () => {
             if (carX + 108 > 420) carX = 48;
             braked = false;
             driving = true;
             ctx.sfx.pop();
             render();
           }, { primary: true }),
-          ctx.btn("🛑 Brake Now", () => {
+          ctx.btn("🛑 Brake", () => {
             driving = false;
             speed = 0;
             ctx.sfx.chime();
             render();
           }),
-          ctx.btn("🤖 Toggle Auto-Stop", () => {
+          ctx.btn("🤖 Auto-Stop", () => {
             autoStop = !autoStop;
             ctx.sfx.pop();
             render();
           }),
-        );
+        ]);
 
         render();
       },
     },
 
-    // 2. 3-6 · Blind Spots & Surround Sensors
+    // 1.2 · Crosswalk Zebra Scan
+    {
+      id: "crosswalk-zebra",
+      tier: "3-6",
+      icon: "🦓",
+      title: "Crosswalk Zebra Scan",
+      prompt: "Drag the walker across the zebra stripes and watch the car's camera spot them and wait!",
+      speech: {
+        en: "Drag the pedestrian across the bright zebra crosswalk. The car spots the stripes and waits until everyone is safe on the sidewalk.",
+        fr: "Fais traverser le piéton sur les bandes zébrées et regarde la voiture patienter jusqu'au trottoir.",
+        zh: "把行人拖过黑白斑马线，看看小车摄像头怎么认出斑马线并乖乖停车等待。",
+        yue: "拖動行人行過黑白斑馬線，睇吓架車點樣認出斑馬線再停低等齊人過晒先。",
+      },
+      biggerIdea: {
+        summary: "Self-driving cameras look for repeating white zebra stripes on dark asphalt, then check a wide safety box over the whole crosswalk before rolling forward.",
+        formula: "Yield if any walker ∈ Crosswalk_Box + 1.5 m buffer",
+        note: "Checking both sidewalks prevents surprises when someone steps off the curb.",
+      },
+      mount(ctx) {
+        wrapCtx(ctx);
+        const svg = ctx.svg("Zebra Crosswalk Vision Scanner and Yielding Car");
+        ctx.stage.append(svg);
+
+        let walkerY = 195;
+        let carX = 80;
+        let scanOn = true;
+        let rafId = null;
+
+        // Sidewalks & road
+        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 84, rx: 14, fill: "#cbd5e1" });
+        ctx.shape(svg, "rect", { x: 14, y: 302, width: 612, height: 84, rx: 14, fill: "#cbd5e1" });
+        ctx.shape(svg, "rect", { x: 14, y: 98, width: 612, height: 204, fill: "#334155" });
+        ctx.shape(svg, "text", { x: 96, y: 58, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#1e293b" }, "Sidewalk");
+
+        // Zebra stripes
+        const stripes = [];
+        for (let y = 112; y <= 272; y += 34) {
+          const r = ctx.shape(svg, "rect", { x: 380, y, width: 88, height: 20, rx: 4, fill: "#f8fafc" });
+          stripes.push(r);
+        }
+        ctx.shape(svg, "rect", { x: 356, y: 102, width: 10, height: 196, fill: "#ffffff" });
+
+        // Vision bounding box around zebra + walker
+        const camBeam = ctx.shape(svg, "polygon", { fill: "rgba(56,189,248,0.22)", stroke: "#38bdf8", "stroke-width": 1.6, "stroke-dasharray": "5 4" });
+        const walkerBox = ctx.shape(svg, "rect", { x: 400, y: 168, width: 48, height: 54, rx: 8, fill: "none", stroke: "#facc15", "stroke-width": 2.5 });
+        const boxTagBg = ctx.shape(svg, "rect", { x: 392, y: 146, width: 64, height: 18, rx: 6, fill: "#0f172a", stroke: "#facc15", "stroke-width": 1.2 });
+        const boxTag = ctx.shape(svg, "text", { x: 424, y: 159, "text-anchor": "middle", "font-size": 10.5, "font-weight": 800, fill: "#fde047" }, "WALKER");
+
+        // Car sprite
+        const carG = ctx.shape(svg, "g", {});
+        drawCarTop(ctx, carG, 0, 200, 0, { color: "var(--accent)", label: "CAR", w: 86, h: 46 });
+
+        // Draggable pedestrian handle
+        const walkerHandle = ctx.handle(svg, 424, walkerY, {
+          color: "#f59e0b",
+          r: 21,
+          hitR: 28,
+          label: "🚶",
+          pulse: true,
+          attrs: { "aria-label": "Drag pedestrian across the zebra crosswalk" },
+          onDrag: (px, py) => {
+            walkerY = clamp(py, 54, 344);
+            ctx.sfx.tone(walkerY > 98 && walkerY < 302 ? 320 : 480, 0.03);
+            render();
+          },
+        });
+
+        function step() {
+          const onCrosswalk = walkerY > 92 && walkerY < 308;
+          const mustYield = scanOn && onCrosswalk;
+          const stopX = 308;
+          if (mustYield) {
+            if (carX < stopX) carX = Math.min(stopX, carX + 2.2);
+          } else {
+            carX += 2.6;
+            if (carX > 576) carX = 60;
+          }
+          render();
+          rafId = requestAnimationFrame(step);
+        }
+        rafId = requestAnimationFrame(step);
+        ctx.onCleanup(() => cancelAnimationFrame(rafId));
+
+        function render() {
+          setHandlePos(walkerHandle, 424, walkerY);
+          carG.setAttribute("transform", `translate(${carX.toFixed(1)},0)`);
+
+          const onCrosswalk = walkerY > 92 && walkerY < 308;
+          const frontX = carX + 43;
+          camBeam.setAttribute("opacity", scanOn ? "1" : "0");
+          camBeam.setAttribute("points", `${frontX.toFixed(1)},200 468,108 468,292`);
+          stripes.forEach((s) => s.setAttribute("fill", scanOn && onCrosswalk ? "#fef08a" : "#f8fafc"));
+          walkerBox.setAttribute("opacity", scanOn ? "1" : "0");
+          walkerBox.setAttribute("y", (walkerY - 27).toFixed(1));
+          walkerBox.setAttribute("stroke", onCrosswalk ? "#ef4444" : "#22c55e");
+          boxTagBg.setAttribute("opacity", scanOn ? "1" : "0");
+          boxTagBg.setAttribute("y", (walkerY - 48).toFixed(1));
+          boxTagBg.setAttribute("stroke", onCrosswalk ? "#ef4444" : "#22c55e");
+          boxTag.setAttribute("opacity", scanOn ? "1" : "0");
+          boxTag.setAttribute("y", (walkerY - 35).toFixed(1));
+          boxTag.textContent = onCrosswalk ? "YIELD!" : "CLEAR";
+
+          if (!scanOn) {
+            ctx.status("Scanner OFF — turn Zebra Scan ON so the car sees the crosswalk!", "warn");
+          } else if (onCrosswalk) {
+            ctx.status("Walker on zebra stripes! Car is yielding patiently.", "good");
+          } else {
+            ctx.status("Sidewalk safe — car rolls smoothly past the zebra stripes!", "good");
+          }
+
+          addReadout(ctx, [
+            ["Zebra Scanner", scanOn ? "Active (Seeing)" : "Paused"],
+            ["Crosswalk State", onCrosswalk ? "Walker Crossing" : "All Clear"],
+            ["Car Action", scanOn && onCrosswalk ? "Yielding" : "Cruising"],
+          ]);
+        }
+
+        ctrlRow(ctx, [
+          ctx.btn("🚶 Cross Street", () => {
+            walkerY = walkerY > 200 ? 195 : walkerY < 100 ? 200 : 58;
+            ctx.sfx.pop();
+            render();
+          }, { primary: true }),
+          ctx.btn("👁️ Toggle Scanner", () => {
+            scanOn = !scanOn;
+            ctx.sfx.chime();
+            render();
+          }),
+          ctx.btn("↺ Reset", () => {
+            walkerY = 195;
+            carX = 80;
+            scanOn = true;
+            ctx.sfx.pop();
+            render();
+          }),
+        ]);
+
+        render();
+      },
+    },
+
+    // 1.3 · Ultrasound Whiskers
+    {
+      id: "ultrasound-whiskers",
+      tier: "3-6",
+      icon: "〰️",
+      title: "Ultrasound Whiskers",
+      prompt: "Drag the car near the ball, curb, or bush to feel its invisible sound whiskers bend!",
+      speech: {
+        en: "Slide the little car near the ball, curb, or bush. Watch the invisible ultrasound whiskers shrink and turn bright red when close.",
+        fr: "Fais glisser la voiture près du ballon, du trottoir ou du buisson pour voir les moustaches ultrasoniques rétrécir.",
+        zh: "把小车拖向皮球、路沿或灌木丛，看看车头的超声波胡须怎么变短变红发出提醒。",
+        yue: "拖動架車行近波波、路邊或者草叢，睇吓超聲波觸鬚點樣縮短變紅提醒你。",
+      },
+      biggerIdea: {
+        summary: "Just like a cat's whiskers or a bat's echolocation, bumper transducers send 40 kHz chirps in a fan around the car so it feels nearby walls at parking speed.",
+        formula: "d_i = 0.5 · v_sound · Δt_echo   (40 kHz ultrasonic array)",
+        note: "Short-range sonar works up to ~5 meters and ignores dark shadows.",
+      },
+      mount(ctx) {
+        wrapCtx(ctx);
+        const svg = ctx.svg("Car with Ultrasonic Sound Whiskers Around Obstacles");
+        ctx.stage.append(svg);
+
+        let car = { x: 160, y: 210 };
+        const obstacles = [
+          { x: 420, y: 120, r: 30, emoji: "⚽", label: "Ball" },
+          { x: 470, y: 280, r: 36, emoji: "🌳", label: "Bush" },
+          { x: 280, y: 332, r: 28, emoji: "🧱", label: "Curb" },
+        ];
+
+        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#1e293b" });
+        const raysGroup = ctx.shape(svg, "g", {});
+
+        obstacles.forEach((o) => {
+          ctx.shape(svg, "circle", { cx: o.x, cy: o.y, r: o.r, fill: "rgba(248,250,252,0.12)", stroke: "#94a3b8", "stroke-width": 1.8 });
+          ctx.shape(svg, "text", { x: o.x, y: o.y + 9, "text-anchor": "middle", "font-size": 26, fill: "#f8fafc" }, o.emoji);
+          ctx.shape(svg, "text", { x: o.x, y: o.y + o.r + 16, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#cbd5e1" }, o.label);
+        });
+
+        const carVisual = ctx.shape(svg, "g", { "pointer-events": "none" });
+        const carHandle = ctx.handle(svg, car.x, car.y, {
+          color: "var(--accent)",
+          r: 22,
+          hitR: 30,
+          label: "🚗",
+          pulse: true,
+          attrs: { "aria-label": "Drag car to test ultrasonic whiskers" },
+          onDrag: (nx, ny) => {
+            car.x = clamp(nx, 64, 576);
+            car.y = clamp(ny, 60, 340);
+            render();
+          },
+        });
+
+        const whiskerAngles = [-0.7, -0.35, 0, 0.35, 0.7, Math.PI - 0.4, Math.PI, Math.PI + 0.4];
+        let lastBeep = 0;
+
+        function castWhisker(ang) {
+          const dx = Math.cos(ang);
+          const dy = Math.sin(ang);
+          let best = 135;
+          for (const o of obstacles) {
+            const fx = car.x - o.x;
+            const fy = car.y - o.y;
+            const b = 2 * (fx * dx + fy * dy);
+            const c = fx * fx + fy * fy - o.r * o.r;
+            const disc = b * b - 4 * c;
+            if (disc >= 0) {
+              const t = (-b - Math.sqrt(disc)) / 2;
+              if (t > 12 && t < best) best = t;
+            }
+          }
+          // Wall bounds
+          if (dx > 0.01) best = Math.min(best, (620 - car.x) / dx);
+          if (dx < -0.01) best = Math.min(best, (20 - car.x) / dx);
+          if (dy > 0.01) best = Math.min(best, (380 - car.y) / dy);
+          if (dy < -0.01) best = Math.min(best, (20 - car.y) / dy);
+          return Math.max(12, best);
+        }
+
+        function render() {
+          setHandlePos(carHandle, car.x, car.y);
+          raysGroup.replaceChildren();
+          carVisual.replaceChildren();
+
+          let minD = 135;
+          whiskerAngles.forEach((ang) => {
+            const d = castWhisker(ang);
+            minD = Math.min(minD, d);
+            const ex = car.x + Math.cos(ang) * d;
+            const ey = car.y + Math.sin(ang) * d;
+            const col = d < 52 ? "#ef4444" : d < 92 ? "#facc15" : "#22c55e";
+            ctx.shape(raysGroup, "line", {
+              x1: car.x.toFixed(1),
+              y1: car.y.toFixed(1),
+              x2: ex.toFixed(1),
+              y2: ey.toFixed(1),
+              stroke: col,
+              "stroke-width": d < 92 ? 4 : 2.5,
+              "stroke-linecap": "round",
+            });
+            if (d < 130) {
+              ctx.shape(raysGroup, "circle", { cx: ex.toFixed(1), cy: ey.toFixed(1), r: 5, fill: col });
+            }
+          });
+
+          const now = performance.now();
+          if (minD < 52 && now - lastBeep > 260) {
+            lastBeep = now;
+            ctx.sfx.tone(620, 0.04);
+          }
+
+          const minM = ((minD - 18) / 28).toFixed(1);
+          const zone = minD < 52 ? "RED · Too Close!" : minD < 92 ? "YELLOW · Slow Down" : "GREEN · Clear Space";
+          ctx.status(`Closest whisker: ${Math.max(0, Number(minM))} m · ${zone}`, minD < 52 ? "danger" : minD < 92 ? "warn" : "good");
+          addReadout(ctx, [
+            ["Closest Echo", `${Math.max(0, Number(minM)).toFixed(1)} m`],
+            ["Whisker Zone", minD < 52 ? "Red Alert" : minD < 92 ? "Yellow Caution" : "Green Open"],
+            ["Active Beams", `${whiskerAngles.length} sonar whiskers`],
+          ]);
+        }
+
+        ctrlRow(ctx, [
+          ctx.btn("⚽ Near Ball", () => { car = { x: 355, y: 128 }; ctx.sfx.pop(); render(); }),
+          ctx.btn("🧱 Near Curb", () => { car = { x: 265, y: 274 }; ctx.sfx.pop(); render(); }),
+          ctx.btn("↺ Open Spot", () => { car = { x: 160, y: 210 }; ctx.sfx.chime(); render(); }, { primary: true }),
+        ]);
+
+        render();
+      },
+    },
+
+    // 1.4 · Lane-Line Stay-Between
+    {
+      id: "lane-stay-between",
+      tier: "3-6",
+      icon: "🛣️",
+      title: "Lane-Line Stay-Between",
+      prompt: "Drag the car gently sideways between the yellow and white lines—Lane Assist keeps you centered!",
+      speech: {
+        en: "Slide the car sideways inside the painted road lane. If you touch a stripe, lane assist gently nudges you back to the middle.",
+        fr: "Déplace la voiture dans la voie. Si tu touches une ligne, l'assistant te ramène doucement au centre.",
+        zh: "左右拖动小车，让它稳稳留在黄线和白线之间。碰到边线时，车道保持会轻轻把你拉回中间。",
+        yue: "左右拖動架車保持喺黃線同白線中間，一掂到線，車道保持就會輕輕拉返你入中心。",
+      },
+      biggerIdea: {
+        summary: "Lane-keeping cameras track the yellow left stripe and white right stripe, computing lateral offset e from lane center and nudging steering proportional to −e.",
+        formula: "δ_keep = −k_p · e_center   (Keep |e_center| < 0.7 m)",
+        note: "Smooth gentle nudges feel comfortable instead of jerky zig-zags.",
+      },
+      mount(ctx) {
+        wrapCtx(ctx);
+        const svg = ctx.svg("Lane-Keeping Assist Between Yellow and White Road Lines");
+        ctx.stage.append(svg);
+
+        let laneX = 320; // 170 .. 470 (center=320, left stripe=230, right stripe=410)
+        let assistOn = true;
+        let roadScroll = 0;
+        let rafId = null;
+
+        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#1e293b" });
+        // Grass shoulders
+        ctx.shape(svg, "rect", { x: 14, y: 14, width: 120, height: 372, rx: 14, fill: "#14532d" });
+        ctx.shape(svg, "rect", { x: 506, y: 14, width: 120, height: 372, rx: 14, fill: "#14532d" });
+
+        // Painted lines
+        const leftLine = ctx.shape(svg, "line", { x1: 225, y1: 18, x2: 225, y2: 382, stroke: "#fde047", "stroke-width": 7 });
+        const rightLine = ctx.shape(svg, "line", { x1: 415, y1: 18, x2: 415, y2: 382, stroke: "#f8fafc", "stroke-width": 7 });
+        const centerGuide = ctx.shape(svg, "line", { x1: 320, y1: 18, x2: 320, y2: 382, stroke: "#38bdf8", "stroke-width": 2, "stroke-dasharray": "10 10", opacity: 0.65 });
+        const dashes = [];
+        for (let i = 0; i < 6; i++) {
+          dashes.push(ctx.shape(svg, "rect", { x: 316, y: 20 + i * 64, width: 8, height: 32, rx: 3, fill: "#64748b", opacity: 0.35 }));
+        }
+
+        const carVisual = ctx.shape(svg, "g", { "pointer-events": "none" });
+        const nudgeArrow = ctx.shape(svg, "g", { "pointer-events": "none" });
+
+        const carHandle = ctx.handle(svg, laneX, 240, {
+          color: "var(--accent)",
+          r: 22,
+          hitR: 30,
+          label: "🚗",
+          pulse: true,
+          attrs: { "aria-label": "Drag car left or right in the lane" },
+          onDrag: (nx) => {
+            laneX = clamp(nx, 155, 485);
+            render();
+          },
+        });
+
+        function tick() {
+          roadScroll = (roadScroll + 3.5) % 64;
+          dashes.forEach((d, i) => {
+            const yy = 16 + ((i * 64 + roadScroll) % 368);
+            d.setAttribute("y", yy.toFixed(1));
+          });
+          if (assistOn && Math.abs(laneX - 320) > 2) {
+            const drift = Math.abs(laneX - 320);
+            const pull = drift > 58 ? 1.8 : 0.7;
+            laneX += (320 - laneX) > 0 ? pull : -pull;
+          }
+          render();
+          rafId = requestAnimationFrame(tick);
+        }
+        rafId = requestAnimationFrame(tick);
+        ctx.onCleanup(() => cancelAnimationFrame(rafId));
+
+        function render() {
+          setHandlePos(carHandle, laneX, 240);
+          nudgeArrow.replaceChildren();
+          carVisual.replaceChildren();
+
+          const offsetM = (laneX - 320) / 60;
+          const touchingLeft = laneX < 252;
+          const touchingRight = laneX > 388;
+          leftLine.setAttribute("stroke", touchingLeft ? "#ef4444" : "#fde047");
+          rightLine.setAttribute("stroke", touchingRight ? "#ef4444" : "#f8fafc");
+          centerGuide.setAttribute("opacity", assistOn ? "0.75" : "0.25");
+
+          if (assistOn && Math.abs(laneX - 320) > 22) {
+            drawArrow(ctx, nudgeArrow, laneX, 194, 320, 194, "#38bdf8", { width: 3.5 });
+          }
+
+          if (touchingLeft || touchingRight) {
+            ctx.status(assistOn ? "Line touched! Lane Assist nudging back inside." : "Crossing lane line! Turn Lane Assist ON.", "warn");
+          } else {
+            ctx.status(`Centered nicely! Offset ${offsetM >= 0 ? "+" : ""}${offsetM.toFixed(2)} m`, "good");
+          }
+
+          addReadout(ctx, [
+            ["Center Offset", `${offsetM >= 0 ? "+" : ""}${offsetM.toFixed(2)} m`],
+            ["Lane Assist", assistOn ? "Gentle Nudge ON" : "Manual Only"],
+            ["Stripe Status", touchingLeft ? "Left Line!" : touchingRight ? "Right Line!" : "Inside Lane"],
+          ]);
+        }
+
+        ctrlRow(ctx, [
+          ctx.btn("🤖 Toggle Assist", () => {
+            assistOn = !assistOn;
+            ctx.sfx.chime();
+            render();
+          }, { primary: true }),
+          ctx.btn("⬅ Drift Left", () => { laneX = 236; ctx.sfx.pop(); render(); }),
+          ctx.btn("➡ Drift Right", () => { laneX = 404; ctx.sfx.pop(); render(); }),
+        ]);
+
+        render();
+      },
+    },
+
+    // 1.5 (Original Ch.2 preserved!) · Blind Spots & Sensors
     {
       id: "blind-spots",
       tier: "3-6",
@@ -222,6 +889,7 @@
         note: "Redundancy means if glare blinds a camera, radar still sees the truck's metal reflection.",
       },
       mount(ctx) {
+        wrapCtx(ctx);
         const svg = ctx.svg("360 Surround Sensor Blind Spots and Fusion");
         ctx.stage.append(svg);
 
@@ -234,24 +902,26 @@
 
         ctx.shape(svg, "rect", { x: 16, y: 16, width: 608, height: 368, rx: 18, fill: "#1e293b" });
 
-        // Sensor cones centered on Ego car (320, 220)
         const cx = 320, cy = 220;
-        const fusionCircle = ctx.shape(svg, "circle", { cx, cy, r: 174, fill: "rgba(16,185,129,0.16)", stroke: "#10b981", "stroke-width": 2, "stroke-dasharray": "6 5" });
-        const frontCam = ctx.shape(svg, "polygon", { points: `${cx},${cy} 224,26 416,26`, fill: "rgba(56,189,248,0.28)", stroke: "#38bdf8", "stroke-width": 1.5 });
-        const rearUltra = ctx.shape(svg, "path", { d: `M 280 264 Q 320 356 360 264 Z`, fill: "rgba(250,204,21,0.26)", stroke: "#facc15", "stroke-width": 1.5 });
+        const fusionCircle = ctx.shape(svg, "circle", { cx, cy, r: 170, fill: "rgba(16,185,129,0.16)", stroke: "#10b981", "stroke-width": 2, "stroke-dasharray": "6 5" });
+        ctx.shape(svg, "polygon", { points: `${cx},${cy} 224,26 416,26`, fill: "rgba(56,189,248,0.28)", stroke: "#38bdf8", "stroke-width": 1.5 });
+        ctx.shape(svg, "path", { d: "M 280 264 Q 320 356 360 264 Z", fill: "rgba(250,204,21,0.26)", stroke: "#facc15", "stroke-width": 1.5 });
         const blindL = ctx.shape(svg, "polygon", { points: `${cx - 18},${cy - 10} 90,145 90,340 ${cx - 18},${cy + 40}`, fill: "rgba(239,68,68,0.22)", stroke: "#ef4444", "stroke-dasharray": "5 4" });
         const blindR = ctx.shape(svg, "polygon", { points: `${cx + 18},${cy - 10} 550,145 550,340 ${cx + 18},${cy + 40}`, fill: "rgba(239,68,68,0.22)", stroke: "#ef4444", "stroke-dasharray": "5 4" });
 
-        // Ego car
-        ctx.shape(svg, "rect", { x: cx - 22, y: cy - 38, width: 44, height: 76, rx: 12, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
-        ctx.shape(svg, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--accent-on)" }, "EGO");
+        const egoG = ctx.shape(svg, "g", {});
+        ctx.shape(egoG, "rect", { x: cx - 22, y: cy - 38, width: 44, height: 76, rx: 12, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
+        ctx.shape(egoG, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--accent-on)" }, "EGO");
+        makeButton(egoG, () => {
+          fusionOn = !fusionOn;
+          ctx.sfx[fusionOn ? "chime" : "pop"]();
+          render();
+        }, "Toggle 360 degree sensor fusion");
 
         function isSeen(x, y) {
           if (fusionOn) return Math.hypot(x - cx, y - cy) <= 185;
           const dx = x - cx, dy = y - cy;
-          // Front camera cone (dy < 0, |dx| <= -dy * 0.52)
           if (dy < -20 && Math.abs(dx) <= -dy * 0.55) return true;
-          // Rear narrow ultrasonic (dy > 24 && dy < 130 && |dx| < 42)
           if (dy > 24 && dy < 130 && Math.abs(dx) < 42) return true;
           return false;
         }
@@ -289,18 +959,18 @@
           if (fusionOn) {
             ctx.status("360° Sensor Fusion ON — zero blind spots around the car!", "good");
           } else if (hiddenCount > 0) {
-            ctx.status(`⚠️ ${hiddenCount} road user(s) hidden in side blind spots!`, "warn");
+            ctx.status(`${hiddenCount} road user(s) hidden in side blind spots!`, "warn");
           } else {
-            ctx.status("All objects in front camera or rear sonar — drag one to the side!");
+            ctx.status("All objects seen — drag one beside the rear fender!");
           }
 
-          setReadout(ctx, [
-            ["Sensor Mode", fusionOn ? "360° Camera+Radar+LiDAR" : "Front Cam + Rear Sonar"],
+          addReadout(ctx, [
+            ["Sensor Mode", fusionOn ? "360° Cam+Radar+LiDAR" : "Front Cam + Rear Sonar"],
             ["Visible / Hidden", `${actors.length - hiddenCount} seen · ${hiddenCount} blind`],
           ]);
         }
 
-        ctx.controls.append(
+        ctrlRow(ctx, [
           ctx.btn("🛰️ Toggle 360° Fusion", () => {
             fusionOn = !fusionOn;
             ctx.sfx[fusionOn ? "chime" : "pop"]();
@@ -313,408 +983,90 @@
             ctx.sfx.pop();
             render();
           }),
-        );
+        ]);
 
         render();
       },
     },
 
-    // 3. 7-12 · LiDAR Point Cloud Raycasting
+    // 1.6 · Rain Wiper Camera Blur
     {
-      id: "lidar-raycast",
-      tier: "7-12",
-      icon: "📡",
-      title: "LiDAR Point Cloud",
-      prompt: "Drag cones, cars, and trees in the arena to see 2D LiDAR rays, hit points, and bounding boxes!",
+      id: "rain-wiper-blur",
+      tier: "3-6",
+      icon: "🌧️",
+      title: "Rain Wiper Camera Blur",
+      prompt: "Swipe the windshield wiper handle to clear rain blur—or flip on Radar Vision to see right through!",
       speech: {
-        en: "Drag obstacles around the spinning roof LiDAR to watch laser rays reflect and form 2D bounding boxes.",
-        fr: "Déplace cônes, voitures et arbres autour du LiDAR pour voir les rayons laser et les boîtes englobantes.",
-        zh: "在场地中拖动锥桶、汽车和树木，观察激光雷达射线扫出的点云与包围盒。",
-        yue: "喺場地入面拖動雪糕筒、汽車同樹，睇激光雷達掃出嘅點雲同包圍盒。",
+        en: "Sweep the windshield wiper across the glass to clear raindrops from the camera lens, or toggle radar vision to spot obstacles right through the storm.",
+        fr: "Fais glisser l'essuie-glace pour chasser la pluie devant la caméra, ou active le radar qui voit à travers l'averse.",
+        zh: "来回滑动雨刮把手擦掉镜头上的雨滴模糊，或开启毫米波雷达直接穿透雨幕看清前方。",
+        yue: "來回掃動水撥清走鏡頭前面嘅雨點，或者開毫米波雷達直接睇穿大雨。",
       },
       biggerIdea: {
-        summary: "Time-of-Flight LiDAR fires tens of thousands of laser pulses per second. Clustering nearby return points lets the car fit 3D bounding boxes around obstacles.",
-        formula: "d = (c · Δt) / 2   (c ≈ 3×10⁸ m/s)\nPoint (x, y) = (d·cosθ, d·sinθ)",
-        note: "Unlike cameras, LiDAR works in pitch darkness and gives direct metric distance.",
+        summary: "Raindrops scatter visible light and blur camera pixels, lowering object confidence. Tiny wipers keep glass clean, while millimeter-wave radar wavelengths pass right around raindrops.",
+        formula: "λ_radar ≈ 4 mm  >>  r_raindrop   (Low Mie scattering in rain)",
+        note: "Sensor cleaning plus weather-proof radar keep perception sharp in storms.",
       },
       mount(ctx) {
-        const svg = ctx.svg("2D LiDAR Raycasting, Point Cloud, and Bounding Boxes");
+        wrapCtx(ctx);
+        const svg = ctx.svg("Rainy Windshield Wiper Cleaning and Radar Penetration");
         ctx.stage.append(svg);
 
-        const lidarOrigin = { x: 110, y: 200 };
-        const obstacles = [
-          { id: "car", label: "Car", x: 380, y: 120, r: 34, color: "#2563eb" },
-          { id: "cone", label: "Cone", x: 280, y: 268, r: 18, color: "#c2410c" },
-          { id: "tree", label: "Tree", x: 495, y: 245, r: 28, color: "#047857" },
-        ];
-
-        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#0f172a" });
-        const raysGroup = ctx.shape(svg, "g", {});
-        const boxGroup = ctx.shape(svg, "g", {});
-        const ptsGroup = ctx.shape(svg, "g", {});
-
-        // Ego LiDAR car
-        ctx.shape(svg, "rect", { x: 74, y: 176, width: 72, height: 48, rx: 12, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(svg, "circle", { cx: lidarOrigin.x, cy: lidarOrigin.y, r: 10, fill: "#38bdf8", stroke: "#fff", "stroke-width": 2 });
-
-        const obsNodes = obstacles.map((o) => {
-          const g = ctx.shape(svg, "g", { style: "cursor:grab" });
-          ctx.shape(g, "circle", { cx: 0, cy: 0, r: Math.max(26, o.r + 8), fill: "transparent" });
-          ctx.shape(g, "circle", { cx: 0, cy: 0, r: o.r, fill: o.color, opacity: 0.72, stroke: "#fff", "stroke-width": 2 });
-          ctx.shape(g, "text", { x: 0, y: 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fff", "pointer-events": "none" }, o.label);
-          ctx.drag(g, {
-            onMove(x, y) {
-              o.x = clamp(x, 180, 585);
-              o.y = clamp(y, 48, 352);
-              render();
-            },
-          });
-          return { o, g };
-        });
-
-        let rayCount = 48;
-
-        function castRay(dx, dy) {
-          let bestT = 500;
-          let hitObs = null;
-          for (const o of obstacles) {
-            const fx = lidarOrigin.x - o.x;
-            const fy = lidarOrigin.y - o.y;
-            const b = 2 * (fx * dx + fy * dy);
-            const c = fx * fx + fy * fy - o.r * o.r;
-            const disc = b * b - 4 * c;
-            if (disc >= 0) {
-              const t = (-b - Math.sqrt(disc)) / 2;
-              if (t > 0 && t < bestT) {
-                bestT = t;
-                hitObs = o;
-              }
-            }
-          }
-          return {
-            x: lidarOrigin.x + dx * bestT,
-            y: lidarOrigin.y + dy * bestT,
-            hitObs,
-            dist: bestT,
-          };
-        }
-
-        function render() {
-          obsNodes.forEach(({ o, g }) => g.setAttribute("transform", `translate(${o.x.toFixed(1)},${o.y.toFixed(1)})`));
-          raysGroup.replaceChildren();
-          ptsGroup.replaceChildren();
-          boxGroup.replaceChildren();
-
-          const clusters = new Map();
-          let totalHits = 0;
-
-          for (let i = 0; i < rayCount; i++) {
-            const ang = -Math.PI * 0.44 + (i / (rayCount - 1)) * Math.PI * 0.88;
-            const hit = castRay(Math.cos(ang), Math.sin(ang));
-            ctx.shape(raysGroup, "line", {
-              x1: lidarOrigin.x,
-              y1: lidarOrigin.y,
-              x2: hit.x.toFixed(1),
-              y2: hit.y.toFixed(1),
-              stroke: hit.hitObs ? "rgba(56,189,248,0.45)" : "rgba(148,163,184,0.16)",
-              "stroke-width": 1.2,
-            });
-            if (hit.hitObs) {
-              totalHits++;
-              ctx.shape(ptsGroup, "circle", { cx: hit.x.toFixed(1), cy: hit.y.toFixed(1), r: 3.3, fill: "#22d3ee" });
-              if (!clusters.has(hit.hitObs.id)) clusters.set(hit.hitObs.id, []);
-              clusters.get(hit.hitObs.id).push(hit);
-            }
-          }
-
-          clusters.forEach((pts, id) => {
-            const xs = pts.map((p) => p.x);
-            const ys = pts.map((p) => p.y);
-            const minX = Math.min(...xs) - 6;
-            const maxX = Math.max(...xs) + 6;
-            const minY = Math.min(...ys) - 6;
-            const maxY = Math.max(...ys) + 6;
-            const minDistM = (Math.min(...pts.map((p) => p.dist)) / 18).toFixed(1);
-            ctx.shape(boxGroup, "rect", {
-              x: minX,
-              y: minY,
-              width: Math.max(14, maxX - minX),
-              height: Math.max(14, maxY - minY),
-              fill: "none",
-              stroke: "#facc15",
-              "stroke-width": 2,
-              "stroke-dasharray": "4 3",
-            });
-            ctx.shape(boxGroup, "text", {
-              x: minX,
-              y: minY - 6,
-              "font-size": 11,
-              "font-weight": 800,
-              fill: "#fde047",
-            }, `${id} ${minDistM}m`);
-          });
-
-          ctx.status(`Casting ${rayCount} LiDAR rays · ${totalHits} surface hits · ${clusters.size} object boxes`);
-          setReadout(ctx, [
-            ["Laser Rays", `${rayCount} beams (158° FOV)`],
-            ["Cloud Points", `${totalHits} object returns`],
-            ["Fitted Boxes", `${clusters.size} / ${obstacles.length} detected`],
-          ]);
-        }
-
-        const rayChips = ctx.chipGroup(
-          [
-            { value: 24, label: "24 Beams" },
-            { value: 48, label: "48 Beams" },
-            { value: 84, label: "84 Dense" },
-          ],
-          48,
-          (v) => {
-            rayCount = Number(v);
-            render();
-          },
-        );
-
-        ctx.controls.append(
-          rayChips,
-          ctx.btn("↺ Reset Obstacles", () => {
-            obstacles[0].x = 380; obstacles[0].y = 120;
-            obstacles[1].x = 280; obstacles[1].y = 268;
-            obstacles[2].x = 495; obstacles[2].y = 245;
-            ctx.sfx.pop();
-            render();
-          }),
-        );
-
-        render();
-      },
-    },
-
-    // 4. 7-12 · Lane Keeping & Pure Pursuit
-    {
-      id: "pure-pursuit",
-      tier: "7-12",
-      icon: "〰️",
-      title: "Pure Pursuit Steering",
-      prompt: "Drag the lookahead target Ld along the track and watch how steering curvature responds!",
-      speech: {
-        en: "Drag the lookahead distance shorter or longer to compare wobbly steering against smooth lane tracking.",
-        fr: "Ajuste la distance de visée pour comparer un louvoiement nerveux et un suivi de voie fluide.",
-        zh: "拖动前视距离圆点，对比前视过短时的画龙摆动与适中时的平滑过弯。",
-        yue: "拖動前瞻距離點，比較睇太近嘅擺動同睇啱距離嘅順滑轉彎。",
-      },
-      biggerIdea: {
-        summary: "Pure Pursuit aims the car's front axle toward a lookahead point at distance Ld on the path, forming a circular arc of curvature κ = 2 sin(α) / Ld.",
-        formula: "κ = 2 · sin(α) / L_d   (Steering δ = atan(κ · L_wheelbase))",
-        note: "Too short Ld causes oscillation; too long Ld cuts corners; adaptive Ld scales with speed.",
-      },
-      mount(ctx) {
-        const svg = ctx.svg("Pure Pursuit Path Tracking and Lookahead Distance Ld");
-        ctx.stage.append(svg);
-
-        let lookahead = 80; // px (25..170)
-        let simT = 0;
-        let playing = false;
-        let trail = [];
-        let carState = { x: 118, y: 260, heading: -0.3 };
+        let wiperAngle = -0.7; // -0.9 .. +0.9 rad
+        let clarity = 0.2; // 0 .. 1
+        let radarOn = false;
+        let lastAng = wiperAngle;
         let rafId = null;
 
-        function pathY(x) {
-          return 184 + Math.sin(((x - 110) / 440) * Math.PI * 2) * 76;
-        }
+        // Road view through windshield
+        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#1e293b" });
+        ctx.shape(svg, "polygon", { points: "180,386 280,150 360,150 460,386", fill: "#334155" });
+        ctx.shape(svg, "line", { x1: 320, y1: 156, x2: 320, y2: 382, stroke: "#fde047", "stroke-width": 4, "stroke-dasharray": "16 14" });
 
-        const defs = ctx.shape(svg, "defs", {});
-        const clip = ctx.shape(defs, "clipPath", { id: "pp-stage-clip" });
-        ctx.shape(clip, "rect", { x: 14, y: 14, width: 612, height: 306, rx: 18 });
+        // Cyclist ahead
+        ctx.shape(svg, "text", { x: 320, y: 215, "text-anchor": "middle", "font-size": 46 }, "🚴");
+        const radarBox = ctx.shape(svg, "rect", { x: 282, y: 162, width: 76, height: 68, rx: 10, fill: "none", stroke: "#22d3ee", "stroke-width": 3, "stroke-dasharray": "5 4" });
+        const radarTag = ctx.shape(svg, "text", { x: 320, y: 154, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#22d3ee" }, "RADAR LOCK 12m");
 
-        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "var(--surface-low)", stroke: "var(--line)" });
-        // Road & centerline
-        const roadPts = [];
-        for (let x = 40; x <= 600; x += 12) roadPts.push(`${x === 40 ? "M" : "L"} ${x} ${pathY(x).toFixed(1)}`);
-        ctx.shape(svg, "path", { d: roadPts.join(" "), fill: "none", stroke: "#475569", "stroke-width": 44, "stroke-linecap": "round" });
-        ctx.shape(svg, "path", { d: roadPts.join(" "), fill: "none", stroke: "#fde047", "stroke-width": 2.5, "stroke-dasharray": "8 6" });
-
-        const trailPath = ctx.shape(svg, "path", { fill: "none", stroke: "#38bdf8", "stroke-width": 3.5 });
-        const lookCircle = ctx.shape(svg, "circle", { cx: 118, cy: 184, r: lookahead, fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "5 4", "clip-path": "url(#pp-stage-clip)" });
-        const chordLine = ctx.shape(svg, "line", { stroke: "#f97316", "stroke-width": 2.5 });
-        const targetDot = ctx.shape(svg, "circle", { cx: 188, cy: 184, r: 7, fill: "#f97316", stroke: "#fff", "stroke-width": 2 });
-        const carBox = ctx.shape(svg, "rect", { x: -18, y: -11, width: 36, height: 22, rx: 6, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2 });
-
-        // Direct Ld drag bar at bottom of stage
-        ctx.shape(svg, "rect", { x: 150, y: 344, width: 340, height: 12, rx: 6, fill: "#cbd5e1" });
-        const ldTxt = ctx.shape(svg, "text", { x: 320, y: 334, "text-anchor": "middle", "font-size": 12, "font-weight": 800 }, "Lookahead Ld");
-        const ldHandle = ctx.handle(svg, 0, 0, {
-          color: "#f97316",
-          r: 13,
-          hitR: 26,
-          onDrag: {
-            onMove(x) {
-              lookahead = Math.round(clamp(25 + ((x - 150) / 340) * 145, 25, 170));
-              render();
-            },
-          },
+        // Rain blur overlay
+        const blurRect = ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#94a3b8", opacity: 0.72, "pointer-events": "none" });
+        const dropsG = ctx.shape(svg, "g", { "pointer-events": "none" });
+        const drops = Array.from({ length: 24 }, (_, i) => ({
+          x: 45 + ((i * 97) % 550),
+          y: 35 + ((i * 61) % 310),
+          el: null,
+        }));
+        drops.forEach((d) => {
+          d.el = ctx.shape(dropsG, "circle", { cx: d.x, cy: d.y, r: 9, fill: "rgba(226,232,240,0.45)", stroke: "rgba(255,255,255,0.4)" });
         });
 
-        function resetSim() {
-          carState = { x: 118, y: pathY(118), heading: -0.6 };
-          trail = [[carState.x, carState.y]];
-          simT = 0;
-        }
-        resetSim();
+        // Wiper arm pivoted at (320, 366)
+        const pivot = { x: 320, y: 366 };
+        const armLen = 210;
+        const wiperArm = ctx.shape(svg, "line", { x1: pivot.x, y1: pivot.y, x2: 320, y2: 160, stroke: "#0f172a", "stroke-width": 8, "stroke-linecap": "round" });
+        ctx.shape(svg, "circle", { cx: pivot.x, cy: pivot.y, r: 10, fill: "#cbd5e1", stroke: "#0f172a", "stroke-width": 2 });
 
-        function findLookaheadTarget() {
-          let tx = clamp(carState.x + lookahead * 0.85, 60, 595);
-          for (let x = carState.x + 6; x <= 600; x += 4) {
-            const d = Math.hypot(x - carState.x, pathY(x) - carState.y);
-            if (d >= lookahead) {
-              tx = x;
-              break;
-            }
-          }
-          return { x: tx, y: pathY(tx) };
-        }
+        const wiperHandle = ctx.handle(svg, 220, 200, {
+          color: "#38bdf8",
+          r: 15,
+          hitR: 28,
+          label: "🧹",
+          pulse: true,
+          attrs: { "aria-label": "Swipe wiper handle left and right" },
+          onDrag: (px, py) => {
+            const ang = Math.atan2(px - pivot.x, pivot.y - py);
+            wiperAngle = clamp(ang, -0.95, 0.95);
+            const swept = Math.abs(wiperAngle - lastAng);
+            lastAng = wiperAngle;
+            clarity = clamp(clarity + swept * 0.42, 0.15, 1);
+            if (swept > 0.12) ctx.sfx.whoosh();
+            render();
+          },
+        });
 
         function tick() {
-          if (playing) {
-            const tgt = findLookaheadTarget();
-            const angToTgt = Math.atan2(tgt.y - carState.y, tgt.x - carState.x);
-            const alpha = Math.atan2(Math.sin(angToTgt - carState.heading), Math.cos(angToTgt - carState.heading));
-            const kappa = (2 * Math.sin(alpha)) / Math.max(22, lookahead);
-            const speed = 2.6;
-            carState.heading += speed * kappa;
-            carState.x += Math.cos(carState.heading) * speed;
-            carState.y += Math.sin(carState.heading) * speed;
-            trail.push([carState.x, carState.y]);
-            simT++;
-            if (carState.x > 585 || simT > 320) resetSim();
-            render();
-          }
-          rafId = requestAnimationFrame(tick);
-        }
-        rafId = requestAnimationFrame(tick);
-        ctx.onCleanup(() => cancelAnimationFrame(rafId));
-
-        function render() {
-          const handleX = 150 + ((lookahead - 25) / 145) * 340;
-          moveHandle(ldHandle, handleX, 350);
-
-          const tgt = findLookaheadTarget();
-          const angToTgt = Math.atan2(tgt.y - carState.y, tgt.x - carState.x);
-          const alpha = Math.atan2(Math.sin(angToTgt - carState.heading), Math.cos(angToTgt - carState.heading));
-          const kappa = (2 * Math.sin(alpha)) / lookahead;
-          const ldMeters = (lookahead / 9.5).toFixed(1);
-          const cte = Math.abs(carState.y - pathY(carState.x)) / 10;
-
-          lookCircle.setAttribute("cx", carState.x.toFixed(1));
-          lookCircle.setAttribute("cy", carState.y.toFixed(1));
-          lookCircle.setAttribute("r", lookahead);
-          chordLine.setAttribute("x1", carState.x.toFixed(1));
-          chordLine.setAttribute("y1", carState.y.toFixed(1));
-          chordLine.setAttribute("x2", tgt.x.toFixed(1));
-          chordLine.setAttribute("y2", tgt.y.toFixed(1));
-          targetDot.setAttribute("cx", tgt.x.toFixed(1));
-          targetDot.setAttribute("cy", tgt.y.toFixed(1));
-          carBox.setAttribute("transform", `translate(${carState.x.toFixed(1)},${carState.y.toFixed(1)}) rotate(${((carState.heading * 180) / Math.PI).toFixed(1)})`);
-          trailPath.setAttribute("d", trail.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" "));
-
-          const regime = lookahead < 48 ? "Too Short (Wobble!)" : lookahead > 125 ? "Too Long (Cuts Corner)" : "Sweet Spot (Smooth)";
-          ldTxt.textContent = `Lookahead Ld = ${ldMeters} m · ${regime}`;
-
-          ctx.status(`${regime} · Curvature κ = ${(kappa * 10).toFixed(2)} m⁻¹`, lookahead >= 48 && lookahead <= 125 ? "good" : "warn");
-          setReadout(ctx, [
-            ["Lookahead Ld", `${ldMeters} m`],
-            ["Curvature κ", `${(kappa * 10).toFixed(2)} m⁻¹`],
-            ["Track Error", `${cte.toFixed(2)} m · ${regime}`],
-          ]);
-        }
-
-        ctx.controls.append(
-          ctx.btn("▶ Drive / Pause", () => {
-            playing = !playing;
-            ctx.sfx.pop();
-          }, { primary: true }),
-          ctx.btn("Short (Wobble)", () => { lookahead = 30; resetSim(); playing = true; ctx.sfx.pop(); render(); }),
-          ctx.btn("Optimal Ld", () => { lookahead = 88; resetSim(); playing = true; ctx.sfx.chime(); render(); }),
-          ctx.btn("Long (Cut)", () => { lookahead = 158; resetSim(); playing = true; ctx.sfx.pop(); render(); }),
-        );
-
-        render();
-      },
-    },
-
-    // 5. HS · Radar Doppler & Adaptive Cruise (ACC)
-    {
-      id: "radar-acc",
-      tier: "hs",
-      icon: "🚗",
-      title: "Radar Doppler & ACC",
-      prompt: "Drag the lead car's target speed or trigger Sudden Brake to test Adaptive Cruise Control!",
-      speech: {
-        en: "Adjust the lead car velocity and trigger sudden braking to see Doppler radar maintain safe time headway.",
-        fr: "Modifie la vitesse du véhicule devant et déclenche un freinage brusque pour tester le régulateur adaptatif.",
-        zh: "调节前车速度并触发急刹车，观察多普勒雷达如何控制自适应巡航保持安全车距。",
-        yue: "調較前車速度同試急煞車，睇吓多普勒雷達點樣自動保持安全車距。",
-      },
-      biggerIdea: {
-        summary: "77 GHz millimeter-wave radar measures both range d and relative speed Δv directly from the Doppler frequency shift, allowing ACC to keep constant time-headway d₀ + Tₕ·v.",
-        formula: "f_D = 2 · v_rel · f_0 / c\nd_target = d_0 + T_h · v_ego   (d_0=5 m, T_h=1.5 s)",
-        note: "Time-headway grows with speed so stopping distance scales safely from city streets to highways.",
-      },
-      mount(ctx) {
-        const svg = ctx.svg("77GHz Doppler Radar and Adaptive Cruise Control");
-        ctx.stage.append(svg);
-
-        let leadTargetKmh = 75;
-        let vLead = 75;
-        let vEgo = 75;
-        let gapM = 36;
-        let accOn = true;
-        let rafId = null;
-        let last = performance.now();
-
-        ctx.shape(svg, "rect", { x: 14, y: 24, width: 612, height: 220, rx: 18, fill: "#1e293b" });
-        ctx.shape(svg, "line", { x1: 24, y1: 134, x2: 616, y2: 134, stroke: "#64748b", "stroke-width": 3, "stroke-dasharray": "16 14" });
-
-        // Ego car at fixed x=90; radar beam -> lead car
-        const radarCone = ctx.shape(svg, "polygon", { fill: "rgba(16,185,129,0.22)", stroke: "#10b981", "stroke-width": 1.5 });
-        ctx.shape(svg, "rect", { x: 64, y: 148, width: 82, height: 40, rx: 10, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 105, y: 172, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent-on)" }, "EGO ACC");
-
-        const leadCar = ctx.shape(svg, "g", {});
-        ctx.shape(leadCar, "rect", { x: 0, y: 148, width: 82, height: 40, rx: 10, fill: "#c2410c", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(leadCar, "text", { x: 41, y: 172, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fff" }, "LEAD");
-
-        // Lead speed drag bar
-        ctx.shape(svg, "rect", { x: 14, y: 264, width: 612, height: 118, rx: 16, fill: "var(--surface-low)", stroke: "var(--line)" });
-        ctx.shape(svg, "rect", { x: 120, y: 318, width: 400, height: 14, rx: 7, fill: "#cbd5e1" });
-        const spdTxt = ctx.shape(svg, "text", { x: 320, y: 298, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, "Lead Target Speed: 75 km/h");
-        const spdHandle = ctx.handle(svg, 0, 0, {
-          color: "#f97316",
-          r: 14,
-          hitR: 26,
-          onDrag: {
-            onMove(x) {
-              leadTargetKmh = Math.round(clamp((x - 120) / 400, 0, 1) * 110);
-              render();
-            },
-          },
-        });
-
-        function tick(now) {
-          const dt = Math.min(0.05, (now - last) / 1000);
-          last = now;
-          vLead += (leadTargetKmh - vLead) * Math.min(1, dt * 2.5);
-          const vEgoMs = vEgo / 3.6;
-          const vLeadMs = vLead / 3.6;
-          const dTarget = 5 + 1.5 * vEgoMs;
-
-          if (accOn) {
-            const dErr = gapM - dTarget;
-            const dv = vLeadMs - vEgoMs;
-            const accel = clamp(dErr * 0.45 + dv * 1.1, -6.5, 2.8);
-            vEgo = clamp(vEgo + accel * 3.6 * dt, 0, 115);
-          }
-          gapM = clamp(gapM + (vLeadMs - vEgo / 3.6) * dt * 2.2, 2, 75);
+          // Gentle rain slowly re-clouds the glass
+          clarity = clamp(clarity - 0.0022, 0.12, 1);
           render();
           rafId = requestAnimationFrame(tick);
         }
@@ -722,1095 +1074,569 @@
         ctx.onCleanup(() => cancelAnimationFrame(rafId));
 
         function render() {
-          moveHandle(spdHandle, 120 + (leadTargetKmh / 110) * 400, 325);
-          const leadX = clamp(150 + gapM * 5.2, 148, 526);
-          leadCar.setAttribute("transform", `translate(${leadX.toFixed(1)},0)`);
-          radarCone.setAttribute("points", `146,168 ${leadX.toFixed(1)},140 ${leadX.toFixed(1)},196`);
-          const dvKmh = vLead - vEgo;
-          const dTarget = 5 + 1.5 * (vEgo / 3.6);
-          const danger = gapM < 6.5;
-          radarCone.setAttribute("fill", danger ? "rgba(239,68,68,0.34)" : dvKmh < -5 ? "rgba(250,204,21,0.3)" : "rgba(16,185,129,0.22)");
-          spdTxt.textContent = `Lead Target: ${leadTargetKmh} km/h · Ego ACC: ${Math.round(vEgo)} km/h`;
+          const hx = pivot.x + Math.sin(wiperAngle) * armLen;
+          const hy = pivot.y - Math.cos(wiperAngle) * armLen;
+          wiperArm.setAttribute("x2", hx.toFixed(1));
+          wiperArm.setAttribute("y2", hy.toFixed(1));
+          setHandlePos(wiperHandle, hx, hy);
 
-          if (danger) {
-            ctx.status(`⚠️ Very close (${gapM.toFixed(1)} m)! Toggle ACC ON to brake safely!`, "danger");
-          } else if (dvKmh < -3) {
-            ctx.status(`Doppler Δv = ${dvKmh.toFixed(1)} km/h closing — ACC braking to hold ${dTarget.toFixed(1)} m`, "warn");
+          const blurOp = clamp((1 - clarity) * 0.78, 0.04, 0.78);
+          blurRect.setAttribute("opacity", blurOp.toFixed(2));
+          drops.forEach((d, idx) => {
+            const vis = (idx / drops.length) > clarity * 0.85;
+            d.el.setAttribute("opacity", vis ? "0.75" : "0.1");
+          });
+
+          radarBox.setAttribute("opacity", radarOn ? "1" : "0");
+          radarTag.setAttribute("opacity", radarOn ? "1" : "0");
+
+          const camConf = Math.round(clarity * 95);
+          if (radarOn) {
+            ctx.status(`Radar sees the cyclist cleanly! Camera ${camConf}% + Radar 99%`, "good");
+          } else if (clarity > 0.72) {
+            ctx.status(`Glass wiped clear! Camera confidence ${camConf}%`, "good");
           } else {
-            ctx.status(`Safe headway ${gapM.toFixed(1)} m (Target ${dTarget.toFixed(1)} m)`, "good");
+            ctx.status(`Rain blur! Swipe wiper or flip Radar ON (Cam ${camConf}%)`, "warn");
           }
 
-          setReadout(ctx, [
-            ["Gap / Target", `${gapM.toFixed(1)} m / ${dTarget.toFixed(1)} m`],
-            ["Doppler Δv", `${dvKmh >= 0 ? "+" : ""}${dvKmh.toFixed(1)} km/h`],
-            ["Ego Speed", `${Math.round(vEgo)} km/h (${accOn ? "ACC" : "Manual"})`],
+          addReadout(ctx, [
+            ["Camera Clarity", `${camConf}%`],
+            ["Radar Backup", radarOn ? "ON (99% Clear)" : "OFF"],
+            ["Cyclist Ahead", radarOn || clarity > 0.65 ? "Detected 12 m" : "Blurry!"],
           ]);
         }
 
-        ctx.controls.append(
-          ctx.btn("🛑 Sudden Lead Brake!", () => {
-            leadTargetKmh = 10;
-            ctx.sfx.boing();
-            render();
-          }, { variant: "danger" }),
-          ctx.btn("🛣️ Cruise 85 km/h", () => {
-            leadTargetKmh = 85;
-            ctx.sfx.pop();
-            render();
-          }),
-          ctx.btn("🤖 Toggle ACC", () => {
-            accOn = !accOn;
-            ctx.sfx.chime();
+        ctrlRow(ctx, [
+          ctx.btn("🧹 Wipe Once", () => {
+            wiperAngle = wiperAngle < 0 ? 0.85 : -0.85;
+            clarity = clamp(clarity + 0.5, 0.15, 1);
+            ctx.sfx.whoosh();
             render();
           }, { primary: true }),
-        );
+          ctx.btn("📡 Radar Vision", () => {
+            radarOn = !radarOn;
+            ctx.sfx.chime();
+            render();
+          }),
+        ]);
 
         render();
       },
     },
 
-    // 6. HS · Occluded Pedestrian & TTC Prediction
+    // 1.7 · Gentle Brake Cushion
     {
-      id: "ttc-occlusion",
-      tier: "hs",
-      icon: "🚌",
-      title: "Occlusion & TTC Risk",
-      prompt: "A parked bus hides the crosswalk! Toggle Phantom Caution Field to see TTC braking save the pedestrian.",
+      id: "gentle-brake-cushion",
+      tier: "3-6",
+      icon: "☕",
+      title: "Gentle Brake Cushion",
+      prompt: "Drag the orange Brake Cone early before the red line so the hot cocoa inside stays cozy and unspilled!",
       speech: {
-        en: "A parked bus hides the crosswalk. Turn on phantom caution prediction to calculate time to collision and yield early.",
-        fr: "Un bus masque le passage piéton. Active la prédiction de risque fantôme pour freiner avant l'impact.",
-        zh: "停靠的公交车遮挡了人行横道视野，开启遮挡风险预测以提前计算碰撞时间并礼让行人。",
-        yue: "停低嘅巴士遮住咗斑馬線視線，開咗遮擋風險預測就會提早計TTC並減速讓行人。",
+        en: "Drag the brake cone farther back to start braking early and gently. If you brake too late, the cup of cocoa tips over!",
+        fr: "Recule le cône orange pour freiner tôt et en douceur, sinon la tasse de chocolat se renverse !",
+        zh: "把橙色刹车锥桶往后拖，早一点轻轻减速，车里的热可可就不会洒出来啦！",
+        yue: "將橙色煞車筒拉後啲，早少少溫柔減速，杯熱朱古力就唔會倒瀉啦！",
       },
       biggerIdea: {
-        summary: "When a tall bus blocks line-of-sight rays, a naive planner assumes empty space. Safe autonomy spawns a 'phantom pedestrian' at the shadow boundary and bounds speed via Time-to-Collision.",
-        formula: "TTC = d_long / v_rel   (Trigger pre-braking if TTC_phantom < 2.2 s)",
-        note: "Yielding near blind occlusions prevents unrecoverable last-millisecond stops.",
+        summary: "Constant deceleration over a longer distance d keeps peak jerk and acceleration low: a = v² / (2d). Doubling braking distance cuts braking g-force in half!",
+        formula: "a = v² / (2 · d_brake)   (Comfort target: a ≤ 2.5 m/s²)",
+        note: "Smooth ramp-in braking protects passengers and stops right on the mark.",
       },
       mount(ctx) {
-        const svg = ctx.svg("Bus Occlusion Shadow Cone and Phantom Time-to-Collision");
+        wrapCtx(ctx);
+        const svg = ctx.svg("Early Gentle Braking vs Late Hard Braking Comfort");
         ctx.stage.append(svg);
 
-        let cautionOn = true;
-        let approachKmh = 48;
-        let carX = 46;
-        let childY = 76;
-        let running = false;
+        let brakeStartX = 200; // 110 .. 410 (stop line at 500)
+        let carX = 64;
+        let vel = 3.2;
+        let rolling = false;
+        let spilled = false;
+        let peakG = 0;
         let rafId = null;
 
-        ctx.shape(svg, "rect", { x: 14, y: 18, width: 612, height: 300, rx: 16, fill: "#334155" });
-        // Sidewalk + Crosswalk
-        ctx.shape(svg, "rect", { x: 14, y: 18, width: 612, height: 64, rx: 12, fill: "#94a3b8" });
-        for (let y = 94; y < 306; y += 30) {
-          ctx.shape(svg, "rect", { x: 472, y, width: 64, height: 16, rx: 3, fill: "#f8fafc" });
-        }
+        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 146, rx: 16, fill: "var(--sd-panel-alt)", stroke: "var(--sd-panel-stroke)" });
+        ctx.shape(svg, "text", { x: 320, y: 40, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, "Passenger Cocoa Comfort Meter");
+        const cupTiltG = ctx.shape(svg, "g", { transform: "translate(320, 102)" });
+        ctx.shape(cupTiltG, "rect", { x: -24, y: -22, width: 48, height: 42, rx: 8, fill: "#78350f", stroke: "var(--sd-ink)", "stroke-width": 2.5 });
+        ctx.shape(cupTiltG, "rect", { x: -20, y: -14, width: 40, height: 12, rx: 4, fill: "#d97706" });
+        const splashTxt = ctx.shape(svg, "text", { x: 320, y: 144, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--sd-green)" }, "Cozy & Smooth!");
 
-        // Occlusion shadow polygon from ego car past parked bus
-        const shadowCone = ctx.shape(svg, "polygon", { fill: "rgba(15,23,42,0.72)", stroke: "#94a3b8", "stroke-dasharray": "5 4" });
-        const phantomZone = ctx.shape(svg, "circle", { cx: 492, cy: 130, r: 34, fill: "rgba(250,204,21,0.3)", stroke: "#facc15", "stroke-width": 2.5, "stroke-dasharray": "4 4" });
+        // Street
+        ctx.shape(svg, "rect", { x: 14, y: 176, width: 612, height: 196, rx: 16, fill: "#334155" });
+        ctx.shape(svg, "line", { x1: 24, y1: 274, x2: 616, y2: 274, stroke: "#fde047", "stroke-width": 3, "stroke-dasharray": "16 12" });
+        ctx.shape(svg, "rect", { x: 500, y: 184, width: 10, height: 180, fill: "#ef4444" });
+        ctx.shape(svg, "text", { x: 516, y: 204, "font-size": 11, "font-weight": 800, fill: "#fca5a5" }, "STOP");
 
-        // Parked Bus at (369, 119)
-        ctx.shape(svg, "rect", { x: 279, y: 88, width: 180, height: 62, rx: 10, fill: "#eab308", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 369, y: 124, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#111" }, "🚌 BUS (Blocks View)");
+        const cushionBar = ctx.shape(svg, "rect", { x: brakeStartX, y: 318, width: 500 - brakeStartX, height: 14, rx: 7, fill: "rgba(34,197,94,0.45)", stroke: "#22c55e" });
+        const carG = ctx.shape(svg, "g", {});
+        drawCarTop(ctx, carG, 0, 274, 0, { color: "var(--accent)", label: "CAR", w: 76, h: 40 });
 
-        const childIcon = ctx.shape(svg, "text", { x: 492, y: 76, "text-anchor": "middle", "font-size": 30 }, "🚶");
-        const carBox = ctx.shape(svg, "rect", { x: 46, y: 196, width: 92, height: 48, rx: 12, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
-
-        // Speed handle at bottom
-        ctx.shape(svg, "rect", { x: 150, y: 346, width: 340, height: 12, rx: 6, fill: "#cbd5e1" });
-        const spdTxt = ctx.shape(svg, "text", { x: 320, y: 336, "text-anchor": "middle", "font-size": 12, "font-weight": 800 }, "Approach Speed: 48 km/h");
-        const spdHandle = ctx.handle(svg, 0, 0, {
-          color: "var(--sky)",
-          r: 13,
-          hitR: 25,
-          onDrag: {
-            onMove(x) {
-              approachKmh = Math.round(clamp(20 + ((x - 150) / 340) * 45, 20, 65));
-              render();
-            },
+        const coneHandle = ctx.handle(svg, brakeStartX, 325, {
+          color: "#f97316",
+          r: 14,
+          hitR: 26,
+          label: "▲",
+          pulse: true,
+          attrs: { "aria-label": "Drag brake start cone earlier or later" },
+          onDrag: (nx) => {
+            brakeStartX = clamp(nx, 110, 420);
+            if (!rolling) {
+              carX = 64;
+              vel = 3.2;
+              spilled = false;
+              peakG = 0;
+            }
+            render();
           },
         });
 
-        let curV = approachKmh;
-        function reset() {
-          carX = 46;
-          childY = 76;
-          curV = approachKmh;
-          running = false;
+        function resetRun() {
+          carX = 64;
+          vel = 3.2;
+          rolling = false;
+          spilled = false;
+          peakG = 0;
         }
 
-        function step() {
-          if (running) {
-            const distToCross = 466 - (carX + 92);
-            if (carX > 210 && childY < 224) childY += 1.9;
-            const childVisible = childY > 148;
-            if (cautionOn && distToCross < 220) {
-              curV = Math.max(0, curV - 1.15);
-            } else if (childVisible && distToCross > 0) {
-              curV = Math.max(0, curV - 1.35);
+        function tick() {
+          if (rolling) {
+            const front = carX + 38;
+            if (front >= brakeStartX) {
+              const rem = Math.max(8, 498 - front);
+              const decel = (vel * vel) / (2 * rem);
+              peakG = Math.max(peakG, decel * 18);
+              vel = Math.max(0, vel - decel);
+              if (decel * 18 > 0.42) spilled = true;
             }
-            carX += curV * 0.065;
-            if (carX + 92 >= 474 && childY > 180) {
-              running = false;
-              ctx.sfx.boing();
-            } else if (curV <= 0.5 && distToCross > 10) {
-              running = false;
-              ctx.sfx.chime();
+            carX += vel;
+            if (vel < 0.04 || carX + 38 >= 502) {
+              vel = 0;
+              rolling = false;
+              ctx.sfx[spilled ? "boing" : "win"]();
             }
             render();
           }
-          rafId = requestAnimationFrame(step);
+          rafId = requestAnimationFrame(tick);
         }
-        rafId = requestAnimationFrame(step);
+        rafId = requestAnimationFrame(tick);
         ctx.onCleanup(() => cancelAnimationFrame(rafId));
 
         function render() {
-          moveHandle(spdHandle, 150 + ((approachKmh - 20) / 45) * 340, 352);
-          carBox.setAttribute("x", carX.toFixed(1));
-          childIcon.setAttribute("y", childY.toFixed(1));
+          setHandlePos(coneHandle, brakeStartX, 325);
+          carG.setAttribute("transform", `translate(${carX.toFixed(1)},0)`);
+          const distPx = Math.max(10, 500 - brakeStartX);
+          const distM = (distPx / 18).toFixed(1);
+          const estDecel = ((10 * 10) / (2 * Number(distM))).toFixed(2);
+          const smoothZone = distPx >= 180;
 
-          const sx = carX + 82, sy = 216;
-          // Shadow behind bus corners (279,88) and (459,150)
-          const p1x = 626, p1y = clamp(sy + ((88 - sy) / Math.max(20, 279 - sx)) * (626 - sx), 18, 280);
-          const p2x = 626, p2y = clamp(sy + ((150 - sy) / Math.max(20, 459 - sx)) * (626 - sx), 18, 280);
-          shadowCone.setAttribute("points", `279,88 ${p1x},${p1y.toFixed(1)} ${p2x},${p2y.toFixed(1)} 459,150`);
-          phantomZone.setAttribute("opacity", cautionOn ? "1" : "0");
+          cushionBar.setAttribute("x", brakeStartX.toFixed(1));
+          cushionBar.setAttribute("width", distPx.toFixed(1));
+          cushionBar.setAttribute("fill", smoothZone ? "rgba(34,197,94,0.38)" : "rgba(239,68,68,0.38)");
+          cushionBar.setAttribute("stroke", smoothZone ? "#22c55e" : "#ef4444");
 
-          const distM = Math.max(0.1, (472 - (carX + 92)) / 18);
-          const vMs = Math.max(0.1, curV / 3.6);
-          const ttc = curV < 1 ? "∞ (Stopped)" : `${(distM / vMs).toFixed(2)} s`;
-          spdTxt.textContent = `Approach: ${approachKmh} km/h · Live: ${Math.round(curV)} km/h`;
+          const tilt = spilled ? 28 : rolling && carX + 38 >= brakeStartX ? clamp(Number(estDecel) * 3, 2, 16) : 0;
+          cupTiltG.setAttribute("transform", `translate(320, 102) rotate(${tilt.toFixed(1)})`);
+          splashTxt.textContent = spilled ? "Whoa—Cocoa Spilled! Brake Earlier!" : smoothZone ? "Gentle Cushion · Zero Spills!" : "Short Cushion · Watch the Cocoa!";
+          splashTxt.setAttribute("fill", spilled ? "var(--sd-coral)" : smoothZone ? "var(--sd-green)" : "var(--sd-amber)");
 
-          const nearMiss = carX + 92 >= 472 && childY > 175;
-          if (nearMiss) {
-            ctx.status("💥 Near-miss! Without caution field, 48 km/h had <0.8s TTC when child appeared!", "danger");
-          } else if (curV < 1 && !running) {
-            ctx.status("✅ Pre-braked smoothly for occluded crosswalk!", "good");
-          } else {
-            ctx.status(`TTC to crosswalk: ${ttc} · Caution Field ${cautionOn ? "ON" : "OFF"}`);
-          }
-
-          setReadout(ctx, [
-            ["Caution Field", cautionOn ? "ON (Phantom Agent)" : "OFF (Line-of-sight only)"],
-            ["Time-to-Collision", ttc],
-            ["Ego Speed", `${Math.round(curV)} km/h`],
-          ]);
-        }
-
-        ctx.controls.append(
-          ctx.btn("▶ Run Scenario", () => {
-            reset();
-            running = true;
-            ctx.sfx.pop();
-            render();
-          }, { primary: true }),
-          ctx.btn("🛡️ Toggle Caution Field", () => {
-            cautionOn = !cautionOn;
-            ctx.sfx.pop();
-            render();
-          }),
-          ctx.btn("↺ Reset", () => {
-            reset();
-            ctx.sfx.pop();
-            render();
-          }),
-        );
-
-        render();
-      },
-    },
-
-    // 7. UG · Sensor Fusion: Kalman Filter (GPS + IMU)
-    {
-      id: "kalman-fusion",
-      tier: "ug",
-      icon: "🎯",
-      title: "Kalman GPS + IMU Fusion",
-      prompt: "Toggle GPS multipath noise and IMU drift to see the Kalman Filter shrink the covariance ellipse!",
-      speech: {
-        en: "Toggle GPS jumps and IMU yaw drift to watch the 2D Kalman filter shrink the uncertainty ellipse onto the true path.",
-        fr: "Active les sauts GPS et la dérive IMU pour voir le filtre de Kalman réduire l'ellipse d'incertitude.",
-        zh: "切换GPS跳变和IMU漂移，观察二维卡尔曼滤波如何融合传感器并缩小不确定性椭圆。",
-        yue: "開關GPS跳動同IMU飄移，睇吓二維卡爾曼濾波點樣融合感測器並縮小誤差橢圓。",
-      },
-      biggerIdea: {
-        summary: "IMU integration is smooth short-term but drifts quadratically; GPS has bounded error but jumps noisily under bridges. Kalman Fusion weights each by inverse covariance P and R.",
-        formula: "Predict: x̂⁻ = F x̂,  P⁻ = F P F^T + Q\nUpdate:  K = P⁻ H^T (H P⁻ H^T + R)⁻¹",
-        note: "Notice how the 2σ covariance ellipse shrinks right after each GPS measurement update.",
-      },
-      mount(ctx) {
-        const svg = ctx.svg("2D Kalman Filter Fusing Noisy GPS and Drifting IMU");
-        ctx.stage.append(svg);
-
-        let gpsMultipath = true;
-        let imuDrift = true;
-        let kalmanOn = true;
-        let t = 0;
-        let imuPose = { x: 120, y: 200 };
-        let kfPose = { x: 120, y: 200 };
-        let covR = 32;
-        let gpsPts = [];
-        let kfPts = [];
-        let imuPts = [];
-        let rafId = null;
-
-        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#0f172a" });
-
-        // True oval path
-        const truePathPts = [];
-        for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.1) {
-          const x = 320 + Math.cos(a) * 210;
-          const y = 200 + Math.sin(a) * 124;
-          truePathPts.push(`${a === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`);
-        }
-        ctx.shape(svg, "path", { d: truePathPts.join(" "), fill: "none", stroke: "#22c55e", "stroke-width": 4, opacity: 0.55 });
-
-        const imuPathEl = ctx.shape(svg, "path", { fill: "none", stroke: "#f97316", "stroke-width": 2.5, "stroke-dasharray": "5 4" });
-        const gpsDotsG = ctx.shape(svg, "g", {});
-        const kfPathEl = ctx.shape(svg, "path", { fill: "none", stroke: "#a855f7", "stroke-width": 3.5 });
-        const covEllipse = ctx.shape(svg, "ellipse", { cx: 320, cy: 200, rx: 28, ry: 22, fill: "rgba(168,85,247,0.22)", stroke: "#c084fc", "stroke-width": 2 });
-        const trueDot = ctx.shape(svg, "circle", { cx: 530, cy: 200, r: 9, fill: "#22c55e", stroke: "#fff", "stroke-width": 2, style: "cursor:grab" });
-        const kfDot = ctx.shape(svg, "circle", { cx: 530, cy: 200, r: 7, fill: "#a855f7", stroke: "#fff", "stroke-width": 2 });
-
-        // Interactive stage toggle pills on dark canvas
-        const makeStageToggle = (x, y, label, onTap) => {
-          const g = ctx.shape(svg, "g", { style: "cursor:pointer" });
-          const rect = ctx.shape(g, "rect", { x, y, width: 176, height: 30, rx: 15, fill: "#1e293b", stroke: "#64748b", "stroke-width": 1.5 });
-          const txt = ctx.shape(g, "text", { x: x + 88, y: y + 19, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#f8fafc", "pointer-events": "none" }, label);
-          g.addEventListener("click", onTap);
-          return { rect, txt };
-        };
-        const gpsBadge = makeStageToggle(28, 28, "🛰️ GPS Noise: ON", () => { gpsMultipath = !gpsMultipath; ctx.sfx.pop(); updateStageBadges(); });
-        const imuBadge = makeStageToggle(214, 28, "🧭 IMU Drift: ON", () => { imuDrift = !imuDrift; ctx.sfx.pop(); updateStageBadges(); });
-        const kfBadge = makeStageToggle(400, 28, "🎯 Kalman: ON", () => { kalmanOn = !kalmanOn; ctx.sfx.chime(); updateStageBadges(); });
-
-        function updateStageBadges() {
-          gpsBadge.txt.textContent = `🛰️ GPS Noise: ${gpsMultipath ? "ON" : "OFF"}`;
-          gpsBadge.rect.setAttribute("stroke", gpsMultipath ? "#38bdf8" : "#475569");
-          imuBadge.txt.textContent = `🧭 IMU Drift: ${imuDrift ? "ON" : "OFF"}`;
-          imuBadge.rect.setAttribute("stroke", imuDrift ? "#f97316" : "#475569");
-          kfBadge.txt.textContent = `🎯 Kalman: ${kalmanOn ? "ON" : "OFF"}`;
-          kfBadge.rect.setAttribute("stroke", kalmanOn ? "#a855f7" : "#ef4444");
-        }
-        updateStageBadges();
-
-        ctx.drag(trueDot, {
-          onMove(x, y) {
-            t = Math.atan2((y - 200) / 124, (x - 320) / 210);
-            const nx = 320 + Math.cos(t) * 210;
-            const ny = 200 + Math.sin(t) * 124;
-            kfPose = { x: nx, y: ny };
-            imuPose = { x: nx, y: ny };
-          },
-        });
-
-        function resetTrack() {
-          t = 0;
-          imuPose = { x: 530, y: 200 };
-          kfPose = { x: 530, y: 200 };
-          covR = 32;
-          gpsPts = [];
-          kfPts = [];
-          imuPts = [];
-        }
-        resetTrack();
-
-        let frameCount = 0;
-        function tick() {
-          frameCount++;
-          t += 0.022;
-          const tx = 320 + Math.cos(t) * 210;
-          const ty = 200 + Math.sin(t) * 124;
-          const dxTrue = -Math.sin(t) * 210 * 0.022;
-          const dyTrue = Math.cos(t) * 124 * 0.022;
-
-          // IMU integration with optional bias drift
-          const driftX = imuDrift ? 0.55 : 0;
-          const driftY = imuDrift ? -0.35 : 0;
-          imuPose.x += dxTrue + driftX;
-          imuPose.y += dyTrue + driftY;
-          imuPts.push([imuPose.x, imuPose.y]);
-          if (imuPts.length > 140) imuPts.shift();
-
-          // GPS measurement every 6 frames
-          let gx = tx + (Math.sin(frameCount * 1.7) * (gpsMultipath ? 34 : 5));
-          let gy = ty + (Math.cos(frameCount * 2.3) * (gpsMultipath ? 30 : 5));
-          if (frameCount % 5 === 0) {
-            gpsPts.push([gx, gy]);
-            if (gpsPts.length > 28) gpsPts.shift();
-          }
-
-          if (kalmanOn) {
-            // Predict + Update
-            const predX = kfPose.x + dxTrue + driftX * 0.25;
-            const predY = kfPose.y + dyTrue + driftY * 0.25;
-            const gain = gpsMultipath ? 0.24 : 0.45;
-            kfPose.x = predX + gain * (gx - predX);
-            kfPose.y = predY + gain * (gy - predY);
-            covR = gpsMultipath ? 16 : 8;
-          } else {
-            kfPose.x = imuPose.x;
-            kfPose.y = imuPose.y;
-            covR = 46;
-          }
-          kfPts.push([kfPose.x, kfPose.y]);
-          if (kfPts.length > 140) kfPts.shift();
-
-          // Render
-          trueDot.setAttribute("cx", tx.toFixed(1));
-          trueDot.setAttribute("cy", ty.toFixed(1));
-          kfDot.setAttribute("cx", kfPose.x.toFixed(1));
-          kfDot.setAttribute("cy", kfPose.y.toFixed(1));
-          covEllipse.setAttribute("cx", kfPose.x.toFixed(1));
-          covEllipse.setAttribute("cy", kfPose.y.toFixed(1));
-          covEllipse.setAttribute("rx", covR);
-          covEllipse.setAttribute("ry", Math.round(covR * 0.78));
-
-          imuPathEl.setAttribute("d", imuPts.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" "));
-          kfPathEl.setAttribute("d", kfPts.map((p, i) => `${i === 0 ? "M" : "L"} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" "));
-
-          gpsDotsG.replaceChildren();
-          gpsPts.forEach(([x, y]) => {
-            ctx.shape(gpsDotsG, "circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 3.5, fill: "#38bdf8", opacity: 0.75 });
-          });
-
-          const errM = (Math.hypot(kfPose.x - tx, kfPose.y - ty) / 14).toFixed(2);
           ctx.status(
-            kalmanOn
-              ? `Kalman Fusion Active · Error ${errM} m · 2σ radius ${(covR / 14).toFixed(1)} m`
-              : `Open-loop IMU drifting! Error ${errM} m`,
-            kalmanOn ? "good" : "warn",
+            spilled ? "Hard stop spilled the cocoa! Drag cone left to brake earlier." : `Brake cushion: ${distM} m · Smooth decel ${estDecel} m/s²`,
+            spilled ? "danger" : smoothZone ? "good" : "warn",
           );
-          setReadout(ctx, [
-            ["Pose Error", `${errM} m`],
-            ["GPS Noise", gpsMultipath ? "±2.5 m Multipath" : "±0.4 m Clean"],
-            ["IMU Drift", imuDrift ? "Active Drift" : "Calibrated"],
-          ]);
 
+          addReadout(ctx, [
+            ["Brake Distance", `${distM} m`],
+            ["Peak Decel", `${estDecel} m/s²`],
+            ["Cocoa Cup", spilled ? "Spilled!" : "Full & Steady"],
+          ]);
+        }
+
+        ctrlRow(ctx, [
+          ctx.btn("▶ Roll & Test", () => {
+            resetRun();
+            rolling = true;
+            ctx.sfx.pop();
+            render();
+          }, { primary: true }),
+          ctx.btn("Early (Smooth)", () => { brakeStartX = 160; resetRun(); ctx.sfx.chime(); render(); }),
+          ctx.btn("Late (Sudden)", () => { brakeStartX = 395; resetRun(); ctx.sfx.pop(); render(); }),
+        ]);
+
+        render();
+      },
+    },
+
+    // 1.8 · Roundabout Yield Turn
+    {
+      id: "roundabout-yield",
+      tier: "3-6",
+      icon: "🔄",
+      title: "Roundabout Yield Turn",
+      prompt: "Watch the traffic ring! Tap Merge Now when a green gap opens so our car joins safely!",
+      speech: {
+        en: "Wait at the yield line while cars circle the roundabout. When a wide green gap opens in front of you, tap Merge Now to join smoothly!",
+        fr: "Attends à la ligne de cédez le passage. Quand un grand espace vert s'ouvre dans le rond-point, touche Entrer !",
+        zh: "在环岛让行线前耐心观察，等圈内出现宽阔的绿色空档时点击汇入，安全驶入环岛！",
+        yue: "喺迴旋處讓線前睇實車流，見到有大大個綠色空位就撳入去安全匯入！",
+      },
+      biggerIdea: {
+        summary: "Inside a roundabout, circling vehicles have right-of-way. Merging planners measure angular time-gap τ between approaching cars and enter only when τ ≥ 3 seconds.",
+        formula: "τ_gap = Δθ / ω_ring   (Safe merge when τ_gap ≥ 3.0 s)",
+        note: "Yielding at the entry line avoids blocking the circling ring.",
+      },
+      mount(ctx) {
+        wrapCtx(ctx);
+        const svg = ctx.svg("Roundabout Traffic Ring and Safe Gap Merge");
+        ctx.stage.append(svg);
+
+        const cx = 320, cy = 192, R = 112;
+        const ringCars = [0, 1.35, 3.3, 4.5]; // angles in radians (notice big gap 1.35..3.3!)
+        let egoMode = "waiting"; // waiting | merging | inside | exited
+        let egoAngle = Math.PI * 0.5;
+        let egoDist = 178;
+        let outcome = "";
+        let rafId = null;
+
+        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#1e293b" });
+        // Entry road at bottom, exit road at top
+        ctx.shape(svg, "rect", { x: 286, y: 270, width: 68, height: 116, fill: "#334155" });
+        ctx.shape(svg, "rect", { x: 286, y: 14, width: 68, height: 100, fill: "#334155" });
+        // Ring road
+        ctx.shape(svg, "circle", { cx, cy, r: R, fill: "none", stroke: "#334155", "stroke-width": 54 });
+        ctx.shape(svg, "circle", { cx, cy, r: R, fill: "none", stroke: "#94a3b8", "stroke-width": 1.8, "stroke-dasharray": "8 6" });
+        // Grass center island
+        ctx.shape(svg, "circle", { cx, cy, r: 74, fill: "#15803d", stroke: "#fde047", "stroke-width": 2.5 });
+        ctx.shape(svg, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#f8fafc" }, "ROUNDABOUT");
+
+        // Yield dashed line at bottom entry
+        ctx.shape(svg, "line", { x1: 290, y1: 320, x2: 350, y2: 320, stroke: "#f8fafc", "stroke-width": 4, "stroke-dasharray": "8 6" });
+
+        const gapIndicator = ctx.shape(svg, "circle", { cx: 320, cy: 304, r: 16, fill: "#22c55e", stroke: "#fff", "stroke-width": 2 });
+        const ringSprites = ringCars.map(() => ctx.shape(svg, "g", {}));
+        const egoSprite = ctx.shape(svg, "g", {});
+
+        function attemptMerge() {
+          if (egoMode !== "waiting") return;
+          const gapOk = isGapSafe();
+          if (gapOk) {
+            egoMode = "merging";
+            outcome = "good";
+            ctx.sfx.chime();
+          } else {
+            outcome = "blocked";
+            ctx.sfx.boing();
+          }
+          render();
+        }
+        makeButton(egoSprite, attemptMerge, "Merge into roundabout when gap is green");
+
+        function normAng(a) {
+          let x = a % (Math.PI * 2);
+          if (x < 0) x += Math.PI * 2;
+          return x;
+        }
+
+        function nearestApproachingRad() {
+          // Entry point is at pi/2 (bottom); cars travel CCW (increasing angle) or CW? Let's circle CCW (+angle), so approaching cars are slightly < pi/2!
+          const entry = Math.PI * 0.5;
+          let minAhead = Math.PI * 2;
+          for (const a of ringCars) {
+            const diff = normAng(entry - a);
+            minAhead = Math.min(minAhead, diff);
+          }
+          return minAhead;
+        }
+
+        function isGapSafe() {
+          return nearestApproachingRad() > 0.72;
+        }
+
+        function tick() {
+          for (let i = 0; i < ringCars.length; i++) {
+            ringCars[i] = normAng(ringCars[i] + 0.016);
+          }
+          if (egoMode === "merging") {
+            egoDist = Math.max(R, egoDist - 2.4);
+            if (egoDist <= R + 1) {
+              egoMode = "inside";
+              egoAngle = Math.PI * 0.5;
+            }
+          } else if (egoMode === "inside") {
+            egoAngle = normAng(egoAngle - 0.022); // wait—let's align direction!
+          }
+          render();
           rafId = requestAnimationFrame(tick);
         }
-        rafId = requestAnimationFrame(tick);
+        // Keep ring cars moving CCW (+0.016), and once inside, ego moves CCW (+0.02) until top exit (3*pi/2)!
+        cancelAnimationFrame(rafId);
+        function tickLoop() {
+          for (let i = 0; i < ringCars.length; i++) {
+            ringCars[i] = normAng(ringCars[i] + 0.016);
+          }
+          if (egoMode === "merging") {
+            egoDist = Math.max(R, egoDist - 2.5);
+            if (egoDist <= R + 1) {
+              egoMode = "inside";
+              egoAngle = Math.PI * 0.5;
+            }
+          } else if (egoMode === "inside") {
+            egoAngle = normAng(egoAngle + 0.022);
+            if (egoAngle > Math.PI * 1.45 && egoAngle < Math.PI * 1.6) {
+              egoMode = "exited";
+              ctx.sfx.win();
+            }
+          } else if (egoMode === "exited") {
+            egoDist = Math.min(182, egoDist + 2.5);
+            if (egoDist >= 180) {
+              egoMode = "waiting";
+              egoDist = 166;
+              egoAngle = Math.PI * 0.5;
+              outcome = "";
+            }
+          }
+          render();
+          rafId = requestAnimationFrame(tickLoop);
+        }
+        rafId = requestAnimationFrame(tickLoop);
         ctx.onCleanup(() => cancelAnimationFrame(rafId));
 
-        ctx.controls.append(
-          ctx.btn("🛰️ Toggle GPS Multipath", () => { gpsMultipath = !gpsMultipath; ctx.sfx.pop(); updateStageBadges(); }),
-          ctx.btn("🧭 Toggle IMU Drift", () => { imuDrift = !imuDrift; ctx.sfx.pop(); updateStageBadges(); }),
-          ctx.btn("🎯 Toggle Kalman Fusion", () => { kalmanOn = !kalmanOn; ctx.sfx.chime(); updateStageBadges(); }, { primary: true }),
-          ctx.btn("↺ Reset Trace", () => { resetTrack(); ctx.sfx.pop(); }),
-        );
-      },
-    },
-
-    // 8. UG · Occupancy Grid & A* Path Planning
-    {
-      id: "astar-planner",
-      tier: "ug",
-      icon: "🗺️",
-      title: "Occupancy Grid & A*",
-      prompt: "Tap grid cells to place roadblocks and drag the Goal star to watch A* (f = g + h) search!",
-      speech: {
-        en: "Tap grid squares to add roadblocks and drag the goal star to run A-star path planning.",
-        fr: "Touche la grille pour ajouter des obstacles et déplace la cible pour calculer le chemin A-étoile.",
-        zh: "点击网格放置路障，拖动终点星标，实时运行A*路径规划算法。",
-        yue: "撳方格放路障，拖動終點星標，實時睇A*路徑規劃點樣搵路。",
-      },
-      biggerIdea: {
-        summary: "A* searches an occupancy grid by prioritizing nodes with lowest f(n) = g(n) + h(n), combining true cost-so-far g(n) with an admissible Euclidean heuristic h(n) to the goal.",
-        formula: "f(n) = g(n) + h(n)\nh(n) = √((x − x_goal)² + (y − y_goal)²)",
-        note: "An admissible heuristic never overestimates true distance, guaranteeing the shortest collision-free path.",
-      },
-      mount(ctx) {
-        const svg = ctx.svg("Occupancy Grid and A-Star Path Planner");
-        ctx.stage.append(svg);
-
-        const cols = 14, rows = 8;
-        const cw = 39, ch = 41, ox = 46, oy = 32;
-        const grid = Array.from({ length: rows }, () => Array(cols).fill(0));
-        // Default obstacle wall
-        [2, 3, 4, 5].forEach((r) => (grid[r][5] = 1));
-        [1, 2, 3].forEach((r) => (grid[r][9] = 1));
-
-        const start = { c: 1, r: 4 };
-        const goal = { c: 12, r: 3 };
-
-        const cellsGroup = ctx.shape(svg, "g", {});
-        const pathLine = ctx.shape(svg, "path", { fill: "none", stroke: "#10b981", "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round" });
-        ctx.shape(svg, "circle", { cx: ox + (start.c + 0.5) * cw, cy: oy + (start.r + 0.5) * ch, r: 12, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
-        ctx.shape(svg, "text", { x: ox + (start.c + 0.5) * cw, y: oy + (start.r + 0.5) * ch + 4, "text-anchor": "middle", "font-size": 10, "font-weight": 800, fill: "var(--accent-on)" }, "S");
-
-        const goalHandle = ctx.handle(svg, 0, 0, {
-          color: "#f59e0b",
-          r: 14,
-          hitR: 24,
-          label: "★",
-          onDrag: {
-            onMove(x, y) {
-              const nc = clamp(Math.floor((x - ox) / cw), 0, cols - 1);
-              const nr = clamp(Math.floor((y - oy) / ch), 0, rows - 1);
-              if ((nc !== start.c || nr !== start.r) && !grid[nr][nc]) {
-                goal.c = nc;
-                goal.r = nr;
-                render();
-              }
-            },
-          },
-        });
-
-        function runAStar() {
-          const key = (c, r) => `${c},${r}`;
-          const open = [{ c: start.c, r: start.r, g: 0, f: Math.hypot(goal.c - start.c, goal.r - start.r) }];
-          const cameFrom = new Map();
-          const gScore = new Map([[key(start.c, start.r), 0]]);
-          const closed = new Set();
-
-          while (open.length) {
-            open.sort((a, b) => a.f - b.f);
-            const cur = open.shift();
-            const ck = key(cur.c, cur.r);
-            if (cur.c === goal.c && cur.r === goal.r) {
-              const path = [[cur.c, cur.r]];
-              let k = ck;
-              while (cameFrom.has(k)) {
-                const prev = cameFrom.get(k);
-                path.unshift(prev);
-                k = key(prev[0], prev[1]);
-              }
-              return { path, explored: closed.size };
-            }
-            closed.add(ck);
-
-            for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-              const nc = cur.c + dc, nr = cur.r + dr;
-              if (nc < 0 || nc >= cols || nr < 0 || nr >= rows || grid[nr][nc]) continue;
-              if (dc !== 0 && dr !== 0 && (grid[cur.r][nc] || grid[nr][cur.c])) continue;
-              const nk = key(nc, nr);
-              if (closed.has(nk)) continue;
-              const stepCost = dc !== 0 && dr !== 0 ? 1.414 : 1;
-              const tentG = (gScore.get(ck) ?? Infinity) + stepCost;
-              if (tentG < (gScore.get(nk) ?? Infinity)) {
-                cameFrom.set(nk, [cur.c, cur.r]);
-                gScore.set(nk, tentG);
-                const f = tentG + Math.hypot(goal.c - nc, goal.r - nr);
-                const ex = open.find((n) => n.c === nc && n.r === nr);
-                if (ex) ex.f = f;
-                else open.push({ c: nc, r: nr, g: tentG, f });
-              }
-            }
-          }
-          return { path: [], explored: closed.size };
-        }
-
         function render() {
-          moveHandle(goalHandle, ox + (goal.c + 0.5) * cw, oy + (goal.r + 0.5) * ch);
-          const res = runAStar();
-          const pathSet = new Set(res.path.map(([c, r]) => `${c},${r}`));
-
-          cellsGroup.replaceChildren();
-          for (let r = 0; r < rows; r++) {
-            for (let c = 0; c < cols; c++) {
-              const blocked = grid[r][c] === 1;
-              const onPath = pathSet.has(`${c},${r}`);
-              const rect = ctx.shape(cellsGroup, "rect", {
-                x: ox + c * cw + 1,
-                y: oy + r * ch + 1,
-                width: cw - 2,
-                height: ch - 2,
-                rx: 6,
-                fill: blocked ? "#334155" : onPath ? "var(--success-soft)" : "var(--surface)",
-                stroke: "var(--line)",
-                style: "cursor:pointer",
-              });
-              rect.addEventListener("click", () => {
-                if ((c === start.c && r === start.r) || (c === goal.c && r === goal.r)) return;
-                grid[r][c] = grid[r][c] ? 0 : 1;
-                ctx.sfx.pop();
-                render();
-              });
-            }
-          }
-
-          if (res.path.length) {
-            pathLine.setAttribute(
-              "d",
-              res.path
-                .map(([c, r], i) => `${i === 0 ? "M" : "L"} ${(ox + (c + 0.5) * cw).toFixed(1)} ${(oy + (r + 0.5) * ch).toFixed(1)}`)
-                .join(" "),
-            );
-            ctx.status(`A* found optimal path (${res.path.length} steps, ${res.explored} nodes explored)!`, "good");
-          } else {
-            pathLine.setAttribute("d", "");
-            ctx.status("No valid path! Remove a roadblock so A* can reach the star.", "danger");
-          }
-
-          setReadout(ctx, [
-            ["Path Length", res.path.length ? `${res.path.length} cells` : "Blocked"],
-            ["Explored Nodes", `${res.explored} / ${cols * rows}`],
-            ["Goal Cell", `(${goal.c}, ${goal.r})`],
-          ]);
-        }
-
-        ctx.controls.append(
-          ctx.btn("🧱 U-Trap Preset", () => {
-            for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) grid[r][c] = 0;
-            [1, 2, 3, 4, 5].forEach((r) => (grid[r][7] = 1));
-            [5, 6].forEach((c) => { grid[1][c] = 1; grid[5][c] = 1; });
-            ctx.sfx.pop();
-            render();
-          }),
-          ctx.btn("🧹 Clear Obstacles", () => {
-            for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) grid[r][c] = 0;
-            ctx.sfx.pop();
-            render();
-          }),
-        );
-
-        render();
-      },
-    },
-
-    // 9. MS · Graph-SLAM & Loop Closure
-    {
-      id: "graph-slam",
-      tier: "ms",
-      icon: "🔄",
-      title: "Graph-SLAM Loop Closure",
-      prompt: "Drive around the city block as odometry drifts, then trigger Loop Closure at Landmark #1!",
-      speech: {
-        en: "Drive around the loop as wheel odometry drifts, then re-observe landmark one to snap the whole graph onto the true map.",
-        fr: "Fais le tour du bloc alors que l'odométrie dérive, puis referme la boucle sur le premier repère.",
-        zh: "绕街区行驶观察里程计漂移误差累积，回到一号地标触发闭环优化瞬间修正整张地图。",
-        yue: "圍住街區行一圈睇里程計飄移，返到一號地標觸發閉環優化即刻修正成張地圖。",
-      },
-      biggerIdea: {
-        summary: "Dead-reckoning odometry drifts step by step. Recognizing a previously visited landmark creates a loop-closure constraint edge, allowing nonlinear least-squares optimization to distribute error across the entire pose graph.",
-        formula: "min_x Σ || e_odom(x_i, x_{i+1}) ||²_Ω + || e_loop(x_N, x_0) ||²_Ω",
-        note: "Without loop closure, map error grows monotonically with travel distance.",
-      },
-      mount(ctx) {
-        const svg = ctx.svg("Graph-SLAM Odometry Drift and Loop Closure Optimization");
-        ctx.stage.append(svg);
-
-        const totalSteps = 24;
-        let stepIdx = 0;
-        let closed = false;
-        let playing = false;
-        let timer = null;
-
-        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#0f172a" });
-
-        function truePose(i) {
-          const a = -Math.PI / 2 + (i / totalSteps) * Math.PI * 2;
-          return { x: 320 + Math.cos(a) * 185, y: 200 + Math.sin(a) * 124 };
-        }
-        function driftedPose(i) {
-          const p = truePose(i);
-          if (closed) return p;
-          const driftFrac = i / totalSteps;
-          return { x: p.x + driftFrac * 56, y: p.y + Math.sin(driftFrac * Math.PI) * 32 + driftFrac * 24 };
-        }
-
-        // True loop
-        const trueD = Array.from({ length: totalSteps + 1 }, (_, i) => {
-          const p = truePose(i);
-          return `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
-        }).join(" ");
-        ctx.shape(svg, "path", { d: trueD, fill: "none", stroke: "#22c55e", "stroke-width": 4, opacity: 0.45 });
-
-        const landmarks = [
-          { idx: 0, label: "L1 Fountain" },
-          { idx: 6, label: "L2 Tower" },
-          { idx: 12, label: "L3 Arch" },
-          { idx: 18, label: "L4 Cafe" },
-        ];
-        const odomPath = ctx.shape(svg, "path", { fill: "none", stroke: "#a855f7", "stroke-width": 3.5, "pointer-events": "none" });
-        const odomDots = ctx.shape(svg, "g", { "pointer-events": "none" });
-        const loopEdge = ctx.shape(svg, "line", { stroke: "#38bdf8", "stroke-width": 3, "stroke-dasharray": "5 4", opacity: 0, "pointer-events": "none" });
-
-        landmarks.forEach((lm, li) => {
-          const p = truePose(lm.idx);
-          const lg = ctx.shape(svg, "g", { style: "cursor:pointer" });
-          ctx.shape(lg, "circle", { cx: p.x, cy: p.y, r: 22, fill: "transparent" });
-          ctx.shape(lg, "circle", { cx: p.x, cy: p.y, r: 10, fill: "#eab308", stroke: "#fff", "stroke-width": 2 });
-          const lx = li === 1 ? p.x + 26 : li === 3 ? p.x - 26 : p.x;
-          const ly = li === 0 ? p.y - 28 : li === 2 ? p.y + 37 : p.y + 4;
-          const anchor = li === 1 ? "start" : li === 3 ? "end" : "middle";
-          ctx.shape(lg, "text", { x: lx, y: ly, "text-anchor": anchor, "font-size": 11, "font-weight": 800, fill: "#fde047", "pointer-events": "none" }, lm.label);
-          lg.addEventListener("click", () => {
-            playing = false;
-            if (lm.idx === 0 && stepIdx >= 12) {
-              stepIdx = totalSteps;
-              closed = true;
-              ctx.sfx.win();
-            } else {
-              stepIdx = lm.idx;
-              closed = false;
-              ctx.sfx.pop();
-            }
-            render();
+          ringSprites.forEach((g, idx) => {
+            g.replaceChildren();
+            const a = ringCars[idx];
+            const x = cx + Math.cos(a) * R;
+            const y = cy + Math.sin(a) * R;
+            const deg = ((a + Math.PI / 2) * 180) / Math.PI;
+            drawCarTop(ctx, g, x, y, deg, { color: "#f97316", label: "", w: 36, h: 20, lidar: false });
           });
-        });
 
-        const egoDot = ctx.shape(svg, "circle", { cx: 320, cy: 76, r: 11, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5, style: "cursor:pointer" });
-        egoDot.addEventListener("click", () => {
-          playing = false;
-          if (stepIdx >= totalSteps) { stepIdx = 0; closed = false; }
-          else stepIdx = Math.min(totalSteps, stepIdx + 2);
-          if (stepIdx === totalSteps) { closed = true; ctx.sfx.win(); }
-          else ctx.sfx.pop();
-          render();
-        });
-
-        timer = setInterval(() => {
-          if (!playing) return;
-          if (stepIdx < totalSteps) {
-            stepIdx++;
-            if (stepIdx === totalSteps) {
-              playing = false;
-              closed = true;
-              ctx.sfx.win();
-            }
-            render();
+          egoSprite.replaceChildren();
+          let ex = cx, ey = cy + egoDist, edeg = -90;
+          if (egoMode === "inside") {
+            ex = cx + Math.cos(egoAngle) * R;
+            ey = cy + Math.sin(egoAngle) * R;
+            edeg = ((egoAngle + Math.PI / 2) * 180) / Math.PI;
+          } else if (egoMode === "exited") {
+            ex = cx;
+            ey = cy - egoDist;
+            edeg = -90;
           }
-        }, 190);
-        ctx.onCleanup(() => clearInterval(timer));
+          drawCarTop(ctx, egoSprite, ex, ey, edeg, { color: "var(--accent)", label: "EGO", w: 42, h: 22 });
 
-        function render() {
-          const pts = [];
-          odomDots.replaceChildren();
-          for (let i = 0; i <= stepIdx; i++) {
-            const p = driftedPose(i);
-            pts.push(`${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
-            ctx.shape(odomDots, "circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 3.8, fill: closed ? "#4ade80" : "#c084fc" });
-          }
-          odomPath.setAttribute("d", pts.join(" "));
-          odomPath.setAttribute("stroke", closed ? "#22c55e" : "#a855f7");
+          const safe = isGapSafe();
+          const gapSec = (nearestApproachingRad() / (0.016 * 60)).toFixed(1);
+          gapIndicator.setAttribute("fill", safe ? "#22c55e" : "#ef4444");
 
-          const cur = driftedPose(stepIdx);
-          egoDot.setAttribute("cx", cur.x.toFixed(1));
-          egoDot.setAttribute("cy", cur.y.toFixed(1));
-          loopEdge.setAttribute("opacity", stepIdx === totalSteps ? "1" : "0");
-          const p0 = truePose(0);
-          loopEdge.setAttribute("x1", cur.x.toFixed(1));
-          loopEdge.setAttribute("y1", cur.y.toFixed(1));
-          loopEdge.setAttribute("x2", p0.x.toFixed(1));
-          loopEdge.setAttribute("y2", p0.y.toFixed(1));
-
-          const driftM = closed ? 0 : (Math.hypot(cur.x - truePose(stepIdx).x, cur.y - truePose(stepIdx).y) / 14).toFixed(2);
-          if (closed) {
-            ctx.status("Loop Closure at L1 Fountain! Pose-graph snapped onto ground truth!", "good");
+          if (outcome === "blocked") {
+            ctx.status("Busy ring! Wait for the green gap light before merging.", "warn");
+          } else if (egoMode === "inside" || egoMode === "exited") {
+            ctx.status("Nice merge! Cruising cleanly around the roundabout!", "good");
           } else {
-            ctx.status(`Step ${stepIdx}/${totalSteps} · Accumulated Drift: ${driftM} m`);
+            ctx.status(safe ? `Green Gap (${gapSec}s)! Tap Merge Now!` : `Yielding at line… car passing (${gapSec}s)`);
           }
 
-          setReadout(ctx, [
-            ["Pose Nodes", `${stepIdx + 1} / ${totalSteps + 1}`],
-            ["Loop Closure", closed ? "Solved (0.00 m)" : "Open Loop"],
-            ["Drift Error", `${driftM} m`],
+          addReadout(ctx, [
+            ["Gap Light", safe ? "GREEN (Safe)" : "RED (Yield)"],
+            ["Gap Time", `${gapSec} s`],
+            ["Car State", egoMode === "waiting" ? "At Yield Line" : egoMode === "exited" ? "Exited!" : "In Ring"],
           ]);
         }
 
-        ctx.controls.append(
-          ctx.btn("▶ Drive Loop", () => {
-            if (stepIdx >= totalSteps) { stepIdx = 0; closed = false; }
-            playing = !playing;
-            ctx.sfx.pop();
-            render();
-          }, { primary: true }),
-          ctx.btn("Step +2", () => {
-            playing = false;
-            stepIdx = Math.min(totalSteps, stepIdx + 2);
-            if (stepIdx === totalSteps) { closed = true; ctx.sfx.win(); }
-            else ctx.sfx.pop();
-            render();
-          }),
-          ctx.btn("↺ Reset Loop", () => {
-            playing = false;
-            stepIdx = 0;
-            closed = false;
-            ctx.sfx.pop();
-            render();
-          }),
-        );
-
-        render();
-      },
-    },
-
-    // 10. MS · POMDP Unprotected Left Turn & V2X
-    {
-      id: "pomdp-left-turn",
-      tier: "ms",
-      icon: "🤔",
-      title: "POMDP Left Turn & V2X",
-      prompt: "Creep forward or toggle the V2X Beacon to resolve oncoming yield belief b(yield) before turning!",
-      speech: {
-        en: "Creep forward or turn on the roadside V2X beacon to resolve hidden intent belief before making an unprotected left turn.",
-        fr: "Avance doucement ou active la balise V2X pour connaître l'intention cachée avant de tourner à gauche.",
-        zh: "向前试探或开启路侧V2X协同感知，更新对向车辆让行信念后再安全左转。",
-        yue: "慢慢爬前啲或者開路邊V2X訊號，確認對頭車會唔會讓先至安全左轉。",
-      },
-      biggerIdea: {
-        summary: "An occluded unprotected left turn is a Partially Observable Markov Decision Process (POMDP): the car maintains a belief state b(yield) ∈ [0,1] and takes information-gathering creep actions or receives V2X broadcasts.",
-        formula: "b'(s') ∝ P(o | s', a) · Σ_s P(s' | s, a) b(s)\nInformation gain + V2X collapses entropy H(b) → 0",
-        note: "Never commit across an oncoming lane while b(yield) sits near maximum uncertainty (0.50).",
-      },
-      mount(ctx) {
-        const svg = ctx.svg("POMDP Unprotected Left Turn with Occlusion and V2X");
-        ctx.stage.append(svg);
-
-        let egoCreep = 0; // 0..3
-        let v2xOn = false;
-        let trueYield = Math.random() > 0.45;
-        let belief = 0.5;
-        let outcome = "";
-
-        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 372, rx: 18, fill: "#334155" });
-        // Intersection cross-roads
-        ctx.shape(svg, "rect", { x: 220, y: 14, width: 200, height: 372, fill: "#1e293b" });
-        ctx.shape(svg, "rect", { x: 14, y: 120, width: 612, height: 160, fill: "#1e293b" });
-        ctx.shape(svg, "line", { x1: 320, y1: 20, x2: 320, y2: 380, stroke: "#fde047", "stroke-width": 2.5, "stroke-dasharray": "10 8" });
-
-        // Occluding Truck in opposite left lane
-        ctx.shape(svg, "rect", { x: 252, y: 126, width: 62, height: 78, rx: 10, fill: "#64748b", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 283, y: 168, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fff" }, "Truck");
-
-        // Oncoming Car
-        const oncomingCar = ctx.shape(svg, "rect", { x: 248, y: 36, width: 48, height: 64, rx: 10, fill: "#f97316", stroke: "#fff", "stroke-width": 2 });
-        const v2xWave = ctx.shape(svg, "circle", { cx: 272, cy: 68, r: 46, fill: "none", stroke: "#38bdf8", "stroke-width": 2.5, "stroke-dasharray": "5 4", opacity: 0 });
-        const v2xBeacon = ctx.shape(svg, "g", { style: "cursor:pointer" });
-        ctx.shape(v2xBeacon, "rect", { x: 144, y: 42, width: 76, height: 36, rx: 10, fill: "#1e293b", stroke: "#38bdf8", "stroke-width": 1.8 });
-        ctx.shape(v2xBeacon, "text", { x: 182, y: 65, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#bae6fd", "pointer-events": "none" }, "📡 V2X");
-        v2xBeacon.addEventListener("click", () => {
-          v2xOn = !v2xOn;
-          outcome = "";
-          ctx.sfx.chime();
-          render();
-        });
-
-        // Ego Car (tap on stage to creep forward!)
-        const egoCar = ctx.shape(svg, "rect", { x: 332, y: 288, width: 48, height: 68, rx: 10, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5, style: "cursor:pointer" });
-        egoCar.addEventListener("click", () => {
-          egoCreep = Math.min(3, egoCreep + 1);
-          outcome = "";
-          ctx.sfx.pop();
-          render();
-        });
-
-        // Belief Meter on right
-        ctx.shape(svg, "rect", { x: 448, y: 28, width: 162, height: 96, rx: 12, fill: "var(--surface)", stroke: "var(--line)" });
-        ctx.shape(svg, "text", { x: 529, y: 50, "text-anchor": "middle", "font-size": 12, "font-weight": 800 }, "Belief b(Yield)");
-        ctx.shape(svg, "rect", { x: 464, y: 64, width: 130, height: 18, rx: 9, fill: "#e2e8f0" });
-        const beliefBar = ctx.shape(svg, "rect", { x: 464, y: 64, width: 65, height: 18, rx: 9, fill: "#f59e0b" });
-        const beliefTxt = ctx.shape(svg, "text", { x: 529, y: 106, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, "50% Uncertain");
-
-        function updateBelief() {
-          if (v2xOn) {
-            belief = trueYield ? 0.96 : 0.04;
-          } else {
-            const obsGain = egoCreep * 0.14;
-            belief = trueYield ? clamp(0.5 + obsGain, 0.5, 0.92) : clamp(0.5 - obsGain, 0.08, 0.5);
-          }
-        }
-
-        function render() {
-          updateBelief();
-          egoCar.setAttribute("y", (288 - egoCreep * 22).toFixed(1));
-          v2xWave.setAttribute("opacity", v2xOn ? "1" : "0");
-          beliefBar.setAttribute("width", (130 * belief).toFixed(1));
-          beliefBar.setAttribute("fill", belief > 0.75 ? "#22c55e" : belief < 0.25 ? "#ef4444" : "#f59e0b");
-          beliefTxt.textContent = `${Math.round(belief * 100)}% ${belief > 0.75 ? "Yielding" : belief < 0.25 ? "Not Yielding" : "Uncertain"}`;
-
-          if (outcome === "safe_turn") {
-            ctx.status("✅ High b(yield) confirmed — completed safe left turn!", "good");
-          } else if (outcome === "safe_wait") {
-            ctx.status("✅ Correctly waited for speeding oncoming car to pass!", "good");
-          } else if (outcome === "unsafe") {
-            ctx.status("⚠️ Unsafe! Turned across oncoming car before resolving b(yield)!", "danger");
-          } else {
-            ctx.status(`Creep ${egoCreep}/3 · b(yield) = ${belief.toFixed(2)} · Choose Creep, V2X, Wait, or Turn`);
-          }
-
-          setReadout(ctx, [
-            ["b(yield)", `${(belief * 100).toFixed(0)}%`],
-            ["V2X Beacon", v2xOn ? "Connected" : "Off (Occluded)"],
-            ["Creep Step", `${egoCreep} / 3`],
-          ]);
-        }
-
-        ctx.controls.append(
-          ctx.btn("🐢 Creep +0.5m", () => {
-            egoCreep = Math.min(3, egoCreep + 1);
+        ctrlRow(ctx, [
+          ctx.btn("↪ Merge Now", attemptMerge, { primary: true }),
+          ctx.btn("↺ Reset Line", () => {
+            egoMode = "waiting";
+            egoDist = 166;
+            egoAngle = Math.PI * 0.5;
             outcome = "";
             ctx.sfx.pop();
             render();
           }),
-          ctx.btn("📡 Toggle V2X", () => {
-            v2xOn = !v2xOn;
-            outcome = "";
-            ctx.sfx.chime();
-            render();
-          }),
-          ctx.btn("✋ Wait", () => {
-            outcome = "safe_wait";
-            ctx.sfx.chime();
-            render();
-          }),
-          ctx.btn("↪ Turn Left", () => {
-            if (!trueYield || (belief < 0.7 && !v2xOn)) {
-              outcome = "unsafe";
-              ctx.sfx.boing();
-            } else {
-              outcome = "safe_turn";
-              ctx.sfx.win();
-            }
-            render();
-          }, { primary: true }),
-          ctx.btn("🎲 New Traffic", () => {
-            trueYield = Math.random() > 0.45;
-            egoCreep = 0;
-            outcome = "";
-            ctx.sfx.pop();
-            render();
-          }),
-        );
-
-        render();
-      },
-    },
-
-    // 11. PhD · Modular vs. End-to-End Planner & OOD Stress
-    {
-      id: "ood-planners",
-      tier: "phd",
-      icon: "🧠",
-      title: "Modular vs. E2E under OOD",
-      prompt: "Inject rain glare, an upside-down stop sign, or cone maze to compare Modular vs. End-to-End safety!",
-      speech: {
-        en: "Stress test both an interpretable modular stack and an end-to-end neural policy under out-of-distribution weather and signage.",
-        fr: "Teste la pile modulaire interprétable et le modèle bout en bout face aux intempéries et panneaux inhabituels.",
-        zh: "在强逆光雨天、倒挂标志或锥桶迷宫等分布外场景下，对比模块化与端到端规划器的可靠性。",
-        yue: "喺大雨反光、倒轉路牌或者雪糕筒陣等異常場景下，比較模組化同端到端規劃器。",
-      },
-      biggerIdea: {
-        summary: "Modular pipelines separate Perception, Costmap, and Optimization—making faults auditable and allowing rule-based fallbacks. End-to-End policies map pixels straight to steering, offering smooth human-like driving in-distribution but unpredictable OOD confidence drops.",
-        formula: "Modular:  I → Boxes + Costmap C(x,y) → min J(τ)\nE2E:      I → π_θ(a | I)  (Epistemic uncertainty rises on OOD)",
-        note: "Modern hybrids pair end-to-end proposals with a formal safety costmap filter.",
-      },
-      mount(ctx) {
-        const svg = ctx.svg("Modular Pipeline vs End-to-End Policy under OOD Shift");
-        ctx.stage.append(svg);
-
-        const scenarios = {
-          clear: { name: "Clear Day", modConf: 98, e2eConf: 97, modSteer: 0, e2eSteer: 0, note: "Both stacks agree in-distribution." },
-          rain: { name: "Rain Glare", modConf: 86, e2eConf: 54, modSteer: -2, e2eSteer: 14, note: "Radar keeps Modular costmap sharp while glare confuses E2E pixels." },
-          inverted: { name: "Upside-Down Stop", modConf: 79, e2eConf: 42, modSteer: 0, e2eSteer: 18, note: "Geometric LiDAR stop-line + rule fallback holds Modular; E2E hesitates." },
-          cones: { name: "Dense Cone Maze", modConf: 91, e2eConf: 63, modSteer: -12, e2eSteer: -5, note: "A* costmap threads cones cleanly; E2E clips left boundary." },
-        };
-        let cur = "clear";
-
-        // Split Cards
-        ctx.shape(svg, "rect", { x: 14, y: 16, width: 298, height: 368, rx: 18, fill: "var(--surface-low)", stroke: "var(--line)" });
-        ctx.shape(svg, "rect", { x: 328, y: 16, width: 298, height: 368, rx: 18, fill: "var(--surface-low)", stroke: "var(--line)" });
-        ctx.shape(svg, "text", { x: 163, y: 42, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, "1. Modular Stack (Interpretable)");
-        ctx.shape(svg, "text", { x: 477, y: 42, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, "2. End-to-End Neural Policy");
-
-        // Modular boxes
-        ["Perception + Radar", "Occupancy Costmap", "Trajectory Optimizer"].map((lbl, i) => {
-          ctx.shape(svg, "rect", { x: 38, y: 60 + i * 52, width: 250, height: 38, rx: 10, fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": 2 });
-          ctx.shape(svg, "text", { x: 163, y: 84 + i * 52, "text-anchor": "middle", "font-size": 12, "font-weight": 800 }, lbl);
-        });
-        // E2E single blackbox
-        ctx.shape(svg, "rect", { x: 352, y: 60, width: 250, height: 142, rx: 14, fill: "#1e1b4b", stroke: "#7c3aed", "stroke-width": 2.5 });
-        ctx.shape(svg, "text", { x: 477, y: 122, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#ede9fe" }, "Pixels → π_θ(steer, accel)");
-        const e2eWarn = ctx.shape(svg, "text", { x: 477, y: 154, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#fbbf24" }, "Confidence: 97%");
-
-        // Trajectory previews at bottom of each card
-        ctx.shape(svg, "rect", { x: 38, y: 226, width: 250, height: 138, rx: 12, fill: "#0f172a" });
-        ctx.shape(svg, "rect", { x: 352, y: 226, width: 250, height: 138, rx: 12, fill: "#0f172a" });
-        const modPath = ctx.shape(svg, "path", { fill: "none", stroke: "#22c55e", "stroke-width": 5, "stroke-linecap": "round" });
-        const e2ePath = ctx.shape(svg, "path", { fill: "none", stroke: "#c084fc", "stroke-width": 5, "stroke-linecap": "round" });
-        const modConfTxt = ctx.shape(svg, "text", { x: 163, y: 252, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#4ade80" }, "Safe Confidence: 98%");
-        const e2eConfTxt = ctx.shape(svg, "text", { x: 477, y: 252, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#c084fc" }, "Policy Confidence: 97%");
-
-        function render() {
-          const s = scenarios[cur];
-          modPath.setAttribute("d", `M 163 354 Q 163 300 ${163 + s.modSteer * 3} 264`);
-          e2ePath.setAttribute("d", `M 477 354 Q 477 300 ${477 + s.e2eSteer * 3} 264`);
-          e2ePath.setAttribute("stroke", s.e2eConf < 65 ? "#ef4444" : "#c084fc");
-          modConfTxt.textContent = `Costmap Certainty: ${s.modConf}%`;
-          e2eConfTxt.textContent = `Policy Confidence: ${s.e2eConf}%`;
-          e2eWarn.textContent = s.e2eConf < 65 ? `⚠️ OOD Drift (${s.e2eConf}%)` : `Confidence: ${s.e2eConf}%`;
-
-          ctx.status(`${s.name}: ${s.note}`, cur === "clear" ? "good" : "warn");
-          setReadout(ctx, [
-            ["Test Condition", s.name],
-            ["Modular Certainty", `${s.modConf}% (Auditable)`],
-            ["E2E Confidence", `${s.e2eConf}% (${s.e2eConf < 65 ? "OOD Shift!" : "Nominal"})`],
-          ]);
-        }
-
-        const chips = ctx.chipGroup(
-          [
-            { value: "clear", label: "☀️ Clear" },
-            { value: "rain", label: "🌧️ Rain Glare" },
-            { value: "inverted", label: "🛑 Upside-Down" },
-            { value: "cones", label: "🚧 Cone Maze" },
-          ],
-          "clear",
-          (v) => {
-            cur = v;
-            render();
-          },
-        );
-        ctx.controls.append(chips);
-        render();
-      },
-    },
-
-    // 12. PhD · Formal Safety: RSS & Control Barrier Functions
-    {
-      id: "rss-cbf",
-      tier: "phd",
-      icon: "🛡️",
-      title: "RSS & Control Barrier Filter",
-      prompt: "Trigger a cut-in, drag desired acceleration, and tune CBF gain γ to enforce h(x) ≥ 0!",
-      speech: {
-        en: "Trigger a sudden cut-in and tune the control barrier function gain to override unsafe acceleration and preserve the RSS envelope.",
-        fr: "Déclenche une queue de poisson et règle le gain CBF pour filtrer toute commande dangereuse sous l'enveloppe RSS.",
-        zh: "触发前车切入干扰并调节控制障碍函数增益，实时将危险加速指令修正至RSS安全包络内。",
-        yue: "觸發前車切線干擾同調較CBF增益，實時攔截危險加速並守住RSS安全距離。",
-      },
-      biggerIdea: {
-        summary: "Responsibility-Sensitive Safety (RSS) defines the exact mathematical safe distance d_min. A Control Barrier Function (CBF) quadratic program filters any desired AI control u_des into the closest safe control u_safe.",
-        formula: "h(x) = d − d_min(v_ego, v_lead) ≥ 0\nCBF-QP:  min ||u − u_des||²   s.t.   ḣ(x, u) + γ · h(x) ≥ 0",
-        note: "Higher γ allows closer approach before braking harder; lower γ brakes gently earlier.",
-      },
-      mount(ctx) {
-        const svg = ctx.svg("Responsibility-Sensitive Safety Envelope and Control Barrier Function Filter");
-        ctx.stage.append(svg);
-
-        let gamma = 1.1; // 0.3 .. 2.5
-        let uDes = 2.8; // -5 .. +4 m/s^2
-        let gapM = 24;
-        let vEgo = 22; // m/s
-        let vLead = 20;
-        let cbfEnabled = true;
-
-        ctx.shape(svg, "rect", { x: 14, y: 14, width: 612, height: 170, rx: 16, fill: "#1e293b" });
-        // Safe RSS envelope bar behind lead car
-        const rssZone = ctx.shape(svg, "rect", { x: 240, y: 66, width: 140, height: 64, rx: 8, fill: "rgba(239,68,68,0.28)", stroke: "#ef4444", "stroke-width": 2, "stroke-dasharray": "5 4" });
-        ctx.shape(svg, "text", { x: 310, y: 56, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fca5a5" }, "RSS d_min Envelope");
-
-        ctx.shape(svg, "rect", { x: 64, y: 78, width: 82, height: 40, rx: 10, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 105, y: 102, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent-on)" }, "EGO");
-        const leadCar = ctx.shape(svg, "rect", { x: 410, y: 78, width: 82, height: 40, rx: 10, fill: "#f97316", stroke: "#fff", "stroke-width": 2 });
-
-        // Bottom Controls on SVG: u_des and gamma handles
-        ctx.shape(svg, "rect", { x: 14, y: 198, width: 612, height: 186, rx: 16, fill: "var(--surface-low)", stroke: "var(--line)" });
-        ctx.shape(svg, "rect", { x: 60, y: 244, width: 220, height: 12, rx: 6, fill: "#cbd5e1" });
-        ctx.shape(svg, "rect", { x: 360, y: 244, width: 220, height: 12, rx: 6, fill: "#cbd5e1" });
-        const uDesTxt = ctx.shape(svg, "text", { x: 170, y: 226, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, "AI u_des: +2.8 m/s²");
-        const gammaTxt = ctx.shape(svg, "text", { x: 470, y: 226, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, "CBF γ: 1.10");
-        const filterBanner = ctx.shape(svg, "rect", { x: 60, y: 286, width: 520, height: 74, rx: 12, fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": 2 });
-        const filterTxt = ctx.shape(svg, "text", { x: 320, y: 318, "text-anchor": "middle", "font-size": 15, "font-weight": 800 }, "CBF Filter Active");
-        const filterSub = ctx.shape(svg, "text", { x: 320, y: 342, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--muted)" }, "h(x) ≥ 0 Forward Invariance Preserved");
-
-        const uHandle = ctx.handle(svg, 0, 0, {
-          color: "#f97316",
-          r: 13,
-          hitR: 25,
-          onDrag: {
-            onMove(x) {
-              uDes = Number(clamp(-5 + ((x - 60) / 220) * 9, -5, 4).toFixed(1));
-              render();
-            },
-          },
-        });
-        const gHandle = ctx.handle(svg, 0, 0, {
-          color: "#7c3aed",
-          r: 13,
-          hitR: 25,
-          onDrag: {
-            onMove(x) {
-              gamma = Number(clamp(0.3 + ((x - 360) / 220) * 2.2, 0.3, 2.5).toFixed(2));
-              render();
-            },
-          },
-        });
-
-        function render() {
-          moveHandle(uHandle, 60 + ((uDes + 5) / 9) * 220, 250);
-          moveHandle(gHandle, 360 + ((gamma - 0.3) / 2.2) * 220, 250);
-
-          const rho = 0.6;
-          const dMin = Math.max(4, vEgo * rho + 0.5 * 3 * rho * rho + (vEgo * vEgo) / 14 - (vLead * vLead) / 16);
-          const h = gapM - dMin;
-          // h_dot = vLead - vEgo - u * rho >= -gamma * h => u <= (vLead - vEgo + gamma * h) / rho
-          const uMaxSafe = (vLead - vEgo + gamma * h) / rho;
-          const uSafe = cbfEnabled ? Math.min(uDes, uMaxSafe) : uDes;
-          const overridden = cbfEnabled && uSafe < uDes - 0.05;
-
-          const leadX = clamp(150 + gapM * 10, 175, 520);
-          leadCar.setAttribute("x", leadX.toFixed(1));
-          const rssW = clamp(dMin * 10, 30, 260);
-          rssZone.setAttribute("x", (leadX - rssW).toFixed(1));
-          rssZone.setAttribute("width", rssW.toFixed(1));
-
-          uDesTxt.textContent = `AI u_des: ${uDes >= 0 ? "+" : ""}${uDes.toFixed(1)} m/s²`;
-          gammaTxt.textContent = `CBF Gain γ: ${gamma.toFixed(2)} s⁻¹`;
-          filterBanner.setAttribute("stroke", overridden ? "#f59e0b" : h < 0 ? "#ef4444" : "#10b981");
-          filterTxt.textContent = overridden
-            ? `🛡️ CBF Override: ${uDes.toFixed(1)} → ${uSafe.toFixed(2)} m/s²`
-            : cbfEnabled
-            ? `✅ u_safe = u_des (${uSafe.toFixed(2)} m/s²)`
-            : `⚠️ Filter OFF: Raw u = ${uDes.toFixed(1)} m/s²`;
-          filterSub.textContent = `h(x) = d − d_min = ${h.toFixed(1)} m  |  ḣ + γh = ${((vLead - vEgo - uSafe * rho) + gamma * h).toFixed(2)} ≥ 0`;
-
-          if (!cbfEnabled && h < 0) {
-            ctx.status("⚠️ RSS Safety Envelope violated with CBF Filter OFF!", "danger");
-          } else if (overridden) {
-            ctx.status(`CBF-QP clamped unsafe +${uDes.toFixed(1)} m/s² down to ${uSafe.toFixed(2)} m/s²!`, "warn");
-          } else {
-            ctx.status(`Safe RSS Margin h(x) = +${h.toFixed(1)} m · Forward Invariance Held`, "good");
-          }
-
-          setReadout(ctx, [
-            ["RSS d_min / Gap", `${dMin.toFixed(1)} m / ${gapM.toFixed(1)} m`],
-            ["Barrier h(x)", `${h.toFixed(2)} m`],
-            ["u_des → u_safe", `${uDes.toFixed(1)} → ${uSafe.toFixed(2)} m/s²`],
-          ]);
-        }
-
-        ctx.controls.append(
-          ctx.btn("⚡ Trigger Cut-In (12m)", () => {
-            gapM = 12;
-            uDes = 3.2;
-            ctx.sfx.boing();
-            render();
-          }, { variant: "danger" }),
-          ctx.btn("🛣️ Nominal Gap (24m)", () => {
-            gapM = 24;
-            ctx.sfx.pop();
-            render();
-          }),
-          ctx.btn("🛡️ Toggle CBF Filter", () => {
-            cbfEnabled = !cbfEnabled;
-            ctx.sfx.chime();
-            render();
-          }, { primary: true }),
-        );
+        ]);
 
         render();
       },
     },
   ];
 
+  window.BabySDUnit1Chapters = unit1Chapters;
+
+  // ============================================================
+  // 8-UNIT CURRICULUM MANIFEST (66 chapters, lazy-loaded Units 2–8)
+  // ============================================================
+  const units = [
+    {
+      id: "u1-perception-play",
+      level: "3-6",
+      course: "Street Friends & Safety",
+      title: "Unit 1 · Seeing, Yielding & Gentle Stops",
+      shortTitle: "Unit 1 · Street",
+      icon: "🚦",
+      script: "units/u1-perception-play.js",
+      chapters: unit1Chapters.map((c) => ({
+        id: c.id,
+        tier: c.tier,
+        icon: c.icon,
+        title: c.title,
+        prompt: c.prompt,
+        formula: c.biggerIdea.formula,
+      })),
+    },
+    {
+      id: "u2-sensors-safety",
+      level: "7-12",
+      course: "Sensors, Waypoints & Braking",
+      title: "Unit 2 · LiDAR, Stereo, Radar & Gaps",
+      shortTitle: "Unit 2 · Sensors",
+      icon: "📡",
+      script: "units/u2-sensors-safety.js",
+      chapters: [
+        { id: "lidar-raycast", tier: "7-12", title: "LiDAR Point Cloud", icon: "📡", prompt: "Drag cones, cars, and trees in the arena to see 2D LiDAR rays, hit points, and bounding boxes!", formula: "d = c·Δt / 2" },
+        { id: "stereo-depth-parallax", tier: "7-12", title: "Stereo Camera Parallax", icon: "👀", prompt: "Drag the obstacle closer or widen the twin camera eyes to measure depth from parallax disparity!", formula: "Z = (f · B) / disparity" },
+        { id: "radar-acc", tier: "7-12", title: "Radar Doppler & ACC", icon: "🚗", prompt: "Drag the lead car's target speed or trigger Sudden Brake to test Adaptive Cruise Control!", formula: "f_D = 2 v_rel f_0 / c" },
+        { id: "camera-radar-fusion", tier: "7-12", title: "Camera + Radar Fusion", icon: "🎯", prompt: "Turn on fog or sun glare and drag the fusion slider between Camera and Radar!", formula: "x̂ = w_cam x_cam + w_rad x_rad" },
+        { id: "waypoint-dot-steering", tier: "7-12", title: "Waypoint Dot Steering", icon: "📍", prompt: "Drag the glowing breadcrumb dots to bend the test track, then launch the car along your path!", formula: "θ_target = atan2(y_wp − y, x_wp − x)" },
+        { id: "following-time-gap", tier: "7-12", title: "Following-Distance Time Gap", icon: "⏱️", prompt: "Drag highway speed up or down to see why a 3-second gap stretches automatically with speed!", formula: "d_gap = v · T_gap   (T_gap = 2–3 s)" },
+        { id: "traffic-light-countdown", tier: "7-12", title: "Traffic Light Countdown", icon: "⏳", prompt: "Adjust cruise speed on approach to either catch the green wave or stop smoothly before yellow ends!", formula: "t_arrive = d / v   vs   t_green_end" },
+        { id: "winter-ice-braking", tier: "7-12", title: "Winter Ice Braking Stretch", icon: "❄️", prompt: "Switch between Dry Asphalt, Rain, Snow, and Black Ice to watch braking distance stretch!", formula: "d_stop = v² / (2 μ g)" },
+      ],
+    },
+    {
+      id: "u3-geometry-planning",
+      level: "hs",
+      course: "Vision Geometry, Control & Grids",
+      title: "Unit 3 · IPM, RANSAC, Pure Pursuit & A*",
+      shortTitle: "Unit 3 · Geometry",
+      icon: "📐",
+      script: "units/u3-geometry-planning.js",
+      chapters: [
+        { id: "pinhole-ipm-birdseye", tier: "hs", title: "Pinhole & Bird's-Eye IPM", icon: "📷", prompt: "Drag the lane trapezoid corners on the tilted camera view to warp into a flat Bird's-Eye map!", formula: "p_bev = H_IPM · p_img" },
+        { id: "ransac-lane-lines", tier: "hs", title: "RANSAC Lane Outlier Filter", icon: "📈", prompt: "Add noisy puddle glints or drag points and step RANSAC to fit the true lane line!", formula: "max_θ Σ 1(|y_i − θ·x_i| < ε)" },
+        { id: "pure-pursuit", tier: "hs", title: "Pure Pursuit Steering", icon: "〰️", prompt: "Drag the lookahead target Ld along the track and watch how steering curvature responds!", formula: "κ = 2 sin(α) / L_d" },
+        { id: "kinematic-bicycle", tier: "hs", title: "Kinematic Bicycle Model", icon: "🚲", prompt: "Drag steering wheel angle δ and speed v to drive the (x, y, θ) bicycle trajectories!", formula: "ẋ = v cosθ,  ẏ = v sinθ,  θ̇ = (v/L) tanδ" },
+        { id: "occupancy-grid-logodds", tier: "hs", title: "Occupancy Grid Log-Odds", icon: "🗺️", prompt: "Sweep the LiDAR robot across the room to paint Bayesian log-odds free and occupied cells!", formula: "l_t = l_{t-1} + l_sensor − l_0" },
+        { id: "astar-planner", tier: "hs", title: "Occupancy Grid & A*", icon: "🧭", prompt: "Tap grid cells to place roadblocks and drag the Goal star to watch A* (f = g + h) search!", formula: "f(n) = g(n) + h(n)" },
+        { id: "cv-vs-ctrv-prediction", tier: "hs", title: "CV vs CTRV Motion Prediction", icon: "🔮", prompt: "Drag the turning car's yaw rate ω to compare straight CV vs curved CTRV trajectory predictions!", formula: "CTRV: Δθ = ωΔt,  R = v/ω" },
+        { id: "ttc-occlusion", tier: "hs", title: "Occlusion & TTC Risk", icon: "🚌", prompt: "A parked bus hides the crosswalk! Toggle Phantom Caution Field to see TTC braking save the pedestrian.", formula: "TTC = d_long / v_rel" },
+      ],
+    },
+    {
+      id: "u4-estimation-control",
+      level: "ug",
+      course: "Estimation, Control & Tracking",
+      title: "Unit 4 · Stanley, EKF, Particle Filter & Frenet",
+      shortTitle: "Unit 4 · UG Core",
+      icon: "🎓",
+      script: "units/u4-estimation-control.js",
+      chapters: [
+        { id: "stanley-controller", tier: "ug", title: "Stanley Cross-Track Control", icon: "🎯", prompt: "Drag the car sideways off the path and tune Stanley gain k to kill cross-track and heading error!", formula: "δ = ψ_e + atan(k · e_ct / (v + k_s))" },
+        { id: "kalman-fusion", tier: "ug", title: "EKF GPS + IMU + LiDAR", icon: "🛰️", prompt: "Toggle GPS multipath, IMU drift, and LiDAR fixes to watch EKF shrink the covariance ellipse!", formula: "K = P⁻ H^T (H P⁻ H^T + R)⁻¹" },
+        { id: "particle-filter-mcl", tier: "ug", title: "Particle Filter Localization", icon: "✨", prompt: "Watch 300 Monte Carlo particles resample and collapse onto the car's true pose near landmarks!", formula: "w_i ← w_i · p(z_t | x_t^{(i)})" },
+        { id: "icp-scan-matching", tier: "ug", title: "ICP 2D Scan Matching", icon: "🔍", prompt: "Drag or rotate the live LiDAR scan, then step Iterative Closest Point SVD alignment!", formula: "min_{R,t} Σ || R p_i + t − q_i ||²" },
+        { id: "frenet-quintic-planner", tier: "ug", title: "Frenet (s, d) & Quintic Jerk", icon: "〰️", prompt: "Drag the target lane offset d_f and horizon T to shape a minimum-jerk quintic lane change!", formula: "d(t) = a₀ + a₁t + … + a₅t⁵" },
+        { id: "dubins-reeds-shepp", tier: "ug", title: "Dubins & Reeds-Shepp Parking", icon: "🅿️", prompt: "Drag the goal parking spot and compare forward-only Dubins vs reversing Reeds-Shepp arcs!", formula: "min L(γ)  s.t.  |κ(s)| ≤ κ_max" },
+        { id: "dynamic-bicycle-slip", tier: "ug", title: "Dynamic Bicycle & Tire Slip", icon: "💨", prompt: "Push cornering speed into icy grip to see lateral slip angle α cause understeer or spinout!", formula: "F_y = −C_α · α  (saturated at μ F_z)" },
+        { id: "hungarian-jpda-mot", tier: "ug", title: "Hungarian & JPDA Tracking", icon: "🔗", prompt: "Drag detections near crossing tracks to test optimal bipartite ID matching vs JPDA soft weights!", formula: "min Σ C_{ij} X_{ij}  (Munkres / JPDA)" },
+        { id: "optical-flow-ttc", tier: "ug", title: "Optical Flow & Looming TTC", icon: "👁️", prompt: "Drag camera approach speed to watch flow vectors explode radially outward and estimate TTC!", formula: "TTC = r / ṙ  (Focus of Expansion)" },
+      ],
+    },
+    {
+      id: "u5-slam-mpc-bev",
+      level: "ms",
+      course: "SLAM, Optimal Control & BEV",
+      title: "Unit 5 · UKF, Graph-SLAM, MPC & BEV",
+      shortTitle: "Unit 5 · MS Core",
+      icon: "⚙️",
+      script: "units/u5-slam-mpc-bev.js",
+      chapters: [
+        { id: "ukf-sigma-points", tier: "ms", title: "UKF Sigma Points", icon: "🎯", prompt: "Drag range/bearing uncertainty to watch 5 UKF sigma points capture curved banana covariance!", formula: "χ_i = x̂ ± √((n + λ)P)_i" },
+        { id: "graph-slam", tier: "ms", title: "Graph-SLAM Loop Closure", icon: "🔄", prompt: "Drive around the city block as odometry drifts, then trigger Loop Closure at Landmark #1!", formula: "min_x Σ ||e_odom||²_Ω + ||e_loop||²_Ω" },
+        { id: "hybrid-astar-parking", tier: "ms", title: "Hybrid A* Nonholonomic Plan", icon: "🧩", prompt: "Drag the parked blockers and reverse-park a real turning-radius car using Hybrid A*!", formula: "f(x,y,θ) = g + max(h_holonomic, h_RS)" },
+        { id: "mpc-corridor", tier: "ms", title: "MPC Corridor Horizon", icon: "🛤️", prompt: "Drag the lane obstacle and tune horizon N to watch MPC bend smoothly inside corridor walls!", formula: "min_u Σ ||e_k||²_Q + ||u_k||²_R" },
+        { id: "cbf-safety-filter", tier: "ms", title: "2D CBF Safety Filter", icon: "🛡️", prompt: "Steer straight at the cone and watch the Control Barrier Function QP bend you safely around!", formula: "h(x) = ||p − p_obs||² − R²,  ḣ + γh ≥ 0" },
+        { id: "pomdp-left-turn", tier: "ms", title: "POMDP Left Turn & V2X", icon: "🤔", prompt: "Creep forward or toggle the V2X Beacon to resolve oncoming yield belief b(yield) before turning!", formula: "b'(s') ∝ P(o|s',a) Σ P(s'|s,a) b(s)" },
+        { id: "bev-transformer-fusion", tier: "ms", title: "BEV Multi-Camera Transformer", icon: "🦅", prompt: "Toggle Front, Side, and Rear cameras to watch 2D perspective pixels lift into a unified BEV grid!", formula: "Attn(Q_bev, K_cam, V_cam)" },
+        { id: "multimodal-forecasting", tier: "ms", title: "Multi-Modal Motion Forecast", icon: "🌿", prompt: "Adjust lane-bias weights to shape a 3-mode Gaussian mixture forecast at an uncertain fork!", formula: "p(Y|X) = Σ_k π_k 𝒩(μ_k, Σ_k)" },
+      ],
+    },
+    {
+      id: "u6-safety-verification",
+      level: "phd",
+      course: "LIO, Reachability & Safety Assurance",
+      title: "Unit 6 · LIO, HJ Tubes, RSS & Conformal OOD",
+      shortTitle: "Unit 6 · Safety",
+      icon: "🛡️",
+      script: "units/u6-safety-verification.js",
+      chapters: [
+        { id: "lio-imu-preintegration", tier: "ms", title: "LIO IMU Preintegration", icon: "🧭", prompt: "Inject wheel slip or vibration and compare LiDAR-only vs tightly coupled LIO SO(3) odometry!", formula: "ΔR_{ij} = Π Exp((ω_k − b_g)Δt)" },
+        { id: "ood-planners", tier: "phd", title: "Modular vs. E2E under OOD", icon: "🧠", prompt: "Inject rain glare, upside-down signs, or drag covariate shift to test Modular vs E2E safety!", formula: "π_θ(a | I)  vs  Costmap + Optimizer" },
+        { id: "hj-reachability-tubes", tier: "phd", title: "HJ Backward Safety Tubes", icon: "🌀", prompt: "Drag disturbance strength d_max to watch the Hamilton-Jacobi backward avoid tube swell!", formula: "∂_t V + min_u max_d ⟨∇V, f(x,u,d)⟩ = 0" },
+        { id: "rss-cbf", tier: "phd", title: "RSS & Control Barrier Filter", icon: "🛡️", prompt: "Trigger a cut-in, drag desired acceleration, and tune CBF gain γ to enforce h(x) ≥ 0!", formula: "h(x) = d − d_min ≥ 0,  ḣ + γh ≥ 0" },
+        { id: "pomdp-occluded-pedestrian", tier: "ms", title: "POMDP Occluded Crosswalk", icon: "🚸", prompt: "Drag shadow occlusion depth and probe speed to balance progress vs hidden-runner risk!", formula: "Q*(b,a) = R(b,a) + γ Σ P(o|b,a) V*(b')" },
+        { id: "conformal-ood-perception", tier: "phd", title: "Conformal OOD Uncertainty", icon: "📊", prompt: "Dial OOD scene shift and watch conformal prediction boxes inflate to keep 1 − α coverage!", formula: "P(Y ∈ C_α(X)) ≥ 1 − α" },
+        { id: "adversarial-patch-robustness", tier: "phd", title: "Adversarial Patch Defense", icon: "🔒", prompt: "Place an adversarial sticker on the Stop sign and activate Randomized Smoothing + LiDAR check!", formula: "g(x) = argmax_c P(f(x + ε) = c)" },
+        { id: "v2x-cooperative-merging", tier: "ms", title: "Fleet V2X Cooperative Merge", icon: "📡", prompt: "Turn on V2X coordination so highway cars smoothly open a merge slot instead of braking hard!", formula: "u_i = −k_p (s_i − s_j − d_slot)" },
+      ],
+    },
+    {
+      id: "u7-phd-frontiers",
+      level: "phd",
+      course: "Doctoral Autonomy Research",
+      title: "Unit 7 · Games, 3DGS, STL, CVaR & Simplex",
+      shortTitle: "Unit 7 · PhD",
+      icon: "🔬",
+      script: "units/u7-phd-frontiers.js",
+      chapters: [
+        { id: "stackelberg-nash-games", tier: "phd", title: "Stackelberg & Nash Merge Games", icon: "♟️", prompt: "Drag human aggressiveness β and switch Stackelberg vs Nash to watch mutual merge yielding!", formula: "min_{u_E} J_E(u_E, u_H*(u_E))" },
+        { id: "nerf-3dgs-closed-loop", tier: "phd", title: "3D Gaussian Splatting Sim", icon: "✨", prompt: "Drag the virtual ego camera off-lane to see 3D Gaussian splats synthesize crisp novel views!", formula: "C(p) = Σ c_i α_i Π_{j<i}(1 − α_j)" },
+        { id: "stl-rulebook-planning", tier: "phd", title: "STL Rulebook Planning", icon: "📜", prompt: "Adjust lane-clearance margin and watch Signal Temporal Logic robustness ρ(φ, x) turn green!", formula: "ρ(□_{[0,T]} φ, x) = min_t ρ(φ, x(t))" },
+        { id: "cvar-stochastic-mpc", tier: "phd", title: "CVaR Risk-Sensitive MPC", icon: "📉", prompt: "Drag tail-risk level α from Expected Mean to worst-5% CVaR against erratic cut-ins!", formula: "CVaR_α(L) = E[L | L ≥ VaR_α(L)]" },
+        { id: "sim2real-wet-snow", tier: "phd", title: "Sim-to-Real Friction Random", icon: "🌨️", prompt: "Train under narrow dry friction vs wide domain randomization, then test on surprise slush!", formula: "max_θ E_{μ ~ U(0.2,0.9)} [R(π_θ, μ)]" },
+        { id: "irl-human-driving", tier: "phd", title: "MaxEnt Inverse RL Driving", icon: "🧬", prompt: "Drag the expert demo path and watch MaxEnt IRL learn speed vs comfort vs clearance weights!", formula: "P(τ) ∝ exp(w^T φ(τ))" },
+        { id: "mapfree-topological-memory", tier: "phd", title: "Map-Free Topological Memory", icon: "🕸️", prompt: "Click visual landmarks to discover a map-free topological shortcut without GPS or HD maps!", formula: "G = (V_places, E_traversable)" },
+        { id: "simplex-runtime-assurance", tier: "phd", title: "Runtime Safety Simplex", icon: "🛟", prompt: "Inject an AI steering glitch and watch the verified Simplex Monitor switch to the Safe Fallback!", formula: "u = (x_next ∈ Inv) ? u_AI : u_safe" },
+      ],
+    },
+    {
+      id: "u8-extra-case-studies",
+      level: "phd",
+      course: "Extra Material · Case Studies & Challenge Labs",
+      title: "Unit 8 · Extra Material: Fog, Racing, Snow & Air",
+      shortTitle: "Unit 8 · Extra",
+      icon: "🌟",
+      isExtra: true,
+      script: "units/u8-extra-case-studies.js",
+      chapters: [
+        { id: "waymo-sf-foggy-bridge", tier: "3-6", isExtra: true, title: "Case Study: SF Foggy Bridge", icon: "🌉", prompt: "Sweep fog across the Golden Gate and switch Camera, LiDAR, and Radar to spot stopped cars!", formula: "Radar penetrates fog droplets (λ ≫ r_fog)" },
+        { id: "fsd-cone-slam", tier: "7-12", isExtra: true, title: "Case Study: Formula Cone SLAM", icon: "🏎️", prompt: "Drag track cones to bend the Formula Student course and fit the fast apex racing line!", formula: "Left = Blue, Right = Yellow → Delaunay midpoints" },
+        { id: "truck-platooning-draft", tier: "hs", isExtra: true, title: "Case Study: Truck Platoon Draft", icon: "🚛", prompt: "Drag follower truck spacing closer to cut aero drag—without breaking CACC string stability!", formula: "C_d(d) drop ≈ 25–40% · ||G(jω)||_∞ ≤ 1" },
+        { id: "challenge-occluded-crosswalk", tier: "ug", isExtra: true, title: "Challenge: 15 m/s Crosswalk", icon: "🏆", prompt: "Thread the occluded crosswalk at 15 m/s with zero RSS/CBF violation—tune caution & braking!", formula: "d_stop(v) ≤ d_visible  ∀ v" },
+        { id: "autonomous-snowplow-poles", tier: "ug", isExtra: true, title: "Case Study: GPS-Denied Snowplow", icon: "🚜", prompt: "Whiteout! Match high-reflectivity roadside pole echoes to keep the snowplow centered on the pass!", formula: "min_{Δx,Δy,Δθ} Σ ||T p_pole − m_pole||²" },
+        { id: "lunar-rover-delayed-teleop", tier: "ms", isExtra: true, title: "Case Study: Lunar Teleop Delay", icon: "🌕", prompt: "Feel Earth-Moon 2.6 s round-trip lag! Turn on local autonomy to dodge craters in real time.", formula: "Δt_RTT = 2 d_Moon / c ≈ 2.56 s" },
+        { id: "indy-autonomous-overtaking", tier: "ms", isExtra: true, title: "Case Study: 170 mph Indy Pass", icon: "🏁", prompt: "Time your slipstream pass on the banked oval while respecting tire friction-circle grip!", formula: "a_x² + a_y² ≤ (μ g)²" },
+        { id: "emergency-siren-yield", tier: "hs", isExtra: true, title: "Case Study: Siren DOA Yield", icon: "🚑", prompt: "Listen with twin roof mics + flashing strobe detection to identify ambulance direction and pull right!", formula: "Δt_mic = (d_mic / v_sound) sinθ" },
+        { id: "urban-evtol-corridor", tier: "phd", isExtra: true, title: "Frontier: Urban eVTOL 4D Tube", icon: "🚁", prompt: "Deconflict crossing air-taxis in 3D + time (x, y, z, t) by adjusting altitude or departure slot!", formula: "||p_1(t) − p_2(t)||_xyz ≥ d_sep  ∀ t" },
+      ],
+    },
+  ];
+
+  const hadChapterParam = new URLSearchParams(location.search).has("chapter");
+  const initialUrl = location.pathname + location.search + location.hash;
+
   S.create({
     id: "self_driving",
     title: "Autopilot Lab",
     icon: "🛰️",
-    subtitle: "Sweep LiDAR beams, follow waypoints, build SLAM maps & guard safe lanes.",
-    help: "Drag cars, cones, and lookahead targets right on the stage, or jump between all 12 tiers!",
-    chapters,
+    subtitle: "66 interactive labs from zebra crosswalks to Hamilton-Jacobi tubes & 3D Gaussian splats.",
+    help: "Drag cars, sensors, and handles right on the stage, or jump across all 8 units from Ages 3–6 to PhD!",
+    units,
+    initialChapters: unit1Chapters,
   });
+
+  if (!hadChapterParam) {
+    try {
+      history.replaceState(history.state, "", initialUrl);
+    } catch {}
+  }
 })();

@@ -405,13 +405,13 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
 
         if (app === "baby_survival" && chapterId === "thermoregulation") {
           assert.equal(metrics.hasNullMin, false, `thermoregulation initial view must not show "null min" @ ${vp.width}x${vp.height}`);
-          await page.getByRole("button", { name: /Wet Cotton/i }).click();
+          await page.locator(".stem-controls").getByRole("button", { name: /Wet Cotton/i }).click();
           const wetMetrics = await collectOverflowMetrics(page);
           assert.equal(wetMetrics.hasNullMin, false, `thermoregulation Wet Cotton must not show "null min" @ ${vp.width}x${vp.height}`);
           assertCleanOverflowMetrics(wetMetrics, `thermoregulation (Wet Cotton) @ ${vp.width}x${vp.height}`, {
             requireStatusPill: true,
           });
-          await page.getByRole("button", { name: /Dry Wool/i }).click();
+          await page.locator(".stem-controls").getByRole("button", { name: /Dry Wool/i }).click();
           const woolMetrics = await collectOverflowMetrics(page);
           assert.equal(woolMetrics.hasNullMin, false, `thermoregulation Dry Wool must not show "null min" @ ${vp.width}x${vp.height}`);
         }

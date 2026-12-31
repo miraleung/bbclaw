@@ -1,0 +1,101 @@
+/* Autopilot Lab · Self-Driving & Autonomy Workbench */
+
+.stem-app[data-stem-id="self_driving"] {
+  --sd-stage-a: #f7f9fc;
+  --sd-stage-b: #ebf2f7;
+  --sd-grid: rgba(15, 110, 86, 0.065);
+  --sd-ink: #0f172a;
+  --sd-muted: #475569;
+  --sd-panel: #ffffff;
+  --sd-panel-alt: #f8fafc;
+  --sd-panel-stroke: #cbd5e1;
+  --sd-road: #334155;
+  --sd-road-dark: #0f172a;
+  --sd-road-mid: #1e293b;
+  --sd-road-ink: #f8fafc;
+  --sd-road-muted: #cbd5e1;
+  --sd-lane-yellow: #fde047;
+  --sd-blue: #0369a1;
+  --sd-blue-soft: rgba(3, 105, 161, 0.14);
+  --sd-green: #0f6e56;
+  --sd-green-soft: rgba(15, 110, 86, 0.14);
+  --sd-amber: #b45309;
+  --sd-amber-soft: rgba(180, 83, 9, 0.16);
+  --sd-violet: #6d28d9;
+  --sd-violet-soft: rgba(109, 40, 217, 0.14);
+  --sd-coral: #be123c;
+  --sd-coral-soft: rgba(190, 18, 60, 0.15);
+  --sd-cyan: #0891b2;
+  --sd-on-accent: #ffffff;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="self_driving"] {
+  --sd-stage-a: #101924;
+  --sd-stage-b: #162231;
+  --sd-grid: rgba(56, 189, 248, 0.08);
+  --sd-ink: #f1f5f9;
+  --sd-muted: #94a3b8;
+  --sd-panel: #0f172a;
+  --sd-panel-alt: #1e293b;
+  --sd-panel-stroke: #334155;
+  --sd-road: #1e293b;
+  --sd-road-dark: #090e18;
+  --sd-road-mid: #141e2e;
+  --sd-road-ink: #f8fafc;
+  --sd-road-muted: #cbd5e1;
+  --sd-lane-yellow: #fde047;
+  --sd-blue: #38bdf8;
+  --sd-blue-soft: rgba(56, 189, 248, 0.18);
+  --sd-green: #34d399;
+  --sd-green-soft: rgba(52, 211, 153, 0.18);
+  --sd-amber: #fbbf24;
+  --sd-amber-soft: rgba(251, 191, 36, 0.18);
+  --sd-violet: #c4b5fd;
+  --sd-violet-soft: rgba(196, 181, 253, 0.18);
+  --sd-coral: #fb7185;
+  --sd-coral-soft: rgba(251, 113, 133, 0.18);
+  --sd-cyan: #22d3ee;
+  --sd-on-accent: #0f172a;
+}
+
+.stem-app[data-stem-id="self_driving"] .stem-stage {
+  background:
+    linear-gradient(var(--sd-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sd-grid) 1px, transparent 1px),
+    radial-gradient(circle at 20% 18%, var(--sd-stage-a), var(--sd-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="self_driving"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.sd-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sd-ctrl-row .stem-btn,
+.sd-ctrl-row .stem-chip {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.stem-app[data-stem-id="self_driving"] .stem-svg text {
+  font-family: var(--font-sans);
+}
+
+.stem-app[data-stem-id="self_driving"] .stem-svg [role="button"] {
+  cursor: pointer;
+}
+
+.stem-app[data-stem-id="self_driving"] .stem-svg [role="button"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

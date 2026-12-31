@@ -659,7 +659,13 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
 
       // Direct manipulation & optional reading check BEFORE opening .stem-bigger-idea
       await page.goto(`${base}${subj.url}${deepSep}chapter=${subj.dragChapter}`);
-      await page.waitForSelector(".stem-app");
+      await page.waitForFunction(
+        (id) =>
+          document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === id &&
+          Boolean(document.querySelector(".stem-stage svg, .stem-stage canvas")) &&
+          !document.querySelector(".stem-stage-loading"),
+        subj.dragChapter,
+      );
       assert.equal(
         await page.locator("details.stem-bigger-idea").evaluate((el) => el.open),
         false,
@@ -866,7 +872,12 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
 
     // 5c. Faraday induction Auto Slide Magnet produces peak |EMF| > 5 V
     await page.goto(base + "/baby_electrical/index.html?chapter=faraday-induction");
-    await page.waitForSelector(".stem-app");
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === "faraday-induction" &&
+        Boolean(document.querySelector(".stem-stage svg")) &&
+        !document.querySelector(".stem-stage-loading"),
+    );
     await page.getByRole("button", { name: "Auto Slide Magnet" }).click();
     let peakEmf = 0;
     for (let i = 0; i < 16; i++) {
@@ -879,7 +890,12 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
 
     // 5d. Smart Grid OPF Solve Min-Cost OPF -> $2,640 / hr and 0 overloads
     await page.goto(base + "/baby_electrical/index.html?chapter=smart-grid-opf");
-    await page.waitForSelector(".stem-app");
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === "smart-grid-opf" &&
+        Boolean(document.querySelector(".stem-stage svg")) &&
+        !document.querySelector(".stem-stage-loading"),
+    );
     await page.getByRole("button", { name: "Solve Min-Cost OPF" }).click();
     const opfText = await page.locator(".stem-readout").innerText();
     assert.match(opfText, /\$2,?640\s*\/\s*hr/, `OPF cost matches $2,640 / hr: ${opfText}`);

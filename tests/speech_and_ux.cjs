@@ -281,7 +281,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     for (const [src, sel, minCount] of [
       ["/baby_music/index.html", ".hand-switcher button", 3],
       ["/baby_programming/index.html", ".robot-mode-bar button", 2],
-      ["/baby_circuits/index.html", ".stem-chapter-pill", 12],
+      ["/baby_circuits/index.html", ".stem-chapter-pill", 6],
       ["/baby_calculus/index.html", ".stem-chapter-pill", 6],
       ["/baby_high_school_math/index.html", ".stem-chapter-pill", 6],
       ["/baby_logic/index.html", ".stem-chapter-pill", 6],
@@ -1103,17 +1103,20 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     assert.ok(roboticsZh.includes("A星") && !roboticsZh.includes("A*"), `Robotics A* normalized: ${roboticsZh}`);
 
     await page.goto(base + "/baby_circuits/index.html");
-    const wheatstoneIdx = await page.evaluate(() =>
-      [...document.querySelectorAll(".stem-chapter-pill")].findIndex((b) => /wheatstone/i.test(b.textContent)),
+    await page.waitForSelector(".stem-app");
+    await page.locator("button.stem-all-btn").click();
+    await page.locator('dialog.stem-chapter-dialog .stem-dialog-card[data-chapter-id="wheatstone-bridge"]').click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === "wheatstone-bridge" &&
+        Boolean(document.querySelector(".stem-stage svg")) &&
+        !document.querySelector(".stem-stage-loading"),
     );
-    if (wheatstoneIdx >= 0) {
-      await page.locator(".stem-chapter-pill").nth(wheatstoneIdx).click();
-      await page.evaluate(() => { window.spoken.length = 0; });
-      await page.locator('.stem-lang-pill[data-lang="zh-CN"]').click();
-      await page.waitForFunction(() => window.spoken.length >= 1);
-      const wheatZh = await page.evaluate(() => window.spoken[0].text);
-      assert.ok(wheatZh.includes("R1乘R4") && !wheatZh.includes("R1·R4"), `Circuits R1·R4 normalized: ${wheatZh}`);
-    }
+    await page.evaluate(() => { window.spoken.length = 0; });
+    await page.locator('.stem-lang-pill[data-lang="zh-CN"]').click();
+    await page.waitForFunction(() => window.spoken.length >= 1);
+    const wheatZh = await page.evaluate(() => window.spoken[0].text);
+    assert.ok(wheatZh.includes("R1乘R4") && !wheatZh.includes("R1·R4"), `Circuits R1·R4 normalized: ${wheatZh}`);
     const noEnglishFallback = await page.evaluate(async () => {
       const box = document.createElement("div");
       document.body.append(box);

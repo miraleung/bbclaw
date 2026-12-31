@@ -1,0 +1,163 @@
+/* Car Garage · Automotive, EV & Vehicle Dynamics Workbench */
+
+.stem-app[data-stem-id="cars"] {
+  --car-stage-a: #fbf9f4;
+  --car-stage-b: #eef2f7;
+  --car-grid: rgba(15, 110, 86, 0.06);
+  --car-mint: #d4f3e5;
+  --car-mint-ink: #0a4634;
+  --car-sky: #d9effd;
+  --car-sky-ink: #0b4166;
+  --car-amber: #fde9c6;
+  --car-amber-ink: #662d04;
+  --car-violet: #ede6fe;
+  --car-violet-ink: #4c1d95;
+  --car-coral: #fee2e2;
+  --car-coral-ink: #881337;
+
+  /* WCAG AA SVG & Readout palette (Light mode) */
+  --car-svg-ink: #0f172a;
+  --car-svg-muted: #475569;
+  --car-svg-panel: #ffffff;
+  --car-svg-panel-alt: #f1f5f9;
+  --car-svg-panel-stroke: #cbd5e1;
+  --car-svg-grid: rgba(15, 23, 42, 0.11);
+  --car-svg-axis: #334155;
+  --car-svg-blue: #0369a1;
+  --car-svg-green: #046c4e;
+  --car-svg-amber: #92400e;
+  --car-svg-violet: #6d28d9;
+  --car-svg-coral: #be123c;
+  --car-svg-gold: #854d0e;
+  --car-svg-asphalt: #334155;
+  --car-svg-asphalt-ink: #f8fafc;
+  --car-svg-on-accent: #ffffff;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="cars"] {
+  --car-stage-a: #111923;
+  --car-stage-b: #162230;
+  --car-grid: rgba(56, 189, 248, 0.075);
+  --car-mint: #10382b;
+  --car-mint-ink: #a7f3d0;
+  --car-sky: #103046;
+  --car-sky-ink: #bae6fd;
+  --car-amber: #3d2b10;
+  --car-amber-ink: #fde68a;
+  --car-violet: #2b214a;
+  --car-violet-ink: #ddd6fe;
+  --car-coral: #3f1822;
+  --car-coral-ink: #fecdd3;
+
+  /* WCAG AA SVG & Readout palette (Dark mode) */
+  --car-svg-ink: #f1f5f9;
+  --car-svg-muted: #cbd5e1;
+  --car-svg-panel: #0f172a;
+  --car-svg-panel-alt: #1e293b;
+  --car-svg-panel-stroke: #334155;
+  --car-svg-grid: rgba(148, 163, 184, 0.16);
+  --car-svg-axis: #cbd5e1;
+  --car-svg-blue: #38bdf8;
+  --car-svg-green: #34d399;
+  --car-svg-amber: #fbbf24;
+  --car-svg-violet: #c4b5fd;
+  --car-svg-coral: #fb7185;
+  --car-svg-gold: #facc15;
+  --car-svg-asphalt: #1e293b;
+  --car-svg-asphalt-ink: #f8fafc;
+  --car-svg-on-accent: #0f172a;
+}
+
+.stem-app[data-stem-id="cars"] .stem-stage {
+  background:
+    linear-gradient(var(--car-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--car-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--car-stage-a), var(--car-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="cars"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.car-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.car-ctrl-row .stem-btn,
+.car-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.car-svg-btn {
+  cursor: pointer;
+}
+
+.car-svg-btn:focus-visible rect,
+.car-svg-btn:focus-visible circle {
+  stroke: var(--car-svg-amber);
+  stroke-width: 3.5;
+}
+
+.car-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.car-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 18px;
+}
+
+.car-canvas-wrap svg.stem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="cars"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="cars"] .car-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="cars"] .car-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="cars"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="cars"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .car-ctrl-row .stem-btn,
+  .car-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

@@ -1,0 +1,216 @@
+/* Structure Lab — Civil & Structural Engineering Workbench */
+
+.stem-app[data-stem-id="civil"] {
+  --civ-stage-a: #fbf8f1;
+  --civ-stage-b: #eef4fa;
+  --civ-grid: rgba(3, 105, 161, 0.075);
+  --civ-mint: #d4f3e5;
+  --civ-mint-ink: #0a4634;
+  --civ-sky: #d9effd;
+  --civ-sky-ink: #0b4166;
+  --civ-amber: #fde9c6;
+  --civ-amber-ink: #662d04;
+  --civ-violet: #ede6fe;
+  --civ-violet-ink: #4c1d95;
+  --civ-coral: #fee2e2;
+  --civ-coral-ink: #881337;
+
+  /* WCAG AA SVG & Readout palette (Light mode) */
+  --civ-svg-ink: #0f172a;
+  --civ-svg-muted: #475569;
+  --civ-svg-panel: #ffffff;
+  --civ-svg-panel-alt: #f8fafc;
+  --civ-svg-panel-stroke: #cbd5e1;
+  --civ-svg-grid: rgba(15, 23, 42, 0.11);
+  --civ-svg-axis: #334155;
+  --civ-svg-slate: #334155;
+  --civ-svg-blue: #075985;
+  --civ-svg-green: #0b5945;
+  --civ-svg-amber: #853d06;
+  --civ-svg-violet: #6d28d9;
+  --civ-svg-coral: #9f1239;
+  --civ-svg-gold: #78350f;
+  --civ-svg-teal: #0f766e;
+  --civ-svg-soil: #7c4a1d;
+  --civ-svg-soil-sub: #5c3410;
+  --civ-svg-water: #0284c7;
+  --civ-svg-concrete: #cbd5e1;
+  --civ-svg-concrete-stroke: #334155;
+  --civ-svg-on-accent: #ffffff;
+  --civ-svg-blue-soft: rgba(3, 105, 161, 0.15);
+  --civ-svg-green-soft: rgba(15, 110, 86, 0.15);
+  --civ-svg-amber-soft: rgba(154, 71, 8, 0.15);
+  --civ-svg-violet-soft: rgba(109, 40, 217, 0.15);
+  --civ-svg-coral-soft: rgba(190, 18, 60, 0.15);
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="civil"] {
+  --civ-stage-a: #111b26;
+  --civ-stage-b: #162334;
+  --civ-grid: rgba(56, 189, 248, 0.08);
+  --civ-mint: #10382b;
+  --civ-mint-ink: #a7f3d0;
+  --civ-sky: #103046;
+  --civ-sky-ink: #bae6fd;
+  --civ-amber: #3d2b10;
+  --civ-amber-ink: #fde68a;
+  --civ-violet: #2b214a;
+  --civ-violet-ink: #ddd6fe;
+  --civ-coral: #3f1822;
+  --civ-coral-ink: #fecdd3;
+
+  /* WCAG AA SVG & Readout palette (Dark mode) */
+  --civ-svg-ink: #f1f5f9;
+  --civ-svg-muted: #cbd5e1;
+  --civ-svg-panel: #0f172a;
+  --civ-svg-panel-alt: #1e293b;
+  --civ-svg-panel-stroke: #475569;
+  --civ-svg-grid: rgba(148, 163, 184, 0.16);
+  --civ-svg-axis: #cbd5e1;
+  --civ-svg-slate: #94a3b8;
+  --civ-svg-blue: #38bdf8;
+  --civ-svg-green: #34d399;
+  --civ-svg-amber: #fbbf24;
+  --civ-svg-violet: #c4b5fd;
+  --civ-svg-coral: #fb7185;
+  --civ-svg-gold: #facc15;
+  --civ-svg-teal: #2dd4bf;
+  --civ-svg-soil: #854d0e;
+  --civ-svg-soil-sub: #713f12;
+  --civ-svg-water: #38bdf8;
+  --civ-svg-concrete: #94a3b8;
+  --civ-svg-concrete-stroke: #e2e8f0;
+  --civ-svg-on-accent: #0f172a;
+  --civ-svg-blue-soft: rgba(56, 189, 248, 0.18);
+  --civ-svg-green-soft: rgba(52, 211, 153, 0.18);
+  --civ-svg-amber-soft: rgba(251, 191, 36, 0.18);
+  --civ-svg-violet-soft: rgba(196, 181, 253, 0.18);
+  --civ-svg-coral-soft: rgba(251, 113, 133, 0.18);
+}
+
+.stem-app[data-stem-id="civil"] .stem-stage {
+  background:
+    linear-gradient(var(--civ-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--civ-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--civ-stage-a), var(--civ-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="civil"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.civ-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.civ-ctrl-row .stem-btn,
+.civ-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.civ-btn-mint {
+  background: var(--civ-mint);
+  color: var(--civ-mint-ink);
+  border-color: color-mix(in srgb, var(--civ-mint-ink) 24%, transparent);
+}
+
+.civ-btn-amber {
+  background: var(--civ-amber);
+  color: var(--civ-amber-ink);
+  border-color: color-mix(in srgb, var(--civ-amber-ink) 24%, transparent);
+}
+
+.civ-btn-sky {
+  background: var(--civ-sky);
+  color: var(--civ-sky-ink);
+  border-color: color-mix(in srgb, var(--civ-sky-ink) 24%, transparent);
+}
+
+.civ-btn-violet {
+  background: var(--civ-violet);
+  color: var(--civ-violet-ink);
+  border-color: color-mix(in srgb, var(--civ-violet-ink) 24%, transparent);
+}
+
+.civ-btn-coral {
+  background: var(--civ-coral);
+  color: var(--civ-coral-ink);
+  border-color: color-mix(in srgb, var(--civ-coral-ink) 24%, transparent);
+}
+
+.civ-svg-btn {
+  cursor: pointer;
+}
+
+.civ-svg-btn:focus-visible rect,
+.civ-svg-btn:focus-visible circle,
+.civ-svg-btn:focus-visible polygon,
+.civ-svg-btn:focus-visible path {
+  stroke: var(--civ-svg-amber);
+  stroke-width: 3.5;
+  outline: none;
+}
+
+.civ-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.civ-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 18px;
+}
+
+.civ-canvas-wrap svg.stem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="civil"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="civil"] .civ-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="civil"] .civ-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="civil"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="civil"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .civ-ctrl-row .stem-btn,
+  .civ-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

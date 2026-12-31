@@ -1,0 +1,141 @@
+/* Wilderness Camp — Survival, Navigation, Hydrology, Thermoregulation & Field Science */
+
+.stem-app[data-stem-id="survival"] {
+  --surv-stage-a: #f6fbf7;
+  --surv-stage-b: #edf5fa;
+  --surv-grid: rgba(13, 122, 95, 0.065);
+
+  /* WCAG AA SVG & Readout palette (Light mode) */
+  --surv-svg-ink: #0f172a;
+  --surv-svg-muted: #475569;
+  --surv-svg-panel: #ffffff;
+  --surv-svg-panel-alt: #f8fafc;
+  --surv-svg-panel-stroke: #cbd5e1;
+  --surv-svg-grid: rgba(15, 23, 42, 0.11);
+  --surv-svg-axis: #334155;
+  --surv-svg-green: #0d7a5f;
+  --surv-svg-blue: #0369a1;
+  --surv-svg-amber: #b45309;
+  --surv-svg-coral: #be123c;
+  --surv-svg-violet: #6d28d9;
+  --surv-svg-teal: #0f766e;
+  --surv-svg-on-accent: #ffffff;
+  --surv-svg-green-soft: rgba(13, 122, 95, 0.14);
+  --surv-svg-blue-soft: rgba(3, 105, 161, 0.14);
+  --surv-svg-amber-soft: rgba(180, 83, 9, 0.15);
+  --surv-svg-coral-soft: rgba(190, 18, 60, 0.14);
+  --surv-svg-violet-soft: rgba(109, 40, 217, 0.14);
+
+  --surv-mint: #d4f3e5;
+  --surv-mint-ink: #0a4634;
+  --surv-sky: #d9effd;
+  --surv-sky-ink: #0b4166;
+  --surv-amber: #fde9c6;
+  --surv-amber-ink: #662d04;
+  --surv-coral: #fee2e2;
+  --surv-coral-ink: #881337;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="survival"] {
+  --surv-stage-a: #0f1b1a;
+  --surv-stage-b: #13202d;
+  --surv-grid: rgba(52, 211, 153, 0.08);
+
+  /* WCAG AA SVG & Readout palette (Dark mode) */
+  --surv-svg-ink: #f1f5f9;
+  --surv-svg-muted: #94a3b8;
+  --surv-svg-panel: #0f172a;
+  --surv-svg-panel-alt: #1e293b;
+  --surv-svg-panel-stroke: #334155;
+  --surv-svg-grid: rgba(148, 163, 184, 0.16);
+  --surv-svg-axis: #cbd5e1;
+  --surv-svg-green: #34d399;
+  --surv-svg-blue: #38bdf8;
+  --surv-svg-amber: #fbbf24;
+  --surv-svg-coral: #fb7185;
+  --surv-svg-violet: #c4b5fd;
+  --surv-svg-teal: #2dd4bf;
+  --surv-svg-on-accent: #0f172a;
+  --surv-svg-green-soft: rgba(52, 211, 153, 0.18);
+  --surv-svg-blue-soft: rgba(56, 189, 248, 0.18);
+  --surv-svg-amber-soft: rgba(251, 191, 36, 0.18);
+  --surv-svg-coral-soft: rgba(251, 113, 133, 0.18);
+  --surv-svg-violet-soft: rgba(196, 181, 253, 0.18);
+
+  --surv-mint: #10382b;
+  --surv-mint-ink: #a7f3d0;
+  --surv-sky: #103046;
+  --surv-sky-ink: #bae6fd;
+  --surv-amber: #3d2b10;
+  --surv-amber-ink: #fde68a;
+  --surv-coral: #3f1822;
+  --surv-coral-ink: #fecdd3;
+}
+
+.stem-app[data-stem-id="survival"] .stem-stage {
+  background:
+    linear-gradient(var(--surv-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--surv-grid) 1px, transparent 1px),
+    radial-gradient(circle at 20% 15%, var(--surv-stage-a), var(--surv-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="survival"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.surv-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.surv-ctrl-row .stem-btn,
+.surv-ctrl-row .stem-chip,
+.stem-app[data-stem-id="survival"] .stem-controls .stem-btn,
+.stem-app[data-stem-id="survival"] .stem-controls .stem-chip {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.stem-app[data-stem-id="survival"] .stem-chip-group {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.surv-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.surv-canvas-wrap canvas,
+.surv-canvas-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.surv-canvas-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+
+.surv-stage-btn:focus-visible {
+  outline: 3px solid var(--surv-svg-amber);
+  outline-offset: 2px;
+}
