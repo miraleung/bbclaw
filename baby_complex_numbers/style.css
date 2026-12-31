@@ -1,4 +1,4 @@
-/* Complex Numbers · Turning Numbers — Argand, Polar, Spirals, Conformal & Riemann Workbench */
+/* Complex Numbers · Turning Numbers — 8-Unit Argand, Polar, Conformal & Riemann Workbench */
 
 :root {
   --cx-ink: #19221f;
@@ -27,6 +27,7 @@
   --cx-sphere-fill: rgba(3, 105, 161, 0.10);
   --cx-sphere-shade: rgba(15, 110, 86, 0.08);
   --cx-plane-fill: rgba(244, 239, 228, 0.65);
+  --cx-on-accent: #ffffff;
 }
 
 :root[data-theme="dark"] {
@@ -56,6 +57,7 @@
   --cx-sphere-fill: rgba(56, 189, 248, 0.14);
   --cx-sphere-shade: rgba(52, 211, 153, 0.10);
   --cx-plane-fill: rgba(24, 35, 48, 0.72);
+  --cx-on-accent: #0f172a;
 }
 
 .stem-app[data-stem-id="complex_numbers"] {
@@ -120,6 +122,13 @@
   text-align: center;
 }
 
+.cx-ctrl-row .stem-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+}
+
 .cx-ctrl-row .stem-chip-group .stem-chip {
   flex: 1 1 46px;
 }
@@ -148,8 +157,9 @@
   border-color: color-mix(in srgb, var(--cx-btn-violet-fg) 24%, transparent);
 }
 
-/* Stacked Canvas + SVG overlay for Mandelbrot Orbit Tracer */
-.cx-mandel-stack {
+/* Stacked Canvas + SVG overlay for Mandelbrot, Julia, Droste, MRI & Flow chapters */
+.cx-mandel-stack,
+.cx-canvas-stack {
   position: relative;
   display: grid;
   place-items: center;
@@ -163,7 +173,9 @@
 }
 
 .cx-mandel-stack canvas,
-.cx-mandel-stack .stem-svg {
+.cx-mandel-stack .stem-svg,
+.cx-canvas-stack canvas,
+.cx-canvas-stack .stem-svg {
   grid-area: 1 / 1;
   width: 100%;
   height: 100%;
@@ -172,7 +184,8 @@
   display: block;
 }
 
-.cx-mandel-stack .stem-svg {
+.cx-mandel-stack .stem-svg,
+.cx-canvas-stack .stem-svg {
   position: relative;
   z-index: 2;
   background: transparent;

@@ -1,19 +1,76 @@
-/* Complex Numbers · Turning Numbers — 12 interactive chapters from Ages 3–6 to PhD. */
+/* Complex Numbers · Turning Numbers — 66 interactive chapters across 8 units (Ages 3–6 to PhD + Extra). */
 (() => {
   const S = window.StemStudio;
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const fmt = (v, d = 2) => {
-    if (!Number.isFinite(v)) return "0.00";
+  const C = window.StemEngines?.common;
+  const clamp = C ? C.clamp : (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const safeDiv = C ? C.safeDiv : (n, d, fb = 0) => (!Number.isFinite(n) || !Number.isFinite(d) || d === 0 ? fb : n / d);
+
+  function fmt(v, d = 2) {
+    if (!Number.isFinite(v)) return (0).toFixed(d);
     const n = Math.abs(v) < 1e-9 ? 0 : v;
     return n.toFixed(d);
-  };
-  const fmtComplex = (re, im, d = 2) => {
-    const r = Math.abs(re) < 1e-9 ? 0 : re;
-    const i = Math.abs(im) < 1e-9 ? 0 : im;
+  }
+
+  function fmtComplex(re, im, d = 2) {
+    const r = !Number.isFinite(re) || Math.abs(re) < 1e-9 ? 0 : re;
+    const i = !Number.isFinite(im) || Math.abs(im) < 1e-9 ? 0 : im;
     return `${fmt(r, d)} ${i < 0 ? "−" : "+"} ${fmt(Math.abs(i), d)}i`;
-  };
+  }
+
+  // Complex arithmetic toolkit for all units
+  const cAdd = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  const cSub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const cMul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const cConj = (a) => [a[0], -a[1]];
+  const cAbs2 = (a) => a[0] * a[0] + a[1] * a[1];
+  const cAbs = (a) => Math.hypot(a[0], a[1]);
+  const cArg = (a) => Math.atan2(a[1], a[0]);
+  function cDiv(a, b, fallback = [0, 0]) {
+    const d2 = b[0] * b[0] + b[1] * b[1];
+    if (!Number.isFinite(d2) || d2 < 1e-10) return fallback;
+    return [(a[0] * b[0] + a[1] * b[1]) / d2, (a[1] * b[0] - a[0] * b[1]) / d2];
+  }
+  function cExp(z) {
+    const r = Math.exp(clamp(z[0], -12, 12));
+    return [r * Math.cos(z[1]), r * Math.sin(z[1])];
+  }
+  function cLog(z, branchOffset = 0) {
+    const r = Math.max(1e-6, cAbs(z));
+    let ang = Math.atan2(z[1], z[0]);
+    if (branchOffset === 1 && ang < 0) ang += Math.PI * 2;
+    return [Math.log(r), ang];
+  }
+  function cPowInt(z, n) {
+    if (n === 0) return [1, 0];
+    if (n < 0) return cPowInt(cDiv([1, 0], z, [0, 0]), -n);
+    let res = [1, 0];
+    let base = [z[0], z[1]];
+    let k = Math.trunc(n);
+    while (k > 0) {
+      if (k & 1) res = cMul(res, base);
+      base = cMul(base, base);
+      k >>= 1;
+    }
+    return res;
+  }
+  function cSqrt(z) {
+    const r = cAbs(z);
+    if (r < 1e-12) return [0, 0];
+    const halfAng = Math.atan2(z[1], z[0]) * 0.5;
+    const sr = Math.sqrt(r);
+    return [sr * Math.cos(halfAng), sr * Math.sin(halfAng)];
+  }
+  function cSin(z) {
+    const [x, y] = [z[0], clamp(z[1], -8, 8)];
+    return [Math.sin(x) * Math.cosh(y), Math.cos(x) * Math.sinh(y)];
+  }
+  function cCos(z) {
+    const [x, y] = [z[0], clamp(z[1], -8, 8)];
+    return [Math.cos(x) * Math.cosh(y), -Math.sin(x) * Math.sinh(y)];
+  }
 
   function wrapCtx(ctx) {
+    if (ctx._cxWrapped) return ctx;
     const origShape = ctx.shape;
     ctx.shape = (parent, tag, attrs, text) =>
       origShape(
@@ -22,6 +79,7 @@
         tag === "text" ? { fill: "var(--cx-ink)", ...(attrs || {}) } : attrs,
         text,
       );
+    ctx._cxWrapped = true;
     return ctx;
   }
 
@@ -31,11 +89,26 @@
     ctx.status(text, tone);
   }
 
-  function moveHandle(g, x, y, color = null) {
+  function makeClickable(node, label, onActivate) {
+    node.classList.add("cx-clickable");
+    node.setAttribute("role", "button");
+    node.setAttribute("tabindex", "0");
+    if (label) node.setAttribute("aria-label", label);
+    node.addEventListener("click", onActivate);
+    node.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        onActivate(ev);
+      }
+    });
+    return node;
+  }
+
+  function moveHandle(g, x, y, color = null, label = null) {
     if (!g) return;
     for (const c of g.querySelectorAll("circle")) {
-      c.setAttribute("cx", x.toFixed(2));
-      c.setAttribute("cy", y.toFixed(2));
+      c.setAttribute("cx", Number(x).toFixed(2));
+      c.setAttribute("cy", Number(y).toFixed(2));
       if (color) {
         if (c.classList.contains("stem-handle-halo")) c.setAttribute("fill", color);
         if (c.classList.contains("stem-handle-core")) c.setAttribute("stroke", color);
@@ -43,18 +116,20 @@
     }
     const t = g.querySelector("text");
     if (t) {
-      t.setAttribute("x", x.toFixed(2));
+      t.setAttribute("x", Number(x).toFixed(2));
       t.setAttribute("y", (Number(y) + 4).toFixed(2));
+      if (label !== null) t.textContent = String(label);
     }
   }
 
   function addReadout(ctx, rows) {
     ctx.readout.replaceChildren(
       ...rows.map(([label, val, color]) => {
-        const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
+        const cleanVal = String(val ?? "0").replace(/\b(?:NaN|Infinity|-Infinity|undefined)\b/g, "0");
+        const vNode = ctx.E("span", { class: "stem-readout-val", text: cleanVal });
         if (color) vNode.style.color = color;
         return ctx.E("div", { class: "stem-readout-row" }, [
-          ctx.E("span", { class: "stem-readout-label", text: label }),
+          ctx.E("span", { class: "stem-readout-label", text: String(label) }),
           vNode,
         ]);
       }),
@@ -239,7 +314,9 @@
     }
   }
 
-  // 1. 3-6 (dragChapter): Quarter-Turn ×i
+  // --- Unit 1 (Ages 3–6): Synchronous initialChapters (0 unit fetches on boot) ---
+
+  // 1.1 (Ch.0 preserved): Quarter-Turn ×i
   function mountQuarterTurn(rawCtx) {
     const ctx = wrapCtx(rawCtx);
     const svg = ctx.svg("Argand plane with draggable complex arrow z and quarter-turn controls", "0 0 640 400");
@@ -292,11 +369,10 @@
           "text-anchor": "middle",
           "font-size": 14,
           "font-weight": 800,
-          fill: "var(--cx-mint)",
+          fill: "var(--cx-mint-ink)",
         }, txt);
       }
 
-      // Faint 4-turn square orbit ghost for current z
       const ringPts = [
         [re, im],
         [-im, re],
@@ -319,7 +395,6 @@
       drawArrow(ctx, drawLayer, ox, oy, zx, zy, "var(--cx-amber)", 5);
       moveHandle(zHandle, zx, zy, "var(--cx-amber)");
 
-      // Live corner equation badge inside top-left
       ctx.shape(drawLayer, "rect", {
         x: 24,
         y: 22,
@@ -406,7 +481,7 @@
     render();
   }
 
-  // 2. 3-6: Complex Walk: z + w
+  // 1.2 (Ch.1 preserved): Complex Walk: z + w
   function mountComplexWalk(rawCtx) {
     const ctx = wrapCtx(rawCtx);
     const svg = ctx.svg("Tip-to-tail complex addition z + w on the Argand grid", "0 0 640 400");
@@ -436,7 +511,6 @@
           const snap = (v, lo, hi) => clamp(Math.round(v * 2) / 2, lo, hi);
           zRe = snap((px - ox) / sc, -3.5, 3.5);
           zIm = snap((oy - py) / sc, -2.5, 2.5);
-          // Ensure sum stays safely inside viewBox
           wRe = clamp(wRe, -6.5 - zRe, 6.5 - zRe);
           wIm = clamp(wIm, -4.0 - zIm, 4.0 - zIm);
           ctx.sfx.tone(260 + Math.abs(zRe + zIm) * 40, 0.04);
@@ -477,19 +551,13 @@
       const wx = ox + wRe * sc;
       const wy = oy - wIm * sc;
 
-      // Real & imaginary step legs for z
       ctx.shape(drawLayer, "line", { x1: ox, y1: oy, x2: zx, y2: oy, stroke: "var(--cx-mint)", "stroke-width": 2, "stroke-dasharray": "4 4", opacity: 0.7 });
       ctx.shape(drawLayer, "line", { x1: zx, y1: oy, x2: zx, y2: zy, stroke: "var(--cx-mint)", "stroke-width": 2, "stroke-dasharray": "4 4", opacity: 0.7 });
-
-      // Ghost w from origin so parallelogram is visible
       ctx.shape(drawLayer, "line", { x1: ox, y1: oy, x2: wx, y2: wy, stroke: "var(--cx-blue)", "stroke-width": 2, "stroke-dasharray": "5 4", opacity: 0.45 });
       ctx.shape(drawLayer, "line", { x1: wx, y1: wy, x2: sx, y2: sy, stroke: "var(--cx-mint)", "stroke-width": 1.6, "stroke-dasharray": "4 4", opacity: 0.35 });
-
-      // Step legs for w starting from z
       ctx.shape(drawLayer, "line", { x1: zx, y1: zy, x2: sx, y2: zy, stroke: "var(--cx-blue)", "stroke-width": 2, "stroke-dasharray": "4 4", opacity: 0.7 });
       ctx.shape(drawLayer, "line", { x1: sx, y1: zy, x2: sx, y2: sy, stroke: "var(--cx-blue)", "stroke-width": 2, "stroke-dasharray": "4 4", opacity: 0.7 });
 
-      // Home landmark at 0 + 0i
       ctx.shape(drawLayer, "text", {
         x: ox - 15,
         y: oy + 17,
@@ -497,7 +565,6 @@
         "font-size": 14,
       }, "🏠");
 
-      // Arrows
       drawArrow(ctx, drawLayer, ox, oy, zx, zy, "var(--cx-mint)", 4.5);
       drawArrow(ctx, drawLayer, zx, zy, sx, sy, "var(--cx-blue)", 4.5);
       drawArrow(ctx, drawLayer, ox, oy, sx, sy, "var(--cx-amber)", 5);
@@ -542,35 +609,162 @@
     render();
   }
 
-  // 3. 7-12: Conjugate Mirror z̄
-  function mountConjugateMirror(rawCtx) {
+  // 1.3 (3-6): Argand Treasure Map
+  function mountArgandTreasureMap(rawCtx) {
     const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Conjugate reflection across the real axis", "0 0 640 400");
+    const svg = ctx.svg("Argand island treasure map with east-west real steps and north-south imaginary steps", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let stepRe = 2;
+    let stepIm = 2;
+    let goal = [3, 2];
+    const ox = 320;
+    const oy = 204;
+    const sc = 40;
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const clickLayer = ctx.shape(svg, "g", {});
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const boatHandle = ctx.handle(handleLayer, ox + stepRe * sc, oy - stepIm * sc, {
+      color: "var(--cx-amber)",
+      r: 14,
+      hitR: 26,
+      label: "⛵",
+      pulse: true,
+      attrs: { "aria-label": "Drag explorer boat across the treasure grid" },
+      onDrag: {
+        onMove: (px, py) => {
+          const nextRe = clamp(Math.round((px - ox) / sc), -5, 5);
+          const nextIm = clamp(Math.round((oy - py) / sc), -3, 3);
+          if (nextRe !== stepRe || nextIm !== stepIm) {
+            stepRe = nextRe;
+            stepIm = nextIm;
+            if (stepRe === goal[0] && stepIm === goal[1]) ctx.sfx.win();
+            else ctx.sfx.tone(240 + (stepRe + 5) * 28, 0.04);
+            render();
+          }
+        },
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      clickLayer.replaceChildren();
+
+      // Island water backdrop
+      ctx.shape(drawLayer, "rect", {
+        x: 34, y: 26, width: 572, height: 348, rx: 18,
+        fill: "var(--cx-blue-fill)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.6,
+      });
+      drawPlane(ctx, drawLayer, ox, oy, sc, 5, 3, { xLabel: "East/West", yLabel: "North/South i" });
+
+      // Tappable grid intersections
+      for (let r = -5; r <= 5; r++) {
+        for (let im = -3; im <= 3; im++) {
+          const gx = ox + r * sc;
+          const gy = oy - im * sc;
+          const g = makeClickable(
+            ctx.shape(clickLayer, "g", {}),
+            `Move to ${r} ${im < 0 ? "minus" : "plus"} ${Math.abs(im)}i`,
+            () => {
+              stepRe = r;
+              stepIm = im;
+              if (stepRe === goal[0] && stepIm === goal[1]) ctx.sfx.win();
+              else ctx.sfx.pop();
+              render();
+            },
+          );
+          ctx.shape(g, "circle", { cx: gx, cy: gy, r: 14, fill: "transparent" });
+          ctx.shape(g, "circle", { cx: gx, cy: gy, r: 3.5, fill: "var(--cx-muted)", opacity: 0.45 });
+        }
+      }
+
+      // Treasure chest
+      const tx = ox + goal[0] * sc;
+      const ty = oy - goal[1] * sc;
+      ctx.shape(drawLayer, "circle", { cx: tx, cy: ty, r: 18, fill: "var(--cx-amber-fill)", stroke: "var(--cx-amber)", "stroke-width": 2, "stroke-dasharray": "4 3" });
+      ctx.shape(drawLayer, "text", { x: tx, y: ty + 6, "text-anchor": "middle", "font-size": 19 }, "💎");
+
+      // Footpath L-walk: East/West first, then North/South
+      const bx = ox + stepRe * sc;
+      const by = oy - stepIm * sc;
+      ctx.shape(drawLayer, "line", { x1: ox, y1: oy, x2: bx, y2: oy, stroke: "var(--cx-mint)", "stroke-width": 4.5, "stroke-linecap": "round" });
+      ctx.shape(drawLayer, "line", { x1: bx, y1: oy, x2: bx, y2: by, stroke: "var(--cx-violet)", "stroke-width": 4.5, "stroke-linecap": "round" });
+      moveHandle(boatHandle, bx, by, "var(--cx-amber)");
+
+      if (C) {
+        C.callout(ctx, drawLayer, 108, 48, `Goal: ${fmtComplex(goal[0], goal[1], 0)}`, {
+          bg: "var(--cx-panel)",
+          stroke: "var(--cx-amber)",
+          color: "var(--cx-ink)",
+          fontSize: 13,
+        });
+      }
+
+      const found = stepRe === goal[0] && stepIm === goal[1];
+      setStatus(
+        ctx,
+        found ? `Found the gem at ${fmtComplex(goal[0], goal[1], 0)}!` : `Sail to ${fmtComplex(goal[0], goal[1], 0)}!`,
+        found ? "good" : "",
+      );
+
+      addReadout(ctx, [
+        ["You are at", fmtComplex(stepRe, stepIm, 0), "var(--cx-amber)"],
+        ["Treasure Clue", fmtComplex(goal[0], goal[1], 0), "var(--cx-mint)"],
+        ["Sideways (Real)", `${stepRe >= 0 ? "East" : "West"} ${Math.abs(stepRe)}`],
+        ["Up/Down (i)", `${stepIm >= 0 ? "North" : "South"} ${Math.abs(stepIm)}i`],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("◀ West", () => { stepRe = clamp(stepRe - 1, -5, 5); ctx.sfx.pop(); render(); }, { className: "cx-btn-mint" }),
+      ctx.btn("East ▶", () => { stepRe = clamp(stepRe + 1, -5, 5); ctx.sfx.pop(); render(); }, { className: "cx-btn-mint" }),
+      ctx.btn("▲ +i", () => { stepIm = clamp(stepIm + 1, -3, 3); ctx.sfx.pop(); render(); }, { className: "cx-btn-violet" }),
+      ctx.btn("▼ −i", () => { stepIm = clamp(stepIm - 1, -3, 3); ctx.sfx.pop(); render(); }, { className: "cx-btn-violet" }),
+    ]);
+
+    ctrlRow(ctx, [
+      ctx.btn("🎲 New Gem", () => {
+        const choices = [[3, 2], [-3, 2], [-2, -2], [4, -1], [1, 3], [-4, 1]];
+        const pick = choices.find((c) => c[0] !== goal[0] || c[1] !== goal[1]) || [3, 2];
+        const idx = Math.floor(Math.random() * choices.length);
+        goal = choices[idx][0] === goal[0] && choices[idx][1] === goal[1] ? pick : choices[idx];
+        ctx.sfx.chime();
+        render();
+      }, { primary: true }),
+      ctx.btn("↺ Home (0)", () => { stepRe = 0; stepIm = 0; ctx.sfx.pop(); render(); }, { className: "cx-btn-sky" }),
+    ]);
+
+    render();
+  }
+
+  // 1.4 (3-6): Mirror Butterfly Flips (Conjugate for Kids)
+  function mountMirrorButterfly(rawCtx) {
+    const ctx = wrapCtx(rawCtx);
+    const svg = ctx.svg("Butterfly reflection across the real-axis river", "0 0 640 400");
     ctx.stage.append(svg);
 
     let re = 2.0;
-    let im = 1.5;
-    let mode = "mirror"; // mirror | sum | product
-
+    let im = 2.0;
     const ox = 320;
     const oy = 200;
-    const sc = 38;
+    const sc = 42;
 
     const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const handleLayer = ctx.shape(svg, "g", {});
 
     const zHandle = ctx.handle(handleLayer, ox + re * sc, oy - im * sc, {
       color: "var(--cx-mint)",
-      r: 12,
-      hitR: 25,
-      label: "z",
+      r: 13,
+      hitR: 26,
+      label: "🦋",
       pulse: true,
-      attrs: { "aria-label": "Drag z above or below the real-axis mirror" },
+      attrs: { "aria-label": "Drag butterfly across the pond" },
       onDrag: {
         onMove: (px, py) => {
-          const snap = (v, lo, hi) => clamp(Math.round(v * 4) / 4, lo, hi);
-          re = snap((px - ox) / sc, -3.25, 3.25);
-          im = snap((oy - py) / sc, -3.25, 3.25);
+          re = clamp(Math.round(((px - ox) / sc) * 2) / 2, -4.5, 4.5);
+          im = clamp(Math.round(((oy - py) / sc) * 2) / 2, -3.0, 3.0);
           ctx.sfx.tone(280 + Math.abs(im) * 70, 0.04);
           render();
         },
@@ -579,1556 +773,249 @@
 
     function render() {
       drawLayer.replaceChildren();
-      drawPlane(ctx, drawLayer, ox, oy, sc, 7, 4, { unitCircle: true });
+      drawPlane(ctx, drawLayer, ox, oy, sc, 5.5, 3.5);
 
-      // Glowing mirror axis
-      ctx.shape(drawLayer, "line", {
-        x1: ox - 7 * sc,
-        y1: oy,
-        x2: ox + 7 * sc,
-        y2: oy,
-        stroke: "var(--cx-violet)",
-        "stroke-width": 3.5,
-        opacity: 0.75,
+      // Shimmering river along Im = 0
+      ctx.shape(drawLayer, "rect", {
+        x: ox - 5.5 * sc, y: oy - 6, width: 11 * sc, height: 12, rx: 6,
+        fill: "var(--cx-blue-fill)", stroke: "var(--cx-blue)", "stroke-width": 2,
       });
 
       const zx = ox + re * sc;
       const zy = oy - im * sc;
-      const zbx = ox + re * sc;
-      const zby = oy + im * sc;
+      const my = oy + im * sc;
 
-      // Mirror chord connecting z and z̄
       ctx.shape(drawLayer, "line", {
-        x1: zx,
-        y1: zy,
-        x2: zbx,
-        y2: zby,
-        stroke: "var(--cx-violet)",
-        "stroke-width": 2,
-        "stroke-dasharray": "5 4",
+        x1: zx, y1: zy, x2: zx, y2: my,
+        stroke: "var(--cx-violet)", "stroke-width": 2.5, "stroke-dasharray": "5 4",
       });
+      drawArrow(ctx, drawLayer, ox, oy, zx, zy, "var(--cx-mint)", 4);
+      drawArrow(ctx, drawLayer, ox, oy, zx, my, "var(--cx-coral)", 4);
 
-      drawArrow(ctx, drawLayer, ox, oy, zx, zy, "var(--cx-mint)", 4.5);
-      drawArrow(ctx, drawLayer, ox, oy, zbx, zby, "var(--cx-coral)", 4.5);
-      ctx.shape(drawLayer, "circle", { cx: zbx, cy: zby, r: 7, fill: "var(--cx-coral)" });
-      ctx.shape(drawLayer, "text", {
-        x: zbx + 14,
-        y: zby + (im >= 0 ? 15 : -8),
-        "font-size": 14,
-        "font-weight": 800,
-        fill: "var(--cx-coral)",
-      }, "z̄");
-
-      const sumRe = 2 * re;
-      const normSq = re * re + im * im;
-
-      if (mode === "sum") {
-        const sx = ox + sumRe * sc;
-        ctx.shape(drawLayer, "line", {
-          x1: zx,
-          y1: zy,
-          x2: sx,
-          y2: oy,
-          stroke: "var(--cx-coral)",
-          "stroke-width": 2.5,
-          "stroke-dasharray": "6 4",
-        });
-        drawArrow(ctx, drawLayer, ox, oy, sx, oy, "var(--cx-amber)", 5);
-        ctx.shape(drawLayer, "circle", { cx: sx, cy: oy, r: 7, fill: "var(--cx-amber)" });
-        ctx.shape(drawLayer, "text", {
-          x: sx,
-          y: oy - 14,
-          "text-anchor": "middle",
-          "font-size": 13,
-          "font-weight": 800,
-          fill: "var(--cx-amber)",
-        }, `2a = ${fmt(sumRe)}`);
-      } else if (mode === "product") {
-        // Show squared-length box & real axis product marker
-        const prodClamped = clamp(normSq, 0, 6.8);
-        const px = ox + prodClamped * sc;
-        drawArrow(ctx, drawLayer, ox, oy, px, oy, "var(--cx-amber)", 5);
-        ctx.shape(drawLayer, "circle", { cx: px, cy: oy, r: 7, fill: "var(--cx-amber)" });
-        ctx.shape(drawLayer, "text", {
-          x: px,
-          y: oy - 14,
-          "text-anchor": "middle",
-          "font-size": 13,
-          "font-weight": 800,
-          fill: "var(--cx-amber)",
-        }, `|z|² = ${fmt(normSq)}`);
-      }
+      ctx.shape(drawLayer, "circle", { cx: zx, cy: my, r: 13, fill: "var(--cx-coral-fill)", stroke: "var(--cx-coral)", "stroke-width": 2.5 });
+      ctx.shape(drawLayer, "text", { x: zx, y: my + 5, "text-anchor": "middle", "font-size": 15 }, "🦋");
 
       moveHandle(zHandle, zx, zy, "var(--cx-mint)");
 
-      if (mode === "sum") {
-        setStatus(ctx, `z + z̄ = ${fmt(sumRe)} (imaginary parts cancel!)`, "good");
-      } else if (mode === "product") {
-        setStatus(ctx, `z·z̄ = ${fmt(normSq)} + 0i (always real & ≥ 0!)`, "good");
+      if (Math.abs(im) < 1e-6) {
+        setStatus(ctx, "Right on the river! z and its reflection meet!", "good");
       } else {
-        setStatus(ctx, `Mirror flips +bi to −bi across the real axis!`, "");
+        setStatus(ctx, `Sky ${fmtComplex(re, im, 1)} mirrors water ${fmtComplex(re, -im, 1)}!`, "");
       }
 
       addReadout(ctx, [
-        ["z = a + bi", fmtComplex(re, im), "var(--cx-mint)"],
-        ["Conjugate z̄", fmtComplex(re, -im), "var(--cx-coral)"],
-        ["Sum z + z̄ = 2a", `${fmt(sumRe)} + 0.00i`, "var(--cx-amber)"],
-        ["Product z·z̄", `${fmt(normSq)} = |z|²`, "var(--cx-violet)"],
+        ["Top Butterfly z", fmtComplex(re, im, 1), "var(--cx-mint)"],
+        ["Water Twin z̄", fmtComplex(re, -im, 1), "var(--cx-coral)"],
+        ["Same East/West", fmt(re, 1)],
+        ["Flipped Height", `${im >= 0 ? "+" : "−"}${fmt(Math.abs(im), 1)}i ↔ ${-im >= 0 ? "+" : "−"}${fmt(Math.abs(im), 1)}i`],
       ]);
     }
 
-    const modeChips = ctx.chipGroup(
-      [
-        ["mirror", "Mirror"],
-        ["sum", "z + z̄ = 2a"],
-        ["product", "z·z̄ = |z|²"],
-      ],
-      mode,
-      (val) => {
-        mode = val;
-        render();
-      },
-    );
-    ctrlRow(ctx, [modeChips]);
     ctrlRow(ctx, [
-      ctx.btn("2 + 1.5i", () => { re = 2; im = 1.5; ctx.sfx.pop(); render(); }, { className: "cx-btn-mint" }),
-      ctx.btn("−1.5 + 2i", () => { re = -1.5; im = 2; ctx.sfx.pop(); render(); }, { className: "cx-btn-sky" }),
-      ctx.btn("Pure 2i", () => { re = 0; im = 2; ctx.sfx.chime(); render(); }, { className: "cx-btn-violet" }),
+      ctx.btn("Flip Sky ↔ Water", () => { im = -im; ctx.sfx.whoosh(); render(); }, { primary: true }),
+      ctx.btn("Land on River", () => { im = 0; ctx.sfx.win(); render(); }, { className: "cx-btn-sky" }),
+      ctx.btn("Fly to 2 + 2.5i", () => { re = 2; im = 2.5; ctx.sfx.pop(); render(); }, { className: "cx-btn-mint" }),
     ]);
 
     render();
   }
 
-  // 4. 7-12: Multiply: Stretch & Spin
-  function mountStretchAndSpin(rawCtx) {
+  // 1.5 (3-6): Growing & Shrinking Spirals
+  function mountGrowingShrinkingSpirals(rawCtx) {
     const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Multiplying two complex numbers stretches lengths and adds angles", "0 0 640 400");
+    const svg = ctx.svg("Stepping stone spirals that grow outward or curl inward", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let r1 = 1.4;
-    let deg1 = 30;
-    let r2 = 1.3;
-    let deg2 = 45;
+    let scale = 1.15;
+    let turnDeg = 35;
+    let steps = 8;
 
     const ox = 320;
     const oy = 200;
-    const sc = 36;
+    const unitPx = 38;
 
     const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const handleLayer = ctx.shape(svg, "g", {});
 
-    function dragPolar(px, py) {
-      const dx = (px - ox) / sc;
-      const dy = (oy - py) / sc;
-      const r = clamp(Math.round(Math.hypot(dx, dy) * 10) / 10, 0.5, 2.0);
-      const deg = (Math.round((((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360) / 5) * 5) % 360;
-      return [r, deg];
+    function stepToPoint() {
+      const th = (turnDeg * Math.PI) / 180;
+      return [ox + scale * Math.cos(th) * unitPx * 2, oy - scale * Math.sin(th) * unitPx * 2];
     }
 
-    const h1 = ctx.handle(handleLayer, ox, oy, {
-      color: "var(--cx-mint)",
-      r: 12,
-      hitR: 25,
-      label: "1",
-      pulse: true,
-      attrs: { "aria-label": "Drag first complex arrow z1" },
-      onDrag: {
-        onMove: (px, py) => {
-          [r1, deg1] = dragPolar(px, py);
-          ctx.sfx.tone(240 + deg1 * 0.8, 0.04);
-          render();
-        },
-      },
-    });
-
-    const h2 = ctx.handle(handleLayer, ox, oy, {
-      color: "var(--cx-blue)",
-      r: 12,
-      hitR: 25,
-      label: "2",
-      attrs: { "aria-label": "Drag second complex arrow z2" },
-      onDrag: {
-        onMove: (px, py) => {
-          [r2, deg2] = dragPolar(px, py);
-          ctx.sfx.tone(300 + deg2 * 0.8, 0.04);
-          render();
-        },
-      },
-    });
-
-    function render() {
-      drawLayer.replaceChildren();
-      drawPlane(ctx, drawLayer, ox, oy, sc, 5, 4.2, { unitCircle: true });
-      for (const rad of [2, 3, 4]) {
-        ctx.shape(drawLayer, "circle", {
-          cx: ox,
-          cy: oy,
-          r: rad * sc,
-          fill: "none",
-          stroke: "var(--cx-grid)",
-          "stroke-width": 1,
-        });
-      }
-
-      const t1 = (deg1 * Math.PI) / 180;
-      const t2 = (deg2 * Math.PI) / 180;
-      const z1x = ox + r1 * Math.cos(t1) * sc;
-      const z1y = oy - r1 * Math.sin(t1) * sc;
-      const z2x = ox + r2 * Math.cos(t2) * sc;
-      const z2y = oy - r2 * Math.sin(t2) * sc;
-
-      const rProd = r1 * r2;
-      const degProd = (deg1 + deg2) % 360;
-      const tp = ((deg1 + deg2) * Math.PI) / 180;
-      const px = ox + rProd * Math.cos(tp) * sc;
-      const py = oy - rProd * Math.sin(tp) * sc;
-
-      // Angle arcs
-      if (deg1 > 0) {
-        ctx.shape(drawLayer, "path", {
-          d: drawArcPath(ox, oy, 24, 0, deg1),
-          fill: "none",
-          stroke: "var(--cx-mint)",
-          "stroke-width": 3,
-        });
-      }
-      if (deg2 > 0) {
-        ctx.shape(drawLayer, "path", {
-          d: drawArcPath(ox, oy, 32, deg1, deg1 + deg2),
-          fill: "none",
-          stroke: "var(--cx-blue)",
-          "stroke-width": 3,
-          "stroke-dasharray": "4 3",
-        });
-      }
-
-      drawArrow(ctx, drawLayer, ox, oy, z1x, z1y, "var(--cx-mint)", 4);
-      drawArrow(ctx, drawLayer, ox, oy, z2x, z2y, "var(--cx-blue)", 4);
-      drawArrow(ctx, drawLayer, ox, oy, px, py, "var(--cx-amber)", 5);
-      ctx.shape(drawLayer, "circle", { cx: px, cy: py, r: 7, fill: "var(--cx-amber)" });
-      ctx.shape(drawLayer, "text", {
-        x: px + (Math.cos(tp) >= 0 ? 12 : -12),
-        y: py + (Math.sin(tp) >= 0 ? -10 : 16),
-        "text-anchor": Math.cos(tp) >= 0 ? "start" : "end",
-        "font-size": 13,
-        "font-weight": 800,
-        fill: "var(--cx-amber)",
-      }, "z₁·z₂");
-
-      moveHandle(h1, z1x, z1y, "var(--cx-mint)");
-      moveHandle(h2, z2x, z2y, "var(--cx-blue)");
-
-      setStatus(ctx, `Lengths ${fmt(r1, 2)}×${fmt(r2, 2)}=${fmt(rProd)}, Angles ${deg1}°+${deg2}°=${degProd}°`, "");
-
-      addReadout(ctx, [
-        ["z₁ (r₁∠θ₁)", `${fmt(r1, 2)} ∠ ${deg1}°`, "var(--cx-mint)"],
-        ["z₂ (r₂∠θ₂)", `${fmt(r2, 2)} ∠ ${deg2}°`, "var(--cx-blue)"],
-        ["Product r₁·r₂", `${fmt(rProd)} ∠ ${degProd}°`, "var(--cx-amber)"],
-        ["Cartesian z₁·z₂", fmtComplex(rProd * Math.cos(tp), rProd * Math.sin(tp))],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("Spin z₂ +30°", () => {
-        deg2 = (deg2 + 30) % 360;
-        ctx.sfx.chime();
-        render();
-      }, { primary: true }),
-      ctx.btn("× i (1∠90°)", () => {
-        r2 = 1.0; deg2 = 90;
-        ctx.sfx.pop();
-        render();
-      }, { className: "cx-btn-sky" }),
-    ]);
-
-    ctrlRow(ctx, [
-      ctx.btn("Unit Circle", () => {
-        r1 = 1.0; r2 = 1.0; deg1 = 45; deg2 = 60;
-        ctx.sfx.pop();
-        render();
-      }, { className: "cx-btn-mint" }),
-      ctx.btn("Cancel Angle", () => {
-        r2 = clamp(1 / Math.max(0.5, r1), 0.5, 2.0);
-        deg2 = (360 - deg1) % 360;
-        ctx.sfx.win();
-        render();
-      }, { className: "cx-btn-amber" }),
-    ]);
-
-    render();
-  }
-
-  // 5. HS: Polar r∠θ ↔ x + iy
-  function mountPolarUnitCircle(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Polar radius and angle linked to x + iy coordinates", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let r = 2.0;
-    let deg = 45;
-    let snapSpecial = true;
-
-    const ox = 320;
-    const oy = 200;
-    const sc = 52;
-    const specialAngles = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330];
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const zHandle = ctx.handle(handleLayer, ox, oy, {
-      color: "var(--cx-mint)",
-      r: 13,
-      hitR: 26,
-      label: "z",
-      pulse: true,
-      attrs: { "aria-label": "Drag z along polar circles and rays" },
-      onDrag: {
-        onMove: (px, py) => {
-          const dx = (px - ox) / sc;
-          const dy = (oy - py) / sc;
-          r = clamp(Math.round(Math.hypot(dx, dy) * 10) / 10, 0.5, 2.8);
-          let rawDeg = ((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360;
-          if (snapSpecial) {
-            let best = rawDeg;
-            let bestDiff = 999;
-            for (const sa of specialAngles) {
-              const d = Math.min(Math.abs(rawDeg - sa), 360 - Math.abs(rawDeg - sa));
-              if (d < bestDiff) {
-                bestDiff = d;
-                best = sa;
-              }
-            }
-            deg = bestDiff <= 9 ? best : Math.round(rawDeg);
-          } else {
-            deg = Math.round(rawDeg);
-          }
-          ctx.sfx.tone(260 + deg * 0.7, 0.04);
-          render();
-        },
-      },
-    });
-
-    function render() {
-      drawLayer.replaceChildren();
-      drawPlane(ctx, drawLayer, ox, oy, sc, 4, 3, { labels: false });
-
-      // Concentric polar circles
-      for (const rad of [1, 2, 2.8]) {
-        ctx.shape(drawLayer, "circle", {
-          cx: ox,
-          cy: oy,
-          r: rad * sc,
-          fill: "none",
-          stroke: rad === 1 ? "var(--cx-mint)" : "var(--cx-grid)",
-          "stroke-width": rad === 1 ? 2 : 1.2,
-          "stroke-dasharray": rad === 1 ? "5 4" : null,
-        });
-      }
-      // Special rays
-      for (const sa of [30, 45, 60, 120, 135, 150]) {
-        const rad = (sa * Math.PI) / 180;
-        const len = 2.95 * sc;
-        ctx.shape(drawLayer, "line", {
-          x1: ox - len * Math.cos(rad),
-          y1: oy + len * Math.sin(rad),
-          x2: ox + len * Math.cos(rad),
-          y2: oy - len * Math.sin(rad),
-          stroke: "var(--cx-grid)",
-          "stroke-width": 1,
-          "stroke-dasharray": "3 4",
-        });
-      }
-
-      const th = (deg * Math.PI) / 180;
-      const xVal = r * Math.cos(th);
-      const yVal = r * Math.sin(th);
-      const zx = ox + xVal * sc;
-      const zy = oy - yVal * sc;
-
-      // Filled right triangle
-      ctx.shape(drawLayer, "polygon", {
-        points: `${ox},${oy} ${zx.toFixed(1)},${oy} ${zx.toFixed(1)},${zy.toFixed(1)}`,
-        fill: "var(--cx-mint-fill)",
-        stroke: "none",
-      });
-      ctx.shape(drawLayer, "line", { x1: ox, y1: oy, x2: zx, y2: oy, stroke: "var(--cx-blue)", "stroke-width": 3.5 });
-      ctx.shape(drawLayer, "line", { x1: zx, y1: oy, x2: zx, y2: zy, stroke: "var(--cx-coral)", "stroke-width": 3.5 });
-
-      if (deg > 0) {
-        ctx.shape(drawLayer, "path", {
-          d: drawArcPath(ox, oy, 28, 0, deg),
-          fill: "none",
-          stroke: "var(--cx-amber)",
-          "stroke-width": 3,
-        });
-      }
-      drawArrow(ctx, drawLayer, ox, oy, zx, zy, "var(--cx-mint)", 4.5);
-      moveHandle(zHandle, zx, zy, "var(--cx-mint)");
-
-      setStatus(ctx, `${fmt(r, 1)}∠${deg}° = ${fmtComplex(xVal, yVal)}`, "");
-
-      addReadout(ctx, [
-        ["Polar (r, θ)", `${fmt(r, 1)} ∠ ${deg}° (${fmt(th, 2)} rad)`, "var(--cx-amber)"],
-        ["x = r cos θ", fmt(xVal), "var(--cx-blue)"],
-        ["y = r sin θ", fmt(yVal), "var(--cx-coral)"],
-        ["Cartesian", fmtComplex(xVal, yVal), "var(--cx-mint)"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("30°", () => { deg = 30; ctx.sfx.pop(); render(); }, { className: "cx-btn-sky" }),
-      ctx.btn("45°", () => { deg = 45; ctx.sfx.pop(); render(); }, { className: "cx-btn-mint" }),
-      ctx.btn("60°", () => { deg = 60; ctx.sfx.pop(); render(); }, { className: "cx-btn-amber" }),
-      ctx.btn("r = 1", () => { r = 1.0; ctx.sfx.chime(); render(); }, { className: "cx-btn-violet" }),
-    ]);
-
-    const snapChips = ctx.chipGroup(
-      [
-        ["snap", "Snap 30°/45°"],
-        ["free", "Free Drag"],
-      ],
-      "snap",
-      (v) => {
-        snapSpecial = v === "snap";
-        render();
-      },
-    );
-    ctrlRow(ctx, [snapChips]);
-
-    render();
-  }
-
-  // 6. HS: Roots of Unity (z^n = 1)
-  function mountRootsOfUnity(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Regular polygon of nth roots of unity on the unit circle", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let n = 5;
-    let k = 1;
-    let shownPowers = n;
-    let dragAng = null;
-
-    const ox = 320;
-    const oy = 200;
-    const R = 132;
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const clickLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const rootPt = (j) => {
-      const ang = (2 * Math.PI * j) / n;
-      return [ox + R * Math.cos(ang), oy - R * Math.sin(ang)];
-    };
-
-    const selectorHandle = ctx.handle(handleLayer, ...rootPt(k), {
+    const stepHandle = ctx.handle(handleLayer, ...stepToPoint(), {
       color: "var(--cx-amber)",
       r: 13,
       hitR: 26,
-      label: "ζ",
+      label: "🐚",
       pulse: true,
-      attrs: { "aria-label": "Drag selector around the unit circle to pick root zeta_k" },
+      attrs: { "aria-label": "Drag first spiral step to change growth and turn angle" },
       onDrag: {
         onMove: (px, py) => {
-          dragAng = (Math.atan2(oy - py, px - ox) + 2 * Math.PI) % (2 * Math.PI);
-          const nextK = Math.round((dragAng * n) / (2 * Math.PI)) % n;
-          if (nextK !== k) {
-            k = nextK;
-            shownPowers = n;
-            ctx.sfx.tone(330 + k * 45, 0.05);
-          }
-          render();
-        },
-        onEnd: () => {
-          dragAng = null;
-          ctx.sfx.pop();
+          const dx = (px - ox) / (unitPx * 2);
+          const dy = (oy - py) / (unitPx * 2);
+          scale = clamp(Math.round(Math.hypot(dx, dy) * 20) / 20, 0.65, 1.35);
+          turnDeg = Math.round(((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360);
+          ctx.sfx.tone(240 + scale * 160, 0.04);
           render();
         },
       },
     });
 
-    function gcd(a, b) {
-      let x = Math.abs(a);
-      let y = Math.abs(b);
-      while (y) {
-        const t = y;
-        y = x % y;
-        x = t;
+    function render() {
+      drawLayer.replaceChildren();
+      drawPlane(ctx, drawLayer, ox, oy, unitPx, 5.5, 4.2, { unitCircle: true });
+
+      const pts = [];
+      let rCur = 1.0;
+      let thCur = 0;
+      const thStep = (turnDeg * Math.PI) / 180;
+      for (let k = 0; k <= steps; k++) {
+        const px = ox + clamp(rCur * Math.cos(thCur) * unitPx, -280, 280);
+        const py = oy - clamp(rCur * Math.sin(thCur) * unitPx, -175, 175);
+        pts.push([px, py, rCur]);
+        rCur *= scale;
+        thCur += thStep;
       }
-      return x || 1;
+
+      ctx.shape(drawLayer, "polyline", {
+        points: pts.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "),
+        fill: "none",
+        stroke: scale > 1.02 ? "var(--cx-amber)" : scale < 0.98 ? "var(--cx-blue)" : "var(--cx-mint)",
+        "stroke-width": 3,
+      });
+
+      pts.forEach(([px, py, rVal], idx) => {
+        ctx.shape(drawLayer, "circle", {
+          cx: px, cy: py, r: clamp(5 + rVal * 2.5, 4, 11),
+          fill: idx === 0 ? "var(--cx-mint)" : "var(--cx-amber)",
+          stroke: "var(--cx-panel)", "stroke-width": 1.6,
+        });
+      });
+
+      const [hx, hy] = stepToPoint();
+      moveHandle(stepHandle, clamp(hx, 30, 610), clamp(hy, 30, 370), "var(--cx-amber)");
+
+      if (Math.abs(scale - 1) < 0.03) {
+        setStatus(ctx, "Stretch = 1! Stones dance in a steady circle!", "good");
+      } else if (scale > 1) {
+        setStatus(ctx, `Grow ×${fmt(scale, 2)}! Snail shell blooms outward!`, "");
+      } else {
+        setStatus(ctx, `Shrink ×${fmt(scale, 2)}! Snail shell curls inward!`, "");
+      }
+
+      addReadout(ctx, [
+        ["Each Hop ×", `${fmt(scale, 2)} ∠ ${turnDeg}°`, "var(--cx-amber)"],
+        ["Spiral Type", Math.abs(scale - 1) < 0.03 ? "Circle" : scale > 1 ? "Growing Out" : "Shrinking In"],
+        ["Steps", String(steps)],
+        ["Final Size", fmt(Math.pow(scale, steps), 2)],
+      ]);
     }
+
+    ctrlRow(ctx, [
+      ctx.btn("🌱 Grow ×1.2", () => { scale = 1.2; turnDeg = 38; ctx.sfx.chime(); render(); }, { className: "cx-btn-amber" }),
+      ctx.btn("⭕ Circle ×1.0", () => { scale = 1.0; turnDeg = 45; ctx.sfx.win(); render(); }, { className: "cx-btn-mint" }),
+      ctx.btn("🐚 Shrink ×0.8", () => { scale = 0.8; turnDeg = 42; ctx.sfx.whoosh(); render(); }, { className: "cx-btn-sky" }),
+    ]);
+
+    ctrlRow(ctx, [
+      ctx.btn("− Step", () => { steps = clamp(steps - 1, 3, 12); ctx.sfx.pop(); render(); }, { className: "cx-btn-violet" }),
+      ctx.btn("+ Step", () => { steps = clamp(steps + 1, 3, 12); ctx.sfx.pop(); render(); }, { className: "cx-btn-violet" }),
+    ]);
+
+    render();
+  }
+
+  // 1.6 (3-6): 4-Beat i Power Cycle
+  function mountFourBeatCycle(rawCtx) {
+    const ctx = wrapCtx(rawCtx);
+    const svg = ctx.svg("Four-beat i power cycle around 1, i, -1, and -i", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let power = 0;
+    const ox = 320;
+    const oy = 200;
+    const R = 122;
+
+    const nodes = [
+      { label: "1", sub: "i⁰ = 1", x: ox + R, y: oy, color: "var(--cx-mint)", freq: 330 },
+      { label: "i", sub: "i¹ = i", x: ox, y: oy - R, color: "var(--cx-amber)", freq: 440 },
+      { label: "−1", sub: "i² = −1", x: ox - R, y: oy, color: "var(--cx-coral)", freq: 494 },
+      { label: "−i", sub: "i³ = −i", x: ox, y: oy + R, color: "var(--cx-violet)", freq: 587 },
+    ];
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const clickLayer = ctx.shape(svg, "g", {});
 
     function render() {
       drawLayer.replaceChildren();
       clickLayer.replaceChildren();
 
-      // Unit circle & axes
-      ctx.shape(drawLayer, "line", { x1: ox - R - 28, y1: oy, x2: ox + R + 28, y2: oy, stroke: "var(--cx-grid)", "stroke-width": 1.6 });
-      ctx.shape(drawLayer, "line", { x1: ox, y1: oy - R - 28, x2: ox, y2: oy + R + 28, stroke: "var(--cx-grid)", "stroke-width": 1.6 });
-      ctx.shape(drawLayer, "circle", {
-        cx: ox,
-        cy: oy,
-        r: R,
-        fill: "none",
-        stroke: "var(--cx-blue)",
-        "stroke-width": 2.4,
-      });
+      ctx.shape(drawLayer, "circle", { cx: ox, cy: oy, r: R, fill: "none", stroke: "var(--cx-blue)", "stroke-width": 2.5, "stroke-dasharray": "6 5" });
+      ctx.shape(drawLayer, "line", { x1: ox - R - 26, y1: oy, x2: ox + R + 26, y2: oy, stroke: "var(--cx-grid)", "stroke-width": 1.6 });
+      ctx.shape(drawLayer, "line", { x1: ox, y1: oy - R - 26, x2: ox, y2: oy + R + 26, stroke: "var(--cx-grid)", "stroke-width": 1.6 });
 
-      // Polygon outline
-      const polyPts = [];
-      for (let j = 0; j < n; j++) polyPts.push(rootPt(j));
-      ctx.shape(drawLayer, "polygon", {
-        points: polyPts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" "),
-        fill: "var(--cx-blue-fill)",
-        stroke: "var(--cx-blue)",
-        "stroke-width": 2,
-      });
+      const activeBeat = ((power % 4) + 4) % 4;
+      const cur = nodes[activeBeat];
+      drawArrow(ctx, drawLayer, ox, oy, cur.x, cur.y, cur.color, 5.5);
 
-      // Power hops: 1 -> ζ_k -> ζ_k^2 -> ...
-      let curX = ox + R;
-      let curY = oy;
-      const visited = new Set([0]);
-      for (let p = 1; p <= shownPowers; p++) {
-        const idx = (p * k) % n;
-        visited.add(idx);
-        const [nx, ny] = rootPt(idx);
-        drawArrow(ctx, drawLayer, curX, curY, nx, ny, "var(--cx-amber)", 3.2);
-        curX = nx;
-        curY = ny;
-      }
-
-      // Clickable root nodes
-      for (let j = 0; j < n; j++) {
-        const [rx, ry] = rootPt(j);
-        const isPicked = j === k;
-        const isHit = visited.has(j);
-        const node = ctx.shape(clickLayer, "g", { class: "cx-clickable" });
-        ctx.shape(node, "circle", { cx: rx, cy: ry, r: 22, fill: "transparent" });
-        ctx.shape(node, "circle", {
-          cx: rx,
-          cy: ry,
-          r: isPicked ? 9 : 7,
-          fill: isHit ? "var(--cx-mint)" : "var(--cx-panel)",
-          stroke: "var(--cx-mint)",
-          "stroke-width": 2.5,
+      nodes.forEach((n, idx) => {
+        const isOn = idx === activeBeat;
+        const g = makeClickable(
+          ctx.shape(clickLayer, "g", {}),
+          `Jump to beat ${idx + 1}: ${n.sub}`,
+          () => {
+            power = Math.floor(power / 4) * 4 + idx;
+            ctx.sfx.tone(n.freq, 0.14);
+            render();
+          },
+        );
+        ctx.shape(g, "circle", {
+          cx: n.x, cy: n.y, r: isOn ? 28 : 22,
+          fill: isOn ? n.color : "var(--cx-panel)",
+          stroke: n.color, "stroke-width": isOn ? 4 : 2.5,
         });
-        const ang = (2 * Math.PI * j) / n;
-        const lx = ox + (R + 22) * Math.cos(ang);
-        const ly = oy - (R + 22) * Math.sin(ang) + 4;
-        ctx.shape(drawLayer, "text", {
-          x: lx,
-          y: ly,
-          "text-anchor": "middle",
-          "font-size": 12.5,
-          "font-weight": 800,
-          fill: isPicked ? "var(--cx-amber)" : "var(--cx-ink)",
-        }, j === 0 ? "1" : `ζ${j}`);
-        node.addEventListener("click", () => {
-          k = j;
-          shownPowers = n;
-          ctx.sfx.chime();
-          render();
+        ctx.shape(g, "text", {
+          x: n.x, y: n.y + 6, "text-anchor": "middle", "font-size": 17, "font-weight": 900,
+          fill: isOn ? "var(--cx-on-accent)" : n.color, "pointer-events": "none",
+        }, n.label);
+      });
+
+      if (C) {
+        C.callout(ctx, drawLayer, 108, 48, `Beat ${(activeBeat) + 1} of 4 · i^${power} = ${cur.label}`, {
+          bg: "var(--cx-panel)", stroke: cur.color, color: "var(--cx-ink)", fontSize: 13,
         });
       }
 
-      if (dragAng !== null) {
-        moveHandle(selectorHandle, ox + R * Math.cos(dragAng), oy - R * Math.sin(dragAng), "var(--cx-amber)");
+      if (power > 0 && activeBeat === 0) {
+        setStatus(ctx, `Boom! i^${power} completes a full 4-beat loop back to 1!`, "good");
       } else {
-        moveHandle(selectorHandle, ...rootPt(k), "var(--cx-amber)");
-      }
-
-      const cycleLen = n / gcd(n, k);
-      const angDeg = Math.round((360 * k) / n);
-      const zRe = Math.cos((2 * Math.PI * k) / n);
-      const zIm = Math.sin((2 * Math.PI * k) / n);
-      if (cycleLen === n) {
-        setStatus(ctx, `ζ${k} visits all ${n} corners and returns to 1!`, "good");
-      } else {
-        setStatus(ctx, `ζ${k} hops in a ${cycleLen}-step loop back to 1!`, "");
+        setStatus(ctx, `Beat ${activeBeat + 1}: i^${power} lands on ${cur.label}!`, "");
       }
 
       addReadout(ctx, [
-        ["Order n", `z^${n} = 1`, "var(--cx-blue)"],
-        [
-          dragAng !== null ? `Near ζ${k}` : `Picked ζ${k}`,
-          dragAng !== null
-            ? `${fmtComplex(zRe, zIm)} (${Math.round((dragAng * 180) / Math.PI)}°)`
-            : `${fmtComplex(zRe, zIm)} (${angDeg}°)`,
-          "var(--cx-amber)",
-        ],
-        ["Powers Shown", `${shownPowers} / ${n} (${cycleLen}-cycle)`, "var(--cx-mint)"],
-        ["Primitive?", cycleLen === n ? "Yes (visits all)" : `No (${cycleLen} corners)`],
+        ["Power iⁿ", `i^${power} = ${cur.label}`, cur.color],
+        ["Beat in Cycle", `${activeBeat + 1} / 4`],
+        ["Remainder n mod 4", String(activeBeat)],
+        ["Quarter-Turns", `${power * 90}°`],
       ]);
     }
 
-    const nChips = ctx.chipGroup(
-      ["2", "3", "4", "5", "6", "8"].map((v) => [v, `n=${v}`]),
-      String(n),
-      (val) => {
-        n = Number(val);
-        k = Math.min(1, n - 1);
-        shownPowers = n;
-        render();
-      },
-    );
-    ctrlRow(ctx, [nChips]);
-
     ctrlRow(ctx, [
-      ctx.btn("Step Power ×ζ", () => {
-        shownPowers = shownPowers >= n ? 1 : shownPowers + 1;
-        if (shownPowers === n) ctx.sfx.win();
-        else ctx.sfx.chime();
+      ctx.btn("🥁 Next Beat × i", () => {
+        power++;
+        const beat = power % 4;
+        if (beat === 0) ctx.sfx.win();
+        else ctx.sfx.tone(nodes[beat].freq, 0.12);
         render();
       }, { primary: true }),
-      ctx.btn("Show All Powers", () => {
-        shownPowers = n;
-        ctx.sfx.pop();
+      ctx.btn("+4 Full Spin", () => {
+        power += 4;
+        ctx.sfx.chime();
         render();
       }, { className: "cx-btn-mint" }),
-    ]);
-
-    render();
-  }
-
-  // 7. UG: Euler's Formula & Spirals
-  function mountEulersSpiral(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Euler spiral e^((a+ib)t) on Argand plane and waveform graph", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let a = -0.15;
-    let b = 2.0;
-    let t = 4.5;
-    let rafId = null;
-
-    const defs = ctx.shape(svg, "defs", {});
-    const clip = ctx.shape(defs, "clipPath", { id: "cx-spiral-clip" });
-    ctx.shape(clip, "rect", { x: 24, y: 24, width: 336, height: 352, rx: 14 });
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const spiralClipped = ctx.shape(svg, "g", { "clip-path": "url(#cx-spiral-clip)", "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    // Left Argand center
-    const ox = 192;
-    const oy = 200;
-    const sc = 48;
-
-    // Top-right s-plane pad: a in [-0.45, 0.45], b in [-3, 3]
-    const padX = 382;
-    const padY = 42;
-    const padW = 232;
-    const padH = 136;
-    const sOx = padX + padW / 2;
-    const sOy = padY + padH / 2;
-    const sAx = 210; // px per unit a
-    const sBy = 19; // px per unit b
-
-    // Bottom-right time scrub bar: t in [0.2, 2*PI]
-    const trkX1 = 396;
-    const trkX2 = 602;
-    const trkY = 352;
-    const tMax = Math.PI * 2;
-
-    const sHandle = ctx.handle(handleLayer, sOx + a * sAx, sOy - b * sBy, {
-      color: "var(--cx-violet)",
-      r: 11,
-      hitR: 24,
-      label: "s",
-      pulse: true,
-      attrs: { "aria-label": "Drag s = a + ib pole to change growth a and spin b" },
-      onDrag: {
-        onMove: (px, py) => {
-          a = clamp(Math.round(((px - sOx) / sAx) * 20) / 20, -0.45, 0.45);
-          if (Math.abs(a) < 0.04) a = 0;
-          b = clamp(Math.round(((sOy - py) / sBy) * 4) / 4, -3.0, 3.0);
-          ctx.sfx.tone(240 + (a + 0.5) * 180, 0.04);
-          render();
-        },
-      },
-    });
-
-    const tHandle = ctx.handle(handleLayer, trkX1, trkY, {
-      color: "var(--cx-amber)",
-      r: 11,
-      hitR: 24,
-      label: "t",
-      attrs: { "aria-label": "Scrub time t along Euler spiral" },
-      onDrag: {
-        onMove: (px) => {
-          const frac = clamp((px - trkX1) / (trkX2 - trkX1), 0.04, 1);
-          t = Number((frac * tMax).toFixed(2));
-          render();
-        },
-      },
-    });
-
-    function stopAnim() {
-      if (rafId != null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
-      }
-    }
-    ctx.onCleanup(stopAnim);
-
-    function render() {
-      drawLayer.replaceChildren();
-      spiralClipped.replaceChildren();
-
-      // Left frame
-      ctx.shape(drawLayer, "rect", {
-        x: 24, y: 24, width: 336, height: 352, rx: 14,
-        fill: "var(--cx-panel)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.5,
-      });
-      drawPlane(ctx, spiralClipped, ox, oy, sc, 3.2, 3.2, { unitCircle: true });
-
-      // True un-clamped spiral geometry clipped mathematically to [28..356] x [28..372]
-      const rawPts = [];
-      const steps = 160;
-      for (let i = 0; i <= steps; i++) {
-        const tau = (t * i) / steps;
-        const mag = Math.min(25, Math.exp(a * tau));
-        const rx = mag * Math.cos(b * tau);
-        const ry = mag * Math.sin(b * tau);
-        rawPts.push([ox + rx * sc, oy - ry * sc]);
-      }
-      const spiralD = buildClippedPath(rawPts, 28, 28, 356, 372);
-      if (spiralD) {
-        ctx.shape(spiralClipped, "path", {
-          d: spiralD,
-          fill: "none",
-          stroke: a > 0.01 ? "var(--cx-coral)" : a < -0.01 ? "var(--cx-blue)" : "var(--cx-mint)",
-          "stroke-width": 3,
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-        });
-      }
-
-      const curMag = Math.exp(a * t);
-      const curRe = curMag * Math.cos(b * t);
-      const curIm = curMag * Math.sin(b * t);
-      const trueTipX = ox + curRe * sc;
-      const trueTipY = oy - curIm * sc;
-      const arrowSeg = clipSegment(ox, oy, trueTipX, trueTipY, 32, 32, 352, 368);
-      if (arrowSeg) {
-        drawArrow(ctx, spiralClipped, arrowSeg[0], arrowSeg[1], arrowSeg[2], arrowSeg[3], "var(--cx-amber)", 4);
-      }
-      if (trueTipX >= 30 && trueTipX <= 354 && trueTipY >= 30 && trueTipY <= 370) {
-        ctx.shape(spiralClipped, "circle", { cx: trueTipX, cy: trueTipY, r: 6.5, fill: "var(--cx-amber)" });
-      }
-
-      // Right top: s-plane pad
-      ctx.shape(drawLayer, "rect", {
-        x: padX, y: padY, width: padW, height: padH, rx: 12,
-        fill: "var(--cx-panel)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.5,
-      });
-      ctx.shape(drawLayer, "text", { x: padX + 8, y: padY - 7, "font-size": 12, "font-weight": 800, fill: "var(--cx-muted)" }, "Pole s = a + ib (drag)");
-      ctx.shape(drawLayer, "line", { x1: sOx, y1: padY + 8, x2: sOx, y2: padY + padH - 8, stroke: "var(--cx-mint)", "stroke-width": 2, "stroke-dasharray": "4 4" });
-      ctx.shape(drawLayer, "line", { x1: padX + 8, y1: sOy, x2: padX + padW - 8, y2: sOy, stroke: "var(--cx-grid)", "stroke-width": 1.4 });
-      ctx.shape(drawLayer, "text", { x: padX + 12, y: padY + 18, "font-size": 10.5, "font-weight": 700, fill: "var(--cx-blue)" }, "a<0 decay");
-      ctx.shape(drawLayer, "text", { x: padX + padW - 12, y: padY + 18, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, fill: "var(--cx-coral)" }, "a>0 bloom");
-
-      // Right middle: Re & Im wave box
-      const wX = 382;
-      const wY = 198;
-      const wW = 232;
-      const wH = 110;
-      const wMid = wY + wH / 2;
-      ctx.shape(drawLayer, "rect", {
-        x: wX, y: wY, width: wW, height: wH, rx: 12,
-        fill: "var(--cx-panel)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.5,
-      });
-      ctx.shape(drawLayer, "line", { x1: wX + 8, y1: wMid, x2: wX + wW - 8, y2: wMid, stroke: "var(--cx-grid)", "stroke-width": 1.2 });
-      const rePts = [];
-      const imPts = [];
-      const waveScale = 22;
-      for (let i = 0; i <= 70; i++) {
-        const tau = (tMax * i) / 70;
-        const px = wX + 10 + ((wW - 20) * tau) / tMax;
-        const mag = Math.min(2.1, Math.exp(a * tau));
-        const yr = clamp(wMid - mag * Math.cos(b * tau) * waveScale, wY + 8, wY + wH - 8);
-        const yi = clamp(wMid - mag * Math.sin(b * tau) * waveScale, wY + 8, wY + wH - 8);
-        rePts.push(`${px.toFixed(1)},${yr.toFixed(1)}`);
-        imPts.push(`${px.toFixed(1)},${yi.toFixed(1)}`);
-      }
-      ctx.shape(drawLayer, "polyline", { points: rePts.join(" "), fill: "none", stroke: "var(--cx-blue)", "stroke-width": 2.2 });
-      ctx.shape(drawLayer, "polyline", { points: imPts.join(" "), fill: "none", stroke: "var(--cx-coral)", "stroke-width": 2.2 });
-      const markerX = wX + 10 + ((wW - 20) * t) / tMax;
-      ctx.shape(drawLayer, "line", { x1: markerX, y1: wY + 6, x2: markerX, y2: wY + wH - 6, stroke: "var(--cx-amber)", "stroke-width": 2, "stroke-dasharray": "4 3" });
-      ctx.shape(drawLayer, "text", { x: wX + 10, y: wY + 15, "font-size": 10.5, "font-weight": 800, fill: "var(--cx-blue)" }, "Re(z)");
-      ctx.shape(drawLayer, "text", { x: wX + 52, y: wY + 15, "font-size": 10.5, "font-weight": 800, fill: "var(--cx-coral)" }, "Im(z)");
-
-      // Time track
-      ctx.shape(drawLayer, "text", { x: trkX1, y: trkY - 17, "font-size": 12, "font-weight": 800, fill: "var(--cx-muted)" }, `Time t = ${fmt(t)} rad`);
-      ctx.shape(drawLayer, "line", { x1: trkX1, y1: trkY, x2: trkX2, y2: trkY, stroke: "var(--cx-grid)", "stroke-width": 6, "stroke-linecap": "round" });
-      const tx = trkX1 + ((trkX2 - trkX1) * t) / tMax;
-      ctx.shape(drawLayer, "line", { x1: trkX1, y1: trkY, x2: tx, y2: trkY, stroke: "var(--cx-amber)", "stroke-width": 6, "stroke-linecap": "round" });
-
-      moveHandle(sHandle, sOx + a * sAx, sOy - b * sBy, "var(--cx-violet)");
-      moveHandle(tHandle, tx, trkY, "var(--cx-amber)");
-
-      if (a === 0) {
-        setStatus(ctx, "a = 0 orbits the unit circle: e^(iθ) = cos θ + i sin θ!", "good");
-      } else if (a < 0) {
-        setStatus(ctx, `a = ${fmt(a)} < 0 spirals inward toward 0!`, "");
-      } else {
-        setStatus(ctx, `a = ${fmt(a)} > 0 spirals outward exponentially!`, "");
-      }
-
-      addReadout(ctx, [
-        ["Exponent s", fmtComplex(a, b), "var(--cx-violet)"],
-        ["Time t", `${fmt(t)} rad (${fmt((t * 180) / Math.PI, 0)}°)`, "var(--cx-amber)"],
-        ["Radius e^(at)", fmt(curMag, 3), a > 0 ? "var(--cx-coral)" : "var(--cx-blue)"],
-        ["e^(st)", fmtComplex(curRe, curIm)],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("Circle (a=0)", () => { stopAnim(); a = 0; b = 1; t = 6.28; ctx.sfx.win(); render(); }, { className: "cx-btn-mint" }),
-      ctx.btn("Decay (a<0)", () => { stopAnim(); a = -0.25; b = 2.5; t = 5.5; ctx.sfx.pop(); render(); }, { className: "cx-btn-sky" }),
-      ctx.btn("Bloom (a>0)", () => { stopAnim(); a = 0.2; b = 2.2; t = 4.2; ctx.sfx.pop(); render(); }, { className: "cx-btn-amber" }),
-    ]);
-
-    ctrlRow(ctx, [
-      ctx.btn("▶ Animate t", () => {
-        stopAnim();
-        t = 0.2;
-        ctx.sfx.chime();
-        const step = () => {
-          t += 0.05;
-          if (t >= tMax) {
-            t = tMax;
-            render();
-            rafId = null;
-            return;
-          }
-          render();
-          rafId = requestAnimationFrame(step);
-        };
-        rafId = requestAnimationFrame(step);
-      }, { primary: true }),
-    ]);
-
-    render();
-  }
-
-  // 8. UG: Roots Collide & Split Off Axis
-  function mountPolynomialRoots(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Quadratic parabola and complex roots colliding and splitting off the real axis", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    // Parameterize by vertex (h, k): y = (x - h)^2 + k = x^2 + bx + c
-    // where b = -2h, c = h^2 + k, discriminant = b^2 - 4c = -4k!
-    let h = 0.5;
-    let k = -1.0;
-
-    // Left parabola panel: x in [-3, 3], y in [-3, 3]
-    const lx = 164;
-    const ly = 200;
-    const lsc = 40;
-
-    // Right Argand root plane: re in [-3, 3], im in [-3, 3]
-    const rx = 476;
-    const ry = 200;
-    const rsc = 40;
-
-    const defs = ctx.shape(svg, "defs", {});
-    const pClip = ctx.shape(defs, "clipPath", { id: "cx-para-clip" });
-    ctx.shape(pClip, "rect", { x: 24, y: 36, width: 280, height: 328, rx: 12 });
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const paraClipped = ctx.shape(svg, "g", { "clip-path": "url(#cx-para-clip)", "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const vertexHandle = ctx.handle(handleLayer, lx + h * lsc, ly - k * lsc, {
-      color: "var(--cx-violet)",
-      r: 12,
-      hitR: 25,
-      label: "V",
-      pulse: true,
-      attrs: { "aria-label": "Drag vertex (h, k) of parabola y = x^2 + bx + c" },
-      onDrag: {
-        onMove: (px, py) => {
-          const snap = (v, lo, hi) => clamp(Math.round(v * 10) / 10, lo, hi);
-          h = snap((px - lx) / lsc, -1.8, 1.8);
-          k = snap((ly - py) / lsc, -2.2, 2.2);
-          if (Math.abs(k) < 0.08) k = 0;
-          ctx.sfx.tone(240 + (k + 2.5) * 65, 0.04);
-          render();
-        },
-      },
-    });
-
-    function render() {
-      drawLayer.replaceChildren();
-      paraClipped.replaceChildren();
-
-      const b = -2 * h;
-      const c = h * h + k;
-      const disc = -4 * k;
-
-      // Left Panel: Real Parabola
-      ctx.shape(drawLayer, "rect", { x: 24, y: 36, width: 280, height: 328, rx: 12, fill: "var(--cx-panel)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 164, y: 26, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cx-muted)" }, "Real Graph y = x² + bx + c");
-      drawPlane(ctx, paraClipped, lx, ly, lsc, 3.3, 3.8, { xLabel: "x", yLabel: "y" });
-
-      const yCap = 3.8;
-      const span = Math.sqrt(Math.max(0, yCap - k));
-      const xStart = Math.max(-3.2, h - span);
-      const xEnd = Math.min(3.2, h + span);
-      const curvePts = [];
-      for (let i = 0; i <= 60; i++) {
-        const xv = xStart + ((xEnd - xStart) * i) / 60;
-        const yv = clamp((xv - h) * (xv - h) + k, -yCap, yCap);
-        curvePts.push(`${(lx + xv * lsc).toFixed(1)},${(ly - yv * lsc).toFixed(1)}`);
-      }
-      ctx.shape(paraClipped, "polyline", {
-        points: curvePts.join(" "),
-        fill: "none",
-        stroke: "var(--cx-blue)",
-        "stroke-width": 3,
-      });
-
-      // Right Panel: Argand Root Plane
-      ctx.shape(drawLayer, "rect", { x: 336, y: 36, width: 280, height: 328, rx: 12, fill: "var(--cx-panel)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 476, y: 26, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cx-muted)" }, "Argand Roots z₁, z₂");
-      drawPlane(ctx, drawLayer, rx, ry, rsc, 3.3, 3.8);
-
-      let z1Label, z2Label;
-      if (k < -1e-6) {
-        const s = Math.sqrt(-k);
-        const r1 = h - s;
-        const r2 = h + s;
-        for (const rootX of [r1, r2]) {
-          ctx.shape(paraClipped, "circle", { cx: lx + rootX * lsc, cy: ly, r: 6.5, fill: "var(--cx-mint)" });
-          ctx.shape(drawLayer, "circle", { cx: rx + rootX * rsc, cy: ry, r: 8, fill: "var(--cx-mint)" });
-        }
-        ctx.shape(drawLayer, "line", { x1: rx + r1 * rsc, y1: ry, x2: rx + r2 * rsc, y2: ry, stroke: "var(--cx-mint)", "stroke-width": 2.5, "stroke-dasharray": "4 3" });
-        z1Label = fmtComplex(r1, 0);
-        z2Label = fmtComplex(r2, 0);
-        setStatus(ctx, "Δ > 0: Two real roots sit on the horizontal axis!", "");
-      } else if (Math.abs(k) <= 1e-6) {
-        ctx.shape(paraClipped, "circle", { cx: lx + h * lsc, cy: ly, r: 7.5, fill: "var(--cx-amber)" });
-        ctx.shape(drawLayer, "circle", { cx: rx + h * rsc, cy: ry, r: 9.5, fill: "var(--cx-amber)" });
-        z1Label = fmtComplex(h, 0);
-        z2Label = `${fmtComplex(h, 0)} (double)`;
-        setStatus(ctx, "Δ = 0 (b² = 4c): Both roots collide into one!", "good");
-      } else {
-        const s = Math.sqrt(k);
-        ctx.shape(drawLayer, "line", { x1: rx + h * rsc, y1: ry - s * rsc, x2: rx + h * rsc, y2: ry + s * rsc, stroke: "var(--cx-coral)", "stroke-width": 2.5, "stroke-dasharray": "4 3" });
-        ctx.shape(drawLayer, "circle", { cx: rx + h * rsc, cy: ry - s * rsc, r: 8, fill: "var(--cx-coral)" });
-        ctx.shape(drawLayer, "circle", { cx: rx + h * rsc, cy: ry + s * rsc, r: 8, fill: "var(--cx-coral)" });
-        z1Label = fmtComplex(h, s);
-        z2Label = fmtComplex(h, -s);
-        setStatus(ctx, "Δ < 0: Roots split vertically off as conjugates!", "good");
-      }
-
-      moveHandle(vertexHandle, lx + h * lsc, ly - k * lsc, "var(--cx-violet)");
-
-      addReadout(ctx, [
-        ["Polynomial", `z² ${b < 0 ? "−" : "+"} ${fmt(Math.abs(b), 1)}z ${c < 0 ? "−" : "+"} ${fmt(Math.abs(c), 1)}`, "var(--cx-blue)"],
-        ["Δ = b² − 4c", fmt(disc, 2), k > 0 ? "var(--cx-coral)" : k === 0 ? "var(--cx-amber)" : "var(--cx-mint)"],
-        ["Root z₁", z1Label],
-        ["Root z₂", z2Label],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("2 Real (k<0)", () => { h = 0.5; k = -1.2; ctx.sfx.pop(); render(); }, { className: "cx-btn-mint" }),
-      ctx.btn("Collide! (k=0)", () => { h = 0.5; k = 0; ctx.sfx.win(); render(); }, { className: "cx-btn-amber" }),
-      ctx.btn("Split (k>0)", () => { h = 0.5; k = 1.4; ctx.sfx.chime(); render(); }, { className: "cx-btn-violet" }),
-      ctx.btn("Pure ±1.5i", () => { h = 0; k = 2.25; ctx.sfx.chime(); render(); }, { className: "cx-btn-sky" }),
-    ]);
-
-    render();
-  }
-
-  // 9. MS: Conformal Maps: z^2, 1/z, Mobius
-  function mountMobiusConformal(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Conformal complex maps z squared, 1/z, and Mobius preserving 90 degree corners", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let z0Re = 0.9;
-    let z0Im = 0.6;
-    let mapKind = "sq"; // sq | inv | mobius
-    let probeShape = "grid"; // grid | circle
-
-    const lx = 164;
-    const ly = 200;
-    const rx = 476;
-    const ry = 200;
-    const sc = 52;
-
-    const defs = ctx.shape(svg, "defs", {});
-    const wClip = ctx.shape(defs, "clipPath", { id: "cx-w-clip" });
-    ctx.shape(wClip, "rect", { x: 336, y: 36, width: 280, height: 328, rx: 12 });
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const wClipped = ctx.shape(svg, "g", { "clip-path": "url(#cx-w-clip)", "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const half = 0.45;
-    const minPoleDist = half + 0.27; // 0.72 > half * sqrt(2), so square probe never touches pole
-
-    function guardCenter(re, im) {
-      let a = clamp(re, -1.9, 1.9);
-      let b = clamp(im, -2.1, 2.1);
-      if (mapKind === "inv") {
-        const d = Math.hypot(a, b);
-        if (d < minPoleDist) {
-          const ang = d > 1e-4 ? Math.atan2(b, a) : 0.6;
-          a = minPoleDist * Math.cos(ang);
-          b = minPoleDist * Math.sin(ang);
-        }
-      } else if (mapKind === "mobius") {
-        // Pole at z = -1
-        const dx = a + 1;
-        const dy = b;
-        const d = Math.hypot(dx, dy);
-        if (d < minPoleDist) {
-          const ang = d > 1e-4 ? Math.atan2(dy, dx) : 0.6;
-          a = -1 + minPoleDist * Math.cos(ang);
-          b = minPoleDist * Math.sin(ang);
-        }
-      }
-      return [Number(a.toFixed(2)), Number(b.toFixed(2))];
-    }
-
-    function evalMap(x, y) {
-      if (mapKind === "sq") {
-        return [x * x - y * y, 2 * x * y];
-      }
-      if (mapKind === "inv") {
-        const d2 = x * x + y * y;
-        if (d2 < 0.04) return null; // guard near z = 0 pole
-        return [x / d2, -y / d2];
-      }
-      // (z - 1) / (z + 1)
-      const numRe = x - 1;
-      const numIm = y;
-      const denRe = x + 1;
-      const denIm = y;
-      const d2 = denRe * denRe + denIm * denIm;
-      if (d2 < 0.04) return null; // guard near z = -1 pole
-      return [
-        (numRe * denRe + numIm * denIm) / d2,
-        (numIm * denRe - numRe * denIm) / d2,
-      ];
-    }
-
-    const zHandle = ctx.handle(handleLayer, lx + z0Re * sc, ly - z0Im * sc, {
-      color: "var(--cx-amber)",
-      r: 11,
-      hitR: 25,
-      label: "z",
-      pulse: true,
-      attrs: { "aria-label": "Drag conformal probe grid in the z-plane" },
-      onDrag: {
-        onMove: (px, py) => {
-          [z0Re, z0Im] = guardCenter((px - lx) / sc, (py < ly ? ly - py : -(py - ly)) / sc);
-          ctx.sfx.tone(250 + Math.hypot(z0Re, z0Im) * 60, 0.04);
-          render();
-        },
-      },
-    });
-
-    function render() {
-      drawLayer.replaceChildren();
-      wClipped.replaceChildren();
-
-      [z0Re, z0Im] = guardCenter(z0Re, z0Im);
-
-      // Panels
-      ctx.shape(drawLayer, "rect", { x: 24, y: 36, width: 280, height: 328, rx: 12, fill: "var(--cx-panel)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "rect", { x: 336, y: 36, width: 280, height: 328, rx: 12, fill: "var(--cx-panel)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 164, y: 26, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cx-muted)" }, "Input z-plane (drag probe)");
-      ctx.shape(drawLayer, "text", { x: 476, y: 26, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cx-muted)" }, `Output w = ${mapKind === "sq" ? "z²" : mapKind === "inv" ? "1/z" : "(z−1)/(z+1)"}`);
-
-      drawPlane(ctx, drawLayer, lx, ly, sc, 2.5, 2.8);
-      drawPlane(ctx, wClipped, rx, ry, sc, 2.5, 2.8, { xLabel: "u", yLabel: "v" });
-
-      // Pole marker if inv or mobius
-      if (mapKind === "inv") {
-        ctx.shape(drawLayer, "text", { x: lx, y: ly + 5, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cx-coral)" }, "×");
-      } else if (mapKind === "mobius") {
-        ctx.shape(drawLayer, "text", { x: lx - sc, y: ly + 5, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cx-coral)" }, "×");
-      }
-
-      const curves = [];
-      if (probeShape === "grid") {
-        const offsets = [-half, 0, half];
-        offsets.forEach((off, idx) => {
-          const ptsH = [];
-          const ptsV = [];
-          for (let s = 0; s <= 18; s++) {
-            const u = -half + (2 * half * s) / 18;
-            ptsH.push([z0Re + u, z0Im + off]);
-            ptsV.push([z0Re + off, z0Im + u]);
-          }
-          curves.push({ pts: ptsH, color: idx === 1 ? "var(--cx-mint)" : "var(--cx-blue)", w: idx === 1 ? 3 : 2 });
-          curves.push({ pts: ptsV, color: idx === 1 ? "var(--cx-coral)" : "var(--cx-violet)", w: idx === 1 ? 3 : 2 });
-        });
-      } else {
-        const ptsC = [];
-        for (let s = 0; s <= 40; s++) {
-          const ang = (2 * Math.PI * s) / 40;
-          ptsC.push([z0Re + half * Math.cos(ang), z0Im + half * Math.sin(ang)]);
-        }
-        const ptsH = [];
-        const ptsV = [];
-        for (let s = 0; s <= 16; s++) {
-          const u = -half + (2 * half * s) / 16;
-          ptsH.push([z0Re + u, z0Im]);
-          ptsV.push([z0Re, z0Im + u]);
-        }
-        curves.push({ pts: ptsC, color: "var(--cx-blue)", w: 2.5 });
-        curves.push({ pts: ptsH, color: "var(--cx-mint)", w: 2.8 });
-        curves.push({ pts: ptsV, color: "var(--cx-coral)", w: 2.8 });
-      }
-
-      for (const c of curves) {
-        const inPts = c.pts.map(([x, y]) => `${(lx + x * sc).toFixed(1)},${(ly - y * sc).toFixed(1)}`).join(" ");
-        const mappedPts = c.pts.map(([x, y]) => {
-          const res = evalMap(x, y);
-          return res ? [rx + res[0] * sc, ry - res[1] * sc] : null;
-        });
-        const outD = buildClippedPath(mappedPts, 340, 40, 612, 360, 140);
-        ctx.shape(drawLayer, "polyline", { points: inPts, fill: "none", stroke: c.color, "stroke-width": c.w });
-        if (outD) {
-          ctx.shape(wClipped, "path", { d: outD, fill: "none", stroke: c.color, "stroke-width": c.w, "stroke-linecap": "round" });
-        }
-      }
-
-      const wCenter = evalMap(z0Re, z0Im) || [0, 0];
-      const [wu, wv] = wCenter;
-      const wx = rx + wu * sc;
-      const wy = ry - wv * sc;
-      if (wx >= 342 && wx <= 610 && wy >= 42 && wy <= 358) {
-        ctx.shape(wClipped, "circle", { cx: wx, cy: wy, r: 6.5, fill: "var(--cx-amber)" });
-      }
-
-      moveHandle(zHandle, lx + z0Re * sc, ly - z0Im * sc, "var(--cx-amber)");
-
-      setStatus(ctx, "Lines curve, yet 90° grid intersections stay 90°!", "good");
-
-      addReadout(ctx, [
-        ["Center z₀", fmtComplex(z0Re, z0Im), "var(--cx-amber)"],
-        ["Mapped w = f(z₀)", fmtComplex(wu, wv), "var(--cx-blue)"],
-        ["Map f(z)", mapKind === "sq" ? "z²" : mapKind === "inv" ? "1/z (|z|≥0.25)" : "(z−1)/(z+1)"],
-        ["Angle Match", mapKind === "sq" && Math.hypot(z0Re, z0Im) < 0.05 ? "Doubled at z=0" : "90° → 90° Conformal"],
-      ]);
-    }
-
-    const mapChips = ctx.chipGroup(
-      [
-        ["sq", "z²"],
-        ["inv", "1/z"],
-        ["mobius", "(z−1)/(z+1)"],
-      ],
-      mapKind,
-      (v) => {
-        mapKind = v;
-        render();
-      },
-    );
-    ctrlRow(ctx, [mapChips]);
-
-    const shapeChips = ctx.chipGroup(
-      [
-        ["grid", "Probe: Grid"],
-        ["circle", "Probe: Circle"],
-      ],
-      probeShape,
-      (v) => {
-        probeShape = v;
-        render();
-      },
-    );
-    ctrlRow(ctx, [shapeChips]);
-
-    render();
-  }
-
-  // 10. MS: Mandelbrot Orbit Tracer
-  function mountMandelbrotOrbit(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-
-    const stack = ctx.E("div", { class: "cx-mandel-stack" });
-    const canvas = ctx.E("canvas", {
-      width: "640",
-      height: "400",
-      "aria-label": "Mandelbrot set fractal backdrop",
-    });
-    const svg = ctx.svg("Live Mandelbrot orbit tracer z_{k+1} = z_k^2 + c", "0 0 640 400");
-    stack.append(canvas, svg);
-    ctx.stage.append(stack);
-
-    let cRe = -0.75;
-    let cIm = 0.15;
-
-    // Coordinate mapping across 640x400: cRe in [-2.25, 1.05], cIm in [-1.05, 1.05]
-    const ox = 434;
-    const oy = 200;
-    const sc = 152;
-    const toPx = (re) => ox + re * sc;
-    const toPy = (im) => oy - im * sc;
-
-    function paintMandelbrot() {
-      const g2d = canvas.getContext("2d");
-      if (!g2d) return;
-      const w = canvas.width;
-      const h = canvas.height;
-      const img = g2d.createImageData(w, h);
-      const data = img.data;
-      const dark = document.documentElement.dataset.theme === "dark";
-      const maxIter = 44;
-
-      for (let py = 0; py < h; py++) {
-        const ci = (oy - py) / sc;
-        for (let px = 0; px < w; px++) {
-          const cr = (px - ox) / sc;
-          let zr = 0;
-          let zi = 0;
-          let iter = 0;
-          while (zr * zr + zi * zi <= 4 && iter < maxIter) {
-            const nr = zr * zr - zi * zi + cr;
-            zi = 2 * zr * zi + ci;
-            zr = nr;
-            iter++;
-          }
-          const idx = (py * w + px) * 4;
-          if (iter === maxIter) {
-            if (dark) {
-              data[idx] = 16; data[idx + 1] = 28; data[idx + 2] = 44;
-            } else {
-              data[idx] = 21; data[idx + 1] = 36; data[idx + 2] = 54;
-            }
-          } else {
-            const t = iter / maxIter;
-            if (dark) {
-              data[idx] = Math.round(24 + 90 * t);
-              data[idx + 1] = Math.round(45 + 170 * Math.sqrt(t));
-              data[idx + 2] = Math.round(80 + 165 * t);
-            } else {
-              data[idx] = Math.round(244 - 165 * t);
-              data[idx + 1] = Math.round(240 - 95 * t);
-              data[idx + 2] = Math.round(230 - 30 * t);
-            }
-          }
-          data[idx + 3] = 255;
-        }
-      }
-      g2d.putImageData(img, 0, 0);
-    }
-
-    paintMandelbrot();
-
-    const themeObs = new MutationObserver(() => paintMandelbrot());
-    themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    ctx.onCleanup(() => themeObs.disconnect());
-
-    const defs = ctx.shape(svg, "defs", {});
-    const oClip = ctx.shape(defs, "clipPath", { id: "cx-mandel-clip" });
-    ctx.shape(oClip, "rect", { x: 18, y: 18, width: 604, height: 364, rx: 10 });
-
-    const drawLayer = ctx.shape(svg, "g", { "clip-path": "url(#cx-mandel-clip)", "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const cHandle = ctx.handle(handleLayer, toPx(cRe), toPy(cIm), {
-      color: "var(--cx-amber)",
-      r: 12,
-      hitR: 25,
-      label: "c",
-      pulse: true,
-      attrs: { "aria-label": "Drag seed c over the Mandelbrot set" },
-      onDrag: {
-        onMove: (px, py) => {
-          cRe = clamp(Math.round(((px - ox) / sc) * 100) / 100, -2.15, 0.95);
-          cIm = clamp(Math.round(((oy - py) / sc) * 100) / 100, -1.15, 1.15);
-          ctx.sfx.tone(240 + Math.hypot(cRe, cIm) * 90, 0.03);
-          render();
-        },
-      },
-    });
-
-    function render() {
-      drawLayer.replaceChildren();
-
-      // Subtle axes & |z|=2 arc clipped inside viewBox
-      ctx.shape(drawLayer, "line", { x1: 24, y1: oy, x2: 616, y2: oy, stroke: "var(--cx-axis)", "stroke-width": 1.2, opacity: 0.45 });
-      ctx.shape(drawLayer, "line", { x1: ox, y1: 24, x2: ox, y2: 376, stroke: "var(--cx-axis)", "stroke-width": 1.2, opacity: 0.45 });
-      const escArc = [];
-      for (let i = 0; i <= 80; i++) {
-        const ang = (2 * Math.PI * i) / 80;
-        const ax = ox + 2 * sc * Math.cos(ang);
-        const ay = oy - 2 * sc * Math.sin(ang);
-        if (ax >= 24 && ax <= 616 && ay >= 24 && ay <= 376) {
-          escArc.push(`${ax.toFixed(1)},${ay.toFixed(1)}`);
-        } else if (escArc.length > 1) {
-          ctx.shape(drawLayer, "polyline", {
-            points: escArc.join(" "),
-            fill: "none",
-            stroke: "var(--cx-blue)",
-            "stroke-width": 1.4,
-            "stroke-dasharray": "5 5",
-            opacity: 0.45,
-          });
-          escArc.length = 0;
-        } else {
-          escArc.length = 0;
-        }
-      }
-      if (escArc.length > 1) {
-        ctx.shape(drawLayer, "polyline", {
-          points: escArc.join(" "),
-          fill: "none",
-          stroke: "var(--cx-blue)",
-          "stroke-width": 1.4,
-          "stroke-dasharray": "5 5",
-          opacity: 0.45,
-        });
-      }
-
-      // Compute orbit z_0=0, z_{k+1} = z_k^2 + c (k=0..24)
-      const orbit = [[0, 0]];
-      let zr = 0;
-      let zi = 0;
-      let escapedAt = -1;
-      for (let k = 1; k <= 24; k++) {
-        const nr = zr * zr - zi * zi + cRe;
-        const ni = 2 * zr * zi + cIm;
-        zr = nr;
-        zi = ni;
-        if (!Number.isFinite(zr) || !Number.isFinite(zi) || Math.hypot(zr, zi) > 6) {
-          if (escapedAt < 0) escapedAt = k;
-          break;
-        }
-        orbit.push([zr, zi]);
-        if (Math.hypot(zr, zi) > 2 && escapedAt < 0) escapedAt = k;
-      }
-
-      const pts = orbit.map(([x, y]) => `${clamp(toPx(x), 22, 618).toFixed(1)},${clamp(toPy(y), 22, 378).toFixed(1)}`);
-      const orbitStroke = escapedAt < 0 ? "#34d399" : "#fb7185";
-      const dotFill = escapedAt < 0 ? "#6ee7b7" : "#fda4af";
-      ctx.shape(drawLayer, "polyline", {
-        points: pts.join(" "),
-        fill: "none",
-        stroke: "rgba(15, 23, 42, 0.72)",
-        "stroke-width": 4.8,
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      });
-      ctx.shape(drawLayer, "polyline", {
-        points: pts.join(" "),
-        fill: "none",
-        stroke: orbitStroke,
-        "stroke-width": 2.6,
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-      });
-      orbit.forEach(([x, y], idx) => {
-        const px = toPx(x);
-        const py = toPy(y);
-        if (px >= 22 && px <= 618 && py >= 22 && py <= 378) {
-          ctx.shape(drawLayer, "circle", {
-            cx: px,
-            cy: py,
-            r: idx === 0 ? 5 : 3.6,
-            fill: dotFill,
-            stroke: "rgba(15, 23, 42, 0.72)",
-            "stroke-width": 1.2,
-          });
-        }
-      });
-
-      moveHandle(cHandle, toPx(cRe), toPy(cIm), "var(--cx-amber)");
-
-      const last = orbit[orbit.length - 1];
-      const lastMag = Math.hypot(last[0], last[1]);
-      if (escapedAt < 0) {
-        setStatus(ctx, "Bounded! Orbit dances inside the Mandelbrot set!", "good");
-      } else {
-        setStatus(ctx, `Escaped past |z|=2 at step k=${escapedAt}!`, "warn");
-      }
-
-      addReadout(ctx, [
-        ["Seed c", fmtComplex(cRe, cIm), "var(--cx-amber)"],
-        ["Orbit Fate", escapedAt < 0 ? "Bounded (in M)" : `Escaped at k=${escapedAt}`, escapedAt < 0 ? "var(--cx-mint)" : "var(--cx-coral)"],
-        ["Steps Plotted", `${orbit.length - 1} / 24`],
-        ["Last |z_k|", fmt(lastMag, 3)],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("Cardioid", () => { cRe = -0.2; cIm = 0.1; ctx.sfx.win(); render(); }, { className: "cx-btn-mint" }),
-      ctx.btn("Period-2", () => { cRe = -1.0; cIm = 0.0; ctx.sfx.chime(); render(); }, { className: "cx-btn-sky" }),
-      ctx.btn("Seahorse", () => { cRe = -0.75; cIm = 0.15; ctx.sfx.chime(); render(); }, { className: "cx-btn-violet" }),
-      ctx.btn("Escape!", () => { cRe = -0.2; cIm = 0.9; ctx.sfx.whoosh(); render(); }, { className: "cx-btn-amber" }),
-    ]);
-
-    render();
-  }
-
-  // 11. PhD: Cauchy Contour & Poles
-  function mountCauchyContour(rawCtx) {
-    const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Cauchy contour loop winding around poles at -1 and +1", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let cxLoop = -1.0;
-    let cyLoop = 0.22;
-    let radius = 0.72;
-    let orient = 1; // +1 CCW, -1 CW
-    let fnKind = "sym"; // sym: 1/(z^2 - 1), asym: 2/(z+1) + 1/(z-1)
-
-    const ox = 320;
-    const oy = 200;
-    const sc = 76;
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    function guardLoop() {
-      cxLoop = clamp(cxLoop, -2.1, 2.1);
-      cyLoop = clamp(cyLoop, -1.25, 1.25);
-      radius = clamp(radius, 0.35, 1.65);
-      for (const px of [-1, 1]) {
-        const d = Math.hypot(cxLoop - px, cyLoop);
-        if (Math.abs(d - radius) < 0.14) {
-          if (radius < 1.5) radius = Number((d + 0.16).toFixed(2));
-          else radius = Number(Math.max(0.35, d - 0.16).toFixed(2));
-        }
-      }
-      radius = clamp(radius, 0.35, 1.65);
-    }
-
-    const centerHandle = ctx.handle(handleLayer, ox + cxLoop * sc, oy - cyLoop * sc, {
-      color: "var(--cx-amber)",
-      r: 12,
-      hitR: 25,
-      label: "γ",
-      pulse: true,
-      attrs: { "aria-label": "Drag circular contour center" },
-      onDrag: {
-        onMove: (px, py) => {
-          cxLoop = Math.round(((px - ox) / sc) * 20) / 20;
-          cyLoop = Math.round(((oy - py) / sc) * 20) / 20;
-          guardLoop();
-          ctx.sfx.tone(240 + Math.hypot(cxLoop, cyLoop) * 60, 0.04);
-          render();
-        },
-      },
-    });
-
-    const radHandle = ctx.handle(handleLayer, ox + (cxLoop + radius) * sc, oy - cyLoop * sc, {
-      color: "var(--cx-blue)",
-      r: 11,
-      hitR: 24,
-      label: "R",
-      attrs: { "aria-label": "Drag contour radius R" },
-      onDrag: {
-        onMove: (px, py) => {
-          const dx = (px - ox) / sc - cxLoop;
-          const dy = (oy - py) / sc - cyLoop;
-          radius = Math.round(Math.hypot(dx, dy) * 20) / 20;
-          guardLoop();
-          ctx.sfx.tone(300 + radius * 120, 0.04);
-          render();
-        },
-      },
-    });
-
-    function render() {
-      drawLayer.replaceChildren();
-      guardLoop();
-      drawPlane(ctx, drawLayer, ox, oy, sc, 3.6, 2.2);
-
-      const resMinus = fnKind === "sym" ? -0.5 : 2.0;
-      const resPlus = fnKind === "sym" ? 0.5 : 1.0;
-
-      const dMinus = Math.hypot(cxLoop + 1, cyLoop);
-      const dPlus = Math.hypot(cxLoop - 1, cyLoop);
-      const wMinus = dMinus < radius ? orient : 0;
-      const wPlus = dPlus < radius ? orient : 0;
-      const resSum = wMinus * resMinus + wPlus * resPlus;
-
-      // Contour circle
-      const lcx = ox + cxLoop * sc;
-      const lcy = oy - cyLoop * sc;
-      const lr = radius * sc;
-      ctx.shape(drawLayer, "circle", {
-        cx: lcx,
-        cy: lcy,
-        r: lr,
-        fill: "var(--cx-blue-fill)",
-        stroke: "var(--cx-blue)",
-        "stroke-width": 3,
-      });
-
-      // Orientation arrows at top & bottom of contour
-      const dir = orient > 0 ? -1 : 1; // CCW goes left at top
-      drawArrow(ctx, drawLayer, lcx - dir * 16, lcy - lr, lcx + dir * 18, lcy - lr, "var(--cx-blue)", 3.5);
-      drawArrow(ctx, drawLayer, lcx + dir * 16, lcy + lr, lcx - dir * 18, lcy + lr, "var(--cx-blue)", 3.5);
-
-      // Poles at -1 and +1
-      for (const [poleX, label, inside, resVal] of [
-        [-1, "−1", wMinus !== 0, resMinus],
-        [1, "+1", wPlus !== 0, resPlus],
-      ]) {
-        const px = ox + poleX * sc;
-        ctx.shape(drawLayer, "circle", {
-          cx: px, cy: oy, r: 12,
-          fill: inside ? "var(--cx-coral-fill)" : "var(--cx-panel)",
-          stroke: "var(--cx-coral)", "stroke-width": 2.4,
-        });
-        ctx.shape(drawLayer, "line", { x1: px - 5, y1: oy - 5, x2: px + 5, y2: oy + 5, stroke: "var(--cx-coral)", "stroke-width": 2.4, "stroke-linecap": "round" });
-        ctx.shape(drawLayer, "line", { x1: px + 5, y1: oy - 5, x2: px - 5, y2: oy + 5, stroke: "var(--cx-coral)", "stroke-width": 2.4, "stroke-linecap": "round" });
-        ctx.shape(drawLayer, "text", {
-          x: px, y: oy + 29, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--cx-ink)",
-        }, `z=${label} (Res ${fmt(resVal, 1)})`);
-      }
-
-      moveHandle(centerHandle, lcx, lcy, "var(--cx-amber)");
-      moveHandle(radHandle, clamp(lcx + lr, 28, 612), lcy, "var(--cx-blue)");
-
-      if (wMinus === 0 && wPlus === 0) {
-        setStatus(ctx, "Holomorphic inside γ: ∮ f(z)dz = 0!", "good");
-      } else if (Math.abs(resSum) < 1e-6) {
-        setStatus(ctx, "Opposite residues cancel: ∮ f(z)dz = 0!", "good");
-      } else {
-        setStatus(ctx, `∮ f(z)dz = ${fmt(2 * Math.PI * resSum)}i (${fmt(resSum, 1)}·2πi)`, "");
-      }
-
-      addReadout(ctx, [
-        ["Contour γ", `${fmtComplex(cxLoop, cyLoop)} (R=${fmt(radius)})`, "var(--cx-blue)"],
-        ["Winding n(−1, +1)", `${wMinus}, ${wPlus}`, "var(--cx-coral)"],
-        ["Σ n·Res", fmt(resSum, 2), "var(--cx-amber)"],
-        ["∮ f(z) dz", `${fmt(2 * Math.PI * resSum, 3)} i`],
-      ]);
-    }
-
-    const fnChips = ctx.chipGroup(
-      [
-        ["sym", "1/(z²−1)"],
-        ["asym", "2/(z+1)+1/(z−1)"],
-      ],
-      fnKind,
-      (v) => { fnKind = v; render(); },
-    );
-    ctrlRow(ctx, [fnChips]);
-
-    ctrlRow(ctx, [
-      ctx.btn("Wrap −1", () => { cxLoop = -1; cyLoop = 0.22; radius = 0.72; ctx.sfx.chime(); render(); }, { className: "cx-btn-mint" }),
-      ctx.btn("Wrap +1", () => { cxLoop = 1; cyLoop = 0.22; radius = 0.72; ctx.sfx.chime(); render(); }, { className: "cx-btn-sky" }),
-      ctx.btn("Wrap Both", () => { cxLoop = 0; cyLoop = 0.22; radius = 1.45; ctx.sfx.win(); render(); }, { className: "cx-btn-violet" }),
-      ctx.btn(orient > 0 ? "↺ CCW (+1)" : "↻ CW (−1)", (ev) => {
-        orient = -orient;
-        ev.currentTarget.textContent = orient > 0 ? "↺ CCW (+1)" : "↻ CW (−1)";
-        ctx.sfx.whoosh();
+      ctx.btn("↺ Reset i⁰", () => {
+        power = 0;
+        ctx.sfx.pop();
         render();
       }, { className: "cx-btn-amber" }),
     ]);
@@ -2136,81 +1023,36 @@
     render();
   }
 
-  // 12. PhD: Riemann Sphere Projection
-  function mountRiemannSphere(rawCtx) {
+  // 1.7 (3-6): Rainbow Spin Wheel
+  function mountRainbowSpinWheel(rawCtx) {
     const ctx = wrapCtx(rawCtx);
-    const svg = ctx.svg("Stereographic projection from North Pole N to unit sphere and complex plane", "0 0 640 400");
+    const svg = ctx.svg("Rainbow spin wheel showing phase angle as color and radius as brightness", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let zx = 1.1;
-    let zy = 0.5;
-    let azim = 0.55; // radians around Z
-    let tilt = 0.42; // elevation radians in [0.30, 1.10]
-
-    const cx = 310;
-    const cy = 204;
-    const R = 98;
+    let deg = 60;
+    let rad = 1.0;
+    const ox = 320;
+    const oy = 200;
+    const R = 134;
 
     const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const clickLayer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    function project(X, Y, Z) {
-      const ca = Math.cos(azim);
-      const sa = Math.sin(azim);
-      const ct = Math.cos(tilt);
-      const st = Math.sin(tilt);
-      const x1 = X * ca - Y * sa;
-      const y1 = X * sa + Y * ca;
-      const sx = cx + x1 * R;
-      const sy = cy - (Z * ct - y1 * st) * R;
-      const depth = y1 * ct + Z * st;
-      return [sx, sy, depth];
-    }
-
-    function unprojectPlane(px, py) {
-      const x1 = (px - cx) / R;
-      const st = Math.max(0.28, Math.sin(tilt));
-      const y1 = (py - cy) / (R * st);
-      const ca = Math.cos(azim);
-      const sa = Math.sin(azim);
-      let X = x1 * ca + y1 * sa;
-      let Y = -x1 * sa + y1 * ca;
-      const mag = Math.hypot(X, Y);
-      if (mag > 2.4) {
-        X = (X / mag) * 2.4;
-        Y = (Y / mag) * 2.4;
-      }
-      return [Number(X.toFixed(2)), Number(Y.toFixed(2))];
-    }
-
-    const zHandle = ctx.handle(handleLayer, cx, cy, {
+    const spinHandle = ctx.handle(handleLayer, ox + R, oy, {
       color: "var(--cx-amber)",
-      r: 12,
-      hitR: 25,
-      label: "z",
+      r: 13,
+      hitR: 26,
+      label: "🌈",
       pulse: true,
-      attrs: { "aria-label": "Drag complex point z on the equatorial plane" },
+      attrs: { "aria-label": "Drag rainbow spinner around the wheel" },
       onDrag: {
         onMove: (px, py) => {
-          [zx, zy] = unprojectPlane(px, py);
-          ctx.sfx.tone(240 + Math.hypot(zx, zy) * 70, 0.04);
-          render();
-        },
-      },
-    });
-
-    const camOriginX = 556;
-    const camOriginY = 66;
-    const camHandle = ctx.handle(handleLayer, camOriginX, camOriginY, {
-      color: "var(--cx-violet)",
-      r: 11,
-      hitR: 24,
-      label: "👁",
-      attrs: { "aria-label": "Drag to orbit Riemann sphere camera azimuth and tilt" },
-      onDrag: {
-        onMove: (px, py) => {
-          azim = clamp(((px - camOriginX) / 40) * 1.4 + 0.55, -1.6, 2.6);
-          tilt = clamp(0.42 + ((camOriginY - py) / 36) * 0.45, 0.30, 1.05);
+          const dx = (px - ox) / R;
+          const dy = (oy - py) / R;
+          rad = clamp(Math.round(Math.hypot(dx, dy) * 20) / 20, 0.2, 1.15);
+          deg = Math.round(((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360);
+          ctx.sfx.tone(240 + deg * 1.1, 0.04);
           render();
         },
       },
@@ -2218,365 +1060,522 @@
 
     function render() {
       drawLayer.replaceChildren();
+      clickLayer.replaceChildren();
 
-      // Translucent equatorial complex plane patch [-2.2, 2.2]^2
-      const corners = [
-        [-2.2, -2.2],
-        [2.2, -2.2],
-        [2.2, 2.2],
-        [-2.2, 2.2],
-      ].map(([x, y]) => project(x, y, 0));
-      ctx.shape(drawLayer, "polygon", {
-        points: corners.map(([px, py]) => `${clamp(px, 24, 616).toFixed(1)},${clamp(py, 24, 376).toFixed(1)}`).join(" "),
-        fill: "var(--cx-plane-fill)",
-        stroke: "var(--cx-panel-stroke)",
-        "stroke-width": 1.5,
-      });
-
-      // Axes on equatorial plane
-      const axX1 = project(-2.1, 0, 0);
-      const axX2 = project(2.1, 0, 0);
-      const axY1 = project(0, -2.1, 0);
-      const axY2 = project(0, 2.1, 0);
-      ctx.shape(drawLayer, "line", { x1: axX1[0], y1: axX1[1], x2: axX2[0], y2: axX2[1], stroke: "var(--cx-axis)", "stroke-width": 1.6 });
-      ctx.shape(drawLayer, "line", { x1: axY1[0], y1: axY1[1], x2: axY2[0], y2: axY2[1], stroke: "var(--cx-axis)", "stroke-width": 1.6 });
-
-      // Sphere silhouette
-      ctx.shape(drawLayer, "circle", {
-        cx, cy, r: R,
-        fill: "var(--cx-sphere-fill)",
-        stroke: "var(--cx-blue)",
-        "stroke-width": 2.2,
-      });
-
-      // Equator circle |z| = 1
-      const eqPts = [];
-      for (let i = 0; i <= 48; i++) {
-        const ang = (2 * Math.PI * i) / 48;
-        const [px, py] = project(Math.cos(ang), Math.sin(ang), 0);
-        eqPts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
-      }
-      ctx.shape(drawLayer, "polyline", {
-        points: eqPts.join(" "),
-        fill: "none",
-        stroke: "var(--cx-mint)",
-        "stroke-width": 2.2,
-        "stroke-dasharray": "5 3",
-      });
-
-      // Meridian circle through z
-      const zMag = Math.hypot(zx, zy);
-      const mAng = zMag > 1e-4 ? Math.atan2(zy, zx) : 0;
-      const merPts = [];
-      for (let i = 0; i <= 40; i++) {
-        const phi = (2 * Math.PI * i) / 40;
-        const [px, py] = project(Math.cos(phi) * Math.cos(mAng), Math.cos(phi) * Math.sin(mAng), Math.sin(phi));
-        merPts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
-      }
-      ctx.shape(drawLayer, "polyline", {
-        points: merPts.join(" "),
-        fill: "none",
-        stroke: "var(--cx-grid)",
-        "stroke-width": 1.2,
-      });
-
-      // Stereographic projection P on unit sphere S^2
-      const r2 = zx * zx + zy * zy;
-      const X = (2 * zx) / (r2 + 1);
-      const Y = (2 * zy) / (r2 + 1);
-      const Z = (r2 - 1) / (r2 + 1);
-
-      const nPt = project(0, 0, 1);
-      const sPt = project(0, 0, -1);
-      const pPt = project(X, Y, Z);
-      const zPt = project(zx, zy, 0);
-
-      // Ray from N -> z (and through P)
-      if (r2 >= 1) {
-        ctx.shape(drawLayer, "line", { x1: nPt[0], y1: nPt[1], x2: zPt[0], y2: zPt[1], stroke: "var(--cx-coral)", "stroke-width": 2.6, "stroke-dasharray": "6 4" });
-      } else {
-        ctx.shape(drawLayer, "line", { x1: nPt[0], y1: nPt[1], x2: pPt[0], y2: pPt[1], stroke: "var(--cx-coral)", "stroke-width": 2.6, "stroke-dasharray": "6 4" });
+      // 12 rainbow wedges
+      const nWedges = 12;
+      for (let k = 0; k < nWedges; k++) {
+        const a0 = ((k * 360) / nWedges - 15) * (Math.PI / 180);
+        const a1 = (((k + 1) * 360) / nWedges - 15) * (Math.PI / 180);
+        const x1 = ox + R * Math.cos(a0);
+        const y1 = oy - R * Math.sin(a0);
+        const x2 = ox + R * Math.cos(a1);
+        const y2 = oy - R * Math.sin(a1);
+        const hue = Math.round((k * 360) / nWedges);
+        const wedge = makeClickable(
+          ctx.shape(clickLayer, "path", {
+            d: `M ${ox} ${oy} L ${x1.toFixed(1)} ${y1.toFixed(1)} A ${R} ${R} 0 0 0 ${x2.toFixed(1)} ${y2.toFixed(1)} Z`,
+            fill: `hsl(${hue}, 78%, 55%)`,
+            opacity: 0.28,
+            stroke: "var(--cx-panel)",
+            "stroke-width": 1.5,
+          }),
+          `Pick color angle ${hue} degrees`,
+          () => {
+            deg = hue;
+            ctx.sfx.tone(240 + deg * 1.1, 0.08);
+            render();
+          },
+        );
+        void wedge;
       }
 
-      // Poles & Point P
-      ctx.shape(drawLayer, "circle", { cx: nPt[0], cy: nPt[1], r: 6, fill: "var(--cx-violet)" });
-      ctx.shape(drawLayer, "text", { x: nPt[0] + 10, y: nPt[1] - 4, "font-size": 12.5, "font-weight": 800, fill: "var(--cx-violet)" }, "N = ∞");
-      ctx.shape(drawLayer, "circle", { cx: sPt[0], cy: sPt[1], r: 5, fill: "var(--cx-muted)" });
-      ctx.shape(drawLayer, "text", { x: sPt[0] + 10, y: sPt[1] + 10, "font-size": 11.5, "font-weight": 800, fill: "var(--cx-muted)" }, "S = 0");
+      ctx.shape(drawLayer, "circle", { cx: ox, cy: oy, r: R * 0.5, fill: "none", stroke: "var(--cx-grid)", "stroke-width": 1.4, "stroke-dasharray": "4 4" });
+      ctx.shape(drawLayer, "circle", { cx: ox, cy: oy, r: R, fill: "none", stroke: "var(--cx-axis)", "stroke-width": 2 });
 
-      ctx.shape(drawLayer, "circle", { cx: pPt[0], cy: pPt[1], r: 7.5, fill: "var(--cx-coral)", stroke: "var(--cx-panel)", "stroke-width": 2 });
-      ctx.shape(drawLayer, "text", { x: pPt[0] + 12, y: pPt[1] - 6, "font-size": 12.5, "font-weight": 800, fill: "var(--cx-coral)" }, "P(S²)");
+      const th = (deg * Math.PI) / 180;
+      const hx = ox + rad * R * Math.cos(th);
+      const hy = oy - rad * R * Math.sin(th);
+      const dark = document.documentElement.dataset.theme === "dark";
+      const hueColor = `hsl(${deg}, 82%, ${dark ? 62 : 38}%)`;
+      drawArrow(ctx, drawLayer, ox, oy, hx, hy, hueColor, 5.5);
+      moveHandle(spinHandle, hx, hy, hueColor);
 
-      // Camera orbit pad cue
-      ctx.shape(drawLayer, "circle", { cx: camOriginX, cy: camOriginY, r: 34, fill: "var(--cx-panel)", stroke: "var(--cx-panel-stroke)", "stroke-width": 1.4 });
-      ctx.shape(drawLayer, "text", { x: camOriginX, y: camOriginY + 46, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--cx-muted)" }, "Orbit View");
-
-      moveHandle(zHandle, clamp(zPt[0], 30, 610), clamp(zPt[1], 30, 370), "var(--cx-amber)");
-      const camX = camOriginX + ((azim - 0.55) / 1.4) * 26;
-      const camY = camOriginY - ((tilt - 0.42) / 0.45) * 24;
-      moveHandle(camHandle, clamp(camX, camOriginX - 24, camOriginX + 24), clamp(camY, camOriginY - 24, camOriginY + 24), "var(--cx-violet)");
-
-      if (Math.abs(r2 - 1) < 0.08) {
-        setStatus(ctx, "|z| = 1 sits right on the unit sphere's Equator!", "good");
-      } else if (r2 < 1) {
-        setStatus(ctx, "|z| < 1 maps to the Southern Hemisphere (Z < 0)!", "");
-      } else {
-        setStatus(ctx, "|z| > 1 climbs north toward N = ∞!", "");
-      }
+      const re = rad * Math.cos(th);
+      const im = rad * Math.sin(th);
+      setStatus(ctx, `Angle ${deg}° paints hue ${deg}°!`, "");
 
       addReadout(ctx, [
-        ["Plane z", fmtComplex(zx, zy), "var(--cx-amber)"],
-        ["Radius |z|", fmt(zMag), "var(--cx-mint)"],
-        ["Sphere P(X,Y,Z)", `(${fmt(X)}, ${fmt(Y)}, ${fmt(Z)})`, "var(--cx-coral)"],
-        ["Hemisphere", Math.abs(r2 - 1) < 0.08 ? "Equator (Z≈0)" : Z > 0 ? "North (→ ∞)" : "South (→ 0)"],
+        ["Number z", fmtComplex(re, im), "var(--cx-ink)"],
+        ["Angle (Hue)", `${deg}°`],
+        ["Length |z|", fmt(rad, 2)],
+        ["Color Swatch", `hsl(${deg}°, 82%)`, "var(--cx-mint)"],
       ]);
     }
 
     ctrlRow(ctx, [
-      ctx.btn("z = 0 (South)", () => { zx = 0; zy = 0; ctx.sfx.pop(); render(); }, { className: "cx-btn-sky" }),
-      ctx.btn("z = 1 (Equator)", () => { zx = 1; zy = 0; ctx.sfx.win(); render(); }, { className: "cx-btn-mint" }),
-      ctx.btn("|z| = 2.2 (North)", () => { zx = 1.6; zy = 1.5; ctx.sfx.chime(); render(); }, { className: "cx-btn-amber" }),
-      ctx.btn("Reset View", () => { azim = 0.55; tilt = 0.42; ctx.sfx.whoosh(); render(); }, { className: "cx-btn-violet" }),
+      ctx.btn("Spin +60°", () => { deg = (deg + 60) % 360; ctx.sfx.chime(); render(); }, { primary: true }),
+      ctx.btn("Opposite +180°", () => { deg = (deg + 180) % 360; ctx.sfx.whoosh(); render(); }, { className: "cx-btn-violet" }),
+      ctx.btn("Unit r = 1", () => { rad = 1.0; ctx.sfx.pop(); render(); }, { className: "cx-btn-mint" }),
     ]);
 
     render();
   }
 
+  // 1.8 (3-6): Mystery Hidden Number
+  function mountMysteryHiddenNumber(rawCtx) {
+    const ctx = wrapCtx(rawCtx);
+    const svg = ctx.svg("Hot and cold sonar radar to discover a hidden complex number", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    let guessRe = 0;
+    let guessIm = 0;
+    let secret = [2.5, -1.5];
+    let found = false;
+
+    const ox = 320;
+    const oy = 200;
+    const sc = 42;
+
+    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const handleLayer = ctx.shape(svg, "g", {});
+
+    const probeHandle = ctx.handle(handleLayer, ox, oy, {
+      color: "var(--cx-blue)",
+      r: 13,
+      hitR: 26,
+      label: "?",
+      pulse: true,
+      attrs: { "aria-label": "Drag sonar explorer to find the mystery complex number" },
+      onDrag: {
+        onMove: (px, py) => {
+          guessRe = clamp(Math.round(((px - ox) / sc) * 2) / 2, -5.0, 5.0);
+          guessIm = clamp(Math.round(((oy - py) / sc) * 2) / 2, -3.0, 3.0);
+          const d = Math.hypot(guessRe - secret[0], guessIm - secret[1]);
+          if (d < 0.26) {
+            if (!found) ctx.sfx.win();
+            found = true;
+          } else {
+            found = false;
+            ctx.sfx.tone(clamp(560 - d * 55, 190, 540), 0.04);
+          }
+          render();
+        },
+      },
+    });
+
+    function render() {
+      drawLayer.replaceChildren();
+      drawPlane(ctx, drawLayer, ox, oy, sc, 5.5, 3.5);
+
+      const gx = ox + guessRe * sc;
+      const gy = oy - guessIm * sc;
+      const dist = Math.hypot(guessRe - secret[0], guessIm - secret[1]);
+      const ringCol = dist < 0.3 ? "var(--cx-mint)" : dist < 1.5 ? "var(--cx-amber)" : "var(--cx-blue)";
+
+      // Radar pulse rings around guess
+      for (const rr of [1, 2]) {
+        ctx.shape(drawLayer, "circle", {
+          cx: gx, cy: gy, r: clamp(dist * sc * rr * 0.45, 14, 150),
+          fill: "none", stroke: ringCol, "stroke-width": 2, "stroke-dasharray": "5 4", opacity: 0.55,
+        });
+      }
+
+      if (found) {
+        const sx = ox + secret[0] * sc;
+        const sy = oy - secret[1] * sc;
+        ctx.shape(drawLayer, "circle", { cx: sx, cy: sy, r: 22, fill: "var(--cx-mint-fill)", stroke: "var(--cx-mint)", "stroke-width": 2.5 });
+        ctx.shape(drawLayer, "text", { x: sx, y: sy - 26, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--cx-mint)" }, `Found ${fmtComplex(secret[0], secret[1], 1)}!`);
+      }
+
+      drawArrow(ctx, drawLayer, ox, oy, gx, gy, ringCol, 4);
+      moveHandle(probeHandle, gx, gy, ringCol, found ? "🎁" : "?");
+
+      const warmth = dist < 0.3 ? "Jackpot!" : dist < 1.1 ? "Super Hot!" : dist < 2.2 ? "Warm!" : "Chilly!";
+      setStatus(ctx, found ? `You found ${fmtComplex(secret[0], secret[1], 1)}!` : `${warmth} Distance = ${fmt(dist, 2)}`, found ? "good" : "");
+
+      addReadout(ctx, [
+        ["Your Spot z", fmtComplex(guessRe, guessIm, 1), ringCol],
+        ["Distance |z−z*|", fmt(dist, 2), ringCol],
+        ["Sonar Clue", warmth],
+        ["Real vs Secret", guessRe === secret[0] ? "Matched!" : guessRe < secret[0] ? "Go East ▶" : "Go West ◀"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("🔊 Ping Hint", () => {
+        const dx = secret[0] - guessRe;
+        const dy = secret[1] - guessIm;
+        const hintX = dx === 0 ? "" : dx > 0 ? "East" : "West";
+        const hintY = dy === 0 ? "" : dy > 0 ? "North (+i)" : "South (−i)";
+        ctx.sfx.chime();
+        setStatus(ctx, [hintX, hintY].filter(Boolean).join(" & ") || "Right here!");
+      }, { className: "cx-btn-sky" }),
+      ctx.btn("🎲 Hide New Gift", () => {
+        const spots = [[2.5, -1.5], [-3.0, 2.0], [1.5, 2.5], [-2.0, -2.0], [3.5, 1.0]];
+        const idx = Math.floor(Math.random() * spots.length);
+        secret = spots[idx][0] === secret[0] && spots[idx][1] === secret[1] ? spots[(idx + 1) % spots.length] : spots[idx];
+        found = false;
+        ctx.sfx.pop();
+        render();
+      }, { primary: true }),
+    ]);
+
+    render();
+  }
+
+  // Expose shared helpers & Unit 1 chapters for lazy unit packs and u1-early-turns.js
+  const initialChapters = [
+    {
+      id: "quarter-turn-compass",
+      tier: "3-6",
+      icon: "🧭",
+      title: "Quarter-Turn ×i",
+      prompt: "Turn left! Spin the gold arrow four times to bring it home.",
+      speech: {
+        en: "Turn left! Multiplying by i spins the arrow one quarter-turn. Four turns bring it home!",
+        fr: "Tourne à gauche ! Multiplier par i fait tourner la flèche d’un quart de tour. Quatre tours la ramènent à la maison !",
+        zh: "向左转！乘以 i 会让小箭头逆时针转四分之一圈，转四次就回家啦！",
+        yue: "向左轉！乘以 i 會令箭嘴逆時針轉四分一圈，轉四次就返到屋企喇！",
+      },
+      biggerIdea: {
+        summary: "Most numbers only hop forward and backward on a single road. Complex numbers open up a whole flat playground! Multiplying by i spins any arrow 90 degrees counterclockwise—like turning your compass one quarter-turn to the left.",
+        formula: "i² = −1,   i³ = −i,   i⁴ = 1\ni · (a + bi) = −b + ai",
+        note: "Doubling scales |z| without turning; conjugating flips across the real road.",
+      },
+      mount: mountQuarterTurn,
+    },
+    {
+      id: "complex-step-grid",
+      tier: "3-6",
+      icon: "🚶",
+      title: "Complex Walk: z + w",
+      prompt: "Take two treasure-map walks tip-to-tail across and up the grid.",
+      speech: {
+        en: "Walk across for the real steps and up for the imaginary steps. Two walks add tip to tail!",
+        fr: "Marche à l’horizontale pour le réel et à la verticale pour l’imaginaire. Deux trajets s’ajoutent bout à bout !",
+        zh: "先走横向的实数步，再走竖向的虚数步。两个复数相加就是首尾相连！",
+        yue: "先橫行實數步，再直行虛數步。兩個複數相加就係頭尾相接！",
+      },
+      biggerIdea: {
+        summary: "Imagine walking east for real numbers and north for imaginary numbers. When you add two complex walks z and w, the sideways steps add together and the up-and-down steps add together separately.",
+        formula: "(a + bi) + (c + di) = (a + c) + (b + d)i",
+        note: "Complex addition obeys the same tip-to-tail parallelogram rule as 2D vectors.",
+      },
+      mount: mountComplexWalk,
+    },
+    {
+      id: "argand-treasure-map",
+      tier: "3-6",
+      icon: "🗺️",
+      title: "Argand Treasure Map",
+      prompt: "Sail East or West, then North or South, to land right on the hidden gem!",
+      speech: {
+        en: "Count sideways steps for the real part and up or down steps for i to find the sparkling gem!",
+        fr: "Compte les pas horizontaux pour la partie réelle et verticaux pour i afin de trouver le joyau !",
+        zh: "先横着走实数步，再竖着走 i 的步数，就能找到闪亮的宝石！",
+        yue: "先橫行實數步，再直行 i 嘅步數，就可以搵到閃令令嘅寶石！",
+      },
+      biggerIdea: {
+        summary: "Every spot on a flat treasure map has two clues: how far sideways to walk on the real street, and how far up or down to climb on the imaginary street.",
+        formula: "z = a + bi   (a = East/West,  b = North/South)",
+        note: "Real numbers sit on the flat middle line; adding bi lifts you into the whole plane.",
+      },
+      mount: mountArgandTreasureMap,
+    },
+    {
+      id: "mirror-conjugate-flips",
+      tier: "3-6",
+      icon: "🦋",
+      title: "Mirror Butterfly Flips",
+      prompt: "Fly the butterfly above the river and watch its mirror twin dive below!",
+      speech: {
+        en: "Drag the butterfly over the blue river to see its mirror twin appear at the exact opposite height!",
+        fr: "Fais voler le papillon au-dessus de la rivière pour voir son jumeau miroir apparaître en dessous !",
+        zh: "拖动小蝴蝶飞过蓝色小河，看看水里倒映出刚好相反高度的镜子双胞胎！",
+        yue: "拉動蝴蝶飛過藍色小河，睇下水裡面倒映出啱啱好相反高度嘅孖生鏡像！",
+      },
+      biggerIdea: {
+        summary: "The horizontal real line works like a calm mirror river. Flipping across it keeps your sideways spot the same and turns up-steps into matching down-steps.",
+        formula: "z = a + bi  ⟹  z̄ = a − bi",
+        note: "This mirror twin is called the complex conjugate.",
+      },
+      mount: mountMirrorButterfly,
+    },
+    {
+      id: "growing-shrinking-spirals",
+      tier: "3-6",
+      icon: "🐚",
+      title: "Growing & Shrinking Spirals",
+      prompt: "Stretch bigger than 1 to bloom outward, or shrink below 1 to curl inward!",
+      speech: {
+        en: "Drag the shell step! Stretching past one blooms a giant spiral, and shrinking under one curls home!",
+        fr: "Fais glisser le pas du coquillage ! Plus grand que un, la spirale grandit ; plus petit, elle s’enroule !",
+        zh: "拖动贝壳步长！比 1 大就会越转越大，比 1 小就会一圈圈卷回中心！",
+        yue: "拉動貝殼步長！大過 1 就會越轉越大，細過 1 就會一圈圈捲返入中心！",
+      },
+      biggerIdea: {
+        summary: "Repeating the same turn and stretch builds a seashell spiral! When every hop is longer than 1, the spiral blooms wide; when every hop is shorter than 1, it tiptoes inward to zero.",
+        formula: "zₙ = (r ∠ θ)ⁿ = rⁿ ∠ (nθ)",
+        note: "Exact length r = 1 keeps every stepping stone on the circle forever.",
+      },
+      mount: mountGrowingShrinkingSpirals,
+    },
+    {
+      id: "four-beat-i-cycle",
+      tier: "3-6",
+      icon: "🥁",
+      title: "4-Beat i Power Cycle",
+      prompt: "Tap the drum to march around 1, i, −1, and −i in a 4-beat rhythm!",
+      speech: {
+        en: "Tap the drum! Every multiply by i beats a four-step rhythm: one, i, minus one, minus i, back to one!",
+        fr: "Tape sur le tambour ! Multiplier par i suit un rythme à quatre temps : un, i, moins un, moins i !",
+        zh: "敲敲小鼓！每次乘以 i 都会按四拍节奏跳：1、i、负 1、负 i，然后回到 1！",
+        yue: "敲下小鼓！每次乘以 i 都會跟住四拍節奏跳：1、i、負 1、負 i，跟住返到 1！",
+      },
+      biggerIdea: {
+        summary: "Just like a four-beat song, multiplying by i repeats every four claps. No matter how high the power gets, only the remainder after dividing by 4 matters!",
+        formula: "i⁰ = 1,  i¹ = i,  i² = −1,  i³ = −i,  i⁴ = 1\niⁿ = i^(n mod 4)",
+        note: "Two quarter-turns make a half-turn, which is why i² = −1.",
+      },
+      mount: mountFourBeatCycle,
+    },
+    {
+      id: "rainbow-spin-wheel",
+      tier: "3-6",
+      icon: "🌈",
+      title: "Rainbow Spin Wheel",
+      prompt: "Spin the arrow around the color wheel to paint angles as rainbow hues!",
+      speech: {
+        en: "Spin the arrow around the rainbow wheel! Every turning angle matches a glowing color!",
+        fr: "Fais tourner la flèche sur la roue arc-en-ciel ! Chaque angle correspond à une couleur lumineuse !",
+        zh: "转动彩色轮盘上的箭头！每一个旋转角度都对应一种亮丽的彩虹颜色！",
+        yue: "轉動彩虹輪盤上面嘅箭嘴！每一個轉動角度都配對一種靚靚彩虹顏色！",
+      },
+      biggerIdea: {
+        summary: "Mathematicians often color the complex plane like a rainbow wheel: the direction angle picks the color hue, and the arrow length tells how bright or far out the point sits.",
+        formula: "z = r(cos θ + i sin θ)   ↦   Hue = θ",
+        note: "This idea is called domain coloring and lets us see complex functions as glowing murals.",
+      },
+      mount: mountRainbowSpinWheel,
+    },
+    {
+      id: "mystery-hidden-number",
+      tier: "3-6",
+      icon: "🎁",
+      title: "Mystery Hidden Number",
+      prompt: "Follow the hot-and-cold radar rings to uncover the hidden complex gift!",
+      speech: {
+        en: "Slide your radar explorer across the map! Follow warmer rings until you uncover the hidden gift!",
+        fr: "Déplace ton radar sur la carte ! Suis les cercles les plus chauds pour découvrir le cadeau caché !",
+        zh: "在地图上拖动声呐探测器！跟着越来越暖的雷达圆环找到藏起来的神秘复数！",
+        yue: "喺地圖上面拖動聲納探測器！跟住越嚟越暖嘅雷達圓圈搵出收埋嘅神秘複數！",
+      },
+      biggerIdea: {
+        summary: "Distance between two complex numbers is just the straight crow-flight gap between their spots on the map. As that gap shrinks toward zero, your radar turns bright green!",
+        formula: "d(z, z*) = |z − z*| = √((a − a*)² + (b − b*)²)",
+        note: "Modulus |z − z*| measures 2D Euclidean distance in a single tidy formula.",
+      },
+      mount: mountMysteryHiddenNumber,
+    },
+  ];
+
+  window.ComplexLab = {
+    clamp,
+    safeDiv,
+    fmt,
+    fmtComplex,
+    cAdd,
+    cSub,
+    cMul,
+    cDiv,
+    cConj,
+    cAbs2,
+    cAbs,
+    cArg,
+    cExp,
+    cLog,
+    cPowInt,
+    cSqrt,
+    cSin,
+    cCos,
+    wrapCtx,
+    setStatus,
+    makeClickable,
+    moveHandle,
+    addReadout,
+    ctrlRow,
+    drawArrow,
+    drawArcPath,
+    clipSegment,
+    buildClippedPath,
+    drawPlane,
+    initialChapters,
+  };
+
   S.create({
     id: "complex_numbers",
     title: "Complex Numbers · Turning Numbers",
     icon: "🧭",
-    subtitle: "Numbers that walk sideways, spin by ×i, bloom into spirals, and wrap the Riemann sphere.",
-    help: "Drag the glowing handles on every grid to turn, add, mirror, multiply, spiral, and project complex numbers. Open the bigger idea whenever you want the formal math.",
-    chapters: [
+    subtitle: "66 interactive chapters — from quarter-turns and Argand treasure maps to Riemann surfaces and fluid flow.",
+    help: "Drag handles, tap unit nodes, and inspect live Argand, polar, conformal, and fractal canvases from Ages 3–6 to PhD.",
+    initialChapters,
+    units: [
       {
-        id: "quarter-turn-compass",
-        tier: "3-6",
+        id: "u1-early-turns",
+        level: "3-6",
+        course: "Early Turning Numbers",
+        title: "Unit 1 · Quarter-Turns, Walks & Spirals",
+        shortTitle: "Unit 1 · Turns",
         icon: "🧭",
-        title: "Quarter-Turn ×i",
-        prompt: "Turn left! Spin the gold arrow four times to bring it home.",
-        speech: {
-          en: "Turn left! Multiplying by i spins the arrow one quarter-turn. Four turns bring it home!",
-          fr: "Tourne à gauche ! Multiplier par i fait tourner la flèche d’un quart de tour. Quatre tours la ramènent à la maison !",
-          zh: "向左转！乘以 i 会让小箭头逆时针转四分之一圈，转四次就回家啦！",
-          yue: "向左轉！乘以 i 會令箭嘴逆時針轉四分一圈，轉四次就返到屋企喇！",
-        },
-        biggerIdea: {
-          summary: "Most numbers only hop forward and backward on a single road. Complex numbers open up a whole flat playground! Multiplying by i spins any arrow 90 degrees counterclockwise—like turning your compass one quarter-turn to the left.",
-          formula: "i² = −1,   i³ = −i,   i⁴ = 1\ni · (a + bi) = −b + ai",
-          note: "Doubling scales |z| without turning; conjugating flips across the real road.",
-        },
-        mount: mountQuarterTurn,
+        script: "units/u1-early-turns.js",
+        chapters: initialChapters.map((c) => ({
+          id: c.id,
+          tier: c.tier,
+          title: c.title,
+          icon: c.icon,
+          prompt: c.prompt,
+          formula: c.biggerIdea.formula,
+        })),
       },
       {
-        id: "complex-step-grid",
-        tier: "3-6",
-        icon: "🚶",
-        title: "Complex Walk: z + w",
-        prompt: "Take two treasure-map walks tip-to-tail across and up the grid.",
-        speech: {
-          en: "Walk across for the real steps and up for the imaginary steps. Two walks add tip to tail!",
-          fr: "Marche à l’horizontale pour le réel et à la verticale pour l’imaginaire. Deux trajets s’ajoutent bout à bout !",
-          zh: "先走横向的实数步，再走竖向的虚数步。两个复数相加就是首尾相连！",
-          yue: "先橫行實數步，再直行虛數步。兩個複數相加就係頭尾相接！",
-        },
-        biggerIdea: {
-          summary: "Imagine walking east for real numbers and north for imaginary numbers. When you add two complex walks z and w, the sideways steps add together and the up-and-down steps add together separately.",
-          formula: "(a + bi) + (c + di) = (a + c) + (b + d)i",
-          note: "Complex addition obeys the same tip-to-tail parallelogram rule as 2D vectors.",
-        },
-        mount: mountComplexWalk,
-      },
-      {
-        id: "conjugate-mirror",
-        tier: "7-12",
-        icon: "✨",
-        title: "Conjugate Mirror z̄",
-        prompt: "Peek into the real-axis mirror! Watch imaginary twins cancel.",
-        speech: {
-          en: "Look into the real-axis mirror! Adding z and its mirror z-bar cancels the imaginary height.",
-          fr: "Regarde dans le miroir de l’axe réel ! Additionner z et son conjugué annule la partie imaginaire.",
-          zh: "照照实轴镜子！把 z 和它的共轭复数相加，虚部就会抵消成实数！",
-          yue: "照下實軸鏡！將 z 同佢嘅共軛複數相加，虛部就會抵銷變返實數！",
-        },
-        biggerIdea: {
-          summary: "Flipping a complex number across the horizontal real road gives its twin, called the conjugate z̄. When the twin and original meet by adding, their up-and-down parts cancel completely; when they multiply, their opposite spins cancel!",
-          formula: "z̄ = a − bi\nz + z̄ = 2a ∈ ℝ\nz · z̄ = a² + b² = |z|²",
-          note: "Multiplying a denominator by its conjugate turns complex division into simple real division.",
-        },
-        mount: mountConjugateMirror,
-      },
-      {
-        id: "stretch-and-spin",
-        tier: "7-12",
+        id: "u2-argand-arithmetic",
+        level: "7-12",
+        course: "Argand Plane & Complex Arithmetic",
+        title: "Unit 2 · Coordinates, Conjugates & Spirals",
+        shortTitle: "Unit 2 · Argand",
         icon: "🌀",
-        title: "Multiply: Stretch & Spin",
-        prompt: "Drag both arrows and watch multiplication stretch lengths and add angles!",
-        speech: {
-          en: "Multiply two complex arrows: their lengths multiply and their turning angles add together!",
-          fr: "Multiplie deux flèches complexes : leurs longueurs se multiplient et leurs angles s’additionnent !",
-          zh: "两个复数相乘，长度要相乘，旋转的角度则相加！",
-          yue: "兩個複數相乘，長度會相乘，轉動嘅角度就會相加！",
-        },
-        biggerIdea: {
-          summary: "Addition slides arrows tip-to-tail, while multiplication is a stretch-and-spin machine. If one arrow stretches by r₁ and turns by θ₁, and the second stretches by r₂ and turns by θ₂, doing both multiplies the stretches and adds the turns!",
-          formula: "(r₁∠θ₁) · (r₂∠θ₂) = (r₁r₂)∠(θ₁ + θ₂)",
-          note: "Since i = 1∠90°, multiplying any complex number by i adds 90° without changing its length.",
-        },
-        mount: mountStretchAndSpin,
+        script: "units/u2-argand-arithmetic.js",
+        chapters: [
+          { id: "argand-coordinates", tier: "7-12", title: "Argand Coordinates a + bi", icon: "📍", prompt: "Drag point z across all four quadrants to read its real and imaginary coordinates!", formula: "z = a + bi, a = Re(z), b = Im(z)" },
+          { id: "complex-addition-parallelograms", tier: "7-12", title: "Addition Parallelograms", icon: "🔷", prompt: "Drag z and w to reshape the parallelogram and compare z + w with z − w!", formula: "(a+bi) ± (c+di) = (a±c) + (b±d)i" },
+          { id: "conjugate-mirror", tier: "7-12", title: "Conjugate Mirror z̄", icon: "✨", prompt: "Peek into the real-axis mirror! Watch imaginary twins cancel.", formula: "z̄ = a − bi, z + z̄ = 2a, z·z̄ = |z|²" },
+          { id: "stretch-and-spin", tier: "7-12", title: "Multiply: Stretch & Spin", icon: "🌀", prompt: "Drag both arrows and watch multiplication stretch lengths and add angles!", formula: "(r₁∠θ₁)·(r₂∠θ₂) = (r₁r₂)∠(θ₁+θ₂)" },
+          { id: "modulus-circles", tier: "7-12", title: "Modulus |z| Circles", icon: "⭕", prompt: "Drag center z₀ and point z to trace |z − z₀| = R and test the triangle inequality!", formula: "|z₁ + z₂| ≤ |z₁| + |z₂|" },
+          { id: "square-roots-of-negatives", tier: "7-12", title: "Square Roots of Negatives", icon: "🌱", prompt: "Slide a below zero and watch √a step sideways onto the ±i axis!", formula: "√(−a) = ±i√a for a > 0" },
+          { id: "gaussian-integer-lattice", tier: "7-12", title: "Gaussian Integer Lattice", icon: "🧱", prompt: "Multiply Gaussian integers on ℤ[i] and see norms N(z·w) = N(z)N(w)!", formula: "N(a + bi) = a² + b²" },
+          { id: "spiral-staircases-zn", tier: "7-12", title: "Spiral Staircases zⁿ", icon: "🗼", prompt: "Drag base z inside, on, or outside the unit circle and step powers z, z², z³, …!", formula: "|zⁿ| = |z|ⁿ, arg(zⁿ) = n·arg(z)" },
+        ],
       },
       {
-        id: "polar-unit-circle",
-        tier: "hs",
+        id: "u3-polar-euler-roots",
+        level: "hs",
+        course: "Polar Form, Euler & Polynomials",
+        title: "Unit 3 · Polar, De Moivre & Euler",
+        shortTitle: "Unit 3 · Polar & Euler",
         icon: "🎯",
-        title: "Polar r∠θ ↔ x + iy",
-        prompt: "Measure the same point by crow-flight radius and angle or street blocks!",
-        speech: {
-          en: "Polar distance and angle describe the exact same spot as x across plus y up.",
-          fr: "Le rayon et l’angle polaires décrivent exactement le même point que x horizontal et y vertical.",
-          zh: "极坐标的距离和角度，与直角坐标的横纵步数描述的是同一个点。",
-          yue: "極坐標嘅距離同角度，同直角坐標嘅橫直步數係講緊同一個點。",
-        },
-        biggerIdea: {
-          summary: "You can tell a friend where buried treasure is in two ways: walk x steps east and y steps north, or turn θ degrees and walk r steps straight as a crow flies. Cosine and sine translate between the two maps.",
-          formula: "z = x + iy = r(cos θ + i sin θ)\nr = √(x² + y²),   θ = atan2(y, x)",
-          note: "On the unit circle r = 1, every complex number is purely a direction angle.",
-        },
-        mount: mountPolarUnitCircle,
+        script: "units/u3-polar-euler-roots.js",
+        chapters: [
+          { id: "polar-unit-circle", tier: "hs", title: "Polar r∠θ ↔ x + iy", icon: "🎯", prompt: "Measure the same point by crow-flight radius and angle or street blocks!", formula: "z = r(cos θ + i sin θ)" },
+          { id: "de-moivre-powers", tier: "hs", title: "De Moivre's Theorem", icon: "🎡", prompt: "Drag z and step exponent n to watch (cos θ + i sin θ)ⁿ spin n times faster!", formula: "(r(cos θ + i sin θ))ⁿ = rⁿ(cos nθ + i sin nθ)" },
+          { id: "roots-of-unity", tier: "hs", title: "Roots of Unity (zⁿ = 1)", icon: "🌸", prompt: "Pick polygon sides n and hop around the unit circle back to 1!", formula: "ζ_k = e^(2πik/n)" },
+          { id: "eulers-formula-spiral", tier: "hs", title: "Euler's Formula & Spirals", icon: "🐚", prompt: "Drag pole s = a + ib and scrub time t to bloom, orbit, or decay!", formula: "e^((a+ib)t) = e^(at)(cos bt + i sin bt)" },
+          { id: "polynomial-roots-argand", tier: "hs", title: "Roots Collide & Split Off Axis", icon: "⚖️", prompt: "Lift the parabola above the ground and watch real roots fly off vertically!", formula: "Δ = b² − 4c < 0 ⇒ z = h ± i√(−Δ)/2" },
+          { id: "phasor-wave-addition", tier: "hs", title: "Phasor Wave Addition", icon: "〰️", prompt: "Drag two rotating phasors to watch waves reinforce or cancel completely!", formula: "A₁e^(iφ₁) + A₂e^(iφ₂) = A_sum e^(iφ_sum)" },
+          { id: "complex-division-inversion", tier: "hs", title: "Complex Division & Inversion", icon: "🔄", prompt: "Drag z₁ and z₂ to see 1/z₂ flip across the unit circle and subtract angles!", formula: "z₁/z₂ = (r₁/r₂)∠(θ₁ − θ₂) = z₁z̄₂/|z₂|²" },
+          { id: "rotating-triangle-similarities", tier: "hs", title: "Rotating Triangle Similarities", icon: "📐", prompt: "Drag multiplier w to spin and scale an entire triangle without warping any angle!", formula: "z ↦ w·z + b (spiral similarity)" },
+        ],
       },
       {
-        id: "roots-of-unity",
-        tier: "hs",
-        icon: "🌸",
-        title: "Roots of Unity (zⁿ = 1)",
-        prompt: "Pick polygon sides n and hop around the unit circle back to 1!",
-        speech: {
-          en: "Pick how many corners around the circle, then watch powers of a root hop neatly back to 1!",
-          fr: "Choisis le nombre de sommets du cercle et regarde les puissances rebondir jusqu’à 1 !",
-          zh: "选好正多边形的边数，看看单位根的幂次怎样一跳一跳回到 1！",
-          yue: "揀好正多邊形嘅邊數，睇下單位根嘅次方點樣一跳一跳返到去 1！",
-        },
-        biggerIdea: {
-          summary: "Which numbers spin n equal steps around the circle and land squarely back on 1? They sit like petals of a regular n-sided flower evenly spaced around the unit circle!",
-          formula: "ζ_k = e^(2πik / n),   k = 0, 1, …, n − 1\n(ζ_k)^n = e^(2πik) = 1",
-          note: "A root ζ_k visits every vertex if and only if gcd(k, n) = 1 (a primitive nth root).",
-        },
-        mount: mountRootsOfUnity,
-      },
-      {
-        id: "eulers-formula-spiral",
-        tier: "ug",
-        icon: "🐚",
-        title: "Euler's Formula & Spirals",
-        prompt: "Drag pole s = a + ib and scrub time t to bloom, orbit, or decay!",
-        speech: {
-          en: "Drag a and b in s equals a plus i b. Zero real part orbits the circle; negative spirals inward!",
-          fr: "Fais glisser a et b dans s = a + ib. Si a vaut zéro, on tourne en cercle ; négatif, la spirale rentre !",
-          zh: "拖动 s = a + ib。当实部 a 为 0 时绕单位圆旋转，a 小于 0 会向内螺旋衰减！",
-          yue: "拖動 s = a + ib。當實部 a 等於 0 時會繞住單位圓轉，a 細過 0 會向內螺旋衰減！",
-        },
-        biggerIdea: {
-          summary: "Euler discovered that imaginary growth turns straight-line exponential growth into smooth circular spinning! Adding a real part a lets the spinning arrow grow like a seashell spiral or gently settle down to rest.",
-          formula: "e^((a + ib)t) = e^(at) (cos(bt) + i sin(bt))\nAt a = 0, t = π:  e^(iπ) + 1 = 0",
-          note: "In differential equations and control theory, poles with Re(s) < 0 guarantee stability.",
-        },
-        mount: mountEulersSpiral,
-      },
-      {
-        id: "polynomial-roots-argand",
-        tier: "ug",
-        icon: "⚖️",
-        title: "Roots Collide & Split Off Axis",
-        prompt: "Lift the parabola above the ground and watch real roots fly off vertically!",
-        speech: {
-          en: "Lift the parabola above zero and watch two real roots collide and split into complex conjugates!",
-          fr: "Soulève la parabole au-dessus de zéro et vois les racines entrer en collision puis se séparer en conjugués !",
-          zh: "把抛物线往上抬离横轴，看看两个实根怎样碰撞后垂直分裂成一对共轭复根！",
-          yue: "將拋物線向上拉離橫軸，睇下兩個實根點樣相撞再垂直分裂成一對共軛複根！",
-        },
-        biggerIdea: {
-          summary: "When a parabola dips below zero, it crosses the real line twice. Lift its bottom valley up until it just kisses zero: the two roots collide! Lift it higher, and the roots do not vanish—they jump off the real line as mirror twins.",
-          formula: "z² + bz + c = (z − h)² + k = 0\nΔ = b² − 4c = −4k\nz = h ± √(−k)",
-          note: "By the Fundamental Theorem of Algebra, every degree-n polynomial has n complex roots (counted with multiplicity).",
-        },
-        mount: mountPolynomialRoots,
-      },
-      {
-        id: "mobius-conformal-map",
-        tier: "ms",
+        id: "u4-complex-analysis",
+        level: "ug",
+        course: "Undergraduate Complex Analysis",
+        title: "Unit 4 · Holomorphic Maps, Contours & Residues",
+        shortTitle: "Unit 4 · Analysis",
         icon: "🗺️",
-        title: "Conformal Maps: z², 1/z, Möbius",
-        prompt: "Slide the probe grid across complex maps—lines bend while right angles stay 90°!",
-        speech: {
-          en: "Slide the probe grid under complex maps. Lines bend into curves while ninety-degree corners stay ninety degrees!",
-          fr: "Fais glisser la grille-sonde sous des applications complexes : les droites se courbent mais les angles droits restent droits !",
-          zh: "拖动探测网格穿过复映射，直线会变弯，但九十度的直角交点依然保持九十度！",
-          yue: "拖動探測網格穿過複映射，直線會變彎，但九十度嘅直角交叉位依然保持九十度！",
-        },
-        biggerIdea: {
-          summary: "Holomorphic functions act like tiny local stretch-and-spin lenses at every point where their derivative isn't zero. That's why straight grid lines curve gently while every tiny 90-degree corner stays a crisp 90-degree corner!",
-          formula: "w = f(z):  dw ≈ f′(z₀) dz\nMöbius:  f(z) = (az + b)/(cz + d),  ad − bc ≠ 0",
-          note: "Möbius transformations map circles and lines to circles and lines, powering hyperbolic geometry and RF Smith charts.",
-        },
-        mount: mountMobiusConformal,
+        script: "units/u4-complex-analysis.js",
+        chapters: [
+          { id: "complex-log-branch-cuts", tier: "ug", title: "Logarithm Branch Cuts", icon: "✂️", prompt: "Drag z around 0 and watch Log(z) jump by 2πi when crossing the branch cut!", formula: "Log(z) = ln|z| + i Arg(z), Arg ∈ (−π, π]" },
+          { id: "cauchy-riemann-conformality", tier: "ug", title: "Cauchy-Riemann Conformality", icon: "🧭", prompt: "Compare holomorphic z² against non-holomorphic z̄ on a tiny probe square!", formula: "u_x = v_y, u_y = −v_x" },
+          { id: "mobius-conformal-map", tier: "ug", title: "Conformal Maps: z², 1/z, Möbius", icon: "🗺️", prompt: "Slide the probe grid across complex maps—lines bend while right angles stay 90°!", formula: "f(z) = (az+b)/(cz+d), ad − bc ≠ 0" },
+          { id: "joukowsky-airfoil-map", tier: "ug", title: "Joukowsky Airfoil Map", icon: "✈️", prompt: "Offset the circle center in z and watch w = z + 1/z sculpt a sleek airplane wing!", formula: "w = z + 1/z" },
+          { id: "cauchy-contour-winding", tier: "ug", title: "Cauchy Contour & Poles", icon: "🌀", prompt: "Lasso poles with your contour loop to count winding numbers and residues!", formula: "∮ f(z)dz = 2πi Σ n(γ, p_k) Res(f, p_k)" },
+          { id: "winding-numbers-argument-principle", tier: "ug", title: "Winding & Argument Principle", icon: "🎯", prompt: "Drag zero z₀ and pole p₀ across the unit loop to count N − P wraps around 0!", formula: "(1/2πi) ∮ (f'/f)dz = N − P" },
+          { id: "taylor-vs-laurent-annuli", tier: "ug", title: "Taylor vs Laurent Annuli", icon: "🍩", prompt: "Step degree N and drag z inside or outside the pole ring to watch Taylor vs Laurent converge!", formula: "1/(z−a) = Σ_{k≥0} a^k/z^{k+1} (|z|>|a|)" },
+          { id: "residue-theorem-poles", tier: "ug", title: "Residue Theorem & Real Integrals", icon: "⚡", prompt: "Drag upper-plane pole p = a + ib to evaluate ∫ dx/((x−a)² + b²) via one residue!", formula: "∫_{−∞}^∞ dx/((x−a)²+b²) = π/b" },
+          { id: "maximum-modulus-liouville", tier: "ug", title: "Maximum Modulus Principle", icon: "🏔️", prompt: "Explore inside the closed disk |z| ≤ R—the peak of |f(z)| always sits on the rim!", formula: "max_{|z|≤R}|f(z)| = max_{|z|=R}|f(z)|" },
+        ],
       },
       {
-        id: "mandelbrot-orbit-tracer",
-        tier: "ms",
+        id: "u5-dynamics-geometric-analysis",
+        level: "ms",
+        course: "Geometric Function Theory & Dynamics",
+        title: "Unit 5 · Riemann Sphere, Fractals & Automorphisms",
+        shortTitle: "Unit 5 · Dynamics",
         icon: "🌌",
-        title: "Mandelbrot Orbit Tracer",
-        prompt: "Drag seed c into bulbs and filaments to see orbits dance or shoot off to ∞!",
-        speech: {
-          en: "Drag seed c over the Mandelbrot set and watch the orbit spiral inside a bulb or escape past two!",
-          fr: "Fais glisser la graine c sur l’ensemble de Mandelbrot et observe l’orbite rester piégée ou s’échapper !",
-          zh: "在曼德勃罗集合上拖动种子 c，观察迭代轨道是留在螺旋芽里还是逃逸到无穷远！",
-          yue: "喺曼德勃羅集合上面拖動種子 c，睇下迭代軌道係留喺入面定係逃逸到無窮遠！",
-        },
-        biggerIdea: {
-          summary: "Start at zero, square it, add your secret seed c, and repeat forever! For dark seeds inside the Mandelbrot sea, the bouncing dots stay safely bounded; just outside the shoreline, the dots fling outward past radius 2 toward infinity.",
-          formula: "z₀ = 0,   z_{k+1} = z_k² + c\nc ∈ M  ⟺  sup_k |z_k| ≤ 2",
-          note: "Each circular bulb attached to the main cardioid corresponds to a stable periodic orbit of period p.",
-        },
-        mount: mountMandelbrotOrbit,
+        script: "units/u5-dynamics-geometric-analysis.js",
+        chapters: [
+          { id: "riemann-sphere-proj", tier: "ms", title: "Riemann Sphere Projection", icon: "🌐", prompt: "Aim light rays from the North Pole N = ∞ onto the unit sphere and plane!", formula: "P = (2x/(r²+1), 2y/(r²+1), (r²−1)/(r²+1))" },
+          { id: "schwarz-reflection-harmonic", tier: "ms", title: "Schwarz Reflection & Harmonics", icon: "🦋", prompt: "Drag the upper-plane probe to mirror holomorphic arcs across ℝ and inspect u ⊥ v contours!", formula: "f(z̄) = conj(f(z)), ∇²u = 0" },
+          { id: "analytic-continuation-disks", tier: "ms", title: "Analytic Continuation Chain", icon: "🔗", prompt: "Drag overlapping convergence disks around the pole z = −1 to continue the Taylor germ!", formula: "f₁(z) = f₂(z) on D₁ ∩ D₂" },
+          { id: "mandelbrot-orbit-tracer", tier: "ms", title: "Mandelbrot Orbit Tracer", icon: "🌌", prompt: "Drag seed c into bulbs and filaments to see orbits dance or shoot off to ∞!", formula: "z_{k+1} = z_k² + c, z₀ = 0" },
+          { id: "dirichlet-gamma-strips", tier: "ms", title: "Gamma & Reflection Strips", icon: "📊", prompt: "Drag s = σ + it in the strip to spot Γ(s) poles and test Euler's reflection identity!", formula: "Γ(s)Γ(1−s) = π / sin(πs)" },
+          { id: "blaschke-disk-automorphisms", tier: "ms", title: "Blaschke Disk Automorphisms", icon: "💿", prompt: "Drag zeros a₁, a₂ inside the unit disk and watch B(z) map ∂𝔻 onto ∂𝔻 twice!", formula: "B(z) = ∏ (z−a_k)/(1−ā_k z)" },
+          { id: "schwarz-christoffel-polygons", tier: "ms", title: "Schwarz-Christoffel Polygons", icon: "🔷", prompt: "Drag real-axis pre-vertices to bend the upper half-plane into a sharp polygonal corner!", formula: "f'(z) = C ∏ (z − x_k)^{α_k − 1}" },
+          { id: "fft-twiddle-factors", tier: "ms", title: "FFT Twiddle Roots of Unity", icon: "🎛️", prompt: "Tap frequency bins and inspect ω_N^k twiddle rotations powering the Cooley-Tukey FFT!", formula: "X[k] = Σ x[n] ω_N^{nk}, ω_N = e^{−2πi/N}" },
+        ],
       },
       {
-        id: "cauchy-contour-winding",
-        tier: "phd",
-        icon: "🌀",
-        title: "Cauchy Contour & Poles",
-        prompt: "Lasso poles with your contour loop to count winding numbers and residues!",
-        speech: {
-          en: "Drag the contour loop around poles at minus one and one to measure winding numbers and residues!",
-          fr: "Déplace le lacet autour des pôles en moins un et plus un pour compter l’indice et les résidus !",
-          zh: "拖动围道圈住正负一处的奇点，数一数绕数和留数总和！",
-          yue: "拖動圍道圈住正負一嘅奇點，數下繞數同留數總和！",
-        },
-        biggerIdea: {
-          summary: "In complex calculus, an integral around a closed lasso doesn't care how wiggly the rope is—it only cares which singular poles get caught inside the loop, and how many times the rope winds around each one!",
-          formula: "∮_γ f(z) dz = 2πi · Σ_k n(γ, p_k) · Res(f, p_k)",
-          note: "Notice that wrapping both poles of 1/(z² − 1) gives −1/2 + 1/2 = 0 cancellation!",
-        },
-        mount: mountCauchyContour,
+        id: "u6-advanced-analytic-theory",
+        level: "ms",
+        course: "Advanced Complex & Elliptic Theory",
+        title: "Unit 6 · Elliptic Tori, Modular j & Zeta",
+        shortTitle: "Unit 6 · Elliptic & Zeta",
+        icon: "🍩",
+        script: "units/u6-advanced-analytic-theory.js",
+        chapters: [
+          { id: "elliptic-weierstrass-torus", tier: "ms", title: "Elliptic Functions on a Torus", icon: "🍩", prompt: "Drag lattice period τ and probe z to see doubly periodic ℘(z; τ) wrap onto a torus!", formula: "℘(z + m + nτ) = ℘(z)" },
+          { id: "modular-j-invariant-sl2z", tier: "ms", title: "Modular j & SL₂(ℤ) Domain", icon: "🏛️", prompt: "Drag τ in the upper half-plane and apply T: τ+1 and S: −1/τ to fold into the keyhole!", formula: "F = {τ∈ℍ : |τ|≥1, |Re τ|≤1/2}" },
+          { id: "picard-essential-singularity", tier: "phd", title: "Picard's Great Theorem", icon: "🎇", prompt: "Zoom around z = 0 for e^(1/z) and drag target w₀—solutions crowd every neighborhood!", formula: "e^{1/z} = w₀ ⇒ z_k = 1/(ln|w₀| + i(θ+2πk))" },
+          { id: "riemann-zeta-critical-strip", tier: "phd", title: "Riemann Zeta Critical Strip", icon: "📉", prompt: "Scrub t along s = 1/2 + it and watch ζ(s) pass straight through 0 at non-trivial zeros!", formula: "ζ(s) = Σ n^{−s}, Re(s) = 1/2" },
+          { id: "hardy-spaces-poisson-kernel", tier: "ms", title: "Hardy Spaces & Poisson Kernel", icon: "🌊", prompt: "Drag interior point z = re^{iθ} toward the rim to watch the Poisson kernel peak sharply!", formula: "P_r(φ) = (1 − r²)/(1 − 2r cos φ + r²)" },
+          { id: "mittag-leffler-pole-series", tier: "phd", title: "Mittag-Leffler Pole Expansions", icon: "🎹", prompt: "Add integer poles ±1, ±2, … to watch the partial-fraction series converge to π cot(πz)!", formula: "π cot(πz) = 1/z + Σ 2z/(z² − n²)" },
+          { id: "complex-projective-cp1", tier: "phd", title: "Complex Projective Line ℂℙ¹", icon: "🌐", prompt: "Drag point z between Chart U₀ and Chart U₁ (w = 1/z) to glue infinity seamlessly!", formula: "[z₀ : z₁] ∼ [1 : z] ∼ [w : 1], w = 1/z" },
+          { id: "nevanlinna-value-distribution", tier: "phd", title: "Nevanlinna Value Distribution", icon: "🎯", prompt: "Drag radius r and target a to balance proximity m(r,a) and zero-counting N(r,a)!", formula: "m(r,a) + N(r,a) = T(r,f) + O(1)" },
+        ],
       },
       {
-        id: "riemann-sphere-proj",
-        tier: "phd",
-        icon: "🌐",
-        title: "Riemann Sphere Projection",
-        prompt: "Aim light rays from the North Pole N = ∞ onto the unit sphere and plane!",
-        speech: {
-          en: "Shine stereographic rays from the North Pole infinity through the unit sphere down onto the complex plane!",
-          fr: "Projette des rayons depuis le pôle Nord infini à travers la sphère unité jusqu’au plan complexe !",
-          zh: "从代表无穷远的北极发出球极投影光线，穿过单位球面落到复平面上！",
-          yue: "由代表無窮遠嘅北極發出球極投影光線，穿過單位球面落到複平面上面！",
-        },
-        biggerIdea: {
-          summary: "Where does infinity live? Wrap the entire infinite complex plane snugly around a round globe! A laser beam from the North Pole hits every point on the plane—except the North Pole itself, which becomes the single point ∞.",
-          formula: "P(X,Y,Z) = (2x/(r²+1), 2y/(r²+1), (r²−1)/(r²+1))\nr² = x² + y² = |z|²",
-          note: "Stereographic projection is conformal and compactifies ℂ into the Riemann sphere ℂ̂ = ℂ ∪ {∞}.",
-        },
-        mount: mountRiemannSphere,
+        id: "u7-phd-riemann-teichmuller",
+        level: "phd",
+        course: "Riemann Surfaces, Sheaves & Gauge Toys",
+        title: "Unit 7 · Teichmüller, Sheaves & Moduli",
+        shortTitle: "Unit 7 · PhD Surfaces",
+        icon: "💎",
+        script: "units/u7-phd-riemann-teichmuller.js",
+        chapters: [
+          { id: "teichmuller-quasiconformal", tier: "phd", title: "Teichmüller Quasiconformal Ellipses", icon: "🥚", prompt: "Drag Beltrami μ inside the unit disk to stretch circles into tilted K-quasiconformal ellipses!", formula: "∂_z̄ f = μ ∂_z f, K = (1+|μ|)/(1−|μ|)" },
+          { id: "riemann-surfaces-branch-gluing", tier: "phd", title: "Riemann Surfaces & Branch Cuts", icon: "🌀", prompt: "Loop z around branch point ±1 of √(z² − 1) to watch your point swap sheets across the cut!", formula: "w² = z² − 1 (two-sheeted cover)" },
+          { id: "sheaf-cech-cocycles", tier: "phd", title: "Sheaf Cohomology & Čech Cocycles", icon: "🧩", prompt: "Adjust transition integers g₁₂, g₂₃, g₃₁ on overlapping cover disks to test H¹ obstruction!", formula: "(δg)₁₂₃ = g₁₂ + g₂₃ + g₃₁ ∈ ℤ" },
+          { id: "hodge-decomposition-torus", tier: "phd", title: "Hodge Decomposition on Tori", icon: "🎼", prompt: "Split a periodic 1-form on the torus into exact df, coexact δβ, and harmonic h = a dx + b dy!", formula: "ω = df + δβ + h, Δh = 0" },
+          { id: "bergman-kernel-reproducing", tier: "phd", title: "Bergman Kernel & Reproducing Disk", icon: "💎", prompt: "Drag base point w toward ∂𝔻 to watch the reproducing kernel K(z,w) spike near the rim!", formula: "K_𝔻(z,w) = 1 / (π(1 − z w̄)²)" },
+          { id: "padic-complex-cp-contrast", tier: "phd", title: "p-Adic Complex Plane ℂ_p", icon: "🌳", prompt: "Explore ultrametric balls in ℂ_p where every interior point is the center of its own disk!", formula: "|x + y|_p ≤ max(|x|_p, |y|_p)" },
+          { id: "seiberg-witten-holomorphicity", tier: "phd", title: "Holomorphic Gauge & Monodromy", icon: "⚡", prompt: "Loop modulus u around the monopole and dyon points ±Λ² to trigger SL₂(ℤ) monodromy!", formula: "a_D = ∂ℱ/∂a, M_∞ = −T⁻²" },
+          { id: "kleinian-limit-sets", tier: "phd", title: "Kleinian Groups & Limit Sets", icon: "❄️", prompt: "Drag paired Schottky circles closer to touch and watch a fractal Kleinian limit set bloom!", formula: "Λ(Γ) ⊂ ℂ̂ (Indra's necklace)" },
+        ],
+      },
+      {
+        id: "u8-extra-complex-applications",
+        level: "ug",
+        isExtra: true,
+        course: "Extra Material · Engineering, Physics & Challenges",
+        title: "Unit 8 · Circuits, Quantum, Droste & Fluids",
+        shortTitle: "Unit 8 · Extra Labs",
+        icon: "🌟",
+        script: "units/u8-extra-complex-applications.js",
+        chapters: [
+          { id: "escher-droste-conformal-spiral", tier: "3-6", isExtra: true, title: "Escher Droste Conformal Spiral", icon: "🌀", prompt: "Drag the spiral twist handle to warp nested frames into an infinite Droste whirlpool!", formula: "w = exp(c · log z)" },
+          { id: "challenge-mandelbrot-bulb-hunter", tier: "7-12", isExtra: true, title: "Challenge: Mandelbrot Bulb Hunter", icon: "🔍", prompt: "Pick a target period p and drag seed c into the Mandelbrot bulb that dances in a p-loop!", formula: "z₀ = 0, z_{k+p} ≈ z_k" },
+          { id: "quantum-probability-amplitudes", tier: "hs", isExtra: true, title: "Quantum Amplitude Interference", icon: "⚛️", prompt: "Spin the relative phase φ between two complex paths to switch constructive glow to dark!", formula: "P = |ψ₁ + ψ₂|² = |ψ₁|² + |ψ₂|² + 2Re(ψ₁ψ̄₂)" },
+          { id: "audio-phase-vocoder", tier: "hs", isExtra: true, title: "Audio Phase Vocoder Harmonics", icon: "🎵", prompt: "Drag the harmonic phasor speed and listen to complex rotating tones synthesize chords!", formula: "x(t) = Re Σ A_k e^{i(ω_k t + φ_k)}" },
+          { id: "ac-impedance-phasors", tier: "ug", isExtra: true, title: "AC Circuit Impedance Phasors", icon: "🔌", prompt: "Drag AC frequency ω to balance inductive jωL against capacitive 1/(jωC) at resonance!", formula: "Z = R + j(ωL − 1/(ωC))" },
+          { id: "hilbert-analytic-signal", tier: "ug", isExtra: true, title: "Analytic Hilbert Signal", icon: "📡", prompt: "Toggle modulation and scrub time t to see real wave x(t) spin as z_a(t) = x(t) + iℋ{x}(t)!", formula: "z_a(t) = A(t) e^{iφ(t)}" },
+          { id: "nyquist-pole-zero-stability", tier: "ms", isExtra: true, title: "Control Nyquist & Pole-Zero", icon: "🎛️", prompt: "Drag open-loop pole s across the imaginary axis and watch the Nyquist loop circle −1!", formula: "1 + K·G(s) = 0 (Nyquist criterion)" },
+          { id: "mri-kspace-phase-encoding", tier: "ms", isExtra: true, title: "MRI k-Space Phase Encoding", icon: "🧲", prompt: "Drag gradient (k_x, k_y) in complex k-space to paint standing phase waves across the slice!", formula: "S(k_x, k_y) = ∬ ρ(x,y) e^{−i(k_x x + k_y y)} dxdy" },
+          { id: "fluid-potential-flow-cylinder", tier: "phd", isExtra: true, title: "Fluid Flow & Kutta-Joukowsky Lift", icon: "🌊", prompt: "Drag circulation Γ around the cylinder to bend streamlines and generate aerodynamic lift!", formula: "w(z) = U(z + R²/z) + (iΓ/2π) ln z" },
+        ],
       },
     ],
   });
+
+  document.title = "Complex Numbers · Turning Numbers · Baby Apps";
 })();
