@@ -402,21 +402,22 @@
 .stem-status-pill {
   flex: 0 0 auto;
   min-height: 30px;
-  padding: 4px 12px;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: var(--surface-low);
   color: var(--ink);
   border: 1px solid var(--line);
-  font-size: 13px;
+  font-size: clamp(11px, 1.5vw, 13px);
   font-weight: 700;
+  line-height: 1.24;
   font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
+  max-width: 100%;
 }
 
 .stem-status-pill[data-tone="good"],
@@ -537,17 +538,27 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
+  min-width: 0;
 }
 
 .stem-readout-label {
   color: var(--muted);
   font-weight: 700;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 76%;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .stem-readout-val {
   color: var(--ink);
   font-weight: 800;
   font-family: var(--font-mono);
+  flex: 1 1 0%;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 /* Optional reading: collapsed by default, internally bounded so page never scrolls */

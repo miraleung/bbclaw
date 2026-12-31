@@ -107,7 +107,7 @@
     const halo = ctx.shape(g, "circle", {
       cx: x,
       cy: y - 8,
-      r: 26 + b * 22,
+      r: 24 + b * 14,
       fill: "#facc15",
       opacity: b > 0.02 ? clamp(b * 0.38, 0.05, 0.55) : 0,
     });
@@ -154,7 +154,7 @@
     if (label) {
       ctx.shape(g, "text", {
         x,
-        y: y + 39,
+        y: y + 45,
         "text-anchor": "middle",
         "font-size": 12,
         "font-weight": 800,
@@ -252,7 +252,7 @@
             d: "M 505 245 L 505 296 L 135 296 L 135 225",
             trayX: 435,
             trayY: 325,
-            hit: { x: 125, y: 240, w: 395, h: 70 },
+            hit: { x: 125, y: 245, w: 395, h: 65 },
           },
         ];
 
@@ -369,7 +369,7 @@
           x: 268,
           y: 32,
           width: 112,
-          height: 76,
+          height: 88,
           fill: "transparent",
         });
         const switchLbl = ctx.shape(switchGroup, "text", {
@@ -388,7 +388,7 @@
         });
 
         drawBattery(ctx, svg, 135, 200, "3.0 V");
-        const bulb = drawBulb(ctx, svg, 505, 205, 0, "Lamp");
+        const bulb = drawBulb(ctx, svg, 505, 195, 0, "Lamp");
 
         // Charge dots along loop
         const dotsLayer = ctx.shape(svg, "g", { opacity: 0 });
@@ -573,11 +573,11 @@
           "stroke-width": 8,
           "stroke-dasharray": "9 8",
         });
-        ctx.shape(bypassGroup, "rect", { x: 290, y: 110, width: 80, height: 170, fill: "transparent" });
+        ctx.shape(bypassGroup, "rect", { x: 270, y: 110, width: 120, height: 170, fill: "transparent" });
         const bypassTag = ctx.shape(bypassGroup, "rect", {
-          x: 274,
+          x: 270,
           y: 176,
-          width: 112,
+          width: 120,
           height: 34,
           rx: 17,
           fill: "var(--surface)",

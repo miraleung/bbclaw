@@ -509,7 +509,7 @@
     const hTarget = ctx.handle(handleLayer, toPx(c1 * v1[0] + c2 * v2[0]), toPy(c1 * v1[1] + c2 * v2[1]), {
       color: "#6d28d9",
       r: 12,
-      label: "sum",
+      label: "★",
       attrs: { "aria-label": "Drag linear combination c1*v1 + c2*v2" },
       onDrag: {
         onMove: (px, py) => {
@@ -560,11 +560,24 @@
 
       moveHandle(h2, toPx(v2[0]), toPy(v2[1]));
       moveHandle(hTarget, toPx(sx), toPy(sy));
+      ctx.shape(
+        spanLayer,
+        "text",
+        {
+          x: clamp(toPx(sx) + 28, 60, 568),
+          y: clamp(toPy(sy) + 4, 24, 376),
+          "text-anchor": "start",
+          "font-size": 12.5,
+          "font-weight": 800,
+          fill: "#6d28d9",
+        },
+        "sum",
+      );
 
       ctx.status(
         collinear
-          ? "⚠️ Collinear! v₁ and v₂ lie on the same line, collapsing their 2D span to 1D!"
-          : "Independent vectors span the full 2D plane — every grid point is reachable!",
+          ? "⚠️ Collinear! v₁ & v₂ share a line, collapsing span to 1D!"
+          : "Independent vectors span 2D — every point is reachable!",
         collinear ? "warn" : "good",
       );
 
@@ -1306,7 +1319,7 @@
 
       moveHandle(h2, toPx(v2[0]), toPy(v2[1]));
 
-      ctx.status(`Subtracting projection along q₁ leaves orthogonal w₂ — then normalizing yields unit square (q₁, q₂)!`);
+      ctx.status(`Subtract q₁ shadow to get orthogonal w₂ and unit (q₁, q₂)!`);
       addReadout(ctx, [
         ["Unit Basis q₁", `(${fmt(q1[0], 2)}, ${fmt(q1[1], 2)})`, "#0284c7"],
         ["Unit Basis q₂", `(${fmt(q2[0], 2)}, ${fmt(q2[1], 2)})`, "#0f6e56"],
@@ -1403,7 +1416,7 @@
 
       ctx.shape(drawLayer, "text", { x: 86, y: 68, "font-size": 15, "font-weight": 900, fill: st.color }, st.label);
 
-      ctx.status(`SVD breaks ANY matrix into Rotate (Vᵀ) → Axis Stretch (Σ: σ₁=${s1}, σ₂=${s2}) → Rotate (U)!`);
+      ctx.status(`SVD = Rotate (Vᵀ) → Stretch (Σ: ${s1}, ${s2}) → Rotate (U)!`);
       addReadout(ctx, [
         ["Active Stage", `${stageIdx} / 3`, st.color],
         ["Singular Values", `σ₁ = ${s1}, σ₂ = ${s2}`],

@@ -1860,7 +1860,7 @@
         class: "vec-svg-panel",
         "stroke-width": 1.5,
       });
-      placeLabel(ctx, drawLayer, x + 12, y + 24, title, "var(--vec-svg-ink)", "start", 12.5);
+      placeLabel(ctx, drawLayer, x + 10, y + 24, title, "var(--vec-svg-ink)", "start", 11.5);
       const maxVal = Math.max(rhs, lhs, 1e-6);
       const barW = w - 24;
       const lhsW = clamp((lhs / maxVal) * barW, 0, barW);
@@ -1925,8 +1925,8 @@
       moveHandle(hv, toPx(sx), toPy(sy));
 
       // Right-hand live gauges
-      drawGauge(446, 46, 174, "Cauchy: |u·v| ≤ ‖u‖‖v‖", absDot, prodNorm, isCollinear ? "var(--vec-svg-green)" : "var(--vec-svg-blue)");
-      drawGauge(446, 198, 174, "Triangle: ‖u+v‖ ≤ ‖u‖+‖v‖", nSum, sumNorm, sameDir ? "var(--vec-svg-green)" : "var(--vec-svg-amber)");
+      drawGauge(428, 46, 188, "Cauchy: |u·v| ≤ ‖u‖‖v‖", absDot, prodNorm, isCollinear ? "var(--vec-svg-green)" : "var(--vec-svg-blue)");
+      drawGauge(428, 198, 188, "Triangle: ‖u+v‖ ≤ ‖u‖+‖v‖", nSum, sumNorm, sameDir ? "var(--vec-svg-green)" : "var(--vec-svg-amber)");
 
       if (sameDir && !hitEqBefore) ctx.sfx.win();
       hitEqBefore = sameDir;

@@ -1397,7 +1397,7 @@
     const ptHandle = ctx.handle(handleLayer, ox + uFn(b) * ux, oy - vFn(b) * vy, {
       color: "#d97706",
       r: 13,
-      label: "(u,v)",
+      label: "●",
       pulse: true,
       attrs: { "aria-label": "Drag corner (u, v) along the curve" },
       onDrag: {
@@ -1449,6 +1449,19 @@
       ctx.shape(boxLayer, "text", { x: ox + uEnd * ux * 0.35, y: oy - vEnd * vy * 0.68, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--cat-numbers-ink)" }, "∫ u dv");
 
       moveHandle(ptHandle, ox + uEnd * ux, oy - vEnd * vy);
+      ctx.shape(
+        boxLayer,
+        "text",
+        {
+          x: ox + uEnd * ux - 28,
+          y: oy - vEnd * vy + Math.min(22, Math.max(14, vEnd * vy - 6)),
+          "text-anchor": "end",
+          "font-size": 12,
+          "font-weight": 800,
+          fill: "var(--cat-numbers-ink)",
+        },
+        "(u,v)",
+      );
 
       const uvArea = uEnd * vEnd;
       // v = 0.35 u^2 => int v du = 0.35/3 * u^3, int u dv = 0.7/3 * u^3
@@ -1812,7 +1825,7 @@
     const yHandle = ctx.handle(handleLayer, 84, toPy(probeY), {
       color: "#6d28d9",
       r: 13,
-      label: "y",
+      label: "",
       pulse: true,
       attrs: { "aria-label": "Drag horizontal slice height y" },
       onDrag: {
@@ -1905,14 +1918,16 @@
       // Probe level line at y = probeY
       const pyProbe = toPy(probeY);
       ctx.shape(plotLayer, "line", { x1: 84, y1: pyProbe, x2: 560, y2: pyProbe, stroke: "#6d28d9", "stroke-width": 2.5, "stroke-dasharray": "6 4" });
-      ctx.shape(plotLayer, "text", { x: 554, y: pyProbe - 8, "text-anchor": "end", "font-size": 12.5, "font-weight": 900, fill: "var(--violet)" }, `μ({f > ${fmt(probeY, 1)}}) = ${fmt(levelMeasure, 2)}`);
+      ctx.shape(plotLayer, "text", { x: 54, y: pyProbe + 4, "text-anchor": "end", "font-size": 12.5, "font-weight": 900, fill: "var(--violet)" }, "y");
+      ctx.shape(plotLayer, "rect", { x: 356, y: 58, width: 204, height: 28, rx: 10, fill: "var(--surface)", stroke: "#6d28d9", "stroke-width": 1.6 });
+      ctx.shape(plotLayer, "text", { x: 458, y: 76, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--violet)" }, `μ({f > ${fmt(probeY, 1)}}) = ${fmt(levelMeasure, 2)}`);
 
       moveHandle(yHandle, 84, pyProbe);
 
       ctx.status(
         mode === "lebesgue"
-          ? `Lebesgue slices horizontally by value y — measuring sets {x : f(x) > y}!`
-          : `Riemann slices vertically along the x-axis (sum ≈ ${fmt(riemannSum, 2)}).`,
+          ? `Lebesgue slices horizontally by y — measuring {x : f(x) > y}!`
+          : `Riemann slices vertically along x (sum ≈ ${fmt(riemannSum, 2)}).`,
       );
       addReadout(ctx, [
         ["Slicing Style", mode === "lebesgue" ? "Lebesgue (dy)" : "Riemann (dx)", "#6d28d9"],
@@ -1990,7 +2005,7 @@
     const midHandle = ctx.handle(handleLayer, toPx(xm), toPy(ym), {
       color: "#d97706",
       r: 14,
-      label: "bend",
+      label: "✦",
       pulse: true,
       attrs: { "aria-label": "Drag path bend handle to minimize descent time" },
       onDrag: {
@@ -2036,11 +2051,25 @@
       ctx.shape(plotLayer, "circle", { cx: toPx(4), cy: toPy(0), r: 7, fill: "#15803d" });
 
       moveHandle(midHandle, toPx(xm), toPy(ym));
+      const bendY = toPy(ym);
+      ctx.shape(
+        plotLayer,
+        "text",
+        {
+          x: toPx(xm),
+          y: bendY > 290 ? bendY - 30 : bendY + 34,
+          "text-anchor": "middle",
+          "font-size": 12,
+          "font-weight": 800,
+          fill: "#b45309",
+        },
+        "bend",
+      );
 
       ctx.status(
         beatStraight
-          ? `⚡ Dipping steep early wins speed! Your curve beats the straight line (${fmt(curT, 3)}s < ${fmt(straightTime, 3)}s)!`
-          : `Drag the gold bend down-left — steeper early drop beats the shortest distance!`,
+          ? `⚡ Steep early dip wins! Curve beats line (${fmt(curT, 2)}s < ${fmt(straightTime, 2)}s)!`
+          : `Drag gold bend down-left — steep drop beats straight!`,
         beatStraight ? "good" : "",
       );
       addReadout(ctx, [

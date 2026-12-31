@@ -685,8 +685,8 @@
     const layer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const xMin = 36;
-    const xMax = 604;
+    const xMin = 44;
+    const xMax = 596;
     const lineY = 248;
     const valToX = (v) => xMin + ((v + 10) / 30) * (xMax - xMin);
     const xToVal = (px) => clamp(Math.round(((px - xMin) / (xMax - xMin)) * 30 - 10), -10, 20);
@@ -761,9 +761,9 @@
 
       // Negative region tint
       ctx.shape(layer, "rect", {
-        x: xMin - 8,
+        x: xMin - 20,
         y: 196,
-        width: valToX(0) - (xMin - 8),
+        width: valToX(0) - (xMin - 20),
         height: 98,
         rx: 12,
         fill: "var(--m-red-soft)",
@@ -860,7 +860,7 @@
         "text",
         {
           x: clamp(landX, 72, 568),
-          y: lineY + 48,
+          y: lineY + 66,
           "text-anchor": "middle",
           "font-size": 13,
           "font-weight": 800,
@@ -2207,17 +2207,17 @@
       ctx.shape(layer, "rect", { x: 36, y: 148, width: 568, height: 156, rx: 18, fill: "var(--m-svg-panel)", stroke: "var(--m-svg-line)", "stroke-width": 1.6 });
       const str = val.toString(base).toUpperCase().padStart(base === 2 ? 8 : 2, "0");
       const digits = str.split("");
-      const cardW = Math.min(110, 480 / digits.length - 8);
-      const startX = 320 - (digits.length * (cardW + 8) - 8) / 2;
+      const cardW = Math.min(110, 536 / digits.length - 6);
+      const startX = 320 - (digits.length * (cardW + 6) - 6) / 2;
 
       ctx.shape(layer, "text", { x: 320, y: 174, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800, fill: "var(--m-svg-ink)" }, `Base ${base} Positional Breakdown`);
 
       digits.forEach((d, idx) => {
         const power = digits.length - 1 - idx;
-        const dx = startX + idx * (cardW + 8);
+        const dx = startX + idx * (cardW + 6);
         ctx.shape(layer, "rect", { x: dx, y: 188, width: cardW, height: 96, rx: 12, fill: "var(--m-svg-card)", stroke: "var(--m-purple)", "stroke-width": 1.8 });
         ctx.shape(layer, "text", { x: dx + cardW / 2, y: 234, "text-anchor": "middle", "font-size": 24, "font-weight": 900, fill: "var(--m-purple-ink)" }, d);
-        ctx.shape(layer, "text", { x: dx + cardW / 2, y: 266, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--m-svg-muted)" }, `${base}^${power}=${Math.pow(base, power)}`);
+        ctx.shape(layer, "text", { x: dx + cardW / 2, y: 266, "text-anchor": "middle", "font-size": digits.length >= 6 ? 10.5 : 12, "font-weight": 700, fill: "var(--m-svg-muted)" }, `${base}^${power}=${Math.pow(base, power)}`);
       });
 
       // Bottom slider bar
@@ -2294,7 +2294,7 @@
       color: "#0284c7",
       r: 12,
       hitR: 24,
-      label: "m,n",
+      label: "★",
       pulse: true,
       attrs: { "aria-label": "Drag (m, n) generator lattice point" },
       onDrag: {
@@ -2371,6 +2371,19 @@
 
       const hp = ptOf(m, n);
       moveHandle(mnHandle, hp.x, hp.y);
+      ctx.shape(
+        layer,
+        "text",
+        {
+          x: m >= 7 ? hp.x - 18 : hp.x + 18,
+          y: hp.y + 22,
+          "text-anchor": "middle",
+          "font-size": 11.5,
+          "font-weight": 800,
+          fill: "#0284c7",
+        },
+        "m,n",
+      );
 
       ctx.status(`(m=${m}, n=${n}) → (${a}, ${b}, ${c}) — ${primitive ? "Primitive!" : "Scaled multiple."}`, primitive ? "good" : "");
       addReadout(ctx, [

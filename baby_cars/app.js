@@ -45,7 +45,7 @@
         ctx.stage.append(svg);
 
         let psi = 18;
-        let chuckPos = { x: 82, y: 318 };
+        let chuckPos = { x: 118, y: 318 };
         let chuckConnected = false;
         let tightened = [];
         let won = false;
@@ -58,8 +58,8 @@
         ctx.shape(svg, "text", { x: 476, y: 40, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, "2. Star Lug Pattern");
 
         // Compressor tank & hose
-        ctx.shape(svg, "rect", { x: 30, y: 270, width: 58, height: 84, rx: 14, fill: "var(--sky)", stroke: "var(--ink)", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 59, y: 316, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f172a" }, "AIR");
+        ctx.shape(svg, "rect", { x: 24, y: 270, width: 68, height: 84, rx: 14, fill: "var(--sky)", stroke: "var(--ink)", "stroke-width": 2 });
+        ctx.shape(svg, "text", { x: 58, y: 316, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f172a" }, "AIR");
         const hose = ctx.shape(svg, "path", { fill: "none", stroke: "#0284c7", "stroke-width": 6, "stroke-linecap": "round" });
 
         // Tire & gauge
@@ -130,7 +130,7 @@
         // Draggable air chuck
         const chuck = ctx.handle(svg, 0, 0, {
           color: "#0284c7",
-          r: 16,
+          r: 20,
           hitR: 28,
           label: "AIR",
           pulse: true,
@@ -154,6 +154,7 @@
             },
           },
         });
+        chuck.querySelector("text")?.setAttribute("font-size", "11.5");
 
         pumpTimer = setInterval(() => {
           if (!chuckConnected) return;
@@ -167,7 +168,7 @@
 
         function render() {
           moveHandle(chuck, chuckPos.x, chuckPos.y);
-          hose.setAttribute("d", `M 88 308 Q 130 355 ${chuckPos.x.toFixed(1)} ${chuckPos.y.toFixed(1)}`);
+          hose.setAttribute("d", `M 92 308 Q 130 355 ${chuckPos.x.toFixed(1)} ${chuckPos.y.toFixed(1)}`);
 
           const psiFrac = clamp(psi / 45, 0.08, 1);
           psiBar.setAttribute("width", (196 * psiFrac).toFixed(1));
@@ -220,14 +221,14 @@
           ctx.btn("💨 Bleed -2 PSI", () => {
             psi = Math.max(12, psi - 2);
             chuckConnected = false;
-            chuckPos = { x: 82, y: 318 };
+            chuckPos = { x: 118, y: 318 };
             ctx.sfx.whoosh();
             render();
           }),
           ctx.btn("↺ Reset Tire", () => {
             psi = 18;
             chuckConnected = false;
-            chuckPos = { x: 82, y: 318 };
+            chuckPos = { x: 118, y: 318 };
             tightened = [];
             won = false;
             ctx.sfx.pop();
@@ -716,8 +717,8 @@
 
         // New pad tray
         const newPadBtn = ctx.shape(svg, "g", { style: "cursor:pointer" });
-        ctx.shape(newPadBtn, "rect", { x: 54, y: 300, width: 142, height: 58, rx: 12, fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "5 4" });
-        ctx.shape(newPadBtn, "rect", { x: 72, y: 314, width: 30, height: 30, rx: 4, fill: "#10b981" });
+        ctx.shape(newPadBtn, "rect", { x: 40, y: 300, width: 178, height: 58, rx: 12, fill: "var(--surface)", stroke: "var(--accent)", "stroke-width": 2, "stroke-dasharray": "5 4" });
+        ctx.shape(newPadBtn, "rect", { x: 54, y: 314, width: 26, height: 30, rx: 4, fill: "#10b981" });
         ctx.shape(newPadBtn, "text", { x: 148, y: 334, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent)" }, "New 12mm Pad");
         newPadBtn.addEventListener("click", () => {
           if (padState === "piston_back") {
@@ -1084,7 +1085,7 @@
         const cable = ctx.shape(svg, "path", { fill: "none", stroke: "#0284c7", "stroke-width": 6, "stroke-linecap": "round" });
         const plugHandle = ctx.handle(svg, 0, 0, {
           color: "#0284c7",
-          r: 17,
+          r: 23,
           hitR: 28,
           label: "OBD",
           pulse: true,
@@ -1102,6 +1103,7 @@
             },
           },
         });
+        plugHandle.querySelector("text")?.setAttribute("font-size", "12");
 
         // Engine Bay Parts (right)
         ctx.shape(svg, "rect", { x: 314, y: 18, width: 308, height: 364, rx: 18, fill: "var(--surface-low)", stroke: "var(--line)" });
@@ -1449,8 +1451,8 @@
         let last = performance.now();
 
         // Left: Planetary gearset
-        ctx.shape(svg, "rect", { x: 16, y: 16, width: 280, height: 248, rx: 16, fill: "var(--surface-low)", stroke: "var(--line)" });
-        ctx.shape(svg, "text", { x: 156, y: 38, "text-anchor": "middle", "font-size": 13, "font-weight": 800 }, "Planetary Split (Ring=MG2, Sun=MG1)");
+        ctx.shape(svg, "rect", { x: 14, y: 16, width: 284, height: 248, rx: 16, fill: "var(--surface-low)", stroke: "var(--line)" });
+        ctx.shape(svg, "text", { x: 156, y: 38, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800 }, "Planetary Split (Ring=MG2, Sun=MG1)");
         const ringG = ctx.shape(svg, "circle", { cx: 156, cy: 148, r: 86, fill: "none", stroke: "#0284c7", "stroke-width": 16, "stroke-dasharray": "14 6" });
         const carrierG = ctx.shape(svg, "g", {});
         [0, 1, 2, 3].forEach((i) => {
@@ -1972,8 +1974,8 @@
         ctx.shape(svg, "text", { x: 511, y: 116, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#fff" }, "Inverter (+4 kW)");
         ctx.shape(svg, "text", { x: 511, y: 140, "text-anchor": "middle", "font-size": 12, fill: "#ffedd5" }, "Waste Heat");
 
-        ctx.shape(svg, "rect", { x: 44, y: 248, width: 170, height: 96, rx: 14, fill: "#6d28d9", stroke: "var(--ink)", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 129, y: 290, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#fff" }, "Heat Pump (COP 2.8)");
+        ctx.shape(svg, "rect", { x: 30, y: 248, width: 198, height: 96, rx: 14, fill: "#6d28d9", stroke: "var(--ink)", "stroke-width": 2 });
+        ctx.shape(svg, "text", { x: 129, y: 290, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "#fff" }, "Heat Pump (COP 2.8)");
         ctx.shape(svg, "text", { x: 129, y: 314, "text-anchor": "middle", "font-size": 12, fill: "#ede9fe" }, "+10 kW Thermal");
 
         ctx.shape(svg, "rect", { x: 426, y: 248, width: 170, height: 96, rx: 14, fill: "#475569", stroke: "var(--ink)", "stroke-width": 2 });
@@ -1982,7 +1984,7 @@
 
         // Pipes
         const pipeBattInv = ctx.shape(svg, "path", { d: "M 214 122 L 284 180 M 426 122 L 356 180", fill: "none", stroke: "#cbd5e1", "stroke-width": 10, "stroke-linecap": "round" });
-        const pipeBattHP = ctx.shape(svg, "path", { d: "M 129 170 L 129 248 M 214 286 L 284 226", fill: "none", stroke: "#cbd5e1", "stroke-width": 10, "stroke-linecap": "round" });
+        const pipeBattHP = ctx.shape(svg, "path", { d: "M 129 170 L 129 248 M 228 286 L 284 226", fill: "none", stroke: "#cbd5e1", "stroke-width": 10, "stroke-linecap": "round" });
         const pipeRad = ctx.shape(svg, "path", { d: "M 426 286 L 356 226", fill: "none", stroke: "#cbd5e1", "stroke-width": 10, "stroke-linecap": "round" });
 
         // Center Octovalve
@@ -2021,7 +2023,7 @@
           if (warm) {
             ctx.status("Optimal 25°C preconditioning window! 250 kW DC Fast-Charge ready!", "good");
           } else if (route === "radiator" && tBatt < 10) {
-            ctx.status("Warning: Radiator loop dumps heat into -15°C air — switch to Heat Pump!", "warn");
+            ctx.status("Radiator dumps heat to -15°C air — switch to Heat Pump!", "warn");
           } else {
             ctx.status(`Preconditioning: ${tBatt.toFixed(1)}°C · Max Charge ${maxKw} kW`);
           }

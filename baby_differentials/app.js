@@ -471,7 +471,7 @@
     const h1 = ctx.handle(handleLayer, 280, 200, {
       color: "#d97706",
       r: 12,
-      label: "x+dx",
+      label: "+",
       attrs: { "aria-label": "Drag offset point x0 plus dx" },
       onDrag: {
         onMove: (px) => {
@@ -553,8 +553,12 @@
 
       ctx.shape(plotLayer, "text", { x: 92, y: 74, "font-size": 15, "font-weight": 900, fill: "var(--accent)" }, `f(x) = ${c.name}  ·  ${c.formula}`);
 
+      const h1x = toPx(x1);
+      const h1y = clamp(toPy(actual), 52, 342);
       moveHandle(h0, toPx(x0), clamp(toPy(y0), 52, 342));
-      moveHandle(h1, toPx(x1), clamp(toPy(actual), 52, 342));
+      moveHandle(h1, h1x, h1y);
+      const lblY = h1y > 296 ? h1y - 28 : h1y + 34;
+      ctx.shape(plotLayer, "text", { x: clamp(h1x, 108, 548), y: lblY, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#b45309" }, "x+dx");
 
       ctx.status(`Curve ${c.name}: dy = ${fmt(dy, 3)} vs true Δy = ${fmt(deltaY, 3)} (gap ${fmt(err, 4)})`);
       addReadout(ctx, [
@@ -608,7 +612,7 @@
     const cornerBase = ctx.handle(handleLayer, ox + x * sc, oy - y * sc, {
       color: "#0f6e56",
       r: 12,
-      label: "(x,y)",
+      label: "",
       attrs: { "aria-label": "Drag base width and height (x, y)" },
       onDrag: {
         onMove: (px, py) => {
@@ -627,7 +631,7 @@
     const cornerTol = ctx.handle(handleLayer, ox + (x + dx) * sc, oy - (y + dy) * sc, {
       color: "#dc2626",
       r: 13,
-      label: "+tol",
+      label: "",
       pulse: true,
       attrs: { "aria-label": "Drag tolerance handle (dx, dy)" },
       onDrag: {
@@ -713,6 +717,8 @@
 
       moveHandle(cornerBase, ox + wBase, oy - hBase);
       moveHandle(cornerTol, ox + wBase + wDx, oy - hBase - hDy);
+      ctx.shape(boxLayer, "text", { x: ox + wBase - 28, y: oy - hBase + 26, "text-anchor": "end", "font-size": 12, "font-weight": 800, fill: "var(--success-ink)" }, "(x,y)");
+      ctx.shape(boxLayer, "text", { x: ox + wBase + wDx + 28, y: oy - hBase - hDy - 10, "text-anchor": "start", "font-size": 12, "font-weight": 800, fill: "#dc2626" }, "+tol");
 
       const dA = y * dx + x * dy;
       const cornerErr = dx * dy;

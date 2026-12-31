@@ -386,16 +386,17 @@
           )
         : [E("span", { class: "algo-pill", text: "ε (empty)" })];
 
+      const passCount = suiteResults ? suiteResults.filter((r) => r.got === r.want).length : 0;
+      const allPass = suiteResults && passCount === suiteResults.length;
       const suitePills = suiteResults
-        ? suiteResults.map((r) =>
+        ? [
             E("span", {
-              class: "algo-pill " + (r.got === r.want ? "is-green" : "is-coral"),
-              text: `"${r.s}" ${r.got === r.want ? "✓" : "✗"}`,
+              class: "algo-pill " + (allPass ? "is-green" : "is-coral"),
+              text: `Test Suite: ${passCount}/${suiteResults.length} ${allPass ? "passed" : "failed"}`,
             }),
-          )
+          ]
         : [];
 
-      const allPass = suiteResults && suiteResults.every((r) => r.got === r.want);
       meter.className = "algo-meter" + (accepted || allPass ? " is-done" : (finished && !accepted) || (suiteResults && !allPass) ? " is-warn" : "");
       meter.replaceChildren(
         E("span", { text: `State: q${curState} · Input:` }),
@@ -1068,9 +1069,11 @@
 
       meter.className = "algo-meter" + (unlocked === m ? " is-done" : usedWrong ? " is-warn" : "");
       meter.textContent =
-        `p=${k.p}, q=${k.q}, n=${k.n}, φ(n)=${k.phi}, e·d=${k.e * k.d} ≡ 1 (mod ${k.phi})` +
-        (c !== null ? ` · c = ${c}` : "") +
-        (unlocked !== null ? ` · unlocked = ${unlocked}` : "");
+        unlocked !== null
+          ? `n=${k.n}, φ=${k.phi} · c=${c} → m=${unlocked} ${unlocked === m && !usedWrong ? "✓" : "✗"}`
+          : c !== null
+            ? `n=${k.n}, φ=${k.phi}, e=${k.e}, d=${k.d} · c=${c}`
+            : `p=${k.p}, q=${k.q}, n=${k.n}, φ=${k.phi}, e·d≡1 (mod ${k.phi})`;
 
       if (!silent) {
         if (unlocked === m && !usedWrong) {
@@ -1540,13 +1543,13 @@
           });
         }
         let d;
-        if (e.id === "C->D") d = `M ${p1.x + 24} ${p1.y - 8} Q 265 106 ${p2.x - 24} ${p2.y - 8}`;
-        else if (e.id === "D->C") d = `M ${p1.x - 24} ${p1.y + 8} Q 265 164 ${p2.x + 24} ${p2.y + 8}`;
+        if (e.id === "C->D") d = `M ${p1.x + 30} ${p1.y - 8} Q 265 102 ${p2.x - 30} ${p2.y - 8}`;
+        else if (e.id === "D->C") d = `M ${p1.x - 30} ${p1.y + 8} Q 265 168 ${p2.x + 30} ${p2.y + 8}`;
         else {
           const dx = p2.x - p1.x, dy = p2.y - p1.y;
           const len = Math.hypot(dx, dy) || 1;
-          const x1 = p1.x + (dx / len) * 26, y1 = p1.y + (dy / len) * 26;
-          const x2 = p2.x - (dx / len) * 28, y2 = p2.y - (dy / len) * 28;
+          const x1 = p1.x + (dx / len) * 32, y1 = p1.y + (dy / len) * 32;
+          const x2 = p2.x - (dx / len) * 34, y2 = p2.y - (dy / len) * 34;
           d = `M ${x1} ${y1} L ${x2} ${y2}`;
         }
         if (e.toggleable) {
@@ -1577,19 +1580,19 @@
         const fill = isFreed ? "var(--surface-low,#f4efe4)" : isMarked ? "var(--algo-green-fill)" : "var(--surface-lowest,#fff)";
         const stroke = isFreed ? "var(--line-strong)" : isMarked ? "var(--algo-green)" : "var(--algo-blue)";
         shape(svg, "circle", {
-          cx: n.x, cy: n.y, r: 23,
+          cx: n.x, cy: n.y, r: 29,
           fill, stroke,
           "stroke-width": isMarked ? 3 : 2,
           "stroke-dasharray": isFreed ? "4 3" : "none",
           opacity: isFreed ? "0.55" : "1",
         });
         shape(svg, "text", {
-          x: n.x, y: n.y + 3, "text-anchor": "middle", "font-size": 15, "font-weight": 800,
+          x: n.x, y: isFreed ? n.y + 5 : n.y - 1, "text-anchor": "middle", "font-size": 15, "font-weight": 800,
           fill: isFreed ? "var(--algo-muted)" : "var(--algo-ink)",
         }, isFreed ? "free" : n.id);
         if (!isFreed) {
           shape(svg, "text", {
-            x: n.x, y: n.y + 17, "text-anchor": "middle", "font-size": 9.5, "font-weight": 700,
+            x: n.x, y: n.y + 13, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700,
             fill: isMarked ? "var(--algo-green)" : "var(--algo-muted)",
           }, isMarked ? "MARK ✓" : (n.id === "C" || n.id === "D" ? "cycle" : "unmarked"));
         }
@@ -1761,7 +1764,7 @@
           nodes[idx].votedFor = idx;
           nodes[idx].votes = 1;
         });
-        lastEvent = `Split vote in Term ${nextTerm}: N0, N1, N2 all timed out simultaneously (1-1-1, need 2)!`;
+        lastEvent = `Split vote T${nextTerm}: N0/N1/N2 tied (1-1-1 < 2)`;
       } else {
         // In 5-node cluster: N0, N1, N2 timeout simultaneously; N3->N0, N4->N1 => 2-2-1 (< quorum 3)!
         [0, 1, 2].forEach((idx) => {
@@ -1771,7 +1774,7 @@
         });
         if (canTalk(0, 3)) pendingMsgs.push({ from: 0, to: 3, term: nextTerm });
         if (canTalk(1, 4)) pendingMsgs.push({ from: 1, to: 4, term: nextTerm });
-        lastEvent = `Split vote in Term ${nextTerm}: 3 simultaneous candidates (max 2 votes, need 3)!`;
+        lastEvent = `Split vote T${nextTerm}: N0/N1/N2 tied (max 2 < 3)`;
       }
       splitRecovered = false;
       B.sfx?.boing();
@@ -1809,7 +1812,7 @@
           sender.term = higher;
           sender.votedFor = null;
           sender.votes = 0;
-          rejectedNote = `N${recv.id} (T${higher}) rejected stale RequestVote(T${staleTerm}) from N${sender.id} → N${sender.id} stepped down to T${higher}!`;
+          rejectedNote = `N${recv.id}(T${higher}) rejected stale T${staleTerm} from N${sender.id}`;
         }
       }
 
@@ -1844,7 +1847,7 @@
       }
 
       if (newLeader) {
-        lastEvent = `N${newLeader.id} won ${newLeader.votes}/${clusterN} votes → 👑 Leader (Term ${newLeader.term})!`;
+        lastEvent = `N${newLeader.id} won ${newLeader.votes}/${clusterN} → 👑 Leader (T${newLeader.term})`;
         B.sfx?.win();
       } else if (rejectedNote) {
         lastEvent = rejectedNote;
@@ -1853,8 +1856,8 @@
         const cands = nodes.filter((n) => n.role === "Candidate");
         const stuckSplit = cands.length >= 2;
         lastEvent = stuckSplit
-          ? `Split vote! Tallies [${cands.map((c) => `N${c.id}:${c.votes}`).join(", ")}] all < quorum ${quorum()}. Use 🎲 Random Timeout!`
-          : `Stepped RequestVote RPCs (${cands.map((c) => `N${c.id}:${c.votes}/${quorum()}`).join(", ") || "idle"}).`;
+          ? `Split vote: ${cands.map((c) => `N${c.id}:${c.votes}`).join(" ")} (< ${quorum()}). Try 🎲`
+          : `Stepped RPCs (${cands.map((c) => `N${c.id}:${c.votes}/${quorum()}`).join(", ") || "idle"}).`;
         B.sfx?.boing();
       }
     }

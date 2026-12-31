@@ -1442,15 +1442,15 @@
       const isMin = Math.abs(deltaY) < 0.06;
 
       ctx.shape(layer, "path", { d: pathFromPoints(testPts), fill: "none", stroke: isMin ? "#16a34a" : "#d97706", "stroke-width": 4 });
-      ctx.shape(layer, "text", { x: 164, y: 74, "font-size": 12.5, "font-weight": 800, fill: "#0f6e56" }, `True Path S* = ${fmt(sTrue, 2)} J·s`);
+      ctx.shape(layer, "text", { x: 164, y: 74, "font-size": 12.5, "font-weight": 800, fill: "var(--accent)" }, `True Path S* = ${fmt(sTrue, 2)} J·s`);
       ctx.shape(layer, "text", { x: 476, y: 74, "text-anchor": "end", "font-size": 12.5, "font-weight": 800, fill: isMin ? "#16a34a" : "#d97706" }, `Your Path S = ${fmt(sTest, 2)} J·s`);
 
       moveHandle(knotHandle, toPxX(T / 2), toPxY(testY(T / 2)), isMin ? "#16a34a" : "#d97706");
 
       ctx.status(
         isMin
-          ? "🌟 Minimum action found! Nature picks the exact path where δS = 0!"
-          : `Any bend δy ≠ 0 raises Action S (${fmt(sTest)} > ${fmt(sTrue)})! Drag δy onto the dashed green curve!`,
+          ? "🌟 Minimum action! True path has δS = 0."
+          : `δy ≠ 0 raises S (${fmt(sTest)} > ${fmt(sTrue)}). Drag δy to green!`,
         isMin ? "good" : "",
       );
       addReadout(ctx, [

@@ -117,6 +117,297 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     }
 
     assert.deepEqual(errors, [], `Unexpected pageerrors: ${JSON.stringify(errors)}`);
+
+    // 4. Text-in-Box Overflow Regression Suite
+    async function collectOverflowMetrics(targetPage) {
+      return targetPage.evaluate(() => {
+        const svgOverflows = [];
+        for (const svg of document.querySelectorAll("svg")) {
+          const sr = svg.getBoundingClientRect();
+          if (sr.width === 0 || sr.height === 0) continue;
+
+          const boxes = [...svg.querySelectorAll("rect, circle")]
+            .filter((el) => {
+              if (el.closest(".rl-char, .stem-handle")) return false;
+              const st = getComputedStyle(el);
+              if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) === 0) {
+                return false;
+              }
+              const fill = (el.getAttribute("fill") || st.fill || "").trim().toLowerCase();
+              const stroke = (el.getAttribute("stroke") || st.stroke || "").trim().toLowerCase();
+              if ((fill === "none" || fill === "transparent") && (!stroke || stroke === "none")) {
+                return false;
+              }
+              const r = el.getBoundingClientRect();
+              if (r.width < 16 || r.height < 14) return false;
+              // Exclude full-stage backdrop rects covering nearly the entire SVG canvas
+              if (r.width > sr.width * 0.85 && r.height > sr.height * 0.85) return false;
+              return true;
+            })
+            .map((el) => ({ el, tag: el.tagName.toLowerCase(), r: el.getBoundingClientRect() }));
+
+          for (const t of svg.querySelectorAll("text")) {
+            const txt = (t.textContent || "").trim();
+            if (!txt) continue;
+            const tst = getComputedStyle(t);
+            if (tst.display === "none" || tst.visibility === "hidden" || parseFloat(tst.opacity) === 0) {
+              continue;
+            }
+            const tr = t.getBoundingClientRect();
+            if (tr.width === 0 || tr.height === 0) continue;
+            const cx = tr.left + tr.width / 2;
+            const cy = tr.top + tr.height / 2;
+
+            // Only boxes that precede <text> in SVG paint order can act as its enclosing container
+            const enclosing = boxes
+              .filter((b) => (b.el.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0)
+              .filter((b) => cx >= b.r.left && cx <= b.r.right && cy >= b.r.top && cy <= b.r.bottom)
+              .sort((a, b) => a.r.width * a.r.height - b.r.width * b.r.height);
+            if (!enclosing.length) continue;
+
+            const box = enclosing[0];
+            if (
+              tr.left < box.r.left - 2 ||
+              tr.right > box.r.right + 2 ||
+              tr.top < box.r.top - 2 ||
+              tr.bottom > box.r.bottom + 2
+            ) {
+              svgOverflows.push({
+                txt,
+                boxTag: box.tag,
+                tr: { l: Math.round(tr.left), r: Math.round(tr.right), t: Math.round(tr.top), b: Math.round(tr.bottom) },
+                br: { l: Math.round(box.r.left), r: Math.round(box.r.right), t: Math.round(box.r.top), b: Math.round(box.r.bottom) },
+              });
+            }
+          }
+        }
+
+        const pill = document.querySelector(".stem-status-pill");
+        const pillOverflow = pill
+          ? {
+              present: true,
+              overflow: pill.scrollWidth > pill.clientWidth + 2,
+              sw: pill.scrollWidth,
+              cw: pill.clientWidth,
+              text: pill.textContent.trim(),
+            }
+          : { present: false, overflow: false };
+
+        const badReadoutLabels = [...document.querySelectorAll(".stem-readout-label")]
+          .filter((el) => el.offsetParent)
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            const text = el.textContent.trim();
+            const singleWord = text.length > 0 && !/[\s-]/.test(text);
+            return {
+              text,
+              singleWord,
+              sw: el.scrollWidth,
+              cw: el.clientWidth,
+              w: Math.round(r.width),
+              h: Math.round(r.height),
+            };
+          })
+          .filter(
+            (x) =>
+              x.sw > x.cw + 2 ||
+              (x.singleWord && x.h > 24) ||
+              (x.text.length >= 3 && x.w < 20),
+          );
+
+        const clippedButtons = [...document.querySelectorAll(".stem-controls button, .game-board button")]
+          .filter((b) => b.offsetParent)
+          .map((b) => ({
+            text: b.innerText.trim(),
+            sw: b.scrollWidth,
+            cw: b.clientWidth,
+          }))
+          .filter((x) => x.sw > x.cw + 2);
+
+        const clippedOutputs = [
+          ...document.querySelectorAll(".game-board output, .game-board .algo-meter, .game-board .lab-output, .game-board .gate-scoreboard"),
+        ]
+          .filter((o) => o.offsetParent)
+          .map((o) => ({
+            cls: o.className,
+            text: o.textContent.trim(),
+            sw: o.scrollWidth,
+            cw: o.clientWidth,
+          }))
+          .filter((x) => x.sw > x.cw + 2);
+
+        return {
+          svgOverflows,
+          pillOverflow,
+          badReadoutLabels,
+          clippedButtons,
+          clippedOutputs,
+          scrollHeight: document.documentElement.scrollHeight,
+          hasNullMin: /\bnull\s*min\b/i.test(document.body.innerText),
+        };
+      });
+    }
+
+    function assertCleanOverflowMetrics(metrics, label, { requireStatusPill = false } = {}) {
+      if (requireStatusPill) {
+        assert.ok(metrics.pillOverflow.present, `${label}: expected .stem-status-pill`);
+      }
+      assert.equal(
+        metrics.pillOverflow.overflow,
+        false,
+        `${label}: .stem-status-pill overflowed (${JSON.stringify(metrics.pillOverflow)})`,
+      );
+      assert.deepEqual(
+        metrics.badReadoutLabels,
+        [],
+        `${label}: .stem-readout-label wrapped/clipped (${JSON.stringify(metrics.badReadoutLabels)})`,
+      );
+      assert.deepEqual(
+        metrics.svgOverflows,
+        [],
+        `${label}: SVG <text> overflowed enclosing <rect>/<circle> (${JSON.stringify(metrics.svgOverflows)})`,
+      );
+      assert.deepEqual(
+        metrics.clippedButtons,
+        [],
+        `${label}: button text clipped (${JSON.stringify(metrics.clippedButtons)})`,
+      );
+      assert.deepEqual(
+        metrics.clippedOutputs,
+        [],
+        `${label}: output meter clipped (${JSON.stringify(metrics.clippedOutputs)})`,
+      );
+    }
+
+    // 4a. Sharing Factory (baby_long_division) all 14 chapters at 800x600 & 1024x768
+    for (const vp of [
+      { width: 800, height: 600 },
+      { width: 1024, height: 768 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto(`${base}/baby_long_division/index.html?chapter=0`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".stem-svg");
+      const chCount = await page.locator(".stem-chapter-pill").count();
+      assert.equal(chCount, 14, `baby_long_division must have 14 chapters, got ${chCount}`);
+
+      for (let idx = 0; idx < 14; idx++) {
+        if (idx > 0) {
+          await page.goto(`${base}/baby_long_division/index.html?chapter=${idx}`, { waitUntil: "domcontentloaded" });
+          await page.waitForSelector(".stem-svg");
+        }
+        const chId = await page
+          .locator('.stem-chapter-pill[aria-selected="true"]')
+          .getAttribute("data-chapter-id");
+        const metrics = await collectOverflowMetrics(page);
+        assertCleanOverflowMetrics(
+          metrics,
+          `baby_long_division ch.${idx} (${chId}) @ ${vp.width}x${vp.height}`,
+          { requireStatusPill: true },
+        );
+      }
+    }
+
+    // 4b. Sampled high-risk repaired boxes across StemStudio at 800x600 & 1024x768
+    const stemSampleChapters = [
+      ["baby_fractions", "farey-mediant-explorer"],
+      ["baby_fractions", "fraction-operations-grid"],
+      ["baby_rl", "rlhf-preferences"],
+      ["baby_quantum", "bell-entanglement-pairs"],
+      ["baby_quantum", "deutsch-jozsa-oracle"],
+      ["baby_self_driving", "ttc-occlusion"],
+      ["baby_self_driving", "graph-slam"],
+      ["baby_survival", "thermoregulation"],
+      ["baby_math", "base-converter-abacus"],
+    ];
+
+    for (const [app, chapterId] of stemSampleChapters) {
+      for (const vp of [
+        { width: 800, height: 600 },
+        { width: 1024, height: 768 },
+      ]) {
+        await page.setViewportSize(vp);
+        await page.goto(`${base}/${app}/index.html?chapter=${chapterId}`, { waitUntil: "domcontentloaded" });
+        await page.waitForSelector(".stem-svg");
+        const activeId = await page
+          .locator('.stem-chapter-pill[aria-selected="true"]')
+          .getAttribute("data-chapter-id");
+        assert.equal(activeId, chapterId, `Expected ${app} chapter=${chapterId}, got ${activeId}`);
+
+        const metrics = await collectOverflowMetrics(page);
+        assertCleanOverflowMetrics(
+          metrics,
+          `${app}/${chapterId} @ ${vp.width}x${vp.height}`,
+          { requireStatusPill: true },
+        );
+
+        if (app === "baby_survival" && chapterId === "thermoregulation") {
+          assert.equal(metrics.hasNullMin, false, `thermoregulation initial view must not show "null min" @ ${vp.width}x${vp.height}`);
+          await page.getByRole("button", { name: /Wet Cotton/i }).click();
+          const wetMetrics = await collectOverflowMetrics(page);
+          assert.equal(wetMetrics.hasNullMin, false, `thermoregulation Wet Cotton must not show "null min" @ ${vp.width}x${vp.height}`);
+          assertCleanOverflowMetrics(wetMetrics, `thermoregulation (Wet Cotton) @ ${vp.width}x${vp.height}`, {
+            requireStatusPill: true,
+          });
+          await page.getByRole("button", { name: /Dry Wool/i }).click();
+          const woolMetrics = await collectOverflowMetrics(page);
+          assert.equal(woolMetrics.hasNullMin, false, `thermoregulation Dry Wool must not show "null min" @ ${vp.width}x${vp.height}`);
+        }
+      }
+    }
+
+    // 4c. Sampled high-risk repaired boxes in /play/ at 800x600
+    await page.setViewportSize({ width: 800, height: 600 });
+    const playSampleChapters = [
+      { app: "internet", chapter: "Diffie-Hellman secret paint mixing" },
+      { app: "internet", chapter: "TCP bandwidth-delay product (pipe size)" },
+      { app: "systems", chapter: "Mark-and-Sweep garbage collector" },
+      { app: "systems", chapter: "Concurrency race & Mutex fix" },
+      { app: "algorithms", chapter: "Big-O complexity race" },
+      { app: "learning", chapter: "Train a threshold" },
+    ];
+
+    for (const item of playSampleChapters) {
+      await page.goto(`${base}/play/index.html?app=${item.app}`, { waitUntil: "domcontentloaded" });
+      const tab = page
+        .locator('[role="tablist"][aria-label="Chapters"] [role="tab"]', { hasText: item.chapter })
+        .first();
+      await tab.click();
+
+      if (item.chapter === "Diffie-Hellman secret paint mixing") {
+        await page.locator(".game-board button.cs-tile").first().click();
+      } else if (item.chapter === "TCP bandwidth-delay product (pipe size)") {
+        const plusBtn = page.locator(".game-board button", { hasText: "+" }).first();
+        await plusBtn.click();
+        await plusBtn.click();
+      } else if (item.chapter === "Mark-and-Sweep garbage collector") {
+        await page.locator(".game-board button", { hasText: /Sever Root/i }).click();
+        await page.locator(".game-board button", { hasText: /Mark Reachable/i }).click();
+        await page.locator(".game-board button", { hasText: /Sweep Garbage/i }).click();
+      } else if (item.chapter === "Concurrency race & Mutex fix") {
+        for (let step = 0; step < 3; step++) {
+          await page.locator(".game-board button", { hasText: /Step A/i }).click();
+          await page.locator(".game-board button", { hasText: /Step B/i }).click();
+        }
+      } else if (item.chapter === "Big-O complexity race") {
+        await page.locator(".game-board button", { hasText: /^n = 64$/ }).click();
+      } else if (item.chapter === "Train a threshold") {
+        const seedLanes = page.locator("button.seed-lane");
+        const laneCount = await seedLanes.count();
+        assert.ok(laneCount >= 9, `Train a threshold expected >= 9 button.seed-lane gates, got ${laneCount}`);
+        await seedLanes.nth(4).click();
+      }
+
+      const metrics = await collectOverflowMetrics(page);
+      assertCleanOverflowMetrics(metrics, `/play/ ${item.app} / ${item.chapter} @ 800x600`);
+      if (item.chapter === "Concurrency race & Mutex fix") {
+        assert.ok(
+          metrics.scrollHeight <= 600,
+          `Concurrency race & Mutex fix after 6 steps must fit 800x600 without vertical scroll (got scrollHeight=${metrics.scrollHeight})`,
+        );
+      }
+    }
+
+    assert.deepEqual(errors, [], `Unexpected pageerrors: ${JSON.stringify(errors)}`);
     console.log("PASS gate2_regressions");
   } finally {
     await browser.close();

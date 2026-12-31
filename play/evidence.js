@@ -187,15 +187,14 @@
         function paintMeter(c) {
           meterSvg.replaceChildren();
           const items = [
-            ["Caught 🌱", c.hit, "#D4F3E0", "#0F4D27"],
-            ["Missed 🌱", c.miss, "#fee2e2", "#991b1b"],
-            ["False alarm ○", c.alarm, "#FDE9C6", "#662D04"],
-            [metricLabel(c), "", "#D9EFFD", "#0B4166"],
+            ["Caught 🌱", c.hit, "#D4F3E0", "#0F4D27", 8, 128],
+            ["Missed 🌱", c.miss, "#fee2e2", "#991b1b", 144, 128],
+            ["False alarm ○", c.alarm, "#FDE9C6", "#662D04", 280, 136],
+            [metricLabel(c), "", "#D9EFFD", "#0B4166", 424, 168],
           ];
-          items.forEach(([lbl, val, fill, ink], i) => {
-            const x = 12 + i * 146;
-            shape(meterSvg, "rect", { x, y: 10, width: 138, height: 46, rx: 10, fill, stroke: "var(--line)" });
-            shape(meterSvg, "text", { x: x + 69, y: 38, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: ink }, val === "" ? lbl : `${lbl}: ${val}`);
+          items.forEach(([lbl, val, fill, ink, x, w]) => {
+            shape(meterSvg, "rect", { x, y: 10, width: w, height: 46, rx: 10, fill, stroke: "var(--line)" });
+            shape(meterSvg, "text", { x: x + w / 2, y: 38, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: ink }, val === "" ? lbl : `${lbl}: ${val}`);
           });
         }
 

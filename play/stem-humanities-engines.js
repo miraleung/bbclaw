@@ -173,9 +173,9 @@
       }
       shape(iconArray, "circle", { cx, cy, r: 4.2, fill: isSick ? "#dc2626" : "#94a3b8" });
     }
-    shape(iconArray, "text", { x: 315, y: 30, "font-size": 12, "font-weight": "bold", fill: "#dc2626" }, `● ${c.sick} Truly sick (${c.tp} test +)`);
-    shape(iconArray, "text", { x: 315, y: 54, "font-size": 12, "font-weight": "bold", fill: "var(--ink,#475569)" }, `● ${100 - c.sick} Healthy (${c.fp} false +)`);
-    shape(iconArray, "text", { x: 315, y: 78, "font-size": 12, "font-weight": "bold", fill: "#b45309" }, `◯ Gold ring = tested positive (${c.tp + c.fp})`);
+    shape(iconArray, "text", { x: 306, y: 30, "font-size": 11.5, "font-weight": "bold", fill: "#dc2626" }, `● ${c.sick} Truly sick (${c.tp} test +)`);
+    shape(iconArray, "text", { x: 306, y: 54, "font-size": 11.5, "font-weight": "bold", fill: "var(--ink,#475569)" }, `● ${100 - c.sick} Healthy (${c.fp} false +)`);
+    shape(iconArray, "text", { x: 306, y: 78, "font-size": 11.5, "font-weight": "bold", fill: "#b45309" }, `◯ Gold ring = tested positive (${c.tp + c.fp})`);
 
     const tray = E("div", { class: "cs-nodes" });
     function paint(silent) {
@@ -465,22 +465,22 @@
     ];
     const targetIdx = round % 2 === 0 ? 1 : 2;
     let pick = 0;
-    const clockSvg = compactSvg("Stationary Earth light clock vs moving Rocket light clock", "0 0 540 105", "min(15dvh,102px)");
+    const clockSvg = compactSvg("Stationary Earth light clock vs moving Rocket light clock", "0 0 540 112", "min(15dvh,104px)");
     // Stationary Earth clock (left)
-    shape(clockSvg, "rect", { x: 20, y: 12, width: 150, height: 82, rx: 12, fill: "#f1f5f9", stroke: "#64748b", "stroke-width": 1.5 });
-    shape(clockSvg, "rect", { x: 75, y: 20, width: 40, height: 5, rx: 2, fill: "#334155" });
-    shape(clockSvg, "rect", { x: 75, y: 80, width: 40, height: 5, rx: 2, fill: "#334155" });
-    shape(clockSvg, "line", { x1: 95, y1: 25, x2: 95, y2: 80, stroke: "#cbd5e1", "stroke-width": 2, "stroke-dasharray": "3 3" });
-    const earthPhoton = shape(clockSvg, "circle", { cx: 95, cy: 52, r: 5.5, fill: "#eab308", stroke: "#854d0e", "stroke-width": 1.5 });
-    shape(clockSvg, "text", { x: 95, y: 98, "text-anchor": "middle", "font-size": 10.5, "font-weight": "bold", fill: "var(--ink,#334155)" }, "🌍 Earth Clock");
+    shape(clockSvg, "rect", { x: 20, y: 12, width: 150, height: 84, rx: 12, fill: "#f1f5f9", stroke: "#64748b", "stroke-width": 1.5 });
+    shape(clockSvg, "rect", { x: 75, y: 18, width: 40, height: 5, rx: 2, fill: "#334155" });
+    shape(clockSvg, "rect", { x: 75, y: 72, width: 40, height: 5, rx: 2, fill: "#334155" });
+    shape(clockSvg, "line", { x1: 95, y1: 23, x2: 95, y2: 72, stroke: "#cbd5e1", "stroke-width": 2, "stroke-dasharray": "3 3" });
+    const earthPhoton = shape(clockSvg, "circle", { cx: 95, cy: 48, r: 5.5, fill: "#eab308", stroke: "#854d0e", "stroke-width": 1.5 });
+    shape(clockSvg, "text", { x: 95, y: 92, "text-anchor": "middle", "font-size": 10.5, "font-weight": "bold", fill: "#334155" }, "🌍 Earth Clock");
 
     // Moving Rocket clock (right)
-    shape(clockSvg, "rect", { x: 190, y: 12, width: 330, height: 82, rx: 12, fill: "#0f172a" });
+    shape(clockSvg, "rect", { x: 190, y: 12, width: 330, height: 84, rx: 12, fill: "#0f172a" });
     const diagPath = shape(clockSvg, "polyline", { points: "230,80 355,25 480,80", fill: "none", stroke: "#38bdf8", "stroke-width": 2, "stroke-dasharray": "4 3" });
     const rocketTop = shape(clockSvg, "rect", { x: 215, y: 20, width: 36, height: 5, rx: 2, fill: "#e2e8f0" });
     const rocketBot = shape(clockSvg, "rect", { x: 215, y: 80, width: 36, height: 5, rx: 2, fill: "#e2e8f0" });
     const rocketPhoton = shape(clockSvg, "circle", { cx: 233, cy: 52, r: 5.5, fill: "#fde047" });
-    const tickLabel = shape(clockSvg, "text", { x: 355, y: 98, "text-anchor": "middle", "font-size": 10.5, "font-weight": "bold", fill: "var(--ink,#334155)" }, "🚀 Rocket Clock");
+    const tickLabel = shape(clockSvg, "text", { x: 355, y: 108, "text-anchor": "middle", "font-size": 10.5, "font-weight": "bold", fill: "var(--ink,#334155)" }, "🚀 Rocket Clock");
 
     let rafId = 0, tStart = performance.now();
     function frame(now) {
@@ -489,7 +489,7 @@
       // Earth photon bounces every 1.0s
       const ePhase = (dt * 2) % 2;
       const eFrac = ePhase <= 1 ? ePhase : 2 - ePhase;
-      earthPhoton.setAttribute("cy", String(80 - eFrac * 55));
+      earthPhoton.setAttribute("cy", String(72 - eFrac * 49));
 
       // Rocket photon moves at SAME speed c, so diagonal bounce takes gamma× longer!
       const rPhase = ((dt * 2) / s.gamma) % 2;

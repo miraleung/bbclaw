@@ -518,7 +518,7 @@
         btn(E, "🔄 Next Target", nextTarget, { primary: found }),
       );
       readout.style.flex = "1 1 240px";
-      readout.textContent = `Find ${target} · Guesses: ${probes} (≤ 4 max) · Linear scan: ${linearCount} checks`;
+      readout.textContent = `Find ${target} · Guesses: ${probes}/4 · Linear: ${linearCount}`;
       readout.classList.toggle("matched", found);
       feedback.textContent = msg || `Tap the middle card (MID = #${mid}) to cut the 15-card row in half!`;
     }
@@ -647,7 +647,7 @@
       return false;
     }
 
-    const gridSvg = algoSvg("4 by 6 BFS and DFS maze grid", "0 0 360 190", "min(33dvh, 205px)");
+    const gridSvg = algoSvg("4 by 6 BFS and DFS maze grid", "0 0 360 190", "min(29dvh, 180px)");
     const modeRow = E("div", { class: "algo-controls algo-toolbar" });
     const actRow = E("div", { class: "algo-controls algo-actions" });
     const readout = E("output", { class: "algo-meter algo-readout" });
@@ -2142,7 +2142,7 @@
       paint();
     }
 
-    const forestSvg = algoSvg("Union-Find disjoint set forest", "0 0 460 164", "min(22dvh, 150px)");
+    const forestSvg = algoSvg("Union-Find disjoint set forest", "0 0 460 164", "min(20dvh, 138px)");
     const modeRow = E("div", { class: "algo-controls algo-toolbar" });
     const edgeRow = E("div", { class: "algo-controls algo-actions" });
     const readout = E("output", { class: "algo-meter algo-readout" });
@@ -2291,7 +2291,7 @@
     const enabled = new Set(curves.map((c) => c.id));
     const seenSizes = new Set([8]);
 
-    const raceSvg = algoSvg("Big-O operation growth bars", "0 0 600 182", "min(23dvh, 155px)");
+    const raceSvg = algoSvg("Big-O operation growth bars", "0 0 600 182", "min(21dvh, 140px)");
     const sizeRow = E("div", { class: "algo-controls algo-toolbar" });
     const curveRow = E("div", { class: "algo-controls algo-actions" });
     const readout = E("output", { class: "algo-meter algo-readout" });
@@ -2347,7 +2347,7 @@
       );
 
       const solved = seenSizes.size >= 2 && n >= 32;
-      readout.textContent = `At n=${n}: O(log n)=${Math.log2(n)} · O(n log n)=${n * Math.log2(n)} · O(n²)=${n * n} · O(2ⁿ)=${fmtOps(Math.pow(2, n))}`;
+      readout.textContent = `n=${n}: log=${Math.log2(n)} · n·log=${n * Math.log2(n)} · n²=${n * n} · 2ⁿ=${fmtOps(Math.pow(2, n))}`;
       readout.classList.toggle("matched", solved);
 
       feedback.textContent = solved

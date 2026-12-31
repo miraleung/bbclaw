@@ -767,9 +767,9 @@
           }
         } else {
           const alignCard = ctx.shape(gridLayer, "rect", {
-            x: 130,
+            x: 96,
             y: 252,
-            width: 380,
+            width: 448,
             height: 68,
             rx: 16,
             fill: "#fef3c7",
@@ -785,8 +785,8 @@
           ctx.shape(
             gridLayer,
             "text",
-            { x: 320, y: 292, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "#92400e", "pointer-events": "none" },
-            `Cuts don't match yet! Tap here to Align to ${L}ths`,
+            { x: 320, y: 291, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#92400e", "pointer-events": "none" },
+            `Cuts don't match — tap to align to ${L}ths!`,
           );
         }
 
@@ -794,8 +794,8 @@
         const simp = resNum === 0 ? "0" : `${resNum / gOut}/${L / gOut}`;
         ctx.status(
           aligned
-            ? `🌟 Aligned on ${L}-piece grid! ${a}/${b} ${sym} ${c}/${d} = ${resNum}/${L}${gOut > 1 ? ` (= ${simp})` : ""}.`
-            : `Tap the yellow box (or Align Grid) to slice both bars into ${L} equal pieces!`,
+            ? `🌟 ${L}-part grid! ${a}/${b} ${sym} ${c}/${d} = ${resNum}/${L}${gOut > 1 ? ` (= ${simp})` : ""}.`
+            : `Tap the yellow box to slice both bars into ${L} parts!`,
           aligned ? "good" : "",
         );
         addReadout(ctx, [
@@ -1692,8 +1692,8 @@
       ctx.shape(
         lineLayer,
         "text",
-        { x: 320, y: 74, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--accent)" },
-        "Tap any amber mediant pill (a+c)/(b+d) to insert it cleanly between neighbors!",
+        { x: 320, y: 74, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--accent)" },
+        "Tap any amber mediant pill (a+c)/(b+d) between neighbors!",
       );
 
       // Unimodularity check on first pair
@@ -2486,11 +2486,22 @@
       ctx.shape(diskLayer, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#ffffff" }, `a=${a}`);
 
       // Place b inside the exact deepest ball it shares with a
-      const bDist = v === 0 ? 156 : v === 1 ? 116 : v === 2 ? 74 : 36;
+      const bDist = v === 0 ? 152 : v === 1 ? 114 : v === 2 ? 74 : 36;
       const bx = cx + bDist * Math.cos(0.45);
       const by = cy + bDist * Math.sin(0.45);
-      ctx.shape(diskLayer, "circle", { cx: bx, cy: by, r: 15, fill: "#c2410c", stroke: "#ffffff", "stroke-width": 2 });
-      ctx.shape(diskLayer, "text", { x: bx, y: by + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#ffffff" }, `b=${b}`);
+      ctx.shape(diskLayer, "circle", { cx: bx, cy: by, r: 14, fill: "#c2410c", stroke: "#ffffff", "stroke-width": 2 });
+      ctx.shape(diskLayer, "text", { x: bx, y: by + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#ffffff" }, "b");
+      ctx.shape(diskLayer, "rect", {
+        x: bx - 24,
+        y: by + 18,
+        width: 48,
+        height: 20,
+        rx: 10,
+        fill: "#fff7ed",
+        stroke: "#c2410c",
+        "stroke-width": 1.5,
+      });
+      ctx.shape(diskLayer, "text", { x: bx, y: by + 32, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "#9a3412" }, `b=${b}`);
 
       // Right info panel
       ctx.shape(diskLayer, "rect", {

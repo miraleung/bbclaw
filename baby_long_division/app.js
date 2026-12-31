@@ -318,14 +318,14 @@
         : `${dealt} of ${total} dealt → ${baskets} baskets`;
       ctx.status(
         allFairDealt
-          ? `🌟 ${total} ÷ ${baskets} = ${qMax} each${remAfterFair ? `, ${remAfterFair} leftover!` : ", zero left over!"}`
-          : `Tap an apple or basket to deal fairly into ${baskets} baskets (Round ${roundsDealt + 1})`,
+          ? `🌟 ${total} ÷ ${baskets} = ${qMax} each${remAfterFair ? `, ${remAfterFair} left!` : ", zero left!"}`
+          : `Tap apple or basket to deal into ${baskets} baskets (Rd ${roundsDealt + 1})`,
         allFairDealt ? "good" : "",
       );
       addReadout(ctx, [
         ["Division", eqStr, "#0f6e56"],
-        ["Quotient (q)", `${qMax} per basket`],
-        ["Remainder (r)", `${remAfterFair} left over`, remAfterFair ? "#d97706" : "#0f6e56"],
+        ["Quotient (q)", `${qMax} each`],
+        ["Remainder (r)", `${remAfterFair} left`, remAfterFair ? "#d97706" : "#0f6e56"],
       ]);
     }
 
@@ -661,10 +661,10 @@
           : `${n} = ${tens}×10 + ${ones} → ${d} friends`;
 
       const statusMsg = [
-        `Step 1: Pack ${n} into ${tens} tens-bundles and ${ones} single blocks.`,
-        `Step 2: Give each friend ${tq} tens-bundles. ${tr} bundles remain to unpack!`,
-        `Step 3: Unpack ${tr} tens into ${tr * 10} ones + ${ones} = ${available} singles!`,
-        `Step 4: Share ${available} singles → ${oq} each, with ${r} left over.`,
+        `Step 1: Pack ${n} as ${tens} tens + ${ones} singles.`,
+        `Step 2: Give ${tq} tens each; ${tr} bundles left to unpack.`,
+        `Step 3: Unpack ${tr} tens + ${ones} = ${available} singles.`,
+        `Step 4: Share ${available} singles → ${oq} each, ${r} left.`,
         `🌟 ${n} ÷ ${d} = ${qTotal}${r ? ` R ${r}` : " (exact!)"}`,
       ][step];
 
@@ -1291,15 +1291,15 @@
       const cycleLen = repeatStart >= 0 ? remainders.length - 1 - repeatStart : 0;
       ctx.status(
         terminated
-          ? `🌟 Terminates cleanly! ${num}/${den} = ${formatDecimal()}`
+          ? `🌟 Terminates! ${num}/${den} = ${formatDecimal()}`
           : repeatStart >= 0
-            ? `🔁 Remainder ${remainders[remainders.length - 1]} repeated! Cycle length = ${cycleLen}.`
-            : `Tap "Next Digit →" to pull down another .0 and watch the remainder ring!`,
+            ? `🔁 Rem ${remainders[remainders.length - 1]} repeated! Period = ${cycleLen}.`
+            : `Tap "Next Digit →" to pull .0 & watch the ring!`,
         terminated || repeatStart >= 0 ? "good" : "",
       );
       addReadout(ctx, [
         ["Decimal", formatDecimal(), "#0f6e56"],
-        ["Last Rem", `${remainders[remainders.length - 1]} (out of 0..${den - 1})`],
+        ["Last Rem", `${remainders[remainders.length - 1]} (0..${den - 1})`],
         ["Type", terminated ? "Terminating" : repeatStart >= 0 ? `Repeating (${cycleLen})` : "Exploring…"],
       ]);
     }
@@ -1981,8 +1981,8 @@
       const done = step >= 3;
       ctx.status(
         done
-          ? `🌟 Quotient: ${fmtPoly(sol.q)} · Remainder R = ${sol.rem}${sol.rem === 0 ? " (exact factor!)" : ""}`
-          : `Step ${step + 1}/3: Match the leading x-power, multiply (${divStr}), and subtract!`,
+          ? `🌟 Q(x) = ${fmtPoly(sol.q)} · R = ${sol.rem}${sol.rem === 0 ? " (factor!)" : ""}`
+          : `Step ${step + 1}/3: Match top power, × (${divStr}), subtract!`,
         done ? "good" : "",
       );
       addReadout(ctx, [
@@ -3036,15 +3036,15 @@
 
       ctx.status(
         g === 1
-          ? `🌟 Coprime mod ${m1} × ${m2}! Unique solution x ≡ ${matches[0]} (mod ${N}).`
+          ? `🌟 Coprime ${m1}×${m2}! Unique x ≡ ${matches[0]} (mod ${N}).`
           : matches.length
-            ? `gcd(${m1}, ${m2}) = ${g}: ${matches.length} solutions (${matches.join(", ")}).`
-            : `∅ Empty cell! gcd(${m1}, ${m2}) = ${g} and ${r1} ≢ ${r2} (mod ${g}).`,
+            ? `gcd(${m1},${m2})=${g}: ${matches.length} solutions (${matches.join(", ")}).`
+            : `∅ Empty! gcd(${m1},${m2})=${g}, ${r1} ≢ ${r2} (mod ${g}).`,
         matches.length === 1 ? "good" : matches.length === 0 ? "warn" : "",
       );
       addReadout(ctx, [
-        ["System", `x ≡ ${r1} (mod ${m1}),  x ≡ ${r2} (mod ${m2})`],
-        ["gcd(m₁, m₂)", `${g} (${g === 1 ? "coprime" : "not coprime"})`],
+        ["System", `x ≡ ${r1} (mod ${m1}); ${r2} (mod ${m2})`],
+        ["gcd(m₁, m₂)", `${g} (${g === 1 ? "coprime" : "shared"})`],
         ["Solution", matches.length ? `${matches.join(", ")} (mod ${N})` : "None (∅)", matches.length === 1 ? "#0f6e56" : "#ef4444"],
       ]);
     }
@@ -3764,7 +3764,7 @@
         rsaStage >= 2 || fermatSnap ? "good" : "",
       );
       addReadout(ctx, [
-        ["Primes (p, q)", `(${p}, ${q}) · n = ${n}, φ = ${phi}`],
+        ["Primes (p,q)", `(${p},${q}) · n=${n}, φ=${phi}`],
         [`${m}^${k} mod ${p}`, String(currentVal), "var(--accent)"],
         ["Cipher c", rsaStage >= 1 ? `${cipher} (mod ${n})` : "Ready"],
         ["Recovered", rsaStage >= 2 ? `${plain} (= m)` : "…"],

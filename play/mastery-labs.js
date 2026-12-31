@@ -243,12 +243,12 @@
     },
     viz: (g, [cwnd, rtt], res) => {
       const bdp = Math.round((8000 / 8) * (rtt / 1000));
-      const fillW = Math.min(360, Math.round((cwnd / bdp) * 240));
-      shape(g, "rect", { x: 60, y: 24, width: 240, height: 34, rx: 10, fill: "#e2e8f0", stroke: "#475569", "stroke-width": 2 });
-      shape(g, "rect", { x: 60, y: 24, width: Math.min(240, fillW), height: 34, rx: 10, fill: res.ok ? "#22c55e" : "#38bdf8" });
-      if (cwnd > bdp) shape(g, "rect", { x: 300, y: 24, width: fillW - 240, height: 34, rx: 6, fill: "#ef4444" });
-      shape(g, "text", { x: 180, y: 46, "text-anchor": "middle", "font-size": 12.5, "font-weight": "bold", fill: "#0f172a" }, `Pipe capacity: ${bdp} KB`);
-      shape(g, "text", { x: 405, y: 46, "font-size": 12.5, "font-weight": "bold", fill: cwnd > bdp ? "#dc2626" : "var(--ink,#334155)" }, cwnd > bdp ? "Queue overflow!" : cwnd === bdp ? "Full pipe ✓" : "Underfilled");
+      const fillW = Math.min(310, Math.round((cwnd / bdp) * 240));
+      shape(g, "text", { x: 180, y: 18, "text-anchor": "middle", "font-size": 12.5, "font-weight": "bold", fill: "var(--ink,#0f172a)" }, `Pipe capacity: ${bdp} KB`);
+      shape(g, "rect", { x: 60, y: 28, width: 240, height: 34, rx: 10, fill: "#e2e8f0", stroke: "#475569", "stroke-width": 2 });
+      shape(g, "rect", { x: 60, y: 28, width: Math.min(240, fillW), height: 34, rx: 10, fill: res.ok ? "#22c55e" : "#38bdf8" });
+      if (cwnd > bdp) shape(g, "rect", { x: 300, y: 28, width: fillW - 240, height: 34, rx: 6, fill: "#ef4444" });
+      shape(g, "text", { x: 430, y: 49, "text-anchor": "middle", "font-size": 12.5, "font-weight": "bold", fill: cwnd > bdp ? "#dc2626" : "var(--ink,#334155)" }, cwnd > bdp ? "Queue overflow!" : cwnd === bdp ? "Full pipe ✓" : "Underfilled");
     },
     solution: "At locked RTT=100 ms and 8 Mbps, BDP = 8,000,000 bits/s × 0.1 s / 8 = 100 KB.\nThroughput ≈ min(Link, cwnd / RTT).",
   });
@@ -478,7 +478,7 @@
       const dx = Math.round(Math.tan((ang * Math.PI) / 180) * 44);
       shape(g, "line", { x1: 80, y1: 80, x2: 440, y2: 80, stroke: "#475569", "stroke-width": 4 });
       shape(g, "polygon", { points: `160,80 210,80 ${210 + dx},32 ${160 + dx},32`, fill: res.ok ? "#86efac" : "#fde68a", stroke: "#1e293b", "stroke-width": 2 });
-      shape(g, "text", { x: 360, y: 54, "font-size": 12.5, "font-weight": "bold", fill: ang <= 45 ? "#15803d" : "#dc2626" }, `${ang}° overhang · ${inf}% infill`);
+      shape(g, "text", { x: 410, y: 54, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: ang <= 45 ? "#15803d" : "#dc2626" }, `${ang}° overhang · ${inf}% infill`);
     },
     solution: "Set Overhang ≤ 45° and Infill ≥ 40%.\nDesign for Additive Manufacturing (DfAM) minimizes support material and anisotropic layer shear.",
   });
@@ -912,11 +912,11 @@
       { label: "A · 100% Availability", sub: "Every node answers requests" },
     ],
     viz: (g, s, res) => {
-      shape(g, "circle", { cx: 140, cy: 48, r: 22, fill: s[1] ? "#bbf7d0" : "#f1f5f9", stroke: "#0284c7", "stroke-width": 2.5 });
+      shape(g, "circle", { cx: 140, cy: 48, r: 33, fill: s[1] ? "#bbf7d0" : "#f1f5f9", stroke: "#0284c7", "stroke-width": 2.5 });
       shape(g, "text", { x: 140, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, "US Node");
-      shape(g, "circle", { cx: 380, cy: 48, r: 22, fill: s[2] ? "#bbf7d0" : "#f1f5f9", stroke: "#0284c7", "stroke-width": 2.5 });
+      shape(g, "circle", { cx: 380, cy: 48, r: 33, fill: s[2] ? "#bbf7d0" : "#f1f5f9", stroke: "#0284c7", "stroke-width": 2.5 });
       shape(g, "text", { x: 380, y: 52, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, "EU Node");
-      shape(g, "line", { x1: 166, y1: 48, x2: 354, y2: 48, stroke: s[0] ? "#dc2626" : "#16a34a", "stroke-width": 3, "stroke-dasharray": s[0] ? "6 4" : "none" });
+      shape(g, "line", { x1: 176, y1: 48, x2: 344, y2: 48, stroke: s[0] ? "#dc2626" : "#16a34a", "stroke-width": 3, "stroke-dasharray": s[0] ? "6 4" : "none" });
       shape(g, "text", { x: 260, y: 34, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: res.ok ? "#15803d" : "#dc2626" }, s[0] ? "⚡ Cable Snapped (P)" : "Connected");
     },
     check: (s) => {
@@ -1068,9 +1068,9 @@
     viz: (g, s) => {
       const broken = !s[3];
       ["Mutex", "Hold+Wait", "No Preempt", "Cycle"].forEach((lbl, i) => {
-        const x = 42 + i * 114;
-        shape(g, "rect", { x, y: 24, width: 98, height: 42, rx: 10, fill: s[i] ? "#fee2e2" : "#bbf7d0", stroke: s[i] ? "#dc2626" : "#15803d", "stroke-width": 2 });
-        shape(g, "text", { x: x + 49, y: 49, "text-anchor": "middle", "font-size": 11.5, "font-weight": "bold", fill: "#1e293b" }, `${lbl}: ${s[i] ? "ON" : "OFF"}`);
+        const x = 10 + i * 126;
+        shape(g, "rect", { x, y: 24, width: 120, height: 42, rx: 10, fill: s[i] ? "#fee2e2" : "#bbf7d0", stroke: s[i] ? "#dc2626" : "#15803d", "stroke-width": 2 });
+        shape(g, "text", { x: x + 60, y: 49, "text-anchor": "middle", "font-size": 10.5, "font-weight": "bold", fill: "#1e293b" }, `${lbl}: ${s[i] ? "ON" : "OFF"}`);
       });
       shape(g, "text", { x: 260, y: 86, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: broken ? "#15803d" : "#dc2626" }, broken ? "✅ Lock-Ordering Prevention Active" : "🔒 All 4 Coffman Preconditions Hold");
     },

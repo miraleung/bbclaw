@@ -62,7 +62,7 @@
       const dotX = 415 + clampedPre * 8.5;
       const dotY = 80 - Math.max(0, clampedPre) * 7.2;
       shape(diagram, "circle", { cx: dotX, cy: dotY, r: 6, fill: ok ? "#16a34a" : "#ea580c", stroke: "#fff", "stroke-width": 2 });
-      shape(diagram, "text", { x: 420, y: 24, "font-size": 11, "font-weight": "bold", fill: "#334155" }, "ReLU(z) = max(0, z)");
+      shape(diagram, "text", { x: 344, y: 25, "font-size": 10.5, "font-weight": "bold", fill: "#334155" }, "ReLU(z) = max(0, z)");
 
       out.textContent = `ReLU(${w1}×${c.x[0]} + ${w2}×${c.x[1]} + ${b}) = ReLU(${pre}) = ${y} · Goal ${c.target}`;
       out.classList.toggle("matched", ok);
@@ -679,27 +679,27 @@
 
       beakers.replaceChildren();
       const drawBeaker = (cx, cy, liquidColor, labelTxt) => {
-        shape(beakers, "rect", { x: cx - 26, y: cy - 20, width: 52, height: 42, rx: 8, fill: "#ffffff", stroke: "#475569", "stroke-width": 2.5 });
-        shape(beakers, "rect", { x: cx - 22, y: cy - 3, width: 44, height: 22, rx: 5, fill: liquidColor });
+        shape(beakers, "rect", { x: cx - 52, y: cy - 20, width: 104, height: 42, rx: 8, fill: "#ffffff", stroke: "#475569", "stroke-width": 2.5 });
+        shape(beakers, "rect", { x: cx - 48, y: cy - 3, width: 96, height: 22, rx: 5, fill: liquidColor });
         shape(beakers, "text", { x: cx, y: cy + 35, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "var(--ink,#1e293b)" }, labelTxt);
       };
 
-      drawBeaker(85, 36, won ? "#78350f" : "#fb923c", won ? `🦊 Shared (S=${S})` : `🦊 Orange (A=${A})`);
-      drawBeaker(455, 36, won ? "#78350f" : bobObj.color, won ? `🦉 Shared (S=${S})` : `🦉 Mix (B=${Bv})`);
-      shape(beakers, "line", { x1: 120, y1: 36, x2: 420, y2: 36, stroke: "#0284c7", "stroke-width": 4 });
-      shape(beakers, "rect", { x: 205, y: 10, width: 130, height: 46, rx: 12, fill: "#f1f5f9", stroke: "#64748b", "stroke-width": 2 });
+      drawBeaker(76, 36, won ? "#78350f" : "#fb923c", won ? `🦊 Shared (S=${S})` : `🦊 Orange (A=${A})`);
+      drawBeaker(464, 36, won ? "#78350f" : bobObj.color, won ? `🦉 Shared (S=${S})` : `🦉 Mix (B=${Bv})`);
+      shape(beakers, "line", { x1: 132, y1: 36, x2: 408, y2: 36, stroke: "#0284c7", "stroke-width": 4 });
+      shape(beakers, "rect", { x: 200, y: 10, width: 140, height: 46, rx: 12, fill: "#f1f5f9", stroke: "#64748b", "stroke-width": 2 });
       shape(beakers, "text", { x: 270, y: 29, "text-anchor": "middle", "font-size": 14 }, "👀");
       shape(beakers, "text", { x: 270, y: 46, "text-anchor": "middle", "font-size": 11, "font-weight": "bold", fill: "#334155" }, `Eve sees ${A} & ${Bv}`);
 
-      drawInteractiveBox(52, 12, 66, 68, "Inspect Alice beaker", () => {
+      drawInteractiveBox(12, 12, 128, 72, "Inspect Alice beaker", () => {
         B.sfx?.pop();
         feedback.textContent = `🦊 Alice mixed g=${g} with secret a=${a} → sent A=${A}. Now she computes B^a mod ${p}.`;
       });
-      drawInteractiveBox(205, 10, 130, 46, "Test Eve wiretapper", () => {
+      drawInteractiveBox(200, 10, 140, 46, "Test Eve wiretapper", () => {
         B.sfx?.boing();
         feedback.textContent = `👀 Eve sees g=${g}, p=${p}, A=${A}, B=${Bv}, but reversing 5^a ≡ ${A} (mod ${p}) is the hard Discrete Log problem!`;
       });
-      drawInteractiveBox(422, 12, 66, 68, "Inspect Bob beaker", () => {
+      drawInteractiveBox(400, 12, 128, 72, "Inspect Bob beaker", () => {
         B.sfx?.pop();
         feedback.textContent = `🦉 Bob mixed g=${g} with your secret b=${bChoice} → sent B=${Bv}. Raise A=${A} to power ${bChoice} mod ${p}!`;
       });

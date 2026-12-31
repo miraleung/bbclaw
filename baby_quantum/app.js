@@ -1527,12 +1527,12 @@
 
       // Correlation stats bar
       const pctSame = tallies.total ? Math.round((tallies.same / tallies.total) * 100) : 0;
-      ctx.shape(drawLayer, "rect", { x: 90, y: 274, width: 460, height: 76, rx: 14, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
+      ctx.shape(drawLayer, "rect", { x: 60, y: 274, width: 520, height: 76, rx: 14, fill: "var(--qm-panel-alt)", stroke: "var(--qm-panel-stroke)" });
       ctx.shape(drawLayer, "text", { x: 320, y: 304, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--qm-ink)" },
         tallies.total ? `Runs: ${tallies.total} · Same: ${tallies.same} (${pctSame}%) · Opposite: ${tallies.diff} (${100 - pctSame}%)` : "Click Measure Alice to collapse the pair!",
       );
-      ctx.shape(drawLayer, "text", { x: 320, y: 332, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--qm-muted)" },
-        mode === "classical" ? "No entanglement: outcomes match only ~50% by chance." : "Instant 100% correlation (though random locally — no FTL messaging!)",
+      ctx.shape(drawLayer, "text", { x: 320, y: 332, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--qm-muted)" },
+        mode === "classical" ? "No entanglement: outcomes match only ~50% by chance." : "Instant 100% correlation (locally random — no FTL messaging!)",
       );
 
       addReadout(ctx, [
@@ -1790,9 +1790,9 @@
 
       // Step 2: Oracle U_f box spanning both wires
       ctx.shape(drawLayer, "rect", {
-        x: 248,
+        x: 234,
         y: y0 - 30,
-        width: 112,
+        width: 140,
         height: y1 - y0 + 60,
         rx: 14,
         fill: step >= 2 ? "var(--qm-violet-fill)" : "var(--qm-panel-alt)",
@@ -1800,7 +1800,7 @@
         "stroke-width": 2.6,
       });
       ctx.shape(drawLayer, "text", { x: 304, y: 176, "text-anchor": "middle", "font-size": 17, "font-weight": 800, fill: "var(--qm-violet)" }, "Oracle U_f");
-      ctx.shape(drawLayer, "text", { x: 304, y: 200, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--qm-ink)" }, step >= 2 ? `Kickback (${s0}, ${s1})` : "Hidden f(x)");
+      ctx.shape(drawLayer, "text", { x: 304, y: 200, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--qm-ink)" }, step >= 2 ? `Kickback (${s0}, ${s1})` : "Hidden f(x)");
 
       // Step 3: Final H on q0 + Measurement meter
       ctx.shape(drawLayer, "rect", {
@@ -1967,7 +1967,7 @@
         }, `${Math.round(a * a * 100)}%`);
         ctx.shape(drawLayer, "text", {
           x: bx + barW / 2,
-          y: 356,
+          y: 352,
           "text-anchor": "middle",
           "font-size": 12.5,
           "font-weight": 800,

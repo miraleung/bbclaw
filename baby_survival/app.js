@@ -96,7 +96,7 @@
     };
 
     const cards = [
-      { id: "air", icon: "🌬️", label: "Air", timer: "3 min", color: "#0ea5e9", x: 64, y: 322 },
+      { id: "air", icon: "🌬️", label: "Air", timer: "3 min", color: "#0284c7", x: 64, y: 322 },
       { id: "shelter", icon: "⛺", label: "Shelter", timer: "3 hr", color: "#16a34a", x: 184, y: 322 },
       { id: "water", icon: "💧", label: "Water", timer: "3 day", color: "#2563eb", x: 304, y: 322 },
       { id: "fire", icon: "🔥", label: "Fire", timer: "Heat", color: "#ea580c", x: 424, y: 322 },
@@ -104,10 +104,10 @@
     ];
 
     const slotCoords = [
-      { x: 35, y: 92, w: 132, h: 118 },
-      { x: 181, y: 92, w: 132, h: 118 },
-      { x: 327, y: 92, w: 132, h: 118 },
-      { x: 473, y: 92, w: 132, h: 118 },
+      { x: 19, y: 92, w: 146, h: 118 },
+      { x: 171, y: 92, w: 146, h: 118 },
+      { x: 323, y: 92, w: 146, h: 118 },
+      { x: 475, y: 92, w: 146, h: 118 },
     ];
 
     let scenarioKey = "blizzard";
@@ -205,7 +205,7 @@
           x: box.x + box.w / 2,
           y: box.y + 24,
           "text-anchor": "middle",
-          "font-size": 12.5,
+          "font-size": 11,
           "font-weight": 800,
           fill: sc.accent,
           text: `#${idx + 1} · ${sc.slots[idx]}`,
@@ -1152,7 +1152,7 @@
         });
         ctx.shape(g, "text", {
           x: pt.x,
-          y: pt.y + 38,
+          y: idx === 1 ? pt.y - 30 : pt.y + 38,
           "text-anchor": "middle",
           "font-size": 12,
           "font-weight": 800,
@@ -1777,10 +1777,10 @@
         fill: "#475569",
       });
       // Barometer gauge top right
-      ctx.shape(skyLayer, "rect", { x: 470, y: 18, width: 145, height: 68, rx: 12, fill: "rgba(255,255,255,0.92)", stroke: "#334155", "stroke-width": 2 });
-      ctx.shape(skyLayer, "text", { x: 542, y: 39, "text-anchor": "middle", "font-size": 12, "font-weight": 800, text: "Barometer: 989 hPa ⬇" });
-      ctx.shape(skyLayer, "text", { x: 542, y: 58, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#dc2626", text: "-4.5 hPa/hr (Storm!)" });
-      ctx.shape(skyLayer, "text", { x: 542, y: 76, "text-anchor": "middle", "font-size": 11, "font-weight": 700, text: "Upstream Canyon Rain" });
+      ctx.shape(skyLayer, "rect", { x: 448, y: 18, width: 172, height: 68, rx: 12, fill: "rgba(255,255,255,0.92)", stroke: "#334155", "stroke-width": 2 });
+      ctx.shape(skyLayer, "text", { x: 534, y: 39, "text-anchor": "middle", "font-size": 12, "font-weight": 800, text: "Barometer: 989 hPa ⬇" });
+      ctx.shape(skyLayer, "text", { x: 534, y: 58, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#dc2626", text: "-4.5 hPa/hr (Storm!)" });
+      ctx.shape(skyLayer, "text", { x: 534, y: 76, "text-anchor": "middle", "font-size": 11, "font-weight": 700, text: "Upstream Canyon Rain" });
 
       if (simulated) {
         ctx.shape(skyLayer, "path", { d: "M 105 88 L 90 112 L 104 114 L 88 140", fill: "none", stroke: "#facc15", "stroke-width": 4.5 });
@@ -2207,9 +2207,9 @@
         x: 320,
         y: 38,
         "text-anchor": "middle",
-        "font-size": 16,
+        "font-size": 14,
         "font-weight": 800,
-        text: `Core Temperature ODE (6-Hour Exposure · T_amb ${ambC}°C · Wind ${windKmh} km/h)`,
+        text: `Core Temperature ODE (6h · T_amb ${ambC}°C · Wind ${windKmh} km/h)`,
       });
 
       // Plot axes x=75..595, y=64..320 (T=38 down to 26)
@@ -2250,9 +2250,11 @@
       ctx.shape(plotLayer, "text", { x: x0 + 12, y: y30 - 6, "font-size": 11.5, "font-weight": 800, fill: "#b91c1c", text: "30°C Critical (Shivering Fails)" });
 
       ctx.status(
-        sim.finalT >= 35.5
-          ? `Dry insulation preserves core temp (${sim.finalT.toFixed(1)}°C at 6h).`
-          : `Hypothermia onset at ${sim.hypoMin} min! Upgrade to Dry Wool or reduce wind.`,
+        sim.hypoMin !== null
+          ? `Hypothermia (<35°C) at ${sim.hypoMin} min! Upgrade to Dry Wool or reduce wind.`
+          : sim.finalT < 35.5
+            ? `Core temp cooled to ${sim.finalT.toFixed(1)}°C at 6h — stay active or shelter.`
+            : `Dry insulation preserves core temp (${sim.finalT.toFixed(1)}°C at 6h).`,
         sim.finalT >= 35.5 ? "good" : sim.finalT >= 30 ? "warn" : "danger",
       );
 

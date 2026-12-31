@@ -794,7 +794,7 @@
         let cautionOn = true;
         let approachKmh = 48;
         let carX = 46;
-        let childY = 86;
+        let childY = 76;
         let running = false;
         let rafId = null;
 
@@ -809,11 +809,11 @@
         const shadowCone = ctx.shape(svg, "polygon", { fill: "rgba(15,23,42,0.72)", stroke: "#94a3b8", "stroke-dasharray": "5 4" });
         const phantomZone = ctx.shape(svg, "circle", { cx: 492, cy: 130, r: 34, fill: "rgba(250,204,21,0.3)", stroke: "#facc15", "stroke-width": 2.5, "stroke-dasharray": "4 4" });
 
-        // Parked Bus at (320, 92)
-        ctx.shape(svg, "rect", { x: 296, y: 88, width: 146, height: 62, rx: 10, fill: "#eab308", stroke: "#fff", "stroke-width": 2 });
-        ctx.shape(svg, "text", { x: 369, y: 124, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "#111" }, "🚌 BUS (Blocks View)");
+        // Parked Bus at (369, 119)
+        ctx.shape(svg, "rect", { x: 279, y: 88, width: 180, height: 62, rx: 10, fill: "#eab308", stroke: "#fff", "stroke-width": 2 });
+        ctx.shape(svg, "text", { x: 369, y: 124, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "#111" }, "🚌 BUS (Blocks View)");
 
-        const childIcon = ctx.shape(svg, "text", { x: 492, y: 86, "text-anchor": "middle", "font-size": 30 }, "🚶");
+        const childIcon = ctx.shape(svg, "text", { x: 492, y: 76, "text-anchor": "middle", "font-size": 30 }, "🚶");
         const carBox = ctx.shape(svg, "rect", { x: 46, y: 196, width: 92, height: 48, rx: 12, fill: "var(--accent)", stroke: "#fff", "stroke-width": 2.5 });
 
         // Speed handle at bottom
@@ -834,7 +834,7 @@
         let curV = approachKmh;
         function reset() {
           carX = 46;
-          childY = 86;
+          childY = 76;
           curV = approachKmh;
           running = false;
         }
@@ -870,10 +870,10 @@
           childIcon.setAttribute("y", childY.toFixed(1));
 
           const sx = carX + 82, sy = 216;
-          // Shadow behind bus corners (296,88) and (442,150)
-          const p1x = 626, p1y = clamp(sy + ((88 - sy) / Math.max(20, 296 - sx)) * (626 - sx), 18, 280);
-          const p2x = 626, p2y = clamp(sy + ((150 - sy) / Math.max(20, 442 - sx)) * (626 - sx), 18, 280);
-          shadowCone.setAttribute("points", `296,88 ${p1x},${p1y.toFixed(1)} ${p2x},${p2y.toFixed(1)} 442,150`);
+          // Shadow behind bus corners (279,88) and (459,150)
+          const p1x = 626, p1y = clamp(sy + ((88 - sy) / Math.max(20, 279 - sx)) * (626 - sx), 18, 280);
+          const p2x = 626, p2y = clamp(sy + ((150 - sy) / Math.max(20, 459 - sx)) * (626 - sx), 18, 280);
+          shadowCone.setAttribute("points", `279,88 ${p1x},${p1y.toFixed(1)} ${p2x},${p2y.toFixed(1)} 459,150`);
           phantomZone.setAttribute("opacity", cautionOn ? "1" : "0");
 
           const distM = Math.max(0.1, (472 - (carX + 92)) / 18);
@@ -1326,12 +1326,15 @@
         const odomDots = ctx.shape(svg, "g", { "pointer-events": "none" });
         const loopEdge = ctx.shape(svg, "line", { stroke: "#38bdf8", "stroke-width": 3, "stroke-dasharray": "5 4", opacity: 0, "pointer-events": "none" });
 
-        landmarks.forEach((lm) => {
+        landmarks.forEach((lm, li) => {
           const p = truePose(lm.idx);
           const lg = ctx.shape(svg, "g", { style: "cursor:pointer" });
           ctx.shape(lg, "circle", { cx: p.x, cy: p.y, r: 22, fill: "transparent" });
           ctx.shape(lg, "circle", { cx: p.x, cy: p.y, r: 10, fill: "#eab308", stroke: "#fff", "stroke-width": 2 });
-          ctx.shape(lg, "text", { x: p.x, y: p.y - 14, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "#fde047", "pointer-events": "none" }, lm.label);
+          const lx = li === 1 ? p.x + 26 : li === 3 ? p.x - 26 : p.x;
+          const ly = li === 0 ? p.y - 28 : li === 2 ? p.y + 37 : p.y + 4;
+          const anchor = li === 1 ? "start" : li === 3 ? "end" : "middle";
+          ctx.shape(lg, "text", { x: lx, y: ly, "text-anchor": anchor, "font-size": 11, "font-weight": 800, fill: "#fde047", "pointer-events": "none" }, lm.label);
           lg.addEventListener("click", () => {
             playing = false;
             if (lm.idx === 0 && stepIdx >= 12) {

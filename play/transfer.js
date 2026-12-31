@@ -307,7 +307,7 @@
           selected = -1;
 
         const pipeSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        pipeSvg.setAttribute("viewBox", "0 0 600 112");
+        pipeSvg.setAttribute("viewBox", "0 0 600 118");
         pipeSvg.setAttribute("role", "img");
         pipeSvg.setAttribute("aria-label", "Directed flow pipe diagram");
         pipeSvg.style.width = "100%";
@@ -330,43 +330,51 @@
           pipeSvg.replaceChildren();
           const coords =
             names.length === 3
-              ? [[100, 56], [300, 56], [500, 56]]
-              : [
-                  [90, 56],
-                  [285, 28],
-                  [285, 84],
-                  [500, 56],
-                ];
+              ? [[100, 54], [300, 54], [500, 54]]
+              : model.id === "learning"
+                ? [[95, 54], [295, 20], [500, 54], [295, 84]]
+                : model.id === "electricity"
+                  ? [[85, 54], [255, 54], [465, 22], [465, 84]]
+                  : [
+                      [90, 54],
+                      [285, 22],
+                      [285, 84],
+                      [500, 54],
+                    ];
           if (model.id === "distributed" || model.id === "systems" || model.id === "backend") {
-            coords[0] = [75, 56];
-            coords[1] = [225, 56];
-            coords[2] = [375, 56];
-            coords[3] = [525, 56];
+            coords[0] = [75, 54];
+            coords[1] = [225, 54];
+            coords[2] = [375, 54];
+            coords[3] = [525, 54];
           }
           edges.forEach(([a, b, cap], j) => {
             const [x1, y1] = coords[a],
               [x2, y2] = coords[b];
             const full = used[j] >= cap;
             const active = selected === a && !full;
-            const curveY = a === 2 && b === 1 ? -14 : a === 1 && b === 2 && model.id === "boolean" ? 14 : 0;
-            const mx = (x1 + x2) / 2,
-              my = (y1 + y2) / 2 + curveY;
+            const isVert = Math.abs(x1 - x2) < 1;
+            const curveX = isVert ? (a > b ? -108 : 108) : 0;
+            const cx = (x1 + x2) / 2 + curveX,
+              cy = (y1 + y2) / 2;
+            const bx = (x1 + x2) / 2 + curveX / 2,
+              by = (y1 + y2) / 2;
             shape(pipeSvg, "path", {
-              d: `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`,
+              d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`,
               fill: "none",
               stroke: full ? "#cbd5e1" : active ? "#d97706" : "#0284c7",
               "stroke-width": active ? 5 : 3.5,
               "stroke-dasharray": full ? "4 4" : "none",
             });
-            shape(pipeSvg, "rect", { x: mx - 20, y: my - 10, width: 40, height: 20, rx: 8, fill: full ? "#fee2e2" : "var(--surface-lowest)", stroke: full ? "#dc2626" : "var(--line-strong)" });
-            shape(pipeSvg, "text", { x: mx, y: my + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: full ? "#991b1b" : "var(--ink)" }, `${used[j]}/${cap}`);
+            shape(pipeSvg, "rect", { x: bx - 20, y: by - 10, width: 40, height: 20, rx: 8, fill: full ? "#fee2e2" : "var(--surface-lowest)", stroke: full ? "#dc2626" : "var(--line-strong)" });
+            shape(pipeSvg, "text", { x: bx, y: by + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: full ? "#991b1b" : "var(--ink)" }, `${used[j]}/${cap}`);
           });
           names.forEach((n, i) => {
             const [cx, cy] = coords[i];
             const isSel = i === selected;
-            shape(pipeSvg, "circle", { cx, cy, r: 17, fill: isSel ? "#FDE9C6" : "var(--surface-lowest)", stroke: isSel ? "#d97706" : "var(--accent)", "stroke-width": 2.5 });
+            shape(pipeSvg, "circle", { cx, cy, r: 15, fill: isSel ? "#FDE9C6" : "var(--surface-lowest)", stroke: isSel ? "#d97706" : "var(--accent)", "stroke-width": 2.5 });
             shape(pipeSvg, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--ink)" }, String(counts[i]));
-            shape(pipeSvg, "text", { x: cx, y: cy + 28, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--muted)" }, n.split(" ")[0]);
+            shape(pipeSvg, "rect", { x: cx - 28, y: cy + 16, width: 56, height: 14, rx: 6, fill: "var(--surface-low)" });
+            shape(pipeSvg, "text", { x: cx, y: cy + 26, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "var(--muted)" }, n.split(" ")[0]);
           });
         }
 

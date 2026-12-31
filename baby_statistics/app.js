@@ -659,9 +659,9 @@
       );
 
       ctx.shape(staticLayer, "rect", {
-        x: mdx - 46,
+        x: mdx - 60,
         y: 62,
-        width: 92,
+        width: 120,
         height: 28,
         rx: 14,
         fill: "#0f6e56",
@@ -669,7 +669,7 @@
       ctx.shape(
         staticLayer,
         "text",
-        { x: mdx, y: 80, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "#ffffff" },
+        { x: mdx, y: 80, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "#ffffff" },
         `Median = ${fmt(med)}`,
       );
       ctx.shape(staticLayer, "line", { x1: mdx, y1: 90, x2: mdx, y2: lineY, stroke: "#0f6e56", "stroke-width": 2.5, "stroke-dasharray": "5 4" });
@@ -679,8 +679,8 @@
       const gap = Math.abs(mean - med);
       ctx.status(
         gap >= 1.5
-          ? `Look! The outlier pulled Mean to ${fmt(mean)}, while Median stayed calm at ${fmt(med)}!`
-          : "Drag the orange ★ dot far right toward 20 and watch Mean chase it!",
+          ? `Outlier pulled Mean to ${fmt(mean)}; Median stayed at ${fmt(med)}!`
+          : "Drag orange ★ toward 20 and watch Mean chase it!",
         gap >= 1.5 ? "good" : "",
       );
       addReadout(ctx, [
@@ -2424,11 +2424,11 @@
       ctx.status(
         dagType === "confounder"
           ? conditionOnZ
-            ? "Conditioned on Z! Within each Z group, spurious X–Y correlation vanishes!"
-            : "Spurious link! Common cause Z makes X and Y move together even though X doesn't cause Y."
+            ? "Conditioned on Z! Spurious X–Y correlation vanishes!"
+            : "Fork bias! Common cause Z links X and Y without causation."
           : conditionOnZ
-            ? "Berkson's collider bias! Conditioning on Z > 0.52 creates a fake negative link!"
-            : "True independence! X and Y are unrelated (r ≈ 0) until you condition on Z.",
+            ? "Collider bias! Conditioning on Z adds a fake negative link!"
+            : "Independent! X & Y have r ≈ 0 unless you condition on Z.",
       );
       addReadout(ctx, [
         ["DAG Structure", dagType === "confounder" ? "Confounder (X ← Z → Y)" : "Collider (X → Z ← Y)"],

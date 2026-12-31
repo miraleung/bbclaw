@@ -922,11 +922,22 @@
         stroke: "var(--de-panel)",
         "stroke-width": 2,
       });
+      const pillX = clamp(curX, plot.x0 + 68, plot.x0 + plot.w - 68);
+      ctx.shape(drawLayer, "rect", {
+        x: (pillX - 66).toFixed(1),
+        y: plot.y0 + plot.h + 27,
+        width: 132,
+        height: 22,
+        rx: 11,
+        fill: "var(--de-panel)",
+        stroke: "var(--de-blue)",
+        "stroke-width": 1.3,
+      });
       ctx.shape(drawLayer, "text", {
-        x: clamp(curX, plot.x0 + 55, plot.x0 + plot.w - 55).toFixed(1),
-        y: plot.y0 + plot.h + 24,
+        x: pillX.toFixed(1),
+        y: plot.y0 + plot.h + 42,
         "text-anchor": "middle",
-        "font-size": 12.5,
+        "font-size": 12,
         "font-weight": 800,
         fill: "var(--de-blue)",
       }, `t = ${fmt(tCursor, 1)} · ${isGrow ? "🐇" : "⚛️"} ${fmt(curV, 2)}`);
@@ -1029,9 +1040,9 @@
 
       // Left cozy mug thermometer panel
       ctx.shape(drawLayer, "rect", {
-        x: 24,
+        x: 16,
         y: 42,
-        width: 114,
+        width: 130,
         height: 298,
         rx: 16,
         fill: "var(--de-panel)",
@@ -1086,7 +1097,7 @@
         x: 81,
         y: 256,
         "text-anchor": "middle",
-        "font-size": 12,
+        "font-size": 11.5,
         "font-weight": 700,
         fill: "var(--de-muted)",
       }, "Gap halves every");

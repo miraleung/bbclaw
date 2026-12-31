@@ -1742,21 +1742,25 @@
     const rlhf = new R.BradleyTerryRLHF();
     let beta = 0.3;
     const pairs = [
-      { a: [1, -6, 0, 0], b: [1, -5, 0, 2], descA: "Detour around flowers", descB: "Shortcut over 2 flowers" },
-      { a: [1, -7, 0, 0], b: [1, -5, 1, 1], descA: "Clean safe path", descB: "Crossed puddle & flower" },
+      { a: [1, -6, 0, 0], b: [1, -5, 0, 2], descA1: "Detour around", descA2: "flowers", descB1: "Shortcut over", descB2: "2 flowers" },
+      { a: [1, -7, 0, 0], b: [1, -5, 1, 1], descA1: "Clean safe", descA2: "path", descB1: "Crossed puddle", descB2: "& flower" },
     ];
     let pairIdx = 0;
 
-    const board = createGridBoard(ctx, svg, rlhf.env, { x: 185, y: 34, w: 425, h: 330 });
+    const board = createGridBoard(ctx, svg, rlhf.env, { x: 190, y: 34, w: 422, h: 330 });
     const pathLine = ctx.shape(svg, "polyline", { fill: "none", stroke: "#ec4899", "stroke-width": 4.5, "stroke-linecap": "round", "stroke-linejoin": "round" });
     const buddyLayer = ctx.shape(svg, "g", {});
     const buddy = C.create(buddyLayer, C.loadSelected());
 
     // Left clip comparison card
-    ctx.shape(svg, "rect", { x: 24, y: 34, width: 146, height: 330, rx: 18, fill: "var(--surface)", stroke: "var(--line-strong)", "stroke-width": 2 });
+    ctx.shape(svg, "rect", { x: 18, y: 34, width: 158, height: 330, rx: 18, fill: "var(--surface)", stroke: "var(--line-strong)", "stroke-width": 2 });
     const cardTitle = ctx.shape(svg, "text", { x: 97, y: 64, "text-anchor": "middle", "font-size": 13, "font-weight": 800, text: "Compare Clips" });
-    const clipAText = ctx.shape(svg, "text", { x: 97, y: 120, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--success-ink)" });
-    const clipBText = ctx.shape(svg, "text", { x: 97, y: 230, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--yellow-ink)" });
+    const clipAHead = ctx.shape(svg, "text", { x: 97, y: 112, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--success-ink)" });
+    const clipALine1 = ctx.shape(svg, "text", { x: 97, y: 132, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--success-ink)" });
+    const clipALine2 = ctx.shape(svg, "text", { x: 97, y: 149, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--success-ink)" });
+    const clipBHead = ctx.shape(svg, "text", { x: 97, y: 222, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--yellow-ink)" });
+    const clipBLine1 = ctx.shape(svg, "text", { x: 97, y: 242, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--yellow-ink)" });
+    const clipBLine2 = ctx.shape(svg, "text", { x: 97, y: 259, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--yellow-ink)" });
 
     function solveAndDraw() {
       const res = rlhf.solveSoftVI(beta, 40, 0.9);
@@ -1778,8 +1782,12 @@
       );
 
       const pair = pairs[pairIdx % pairs.length];
-      clipAText.textContent = "👈 A: " + pair.descA;
-      clipBText.textContent = "👉 B: " + pair.descB;
+      clipAHead.textContent = "👈 Clip A:";
+      clipALine1.textContent = pair.descA1;
+      clipALine2.textContent = pair.descA2;
+      clipBHead.textContent = "👉 Clip B:";
+      clipBLine1.textContent = pair.descB1;
+      clipBLine2.textContent = pair.descB2;
 
       addReadout(ctx, [
         ["Comparisons", rlhf.comparisons],

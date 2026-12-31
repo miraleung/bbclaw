@@ -1328,8 +1328,8 @@ window.RoboticsLab = (() => {
 
       simLayer.replaceChildren();
       // Fragile egg barrier
-      ctx.shape(simLayer, "rect", { x: eggWallX, y: 60, width: 18, height: 280, rx: 9, fill: cracked ? "#fca5a5" : "#bbf7d0", stroke: cracked ? "#dc2626" : "#16a34a", "stroke-width": 3 });
-      ctx.shape(simLayer, "text", { x: eggWallX + 9, y: 212, "text-anchor": "middle", "font-size": 36, text: cracked ? "💥" : "🥚" });
+      ctx.shape(simLayer, "rect", { x: eggWallX, y: 60, width: 48, height: 280, rx: 12, fill: cracked ? "#fca5a5" : "#bbf7d0", stroke: cracked ? "#dc2626" : "#16a34a", "stroke-width": 3 });
+      ctx.shape(simLayer, "text", { x: eggWallX + 24, y: 212, "text-anchor": "middle", "font-size": 32, text: cracked ? "💥" : "🥚" });
 
       // Spring line between target and end-effector
       ctx.shape(simLayer, "line", { x1: ee.x, y1: ee.y, x2: target.x, y2: target.y, stroke: "#f97316", "stroke-width": 3, "stroke-dasharray": "5 4" });

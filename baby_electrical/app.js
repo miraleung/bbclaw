@@ -985,13 +985,13 @@
 
         ctx.shape(svg, "rect", { x: 18, y: 18, width: 604, height: 364, rx: 22, fill: "var(--surface-low)", stroke: "var(--line)", "stroke-width": 2 });
 
-        // Top: Bode plot (x=55..590, y=42..182)
-        const bx0 = 58, bx1 = 588, by0 = 52, by1 = 176;
+        // Top: Bode plot (x=64..588, y=52..176)
+        const bx0 = 64, bx1 = 588, by0 = 52, by1 = 176;
         ctx.shape(svg, "rect", { x: 32, y: 34, width: 576, height: 162, rx: 16, fill: "var(--surface)", stroke: "var(--line)", "stroke-width": 2 });
         ctx.shape(svg, "line", { x1: bx0, y1: by1, x2: bx1, y2: by1, stroke: "var(--ink)", "stroke-width": 1.8 });
         ctx.shape(svg, "line", { x1: bx0, y1: by0, x2: bx0, y2: by1, stroke: "var(--ink)", "stroke-width": 1.8 });
-        ctx.shape(svg, "text", { x: 52, y: 60, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, text: "0dB" });
-        ctx.shape(svg, "text", { x: 52, y: 174, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, text: "-40" });
+        ctx.shape(svg, "text", { x: 58, y: 60, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, text: "0dB" });
+        ctx.shape(svg, "text", { x: 58, y: 174, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, text: "-40" });
         ctx.shape(svg, "text", { x: 320, y: 50, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, text: "Bode Magnitude |H(f)| (10 Hz – 1 kHz)" });
 
         const fToX = (f) => bx0 + (Math.log10(f / fMin) / Math.log10(fMax / fMin)) * (bx1 - bx0);
@@ -1771,8 +1771,8 @@
           const a = gens[u], b = gens[v];
           const path = ctx.shape(svg, "line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: "#16a34a", "stroke-width": 6, "stroke-linecap": "round" });
           const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-          const badge = ctx.shape(svg, "rect", { x: mx - 34, y: my - 12, width: 68, height: 24, rx: 8, fill: "var(--surface)", stroke: "var(--line-strong)", "stroke-width": 1.5 });
-          const txt = ctx.shape(svg, "text", { x: mx, y: my + 4, "text-anchor": "middle", "font-size": 10.5, "font-weight": 800, text: "0 MW" });
+          const badge = ctx.shape(svg, "rect", { x: mx - 47, y: my - 12, width: 94, height: 24, rx: 8, fill: "var(--surface)", stroke: "var(--line-strong)", "stroke-width": 1.5 });
+          const txt = ctx.shape(svg, "text", { x: mx, y: my + 4, "text-anchor": "middle", "font-size": 10, "font-weight": 800, text: "0 MW" });
           return { path, badge, txt };
         });
 
@@ -1781,7 +1781,7 @@
           const grp = ctx.shape(svg, "g", {});
           ctx.shape(grp, "rect", { x: g.x - 86, y: g.y - 44, width: 172, height: 88, rx: 14, fill: "var(--surface)", stroke: g.color, "stroke-width": 2.5 });
           ctx.shape(grp, "text", { x: g.x, y: g.y - 22, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, text: `Bus ${idx + 1} · ${g.name} ($${g.cost})` });
-          const valTxt = ctx.shape(grp, "text", { x: g.x, y: g.y + 4, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: g.color, text: `${g.mw} MW` });
+          const valTxt = ctx.shape(grp, "text", { x: g.x, y: g.y + 4, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--ink)", text: `${g.mw} MW` });
           ctx.shape(grp, "text", { x: g.x, y: g.y + 24, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--muted)", text: `Load: ${loads[idx]} MW · Max ${g.max}` });
 
           // − button
