@@ -126,6 +126,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
   await visit("complex_numbers");
   for (let i = 0; i < 4; i++)
     await page
+      .locator(".stem-controls")
       .getByRole("button", { name: "Quarter-turn", exact: false })
       .click();
   assert.match(

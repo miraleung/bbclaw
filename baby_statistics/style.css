@@ -8,11 +8,12 @@
   --stat-svg-mint-fill: rgba(15, 110, 86, 0.20);
   --stat-svg-blue: #0369a1;
   --stat-svg-blue-fill: rgba(3, 105, 161, 0.18);
-  --stat-svg-amber: #b45309;
-  --stat-svg-amber-fill: rgba(180, 83, 9, 0.20);
-  --stat-svg-coral: #b91c1c;
-  --stat-svg-coral-fill: rgba(185, 28, 28, 0.18);
+  --stat-svg-amber: #92400e;
+  --stat-svg-amber-fill: rgba(180, 83, 9, 0.16);
+  --stat-svg-coral: #991b1b;
+  --stat-svg-coral-fill: rgba(185, 28, 28, 0.13);
   --stat-svg-violet: #6d28d9;
+  --stat-svg-violet-fill: rgba(109, 40, 217, 0.18);
   --stat-svg-tp-fill: #059669;
   --stat-svg-fn-fill: #7c3aed;
   --stat-svg-fp-fill: #d97706;
@@ -35,6 +36,7 @@
   --stat-svg-coral: #fda4af;
   --stat-svg-coral-fill: rgba(253, 164, 175, 0.22);
   --stat-svg-violet: #ddd6fe;
+  --stat-svg-violet-fill: rgba(221, 214, 254, 0.22);
   --stat-svg-tp-fill: #34d399;
   --stat-svg-fn-fill: #a78bfa;
   --stat-svg-fp-fill: #fbbf24;
@@ -160,6 +162,36 @@
 .stat-svg-btn:focus-visible circle {
   stroke: #d97706;
   stroke-width: 3.5;
+}
+
+.stat-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.stat-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 14px;
+}
+
+.stat-canvas-wrap svg.stem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stat-ctrl-row .stem-chip-group {
+  width: 100%;
+}
+
+.stat-ctrl-row .stem-chip-group .stem-chip {
+  min-height: 44px;
 }
 
 @media (min-width: 700px) and (max-height: 650px) {

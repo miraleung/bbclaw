@@ -1,8 +1,11 @@
-/* Statistics · Data Garden — 12 interactive chapters from Ages 3–6 to PhD. */
+/* Statistics · Data Garden — 68 interactive chapters across 8 units (Ages 3–6 to PhD + Extra). */
 (() => {
   const S = window.StemStudio;
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const C = window.StemEngines?.common;
+  const clamp = C ? C.clamp : (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const safeDiv = C ? C.safeDiv : (n, d, fb = 0) => (d === 0 || !Number.isFinite(n / d) ? fb : n / d);
   const fmt = (v, d = 2) => {
+    if (!Number.isFinite(v)) return "0";
     const n = Math.abs(v) < 1e-9 ? 0 : v;
     return n.toFixed(d);
   };
@@ -13,7 +16,7 @@
       origShape(
         parent,
         tag,
-        tag === "text" ? { fill: "var(--ink)", ...(attrs || {}) } : attrs,
+        tag === "text" ? { fill: "var(--stat-svg-ink)", ...(attrs || {}) } : attrs,
         text,
       );
     return ctx;
@@ -37,6 +40,10 @@
   }
 
   function addReadout(ctx, rows) {
+    if (C && typeof C.readout === "function") {
+      C.readout(ctx, rows);
+      return;
+    }
     ctx.readout.replaceChildren(
       ...rows.map(([label, val, color]) => {
         const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
@@ -58,25 +65,66 @@
   function pathFromPoints(pts) {
     if (!pts.length) return "";
     return pts
-      .map((p, i) => (i === 0 ? "M " : "L ") + p[0].toFixed(1) + " " + p[1].toFixed(1))
+      .map((p, i) => (i === 0 ? "M " : "L ") + Number(p[0]).toFixed(1) + " " + Number(p[1]).toFixed(1))
       .join(" ");
   }
 
-  // Standard Normal PDF, CDF (Abramowitz & Stegun), and Box-Muller Gaussian
-  function normPdf(x, mu = 0, sig = 1) {
-    const z = (x - mu) / sig;
-    return Math.exp(-0.5 * z * z) / (sig * Math.sqrt(2 * Math.PI));
+  function svgBtn(ctx, parent, ariaLabel, onClick, attrs = {}) {
+    const g = ctx.shape(parent, "g", {
+      class: "stat-svg-btn",
+      role: "button",
+      tabindex: "0",
+      "aria-label": ariaLabel,
+      ...attrs,
+    });
+    g.addEventListener("click", onClick);
+    g.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        onClick(e);
+      }
+    });
+    return g;
   }
 
-  function normCdf(x) {
-    const s = x < 0 ? -1 : 1;
-    const t = 1 / (1 + 0.2316419 * Math.abs(x));
+  function createCanvasStage(ctx, ariaLabel, w = 640, h = 400) {
+    const wrap = ctx.E("div", { class: "stat-canvas-wrap" });
+    const canvas = ctx.E("canvas", { width: w, height: h });
+    const svg = ctx.svg(ariaLabel, `0 0 ${w} ${h}`);
+    wrap.append(canvas, svg);
+    ctx.stage.append(wrap);
+    return { wrap, canvas, g2d: canvas.getContext("2d"), svg, w, h };
+  }
+
+  // Standard Normal PDF, CDF (Abramowitz & Stegun), Inverse CDF, and Box-Muller Gaussian
+  function normPdf(x, mu = 0, sig = 1) {
+    const s = Math.max(1e-6, Math.abs(sig));
+    const z = (x - mu) / s;
+    return Math.exp(-0.5 * z * z) / (s * Math.sqrt(2 * Math.PI));
+  }
+
+  function normCdf(x, mu = 0, sig = 1) {
+    const z = (x - mu) / Math.max(1e-6, Math.abs(sig));
+    const s = z < 0 ? -1 : 1;
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
     const poly =
       t *
       (0.31938153 +
         t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
-    const cdf = 1 - normPdf(Math.abs(x), 0, 1) * poly;
+    const cdf = 1 - normPdf(Math.abs(z), 0, 1) * poly;
     return s > 0 ? cdf : 1 - cdf;
+  }
+
+  function invNormCdf(p) {
+    if (window.StemEngines?.prob?.invNormalCdf) {
+      return window.StemEngines.prob.invNormalCdf(p);
+    }
+    const q = clamp(p, 1e-6, 1 - 1e-6);
+    const t = Math.sqrt(-2 * Math.log(q < 0.5 ? q : 1 - q));
+    const num = 2.515517 + t * (0.802853 + t * 0.010328);
+    const den = 1 + t * (1.432788 + t * (0.189269 + t * 0.001308));
+    const z = t - num / den;
+    return q < 0.5 ? -z : z;
   }
 
   function randNorm() {
@@ -88,24 +136,59 @@
   }
 
   function lgamma(z) {
+    if (!Number.isFinite(z) || z <= 0) return 0;
     const g = 7;
     const p = [
       0.99999999999980993, 676.5203681218851, -1259.1392167224028,
       771.32342877765313, -176.61502916214059, 12.507343278686905,
       -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7,
     ];
-    if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgamma(1 - z);
+    if (z < 0.5) return Math.log(Math.PI / Math.max(1e-12, Math.abs(Math.sin(Math.PI * z)))) - lgamma(1 - z);
     z -= 1;
     let x = p[0];
     for (let i = 1; i < g + 2; i++) x += p[i] / (z + i);
     const t = z + g + 0.5;
-    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+    return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(Math.max(1e-12, x));
   }
 
   function betaPdf(x, a, b) {
     if (x <= 0.002 || x >= 0.998) return 0;
-    const logB = lgamma(a) + lgamma(b) - lgamma(a + b);
-    return Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - logB);
+    const aa = Math.max(0.05, a);
+    const bb = Math.max(0.05, b);
+    const logB = lgamma(aa) + lgamma(bb) - lgamma(aa + bb);
+    const v = Math.exp((aa - 1) * Math.log(x) + (bb - 1) * Math.log(1 - x) - logB);
+    return Number.isFinite(v) ? v : 0;
+  }
+
+  function gammaPdf(x, k, rate) {
+    if (!Number.isFinite(x) || x <= 1e-4) return 0;
+    const kk = Math.max(0.2, k);
+    const r = Math.max(0.05, rate);
+    const logVal = kk * Math.log(r) + (kk - 1) * Math.log(x) - r * x - lgamma(kk);
+    const v = Math.exp(logVal);
+    return Number.isFinite(v) ? v : 0;
+  }
+
+  function studentTPdf(t, df) {
+    const nu = Math.max(1, df);
+    const logC = lgamma((nu + 1) / 2) - lgamma(nu / 2) - 0.5 * Math.log(nu * Math.PI);
+    const v = Math.exp(logC - ((nu + 1) / 2) * Math.log(1 + (t * t) / nu));
+    return Number.isFinite(v) ? v : 0;
+  }
+
+  function studentTCdf(t, df) {
+    // Accurate numerical integration via Simpson's rule from 0 to |t|
+    if (!Number.isFinite(t)) return 0.5;
+    if (Math.abs(t) < 1e-7) return 0.5;
+    const ax = Math.min(20, Math.abs(t));
+    const n = 40;
+    const h = ax / n;
+    let sum = studentTPdf(0, df) + studentTPdf(ax, df);
+    for (let i = 1; i < n; i++) {
+      sum += (i % 2 === 1 ? 4 : 2) * studentTPdf(i * h, df);
+    }
+    const area = clamp((h / 3) * sum, 0, 0.5);
+    return t >= 0 ? 0.5 + area : 0.5 - area;
   }
 
   function medianOf(arr) {
@@ -115,13 +198,101 @@
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   }
 
-  // 1. 3-6: Data Garden Tally & Die Bars
+  function meanOf(arr) {
+    if (!arr.length) return 0;
+    return arr.reduce((a, b) => a + b, 0) / arr.length;
+  }
+
+  function varianceOf(arr, ddof = 1) {
+    if (arr.length <= ddof) return 0;
+    const m = meanOf(arr);
+    const sse = arr.reduce((s, v) => s + (v - m) ** 2, 0);
+    return sse / (arr.length - ddof);
+  }
+
+  function pearsonCorr(pts) {
+    if (pts.length < 2) return 0;
+    const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    let sxx = 0;
+    let syy = 0;
+    let sxy = 0;
+    for (const [x, y] of pts) {
+      sxx += (x - mx) ** 2;
+      syy += (y - my) ** 2;
+      sxy += (x - mx) * (y - my);
+    }
+    return sxx > 1e-9 && syy > 1e-9 ? sxy / Math.sqrt(sxx * syy) : 0;
+  }
+
+  function olsFit(pts) {
+    if (pts.length < 2) return { slope: 0, intercept: pts[0]?.[1] ?? 0, r: 0, r2: 0, sse: 0 };
+    const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    let sxx = 0;
+    let syy = 0;
+    let sxy = 0;
+    for (const [x, y] of pts) {
+      sxx += (x - mx) ** 2;
+      syy += (y - my) ** 2;
+      sxy += (x - mx) * (y - my);
+    }
+    const slope = sxx > 1e-9 ? sxy / sxx : 0;
+    const intercept = my - slope * mx;
+    const r = sxx > 1e-9 && syy > 1e-9 ? sxy / Math.sqrt(sxx * syy) : 0;
+    let sse = 0;
+    for (const [x, y] of pts) sse += (y - (slope * x + intercept)) ** 2;
+    return { slope, intercept, r, r2: r * r, sse };
+  }
+
+  function cssVar(node, name, fallback) {
+    try {
+      const val = getComputedStyle(node || document.documentElement).getPropertyValue(name).trim();
+      return val || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  window.StatisticsLab = {
+    clamp,
+    safeDiv,
+    fmt,
+    wrapCtx,
+    moveHandle,
+    addReadout,
+    ctrlRow,
+    pathFromPoints,
+    svgBtn,
+    createCanvasStage,
+    normPdf,
+    normCdf,
+    invNormCdf,
+    randNorm,
+    lgamma,
+    betaPdf,
+    gammaPdf,
+    studentTPdf,
+    studentTCdf,
+    medianOf,
+    meanOf,
+    varianceOf,
+    pearsonCorr,
+    olsFit,
+    cssVar,
+  };
+
+  // =========================================================================
+  // UNIT 1 (3-6 · Ages 3–6): Data Garden, Tallies & Spinners (Synchronous)
+  // =========================================================================
+
+  // 1.1 (Ch.0): Data Garden Tally & Die Bars (Preserves discoveries.cjs contract)
   function mountDataGardenTally(ctx) {
     const svg = ctx.svg("Flower bar chart of die rolls 1 to 6 with balance point", "0 0 640 400");
     ctx.stage.append(svg);
 
     let data = [1, 2, 2, 4, 6];
-    const palette = ["#f97316", "#eab308", "#84cc16", "#10b981", "#0284c7", "#8b5cf6"];
+    const palette = ["#ea580c", "#ca8a04", "#65a30d", "#059669", "#0284c7", "#7c3aed"];
 
     const chartLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
     const btnLayer = ctx.shape(svg, "g", {});
@@ -138,19 +309,18 @@
 
       const counts = Array.from({ length: 6 }, (_, i) => data.filter((v) => v === i + 1).length);
       const maxCount = Math.max(4, ...counts);
-      const baseY = 306;
+      const baseY = 300;
       const topY = 66;
-      const maxH = baseY - topY; // 240
+      const maxH = baseY - topY;
       const startX = 96;
       const colStep = 82;
 
-      // Baseline plank (seesaw beam for mean balance!)
       ctx.shape(chartLayer, "line", {
         x1: 66,
         y1: baseY,
         x2: 574,
         y2: baseY,
-        stroke: "var(--ink)",
+        stroke: "var(--stat-svg-ink)",
         "stroke-width": 4,
         "stroke-linecap": "round",
       });
@@ -160,13 +330,7 @@
         const h = (cnt / maxCount) * maxH;
         const barTop = baseY - h;
 
-        // Interactive column hit area
-        const g = ctx.shape(btnLayer, "g", {
-          class: "stat-svg-btn",
-          role: "button",
-          tabindex: 0,
-          "aria-label": `Plant flower of height ${i + 1}`,
-        });
+        const g = svgBtn(ctx, btnLayer, `Plant flower of height ${i + 1}`, () => plant(i + 1));
         ctx.shape(g, "rect", {
           x: cx - 32,
           y: topY - 10,
@@ -175,9 +339,7 @@
           rx: 12,
           fill: "transparent",
         });
-        g.addEventListener("click", () => plant(i + 1));
 
-        // Stem/bar
         if (cnt > 0) {
           ctx.shape(chartLayer, "rect", {
             x: cx - 26,
@@ -186,34 +348,40 @@
             height: h,
             rx: 11,
             fill: palette[i],
-            stroke: "var(--ink)",
+            stroke: "var(--stat-svg-ink)",
             "stroke-width": 1.5,
           });
-          // Flower petals at bar top
-          ctx.shape(chartLayer, "circle", { cx, cy: Math.max(42, barTop - 10), r: 10.5, fill: "var(--surface-lowest)", stroke: palette[i], "stroke-width": 2.5 });
+          const badgeY = Math.max(42, barTop - 11);
+          ctx.shape(chartLayer, "circle", {
+            cx,
+            cy: badgeY,
+            r: 11,
+            fill: "var(--stat-svg-panel)",
+            stroke: palette[i],
+            "stroke-width": 2.5,
+          });
           ctx.shape(
             chartLayer,
             "text",
-            { x: cx, y: Math.max(46, barTop - 6), "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--ink)" },
+            { x: cx, y: badgeY + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--stat-svg-ink)" },
             cnt,
           );
         }
 
-        // Die label beneath baseline
         ctx.shape(chartLayer, "rect", {
           x: cx - 19,
           y: baseY + 14,
           width: 38,
           height: 30,
           rx: 9,
-          fill: "var(--surface-lowest)",
+          fill: "var(--stat-svg-panel)",
           stroke: palette[i],
           "stroke-width": 2,
         });
         ctx.shape(
           chartLayer,
           "text",
-          { x: cx, y: baseY + 34, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--ink)" },
+          { x: cx, y: baseY + 34, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "var(--stat-svg-ink)" },
           i + 1,
         );
       });
@@ -234,31 +402,29 @@
       const meanX = startX + (mean - 1) * colStep;
       const medX = startX + (med - 1) * colStep;
 
-      // Mean fulcrum triangle
       ctx.shape(chartLayer, "polygon", {
         points: `${meanX},${baseY + 2} ${meanX - 13},${baseY + 22} ${meanX + 13},${baseY + 22}`,
-        fill: "#dc5434",
+        fill: "var(--stat-svg-coral)",
       });
       ctx.shape(
         chartLayer,
         "text",
-        { x: meanX, y: baseY + 58, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--warn-ink)" },
+        { x: clamp(meanX, 90, 550), y: baseY + 62, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-coral)" },
         `▲ Mean ${fmt(mean)}`,
       );
 
-      // Median star badge above
       ctx.shape(
         chartLayer,
         "text",
-        { x: medX, y: 42, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent)" },
+        { x: clamp(medX, 90, 550), y: 28, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--stat-svg-mint)" },
         `★ Median ${med}`,
       );
 
-      ctx.status(`Planted ${n} flowers! Notice how the orange triangle balances every column's weight.`);
+      ctx.status(`Planted ${n} flowers! Notice how the triangle balances every column's weight.`);
       addReadout(ctx, [
         ["Flowers (n)", String(n)],
-        ["Fair Share (Mean)", fmt(mean), "#dc5434"],
-        ["Middle (Median)", String(med), "#0f6e56"],
+        ["Fair Share (Mean)", fmt(mean), "var(--stat-svg-coral)"],
+        ["Middle (Median)", String(med), "var(--stat-svg-mint)"],
         ["Range", `${Math.min(...data)} – ${Math.max(...data)}`],
       ]);
     }
@@ -296,26 +462,17 @@
     render();
   }
 
-  // 2. 3-6: Fair & Unfair Spinners
+  // 1.2: Fair & Unfair Spinners
   function mountSpinners(ctx) {
     const svg = ctx.svg("Fair and unfair sector spinner wheel with tally bars", "0 0 640 400");
     ctx.stage.append(svg);
 
     const wheels = {
-      fair: {
-        label: "Fair (1/3 each)",
-        probs: [1 / 3, 1 / 3, 1 / 3],
-      },
-      gold: {
-        label: "Lucky Gold (1/2)",
-        probs: [0.25, 0.5, 0.25],
-      },
-      rare: {
-        label: "Rare Mint (1/6)",
-        probs: [0.5, 1 / 3, 1 / 6],
-      },
+      fair: { label: "Fair (1/3 each)", probs: [1 / 3, 1 / 3, 1 / 3] },
+      gold: { label: "Lucky Gold (1/2)", probs: [0.25, 0.5, 0.25] },
+      rare: { label: "Rare Mint (1/6)", probs: [0.5, 1 / 3, 1 / 6] },
     };
-    const colors = ["#ec4899", "#eab308", "#10b981"];
+    const colors = ["#be185d", "#a16207", "#0f766e"];
     const names = ["🌸 Pink", "🌻 Gold", "🍀 Mint"];
 
     let wheelId = "fair";
@@ -350,14 +507,13 @@
       const target = start + delta;
       if (!animated) {
         pointerAngle = target;
-        const idx = sectorForAngle(pointerAngle, spec.probs);
-        counts[idx]++;
+        counts[sectorForAngle(pointerAngle, spec.probs)]++;
         render();
         return;
       }
       spinning = true;
       const t0 = performance.now();
-      const dur = 520;
+      const dur = 500;
       function step(now) {
         const u = clamp((now - t0) / dur, 0, 1);
         const ease = 1 - Math.pow(1 - u, 3);
@@ -407,13 +563,7 @@
       const cy = 200;
       const r = 114;
 
-      // Draw 3 pie sectors (clickable to spin!)
-      const clickWheel = ctx.shape(wheelLayer, "g", {
-        class: "stat-svg-btn",
-        role: "button",
-        tabindex: 0,
-        "aria-label": "Tap spinner wheel to spin once",
-      });
+      const clickWheel = svgBtn(ctx, wheelLayer, "Tap spinner wheel to spin once", () => spinOnce(true));
       let ang = 0;
       spec.probs.forEach((p, i) => {
         const span = p * 2 * Math.PI;
@@ -446,9 +596,7 @@
         );
         ang = a2;
       });
-      clickWheel.addEventListener("click", () => spinOnce(true));
 
-      // Right panel: empirical vs theoretical bars
       const total = counts[0] + counts[1] + counts[2];
       ctx.shape(barLayer, "rect", {
         x: 334,
@@ -456,19 +604,19 @@
         width: 266,
         height: 290,
         rx: 20,
-        fill: "var(--surface-lowest)",
-        stroke: "var(--line-strong)",
+        fill: "var(--stat-svg-panel)",
+        stroke: "var(--stat-svg-panel-stroke)",
         "stroke-width": 2,
       });
       ctx.shape(
         barLayer,
         "text",
-        { x: 467, y: 82, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--ink)" },
+        { x: 467, y: 82, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--stat-svg-ink)" },
         `Spins: ${total} (Dashed = Wheel Share)`,
       );
 
       const baseY = 304;
-      const chartH = 190;
+      const chartH = 186;
       counts.forEach((cnt, i) => {
         const bx = 368 + i * 82;
         const empP = total ? cnt / total : 0;
@@ -488,20 +636,20 @@
           y1: theoY,
           x2: bx + 52,
           y2: theoY,
-          stroke: "#0f172a",
+          stroke: "var(--stat-svg-ink)",
           "stroke-width": 2.5,
           "stroke-dasharray": "5 3",
         });
         ctx.shape(
           barLayer,
           "text",
-          { x: bx + 22, y: baseY + 22, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--ink)" },
+          { x: bx + 22, y: baseY + 22, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--stat-svg-ink)" },
           names[i].split(" ")[0],
         );
         ctx.shape(
           barLayer,
           "text",
-          { x: bx + 22, y: Math.max(98, baseY - barH - 7), "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--ink)" },
+          { x: bx + 22, y: Math.max(102, baseY - barH - 7), "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--stat-svg-ink)" },
           total ? `${Math.round(empP * 100)}%` : "0%",
         );
       });
@@ -564,2047 +712,712 @@
     render();
   }
 
-  // 3. 7-12: Mean vs Median Outlier Drag (dragChapter!)
-  function mountOutlierDrag(ctx) {
-    const svg = ctx.svg("Number line with draggable outlier showing mean chasing outlier while median stays put", "0 0 640 400");
+  // 1.3: Tallest Bar Sorting (3-6)
+  function mountTallestBarSorting(ctx) {
+    const svg = ctx.svg("Animal tower bars that kids tap or sort from shortest to tallest", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let baseDots = [2, 3, 4, 4, 5, 6, 7];
-    let outlier = 8;
+    let items = [
+      { id: "fox", icon: "🦊", name: "Fox", val: 5, color: "#ea580c" },
+      { id: "frog", icon: "🐸", name: "Frog", val: 2, color: "#059669" },
+      { id: "bear", icon: "🐻", name: "Bear", val: 7, color: "#0284c7" },
+      { id: "chick", icon: "🐥", name: "Chick", val: 3, color: "#b45309" },
+      { id: "owl", icon: "🦉", name: "Owl", val: 6, color: "#6d28d9" },
+    ];
+    let selectedIdx = null;
+    const layer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const hitLayer = ctx.shape(svg, "g", {});
 
-    const lineY = 232;
-    const minX = 64;
-    const maxX = 576;
-    const toPx = (v) => minX + (v / 20) * (maxX - minX);
-    const toVal = (px) => clamp(Math.round(((px - minX) / (maxX - minX)) * 20 * 2) / 2, 0, 20);
-
-    const staticLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const outHandle = ctx.handle(handleLayer, toPx(outlier), lineY - 34, {
-      color: "#d97706",
-      r: 14,
-      label: "★",
-      pulse: true,
-      attrs: { "aria-label": "Drag outlier dot right or left" },
-      onDrag: {
-        onMove: (px) => {
-          const next = toVal(px);
-          if (next !== outlier) {
-            outlier = next;
-            ctx.sfx.tone(240 + outlier * 18, 0.06);
-            render();
-          }
-        },
-      },
-    });
+    function isSortedAsc() {
+      for (let i = 1; i < items.length; i++) {
+        if (items[i].val < items[i - 1].val) return false;
+      }
+      return true;
+    }
 
     function render() {
-      staticLayer.replaceChildren();
+      layer.replaceChildren();
+      hitLayer.replaceChildren();
 
-      const all = [...baseDots, outlier];
-      const mean = all.reduce((a, b) => a + b, 0) / all.length;
-      const med = medianOf(all);
+      const baseY = 308;
+      const maxH = 210;
+      const maxVal = 8;
+      const startX = 112;
+      const stepX = 104;
 
-      // Number line [0..20]
-      ctx.shape(staticLayer, "line", { x1: minX, y1: lineY, x2: maxX, y2: lineY, stroke: "var(--ink)", "stroke-width": 3.5 });
-      for (let v = 0; v <= 20; v += 2) {
-        const xx = toPx(v);
-        ctx.shape(staticLayer, "line", { x1: xx, y1: lineY - 8, x2: xx, y2: lineY + 8, stroke: "var(--ink)", "stroke-width": 2 });
-        ctx.shape(
-          staticLayer,
-          "text",
-          { x: xx, y: lineY + 28, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--ink)" },
-          v,
-        );
+      ctx.shape(layer, "line", { x1: 58, y1: baseY, x2: 582, y2: baseY, stroke: "var(--stat-svg-ink)", "stroke-width": 4, "stroke-linecap": "round" });
+
+      let minItem = items[0];
+      let maxItem = items[0];
+      for (const it of items) {
+        if (it.val < minItem.val) minItem = it;
+        if (it.val > maxItem.val) maxItem = it;
       }
 
-      // Stack fixed base dots cleanly
-      const freq = new Map();
-      baseDots.forEach((v) => {
-        const cnt = freq.get(v) || 0;
-        freq.set(v, cnt + 1);
-        ctx.shape(staticLayer, "circle", {
-          cx: toPx(v),
-          cy: lineY - 22 - cnt * 24,
-          r: 10,
-          fill: "#0284c7",
-          stroke: "#ffffff",
-          "stroke-width": 2,
+      items.forEach((it, idx) => {
+        const cx = startX + idx * stepX;
+        const h = (it.val / maxVal) * maxH;
+        const topY = baseY - h;
+        const isSel = selectedIdx === idx;
+
+        const g = svgBtn(ctx, hitLayer, `Select or swap ${it.name} height ${it.val}`, () => {
+          if (selectedIdx === null) {
+            selectedIdx = idx;
+            ctx.sfx.tone(280 + it.val * 35, 0.08);
+          } else if (selectedIdx === idx) {
+            selectedIdx = null;
+            ctx.sfx.pop();
+          } else {
+            const tmp = items[selectedIdx];
+            items[selectedIdx] = items[idx];
+            items[idx] = tmp;
+            selectedIdx = null;
+            ctx.sfx.chime();
+          }
+          render();
         });
+        ctx.shape(g, "rect", { x: cx - 38, y: 52, width: 76, height: 298, rx: 14, fill: "transparent" });
+
+        ctx.shape(layer, "rect", {
+          x: cx - 30,
+          y: topY,
+          width: 60,
+          height: h,
+          rx: 12,
+          fill: it.color,
+          stroke: isSel ? "var(--stat-svg-amber)" : "var(--stat-svg-ink)",
+          "stroke-width": isSel ? 4 : 1.8,
+        });
+
+        // Stacked unit blocks inside bar for non-reader visual counting
+        for (let b = 1; b < it.val; b++) {
+          const by = baseY - (b / maxVal) * maxH;
+          ctx.shape(layer, "line", { x1: cx - 26, y1: by, x2: cx + 26, y2: by, stroke: "rgba(255,255,255,0.4)", "stroke-width": 1.5 });
+        }
+
+        ctx.shape(layer, "text", { x: cx, y: topY - 12, "text-anchor": "middle", "font-size": 22 }, it.icon);
+        ctx.shape(layer, "circle", { cx, cy: Math.max(82, topY + 20), r: 12, fill: "var(--stat-svg-panel)", stroke: it.color, "stroke-width": 2 });
+        ctx.shape(layer, "text", { x: cx, y: Math.max(86, topY + 24), "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-ink)" }, it.val);
+        ctx.shape(layer, "text", { x: cx, y: baseY + 28, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--stat-svg-ink)" }, it.name);
       });
 
-      // Outlier tether line & label
-      const ox = toPx(outlier);
-      ctx.shape(staticLayer, "line", { x1: ox, y1: lineY, x2: ox, y2: lineY - 34, stroke: "#d97706", "stroke-width": 2.5, "stroke-dasharray": "4 3" });
-      ctx.shape(
-        staticLayer,
-        "text",
-        { x: ox, y: lineY - 60, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cat-words-ink)" },
-        `Outlier = ${fmt(outlier, 1)}`,
-      );
-
-      // Mean fulcrum below vs Median pin above
-      const mx = toPx(mean);
-      const mdx = toPx(med);
-      ctx.shape(staticLayer, "polygon", {
-        points: `${mx},${lineY + 2} ${mx - 12},${lineY + 22} ${mx + 12},${lineY + 22}`,
-        fill: "#dc5434",
-      });
-      ctx.shape(
-        staticLayer,
-        "text",
-        { x: mx, y: lineY + 52, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--warn-ink)" },
-        `Mean = ${fmt(mean)}`,
-      );
-
-      ctx.shape(staticLayer, "rect", {
-        x: mdx - 60,
-        y: 62,
-        width: 120,
-        height: 28,
-        rx: 14,
-        fill: "#0f6e56",
-      });
-      ctx.shape(
-        staticLayer,
-        "text",
-        { x: mdx, y: 80, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "#ffffff" },
-        `Median = ${fmt(med)}`,
-      );
-      ctx.shape(staticLayer, "line", { x1: mdx, y1: 90, x2: mdx, y2: lineY, stroke: "#0f6e56", "stroke-width": 2.5, "stroke-dasharray": "5 4" });
-
-      moveHandle(outHandle, ox, lineY - 34);
-
-      const gap = Math.abs(mean - med);
+      const sorted = isSortedAsc();
       ctx.status(
-        gap >= 1.5
-          ? `Outlier pulled Mean to ${fmt(mean)}; Median stayed at ${fmt(med)}!`
-          : "Drag orange ★ toward 20 and watch Mean chase it!",
-        gap >= 1.5 ? "good" : "",
+        sorted
+          ? `Sorted shortest to tallest! ${maxItem.icon} ${maxItem.name} (${maxItem.val}) is tallest!`
+          : selectedIdx !== null
+            ? `Tap another animal bar to swap places with ${items[selectedIdx].name}!`
+            : "Tap two animal bars to swap them shortest-to-tallest!",
+        sorted ? "good" : "",
       );
+
       addReadout(ctx, [
-        ["Outlier Value", fmt(outlier, 1), "#d97706"],
-        ["Mean (Chases!)", fmt(mean), "#dc5434"],
-        ["Median (Steady!)", fmt(med), "#0f6e56"],
-        ["Mean − Median", fmt(mean - med)],
+        ["Tallest Bar", `${maxItem.icon} ${maxItem.name} (${maxItem.val})`, "var(--stat-svg-mint)"],
+        ["Shortest Bar", `${minItem.icon} ${minItem.name} (${minItem.val})`, "var(--stat-svg-blue)"],
+        ["Difference", `${maxItem.val - minItem.val} blocks`],
+        ["Order", sorted ? "Sorted ✓" : "Mixed"],
       ]);
     }
 
     ctrlRow(ctx, [
-      ctx.btn("🚀 Toss Outlier to 20", () => {
-        outlier = 20;
-        ctx.sfx.whoosh();
+      ctx.btn("📶 Sort Short → Tall", () => {
+        items = [...items].sort((a, b) => a.val - b.val);
+        selectedIdx = null;
+        ctx.sfx.win();
         render();
       }, { primary: true }),
-      ctx.btn("⚖️ Bring Back to 5", () => {
-        outlier = 5;
-        ctx.sfx.pop();
-        render();
-      }, { className: "stat-btn-mint" }),
-      ctx.btn("🎲 New Cluster", () => {
-        baseDots = Array.from({ length: 7 }, () => 2 + Math.floor(Math.random() * 6)).sort((a, b) => a - b);
-        outlier = baseDots[6] + 1;
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 4. 7-12: Boxplot, IQR & Spread
-  function mountBoxplotIqr(ctx) {
-    const svg = ctx.svg("Boxplot with Q1, Median, Q3, whiskers and 1.5 IQR outlier fence", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    const presets = {
-      tight: [6, 7, 7, 8, 8, 9, 9, 10, 11],
-      spread: [2, 4, 5, 7, 8, 10, 12, 14, 15],
-      skewed: [3, 4, 4, 5, 6, 7, 8, 9, 18],
-    };
-    let preset = "tight";
-    let base = presets.tight.slice(0, 8);
-    let topVal = presets.tight[8];
-
-    const minX = 64;
-    const maxX = 576;
-    const toPx = (v) => minX + (v / 22) * (maxX - minX);
-    const toVal = (px) => clamp(Math.round(((px - minX) / (maxX - minX)) * 22 * 2) / 2, 1, 22);
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const topHandle = ctx.handle(handleLayer, toPx(topVal), 282, {
-      color: "#7c3aed",
-      r: 13,
-      label: "↑",
-      pulse: true,
-      attrs: { "aria-label": "Drag highest value along number line" },
-      onDrag: {
-        onMove: (px) => {
-          const next = toVal(px);
-          if (next !== topVal) {
-            topVal = next;
-            ctx.sfx.tone(260 + topVal * 14, 0.06);
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      plotLayer.replaceChildren();
-      const sorted = [...base, topVal].sort((a, b) => a - b);
-      const q1 = medianOf(sorted.slice(0, 4));
-      const med = sorted[4];
-      const q3 = medianOf(sorted.slice(5));
-      const iqr = q3 - q1;
-      const hiFence = q3 + 1.5 * iqr;
-      const loFence = q1 - 1.5 * iqr;
-      const inliers = sorted.filter((v) => v >= loFence && v <= hiFence);
-      const outliers = sorted.filter((v) => v < loFence || v > hiFence);
-      const wLo = inliers.length ? inliers[0] : sorted[0];
-      const wHi = inliers.length ? inliers[inliers.length - 1] : sorted[sorted.length - 1];
-
-      // Axis
-      const axisY = 326;
-      ctx.shape(plotLayer, "line", { x1: minX, y1: axisY, x2: maxX, y2: axisY, stroke: "var(--ink)", "stroke-width": 2.5 });
-      for (let v = 0; v <= 22; v += 2) {
-        const xx = toPx(v);
-        ctx.shape(plotLayer, "line", { x1: xx, y1: axisY - 6, x2: xx, y2: axisY + 6, stroke: "var(--ink)", "stroke-width": 1.5 });
-        ctx.shape(plotLayer, "text", { x: xx, y: axisY + 24, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, v);
-      }
-
-      // 1.5xIQR outlier fence
-      if (hiFence <= 22) {
-        const fx = toPx(hiFence);
-        ctx.shape(plotLayer, "line", { x1: fx, y1: 68, x2: fx, y2: 262, stroke: "#dc2626", "stroke-width": 2, "stroke-dasharray": "6 4" });
-        ctx.shape(
-          plotLayer,
-          "text",
-          { x: clamp(fx, 96, 540), y: 58, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--warn-ink)" },
-          `Fence ${fmt(hiFence, 1)}`,
-        );
-      }
-
-      // Boxplot geometry at y = 160
-      const by = 160;
-      const x1 = toPx(q1);
-      const xm = toPx(med);
-      const x3 = toPx(q3);
-      const xLo = toPx(wLo);
-      const xHi = toPx(wHi);
-
-      // Whiskers
-      ctx.shape(plotLayer, "line", { x1: xLo, y1: by, x2: x1, y2: by, stroke: "#0f6e56", "stroke-width": 3.5 });
-      ctx.shape(plotLayer, "line", { x1: x3, y1: by, x2: xHi, y2: by, stroke: "#0f6e56", "stroke-width": 3.5 });
-      ctx.shape(plotLayer, "line", { x1: xLo, y1: by - 20, x2: xLo, y2: by + 20, stroke: "#0f6e56", "stroke-width": 3.5 });
-      ctx.shape(plotLayer, "line", { x1: xHi, y1: by - 20, x2: xHi, y2: by + 20, stroke: "#0f6e56", "stroke-width": 3.5 });
-
-      // IQR Box
-      ctx.shape(plotLayer, "rect", {
-        x: x1,
-        y: by - 42,
-        width: Math.max(8, x3 - x1),
-        height: 84,
-        rx: 10,
-        fill: "#d4f3e5",
-        stroke: "#0f6e56",
-        "stroke-width": 3,
-      });
-      ctx.shape(plotLayer, "line", { x1: xm, y1: by - 42, x2: xm, y2: by + 42, stroke: "#d97706", "stroke-width": 4.5 });
-
-      // Labels for Q1, Med, Q3
-      ctx.shape(plotLayer, "text", { x: x1, y: by - 52, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent)" }, `Q1 ${fmt(q1, 1)}`);
-      ctx.shape(plotLayer, "text", { x: xm, y: by + 64, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--cat-words-ink)" }, `Med ${fmt(med, 1)}`);
-      ctx.shape(plotLayer, "text", { x: x3, y: by - 52, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--accent)" }, `Q3 ${fmt(q3, 1)}`);
-
-      // Outlier stars on boxplot line
-      outliers.forEach((ov) => {
-        const ox = toPx(ov);
-        ctx.shape(plotLayer, "circle", { cx: ox, cy: by, r: 9, fill: "#fee2e2", stroke: "#dc2626", "stroke-width": 3 });
-        ctx.shape(plotLayer, "text", { x: ox, y: by - 16, "text-anchor": "middle", "font-size": 11.5, "font-weight": 900, fill: "var(--warn-ink)" }, "Outlier!");
-      });
-
-      // Data dots along y = 282
-      base.forEach((v) => {
-        ctx.shape(plotLayer, "circle", { cx: toPx(v), cy: 282, r: 7, fill: "#0284c7", stroke: "#ffffff", "stroke-width": 1.5 });
-      });
-
-      moveHandle(topHandle, toPx(topVal), 282, outliers.length ? "#dc2626" : "#7c3aed");
-
-      ctx.status(
-        outliers.length
-          ? `Outlier detected past 1.5×IQR fence (${fmt(hiFence, 1)}) — notice the middle box IQR stays sturdy!`
-          : "Drag the purple ↑ dot right past the red dashed 1.5×IQR fence!",
-        outliers.length ? "warn" : "",
-      );
-      addReadout(ctx, [
-        ["5-Number Summary", `${wLo} · ${fmt(q1, 1)} · ${fmt(med, 1)} · ${fmt(q3, 1)} · ${sorted[8]}`],
-        ["IQR (Q3 − Q1)", fmt(iqr, 1), "#0f6e56"],
-        ["Upper Fence", fmt(hiFence, 1), "#dc2626"],
-        ["Outliers", outliers.length ? outliers.map((v) => fmt(v, 1)).join(", ") : "None"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "tight", label: "Tight" },
-          { value: "spread", label: "Spread" },
-          { value: "skewed", label: "Outlier" },
-        ],
-        preset,
-        (v) => {
-          preset = v;
-          base = presets[v].slice(0, 8);
-          topVal = presets[v][8];
-          render();
-        },
-      ),
-    ]);
-
-    render();
-  }
-
-  // 5. HS: Normal, Binomial & Poisson Explorer
-  function mountDistributions(ctx) {
-    const svg = ctx.svg("Normal bell curve with 68-95-99.7 bands, Binomial, and Poisson distributions", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let dist = "normal"; // normal | binomial | poisson
-    let mu = 0;
-    let sigma = 1.0;
-    let binN = 12;
-    let binP = 0.5;
-    let lam = 4;
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const minX = 66;
-    const maxX = 574;
-    const baseY = 322;
-    const normToPx = (x) => 320 + x * 62; // x in [-4, 4] -> [72, 568]
-    const pxToMu = (px) => clamp(Math.round(((px - 320) / 62) * 10) / 10, -2, 2);
-    const sigToY = (s) => clamp(baseY - normPdf(0, 0, s) * 290, 56, 260);
-    const yToSig = (py) => clamp(Math.round((1 / (Math.max(0.08, (baseY - py) / 290) * Math.sqrt(2 * Math.PI))) * 10) / 10, 0.5, 1.8);
-
-    const peakHandle = ctx.handle(handleLayer, normToPx(mu), sigToY(sigma), {
-      color: "#0284c7",
-      r: 13,
-      label: "μ",
-      pulse: true,
-      attrs: { "aria-label": "Drag bell peak to change mean and standard deviation" },
-      onDrag: {
-        onMove: (px, py) => {
-          if (dist === "normal") {
-            mu = pxToMu(px);
-            sigma = yToSig(py);
-          } else if (dist === "binomial") {
-            binP = clamp(Math.round(((px - minX) / (maxX - minX)) * 10) / 10, 0.1, 0.9);
-          } else {
-            lam = clamp(Math.round(((px - minX) / (maxX - minX)) * 11 + 1), 1, 12);
-          }
-          ctx.sfx.tone(260 + (mu + 2) * 40, 0.05);
-          render();
-        },
-      },
-    });
-
-    function choose(n, k) {
-      let res = 1;
-      for (let i = 1; i <= k; i++) res = (res * (n - i + 1)) / i;
-      return res;
-    }
-
-    function render() {
-      plotLayer.replaceChildren();
-      ctx.shape(plotLayer, "line", { x1: minX, y1: baseY, x2: maxX, y2: baseY, stroke: "var(--ink)", "stroke-width": 2.5 });
-
-      if (dist === "normal") {
-        // 3 sigma shaded zones
-        const bands = [
-          [3, "rgba(2, 132, 199, 0.13)", "99.7% (±3σ)"],
-          [2, "rgba(2, 132, 199, 0.22)", "95% (±2σ)"],
-          [1, "rgba(2, 132, 199, 0.36)", "68% (±1σ)"],
-        ];
-        bands.forEach(([k, fill]) => {
-          const pts = [];
-          const xLo = clamp(mu - k * sigma, -4, 4);
-          const xHi = clamp(mu + k * sigma, -4, 4);
-          pts.push([normToPx(xLo), baseY]);
-          for (let i = 0; i <= 40; i++) {
-            const x = xLo + (i / 40) * (xHi - xLo);
-            pts.push([normToPx(x), Math.max(44, baseY - normPdf(x, mu, sigma) * 290)]);
-          }
-          pts.push([normToPx(xHi), baseY]);
-          ctx.shape(plotLayer, "path", { d: pathFromPoints(pts) + " Z", fill });
-        });
-
-        // Main bell curve
-        const curve = [];
-        for (let i = 0; i <= 100; i++) {
-          const x = -4 + (i / 100) * 8;
-          curve.push([normToPx(x), Math.max(44, baseY - normPdf(x, mu, sigma) * 290)]);
-        }
-        ctx.shape(plotLayer, "path", { d: pathFromPoints(curve), fill: "none", stroke: "#0369a1", "stroke-width": 3.5 });
-
-        for (let x = -4; x <= 4; x++) {
-          const px = normToPx(x);
-          ctx.shape(plotLayer, "line", { x1: px, y1: baseY - 5, x2: px, y2: baseY + 5, stroke: "var(--ink)", "stroke-width": 1.5 });
-          ctx.shape(plotLayer, "text", { x: px, y: baseY + 24, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, x);
-        }
-
-        ctx.shape(
-          plotLayer,
-          "text",
-          { x: 320, y: 46, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--cat-numbers)" },
-          "Empirical Rule: 68% (±1σ) · 95% (±2σ) · 99.7% (±3σ)",
-        );
-
-        moveHandle(peakHandle, normToPx(mu), sigToY(sigma), "#0284c7");
-        const lbl = peakHandle.querySelector("text");
-        if (lbl) lbl.textContent = "μ";
-
-        ctx.status(`Drag the peak left/right for μ (${fmt(mu, 1)}) and up/down for σ (${fmt(sigma, 1)})!`);
-        addReadout(ctx, [
-          ["Distribution", `Normal N(${fmt(mu, 1)}, ${fmt(sigma, 1)}²)`],
-          ["68% Band (±1σ)", `[${fmt(mu - sigma, 1)}, ${fmt(mu + sigma, 1)}]`, "#0369a1"],
-          ["95% Band (±2σ)", `[${fmt(mu - 2 * sigma, 1)}, ${fmt(mu + 2 * sigma, 1)}]`],
-        ]);
-      } else if (dist === "binomial") {
-        const probs = Array.from({ length: binN + 1 }, (_, k) => choose(binN, k) * Math.pow(binP, k) * Math.pow(1 - binP, binN - k));
-        const maxP = Math.max(0.15, ...probs);
-        const w = (maxX - minX) / (binN + 1);
-        probs.forEach((p, k) => {
-          const h = (p / maxP) * 230;
-          const bx = minX + k * w + 3;
-          ctx.shape(plotLayer, "rect", {
-            x: bx,
-            y: baseY - h,
-            width: Math.max(8, w - 6),
-            height: h,
-            rx: 5,
-            fill: "#10b981",
-            stroke: "#065f46",
-            "stroke-width": 1.2,
-          });
-          if (binN <= 12 || k % 2 === 0) {
-            ctx.shape(plotLayer, "text", { x: bx + Math.max(4, (w - 6) / 2), y: baseY + 22, "text-anchor": "middle", "font-size": 11.5, fill: "var(--ink)" }, k);
-          }
-        });
-        const mean = binN * binP;
-        const sd = Math.sqrt(binN * binP * (1 - binP));
-        const hx = minX + binP * (maxX - minX);
-        moveHandle(peakHandle, hx, baseY, "#0f6e56");
-        const lbl = peakHandle.querySelector("text");
-        if (lbl) lbl.textContent = "p";
-        ctx.status(`Binomial(${binN}, p=${fmt(binP, 1)}): drag p along the axis to tilt coin odds!`);
-        addReadout(ctx, [
-          ["Distribution", `Binomial(n=${binN}, p=${fmt(binP, 1)})`],
-          ["Mean (np)", fmt(mean), "#0f6e56"],
-          ["Std Dev √(npq)", fmt(sd)],
-        ]);
-      } else {
-        const maxK = 18;
-        const probs = [];
-        let fact = 1;
-        for (let k = 0; k <= maxK; k++) {
-          if (k > 1) fact *= k;
-          probs.push((Math.pow(lam, k) * Math.exp(-lam)) / fact);
-        }
-        const maxP = Math.max(0.15, ...probs);
-        const w = (maxX - minX) / (maxK + 1);
-        probs.forEach((p, k) => {
-          const h = (p / maxP) * 230;
-          const bx = minX + k * w + 2;
-          ctx.shape(plotLayer, "rect", {
-            x: bx,
-            y: baseY - h,
-            width: Math.max(8, w - 4),
-            height: h,
-            rx: 5,
-            fill: "#8b5cf6",
-            stroke: "#4c1d95",
-            "stroke-width": 1.2,
-          });
-          if (k % 2 === 0) {
-            ctx.shape(plotLayer, "text", { x: bx + Math.max(4, (w - 4) / 2), y: baseY + 22, "text-anchor": "middle", "font-size": 11, fill: "var(--ink)" }, k);
-          }
-        });
-        const hx = minX + ((lam - 1) / 11) * (maxX - minX);
-        moveHandle(peakHandle, hx, baseY, "#7c3aed");
-        const lbl = peakHandle.querySelector("text");
-        if (lbl) lbl.textContent = "λ";
-        ctx.status(`Poisson(λ=${lam}): drag λ right — notice Mean = Variance = ${lam}!`);
-        addReadout(ctx, [
-          ["Distribution", `Poisson(λ = ${lam})`],
-          ["Mean (λ)", String(lam), "#7c3aed"],
-          ["Std Dev (√λ)", fmt(Math.sqrt(lam))],
-        ]);
-      }
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "normal", label: "Bell (Normal)" },
-          { value: "binomial", label: "Coins (Binom)" },
-          { value: "poisson", label: "Drops (Pois)" },
-        ],
-        dist,
-        (v) => {
-          dist = v;
-          render();
-        },
-      ),
-    ]);
-
-    ctrlRow(ctx, [
-      ctx.btn("Reset Center", () => {
-        mu = 0;
-        sigma = 1.0;
-        binN = 12;
-        binP = 0.5;
-        lam = 4;
+      ctx.btn("🔀 Shuffle Heights", () => {
+        const vals = [2, 3, 4, 5, 6, 7, 8].sort(() => Math.random() - 0.5).slice(0, 5);
+        items = items.map((it, idx) => ({ ...it, val: vals[idx] }));
+        selectedIdx = null;
         ctx.sfx.pop();
         render();
       }, { className: "stat-btn-sky" }),
-      ctx.btn("Toggle n (8 ↔ 16)", () => {
-        dist = "binomial";
-        binN = binN === 16 ? 8 : 16;
-        ctx.sfx.pop();
-        render();
-      }, { className: "stat-btn-mint" }),
     ]);
 
     render();
   }
 
-  // 6. HS: Correlation & OLS Regression Dragger
-  function mountOlsRegression(ctx) {
-    const svg = ctx.svg("Scatter plot with ordinary least squares line, R squared, and residual squares", "0 0 640 400");
+  // 1.4: Fair Balance Mean Seesaw (3-6)
+  function mountFairBalanceSeesaw(ctx) {
+    const svg = ctx.svg("Draggable seesaw fulcrum balancing wooden block stacks", "0 0 640 400");
     ctx.stage.append(svg);
 
-    const fixedPts = [
-      [1.2, 1.8],
-      [2.1, 2.7],
-      [3.0, 3.2],
-      [4.2, 4.4],
-      [5.1, 5.0],
-      [6.2, 6.4],
-      [7.4, 7.1],
-    ];
-    let dragPt = [8.5, 8.2];
-    let showSquares = true;
+    let stacks = [1, 3, 5, 3]; // mean = 3.0 -> fulcrum at slot 2.5 (1-indexed 1..4)
+    let fulcrumPos = 2.0; // in [1, 5]
+    let levelMode = false;
 
-    const minX = 96;
-    const maxX = 544;
-    const maxY = 336;
-    const minY = 56;
-    const toPx = (x, y) => [minX + (x / 10) * (maxX - minX), maxY - (y / 10) * (maxY - minY)];
-    const toData = (px, py) => [
-      clamp(Math.round(((px - minX) / (maxX - minX)) * 10 * 5) / 5, 0.5, 9.5),
-      clamp(Math.round(((maxY - py) / (maxY - minY)) * 10 * 5) / 5, 0.5, 9.5),
-    ];
+    const minX = 110;
+    const maxX = 530;
+    const stepX = (maxX - minX) / 4; // slots 1..5
+    const slotToX = (s) => minX + (s - 1) * stepX;
+    const xToSlot = (px) => clamp(Math.round((1 + (px - minX) / stepX) * 10) / 10, 1, 5);
 
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const beamLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
+    const btnLayer = ctx.shape(svg, "g", {});
     const handleLayer = ctx.shape(svg, "g", {});
 
-    const [hx0, hy0] = toPx(dragPt[0], dragPt[1]);
-    const ptHandle = ctx.handle(handleLayer, hx0, hy0, {
-      color: "#d97706",
+    const fulcrumHandle = ctx.handle(handleLayer, slotToX(fulcrumPos), 322, {
+      color: "#b45309",
       r: 13,
-      label: "P",
+      hitR: 26,
+      label: "▲",
       pulse: true,
-      attrs: { "aria-label": "Drag scatter point to tilt regression line" },
+      attrs: { "aria-label": "Slide balance triangle left or right until the seesaw sits flat" },
       onDrag: {
-        onMove: (px, py) => {
-          dragPt = toData(px, py);
-          ctx.sfx.tone(280 + dragPt[1] * 25, 0.05);
+        onMove: (px) => {
+          fulcrumPos = xToSlot(px);
+          levelMode = false;
+          ctx.sfx.tone(240 + fulcrumPos * 36, 0.04);
           render();
         },
       },
     });
 
-    function render() {
-      plotLayer.replaceChildren();
-      const pts = [...fixedPts, dragPt];
-
-      // Axes [0..10]
-      ctx.shape(plotLayer, "line", { x1: minX, y1: maxY, x2: maxX, y2: maxY, stroke: "var(--ink)", "stroke-width": 2.5 });
-      ctx.shape(plotLayer, "line", { x1: minX, y1: minY, x2: minX, y2: maxY, stroke: "var(--ink)", "stroke-width": 2.5 });
-      for (let t = 0; t <= 10; t += 2) {
-        const [tx] = toPx(t, 0);
-        const [, ty] = toPx(0, t);
-        ctx.shape(plotLayer, "text", { x: tx, y: maxY + 22, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, t);
-        ctx.shape(plotLayer, "text", { x: minX - 18, y: ty + 4, "text-anchor": "end", "font-size": 12, fill: "var(--ink)" }, t);
-      }
-
-      // Compute OLS
-      const n = pts.length;
-      const mx = pts.reduce((s, p) => s + p[0], 0) / n;
-      const my = pts.reduce((s, p) => s + p[1], 0) / n;
-      let sxx = 0;
-      let syy = 0;
-      let sxy = 0;
-      for (const [x, y] of pts) {
-        sxx += (x - mx) ** 2;
-        syy += (y - my) ** 2;
-        sxy += (x - mx) * (y - my);
-      }
-      const slope = sxx > 1e-9 ? sxy / sxx : 0;
-      const intercept = my - slope * mx;
-      const r = sxx > 1e-9 && syy > 1e-9 ? sxy / Math.sqrt(sxx * syy) : 0;
-      const r2 = r * r;
-      let sse = 0;
-
-      // Residual squares
-      pts.forEach(([x, y]) => {
-        const yhat = slope * x + intercept;
-        const err = y - yhat;
-        sse += err * err;
-        const [px, py] = toPx(x, y);
-        const [, pyhat] = toPx(x, yhat);
-        const side = Math.abs(py - pyhat);
-        if (showSquares && side > 2) {
-          const sqX = clamp(px, minX, maxX - side);
-          const sqY = Math.min(py, pyhat);
-          ctx.shape(plotLayer, "rect", {
-            x: sqX,
-            y: sqY,
-            width: side,
-            height: side,
-            fill: "rgba(220, 38, 38, 0.16)",
-            stroke: "#dc2626",
-            "stroke-width": 1.4,
-          });
-        }
-        ctx.shape(plotLayer, "line", { x1: px, y1: py, x2: px, y2: pyhat, stroke: "#dc2626", "stroke-width": 2 });
-      });
-
-      // Regression line clipped to [0, 10] x [0, 10]
-      const y0 = clamp(intercept, 0, 10);
-      const y10 = clamp(slope * 10 + intercept, 0, 10);
-      const xStart = slope !== 0 && intercept < 0 ? clamp(-intercept / slope, 0, 10) : slope !== 0 && intercept > 10 ? clamp((10 - intercept) / slope, 0, 10) : 0;
-      const xEnd = slope !== 0 && slope * 10 + intercept < 0 ? clamp(-intercept / slope, 0, 10) : slope !== 0 && slope * 10 + intercept > 10 ? clamp((10 - intercept) / slope, 0, 10) : 10;
-      const [lx1, ly1] = toPx(xStart, clamp(slope * xStart + intercept, 0, 10));
-      const [lx2, ly2] = toPx(xEnd, clamp(slope * xEnd + intercept, 0, 10));
-      ctx.shape(plotLayer, "line", { x1: lx1, y1: ly1, x2: lx2, y2: ly2, stroke: "#0f6e56", "stroke-width": 4 });
-      void y0;
-      void y10;
-
-      // Fixed scatter dots
-      fixedPts.forEach(([x, y]) => {
-        const [px, py] = toPx(x, y);
-        ctx.shape(plotLayer, "circle", { cx: px, cy: py, r: 7.5, fill: "#0284c7", stroke: "#ffffff", "stroke-width": 2 });
-      });
-
-      const [hx, hy] = toPx(dragPt[0], dragPt[1]);
-      moveHandle(ptHandle, hx, hy);
-
-      ctx.status(
-        r2 >= 0.9
-          ? `Strong linear fit (R² = ${fmt(r2)}) — tiny red residual squares!`
-          : `Watch the red squared errors grow as point (${fmt(dragPt[0], 1)}, ${fmt(dragPt[1], 1)}) pulls the line!`,
-        r2 >= 0.9 ? "good" : "warn",
-      );
-      addReadout(ctx, [
-        ["OLS Line", `ŷ = ${fmt(slope)}x ${intercept >= 0 ? "+" : "−"} ${fmt(Math.abs(intercept))}`, "#0f6e56"],
-        ["Correlation (r)", fmt(r), "#0284c7"],
-        ["Fit (R²)", `${Math.round(r2 * 100)}% (${fmt(r2)})`],
-        ["Sum Squared Errors", fmt(sse), "#dc2626"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("🟥 Residual Squares", () => {
-        showSquares = !showSquares;
-        ctx.sfx.pop();
-        render();
-      }, { pressed: showSquares, className: "stat-btn-coral" }),
-      ctx.btn("↺ Snap to Line", () => {
-        dragPt = [8.5, 8.2];
-        ctx.sfx.chime();
-        render();
-      }, { className: "stat-btn-mint" }),
-      ctx.btn("📉 Pull Leverage Down", () => {
-        dragPt = [9.0, 1.5];
-        ctx.sfx.boing();
-        render();
-      }, { className: "stat-btn-amber" }),
-    ]);
-
-    render();
-  }
-
-  // 6b. HS: Bayes' Theorem 1000-Person Grid & Medical Tree
-  function mountBayesMedicalTree(ctx) {
-    const svg = ctx.svg("Bayes Theorem 1000-person block grid, probability tree, and positive predictive value", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let prevalence = 0.01; // 0.005 .. 0.20 (default 1%)
-    let fpr = 0.05; // 0.01 .. 0.25 (default 5%)
-    let sensitivity = 0.95; // 0.85 | 0.95 | 0.99
-
-    const drawLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const pTrackX0 = 50;
-    const pTrackX1 = 290;
-    const pTrackY = 356;
-
-    const fTrackX0 = 350;
-    const fTrackX1 = 590;
-    const fTrackY = 356;
-
-    const prevToPx = (p) => pTrackX0 + ((p - 0.005) / (0.20 - 0.005)) * (pTrackX1 - pTrackX0);
-    const pxToPrev = (px) => {
-      const raw = 0.005 + ((px - pTrackX0) / (pTrackX1 - pTrackX0)) * (0.20 - 0.005);
-      return clamp(Math.round(raw * 200) / 200, 0.005, 0.20);
-    };
-
-    const fprToPx = (f) => fTrackX0 + ((f - 0.01) / (0.25 - 0.01)) * (fTrackX1 - fTrackX0);
-    const pxToFpr = (px) => {
-      const raw = 0.01 + ((px - fTrackX0) / (fTrackX1 - fTrackX0)) * (0.25 - 0.01);
-      return clamp(Math.round(raw * 100) / 100, 0.01, 0.25);
-    };
-
-    const prevHandle = ctx.handle(handleLayer, prevToPx(prevalence), pTrackY, {
-      color: "var(--stat-svg-mint)",
-      r: 12,
-      hitR: 26,
-      label: "P",
-      pulse: true,
-      attrs: { "aria-label": "Drag base rate prevalence percentage" },
-      onDrag: {
-        onMove: (px) => {
-          const next = pxToPrev(px);
-          if (next !== prevalence) {
-            prevalence = next;
-            ctx.sfx.tone(240 + prevalence * 1200, 0.04);
-            render();
-          }
-        },
-      },
-    });
-
-    const fprHandle = ctx.handle(handleLayer, fprToPx(fpr), fTrackY, {
-      color: "var(--stat-svg-amber)",
-      r: 12,
-      hitR: 26,
-      label: "FP",
-      pulse: true,
-      attrs: { "aria-label": "Drag false-positive rate percentage" },
-      onDrag: {
-        onMove: (px) => {
-          const next = pxToFpr(px);
-          if (next !== fpr) {
-            fpr = next;
-            ctx.sfx.tone(220 + fpr * 900, 0.04);
-            render();
-          }
-        },
-      },
-    });
-
-    function allocateBlocks(counts) {
-      // Allocate 100 blocks (each block = 10 people) cleanly using Hamilton rounding
-      const exact = counts.map((c) => c / 10);
-      const floors = exact.map((v) => Math.floor(v));
-      let rem = 100 - floors.reduce((a, b) => a + b, 0);
-      const order = exact
-        .map((v, i) => ({ i, frac: v - floors[i] }))
-        .sort((a, b) => b.frac - a.frac);
-      for (let k = 0; k < rem; k++) floors[order[k].i]++;
-      // Ensure at least 1 visible block for TP if TP >= 1 person
-      if (counts[0] >= 1 && floors[0] === 0 && floors[3] > 0) {
-        floors[0] = 1;
-        floors[3] -= 1;
-      }
-      return floors;
-    }
-
-    function render() {
-      drawLayer.replaceChildren();
-
-      const nTrait = 1000 * prevalence;
-      const nNoTrait = 1000 - nTrait;
-      const tp = nTrait * sensitivity;
-      const fn = nTrait * (1 - sensitivity);
-      const fp = nNoTrait * fpr;
-      const tn = nNoTrait * (1 - fpr);
-      const posTotal = tp + fp;
-      const ppv = posTotal > 1e-9 ? tp / posTotal : 0;
-
-      // Left panel: 10x10 Grid (100 blocks = 1,000 people)
-      ctx.shape(drawLayer, "rect", { x: 24, y: 20, width: 282, height: 292, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 165, y: 42, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "100 Blocks = 1,000 People (10 each)");
-
-      const blocks = allocateBlocks([tp, fn, fp, tn]);
-      const cellColors = [
-        "var(--stat-svg-tp-fill)",
-        "var(--stat-svg-fn-fill)",
-        "var(--stat-svg-fp-fill)",
-        "var(--stat-svg-tn-fill)",
-      ];
-
-      let cursor = 0;
-      const gX0 = 42;
-      const gY0 = 54;
-      const pitch = 25;
-      for (let idx = 0; idx < 100; idx++) {
-        while (cursor < 3 && idx >= blocks.slice(0, cursor + 1).reduce((a, b) => a + b, 0)) {
-          cursor++;
-        }
-        const row = Math.floor(idx / 10);
-        const col = idx % 10;
-        ctx.shape(drawLayer, "rect", {
-          x: gX0 + col * pitch,
-          y: gY0 + row * pitch,
-          width: 21,
-          height: 21,
-          rx: 5,
-          fill: cellColors[cursor],
-        });
-      }
-
-      // Right panel: Probability Tree + Positive Test Breakdown
-      ctx.shape(drawLayer, "rect", { x: 318, y: 20, width: 298, height: 292, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 467, y: 42, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "1,000-Person Probability Tree");
-
-      // Tree nodes
-      const rootX = 340;
-      const rootY = 114;
-      const midX = 436;
-      const topY = 74;
-      const botY = 154;
-      const leafX = 532;
-
-      // Tree branches (clear of mid text centered at midX = 436)
-      ctx.shape(drawLayer, "line", { x1: rootX + 20, y1: rootY - 6, x2: 386, y2: topY, stroke: "var(--stat-svg-mint)", "stroke-width": 2.5 });
-      ctx.shape(drawLayer, "line", { x1: rootX + 20, y1: rootY + 6, x2: 386, y2: botY, stroke: "var(--stat-svg-muted)", "stroke-width": 2.5 });
-
-      ctx.shape(drawLayer, "line", { x1: 486, y1: topY - 4, x2: leafX - 20, y2: 64, stroke: "var(--stat-svg-mint)", "stroke-width": 2.5 });
-      ctx.shape(drawLayer, "line", { x1: 486, y1: topY + 6, x2: leafX - 20, y2: 96, stroke: "var(--stat-svg-violet)", "stroke-width": 2 });
-      ctx.shape(drawLayer, "line", { x1: 486, y1: botY - 6, x2: leafX - 20, y2: 134, stroke: "var(--stat-svg-amber)", "stroke-width": 2.5 });
-      ctx.shape(drawLayer, "line", { x1: 486, y1: botY + 4, x2: leafX - 20, y2: 168, stroke: "var(--stat-svg-muted)", "stroke-width": 2 });
-
-      // Root badge
-      ctx.shape(drawLayer, "rect", { x: rootX - 18, y: rootY - 14, width: 42, height: 28, rx: 8, fill: "var(--stat-svg-blue-fill)", stroke: "var(--stat-svg-blue)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: rootX + 3, y: rootY + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 900, fill: "var(--stat-svg-blue)" }, "1,000");
-
-      // Branch mid badges
-      ctx.shape(drawLayer, "text", { x: midX, y: topY - 4, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--stat-svg-mint)" }, `Trait (${fmt(nTrait, 0)})`);
-      ctx.shape(drawLayer, "text", { x: midX, y: topY + 11, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--stat-svg-muted)" }, `${fmt(prevalence * 100, 1)}%`);
-
-      ctx.shape(drawLayer, "text", { x: midX, y: botY - 2, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--stat-svg-ink)" }, `No Trait (${fmt(nNoTrait, 0)})`);
-      ctx.shape(drawLayer, "text", { x: midX, y: botY + 13, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--stat-svg-muted)" }, `${fmt((1 - prevalence) * 100, 1)}%`);
-
-      // Leaf counts
-      ctx.shape(drawLayer, "text", { x: leafX - 14, y: 68, "font-size": 11.5, "font-weight": 900, fill: "var(--stat-svg-mint)" }, `+ TP: ${fmt(tp, 1)}`);
-      ctx.shape(drawLayer, "text", { x: leafX - 14, y: 100, "font-size": 11, "font-weight": 800, fill: "var(--stat-svg-violet)" }, `− FN: ${fmt(fn, 1)}`);
-      ctx.shape(drawLayer, "text", { x: leafX - 14, y: 138, "font-size": 11.5, "font-weight": 900, fill: "var(--stat-svg-amber)" }, `+ FP: ${fmt(fp, 1)}`);
-      ctx.shape(drawLayer, "text", { x: leafX - 14, y: 172, "font-size": 11, "font-weight": 800, fill: "var(--stat-svg-muted)" }, `− TN: ${fmt(tn, 0)}`);
-
-      // Positive test breakdown bar (bottom half of right card)
-      ctx.shape(drawLayer, "line", { x1: 336, y1: 192, x2: 598, y2: 192, stroke: "var(--stat-svg-grid)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 467, y: 214, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--stat-svg-ink)" }, `All Positive Tests (+): ${fmt(posTotal, 1)} people`);
-
-      const barX = 338;
-      const barW = 258;
-      const tpW = barW * ppv;
-      ctx.shape(drawLayer, "rect", { x: barX, y: 224, width: barW, height: 28, rx: 8, fill: "var(--stat-svg-fp-fill)" });
-      if (tpW > 1) {
-        ctx.shape(drawLayer, "rect", { x: barX, y: 224, width: Math.max(4, tpW), height: 28, rx: 8, fill: "var(--stat-svg-tp-fill)" });
-      }
-
-      ctx.shape(
-        drawLayer,
-        "text",
-        { x: 467, y: 276, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: ppv >= 0.5 ? "var(--stat-svg-mint)" : "var(--stat-svg-coral)" },
-        `P(Trait | +) = ${fmt(ppv * 100, 1)}%`,
-      );
-      ctx.shape(
-        drawLayer,
-        "text",
-        { x: 467, y: 296, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "var(--stat-svg-muted)" },
-        `${fmt(tp, 1)} true ÷ (${fmt(tp, 1)} + ${fmt(fp, 1)}) positives`,
-      );
-
-      // Bottom slider-free SVG drag tracks
-      ctx.shape(drawLayer, "rect", { x: 24, y: 320, width: 282, height: 64, rx: 14, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 165, y: 338, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--stat-svg-mint)" }, `Base Rate Prevalence: ${fmt(prevalence * 100, 1)}%`);
-      ctx.shape(drawLayer, "rect", { x: pTrackX0, y: pTrackY - 5, width: pTrackX1 - pTrackX0, height: 10, rx: 5, fill: "var(--stat-svg-track)" });
-      ctx.shape(drawLayer, "rect", { x: pTrackX0, y: pTrackY - 5, width: Math.max(8, prevToPx(prevalence) - pTrackX0), height: 10, rx: 5, fill: "var(--stat-svg-tp-fill)" });
-
-      ctx.shape(drawLayer, "rect", { x: 318, y: 320, width: 298, height: 64, rx: 14, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(drawLayer, "text", { x: 467, y: 338, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--stat-svg-amber)" }, `False-Positive Rate: ${Math.round(fpr * 100)}%`);
-      ctx.shape(drawLayer, "rect", { x: fTrackX0, y: fTrackY - 5, width: fTrackX1 - fTrackX0, height: 10, rx: 5, fill: "var(--stat-svg-track)" });
-      ctx.shape(drawLayer, "rect", { x: fTrackX0, y: fTrackY - 5, width: Math.max(8, fprToPx(fpr) - fTrackX0), height: 10, rx: 5, fill: "var(--stat-svg-fp-fill)" });
-
-      moveHandle(prevHandle, prevToPx(prevalence), pTrackY);
-      moveHandle(fprHandle, fprToPx(fpr), fTrackY);
-
-      ctx.status(
-        ppv < 0.25
-          ? `PPV ${fmt(ppv * 100, 1)}%: ${fmt(tp, 1)} true vs ${fmt(fp, 1)} false alarms`
-          : `PPV P(Trait|+) = ${fmt(ppv * 100, 1)}% (${fmt(tp, 1)} / ${fmt(posTotal, 1)} pos)`,
-        ppv >= 0.5 ? "good" : "warn",
-      );
-
-      addReadout(ctx, [
-        ["Base Rate P(Trait)", `${fmt(prevalence * 100, 1)}% (${fmt(nTrait, 0)}/1000)`, "var(--stat-svg-mint)"],
-        ["True / False Pos", `${fmt(tp, 1)} TP · ${fmt(fp, 1)} FP`, "var(--stat-svg-amber)"],
-        ["Posterior P(Trait|+)", `${fmt(ppv * 100, 1)}%`, ppv >= 0.5 ? "var(--stat-svg-mint)" : "var(--stat-svg-coral)"],
-      ]);
-    }
-
-    const sensGroup = ctx.chipGroup(
-      [
-        { value: "0.85", label: "Sens 85%" },
-        { value: "0.95", label: "Sens 95%" },
-        { value: "0.99", label: "Sens 99%" },
-      ],
-      String(sensitivity),
-      (v) => {
-        sensitivity = Number(v);
-        render();
-      },
-    );
-    ctrlRow(ctx, [sensGroup]);
-
-    ctrlRow(ctx, [
-      ctx.btn("Rare 1% / 5% FP", () => {
-        prevalence = 0.01;
-        fpr = 0.05;
-        sensitivity = 0.95;
-        sensGroup.setValue("0.95");
-        ctx.sfx.chime();
-        render();
-      }, { className: "stat-btn-amber" }),
-      ctx.btn("Common 15%", () => {
-        prevalence = 0.15;
-        fpr = 0.05;
-        sensitivity = 0.95;
-        sensGroup.setValue("0.95");
-        ctx.sfx.win();
-        render();
-      }, { className: "stat-btn-mint" }),
-      ctx.btn("Sharp 1% FP", () => {
-        prevalence = 0.01;
-        fpr = 0.01;
-        sensitivity = 0.99;
-        sensGroup.setValue("0.99");
-        ctx.sfx.win();
-        render();
-      }, { className: "stat-btn-sky" }),
-    ]);
-
-    render();
-  }
-
-  // 7. UG: Central Limit Theorem Live Sampler
-  function mountCltSampler(ctx) {
-    const svg = ctx.svg("Central Limit Theorem live sampler with source urn inset and sample-mean histogram", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let popShape = "skewed"; // skewed | bimodal | uniform
-    let sampleN = 5;
-    let means = [];
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-
-    function drawOnePopValue() {
-      if (popShape === "uniform") return Math.random();
-      if (popShape === "bimodal") {
-        return Math.random() < 0.5
-          ? clamp(0.2 + randNorm() * 0.08, 0.02, 0.98)
-          : clamp(0.8 + randNorm() * 0.08, 0.02, 0.98);
-      }
-      // Skewed right (power / beta(1, 3) like)
-      return 1 - Math.pow(Math.random(), 1 / 3);
-    }
-
-    function popStats() {
-      if (popShape === "uniform") return { mu: 0.5, sd: 1 / Math.sqrt(12) };
-      if (popShape === "bimodal") return { mu: 0.5, sd: Math.sqrt(0.09 + 0.0064) };
-      // X = 1 - U^(1/3) -> Beta(1, 3): mu = 0.25, var = 3 / (16 * 5) = 0.0375
-      return { mu: 0.25, sd: Math.sqrt(0.0375) };
-    }
-
-    function addSamples(k) {
-      for (let i = 0; i < k; i++) {
-        let s = 0;
-        for (let j = 0; j < sampleN; j++) s += drawOnePopValue();
-        means.push(s / sampleN);
-      }
-      if (means.length > 600) means = means.slice(-600);
-      ctx.sfx.chime();
+    function addBlock(slotIdx, delta) {
+      stacks[slotIdx] = clamp(stacks[slotIdx] + delta, 0, 6);
+      levelMode = false;
+      ctx.sfx.pop();
       render();
     }
 
     function render() {
-      plotLayer.replaceChildren();
+      beamLayer.replaceChildren();
+      btnLayer.replaceChildren();
 
-      // Main histogram area [74, 574] x [112, 336]
-      const minX = 74;
-      const maxX = 574;
-      const baseY = 336;
-      const chartH = 216;
-      const bins = 20;
-      const counts = Array(bins).fill(0);
-      means.forEach((m) => {
-        const b = clamp(Math.floor(m * bins), 0, bins - 1);
-        counts[b]++;
+      const totalBlocks = stacks.reduce((a, b) => a + b, 0);
+      let weightedSum = 0;
+      stacks.forEach((cnt, i) => {
+        weightedSum += cnt * (i + 1.5); // 4 bins centered at 1.5, 2.5, 3.5, 4.5
       });
-      const maxC = Math.max(1, ...counts);
-      const bw = (maxX - minX) / bins;
+      const balanceSlot = totalBlocks > 0 ? weightedSum / totalBlocks : 3.0;
+      const torque = totalBlocks > 0 ? (balanceSlot - fulcrumPos) * totalBlocks : 0;
+      const tiltDeg = clamp(torque * 2.8, -14, 14);
+      const isFlat = Math.abs(balanceSlot - fulcrumPos) <= 0.15;
 
-      ctx.shape(plotLayer, "line", { x1: minX, y1: baseY, x2: maxX, y2: baseY, stroke: "var(--ink)", "stroke-width": 2.5 });
-      for (let t = 0; t <= 10; t += 2) {
-        const tx = minX + (t / 10) * (maxX - minX);
-        ctx.shape(plotLayer, "text", { x: tx, y: baseY + 22, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, fmt(t / 10, 1));
-      }
+      const fx = slotToX(fulcrumPos);
+      const pivotY = 276;
 
-      counts.forEach((c, i) => {
-        if (!c) return;
-        const h = (c / maxC) * chartH;
-        ctx.shape(plotLayer, "rect", {
-          x: minX + i * bw + 1.5,
-          y: baseY - h,
-          width: bw - 3,
-          height: h,
-          rx: 4,
-          fill: "#0284c7",
-          opacity: 0.78,
+      // Ground line & fulcrum triangle
+      ctx.shape(beamLayer, "line", { x1: 60, y1: 348, x2: 580, y2: 348, stroke: "var(--stat-svg-grid)", "stroke-width": 3 });
+      ctx.shape(beamLayer, "polygon", {
+        points: `${fx},${pivotY + 6} ${fx - 20},344 ${fx + 20},344`,
+        fill: isFlat ? "#059669" : "#d97706",
+      });
+
+      // Rotated beam group
+      const beamG = ctx.shape(beamLayer, "g", {
+        transform: `rotate(${tiltDeg.toFixed(1)} ${fx} ${pivotY})`,
+      });
+      ctx.shape(beamG, "line", {
+        x1: 92,
+        y1: pivotY,
+        x2: 548,
+        y2: pivotY,
+        stroke: isFlat ? "var(--stat-svg-mint)" : "var(--stat-svg-coral)",
+        "stroke-width": 10,
+        "stroke-linecap": "round",
+      });
+
+      const colors = ["#0284c7", "#059669", "#d97706", "#7c3aed"];
+      stacks.forEach((cnt, idx) => {
+        const bx = slotToX(idx + 1.5);
+        for (let b = 0; b < cnt; b++) {
+          ctx.shape(beamG, "rect", {
+            x: bx - 22,
+            y: pivotY - 28 - b * 28,
+            width: 44,
+            height: 24,
+            rx: 6,
+            fill: colors[idx],
+            stroke: "#ffffff",
+            "stroke-width": 2,
+          });
+        }
+        ctx.shape(beamG, "text", { x: bx, y: pivotY + 26, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-ink)" }, `${cnt} blk`);
+
+        // Clickable stack pad in btnLayer
+        const hitG = svgBtn(ctx, btnLayer, `Add block to stack ${idx + 1}`, () => addBlock(idx, stacks[idx] >= 6 ? -stacks[idx] + 1 : 1));
+        ctx.shape(hitG, "rect", { x: bx - 32, y: 76, width: 64, height: 196, rx: 12, fill: "transparent" });
+      });
+
+      // Ideal fair-share dashed level line when leveled
+      if (levelMode && totalBlocks > 0) {
+        const avgH = totalBlocks / stacks.length;
+        const avgY = pivotY - avgH * 28;
+        ctx.shape(beamLayer, "line", {
+          x1: 110,
+          y1: avgY,
+          x2: 530,
+          y2: avgY,
+          stroke: "var(--stat-svg-mint)",
+          "stroke-width": 2.5,
+          "stroke-dasharray": "6 4",
         });
-      });
-
-      // Theoretical CLT Gaussian overlay
-      const { mu, sd } = popStats();
-      const se = sd / Math.sqrt(sampleN);
-      const peakPdf = normPdf(mu, mu, se);
-      const pts = [];
-      for (let i = 0; i <= 80; i++) {
-        const x = i / 80;
-        const yNorm = normPdf(x, mu, se) / peakPdf;
-        pts.push([minX + x * (maxX - minX), baseY - yNorm * chartH * 0.92]);
+        ctx.shape(beamLayer, "text", { x: 320, y: avgY - 10, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-mint)" }, `Fair share = ${fmt(avgH, 1)} blocks each!`);
       }
-      ctx.shape(plotLayer, "path", {
-        d: pathFromPoints(pts),
-        fill: "none",
-        stroke: "#d97706",
-        "stroke-width": 3.5,
-      });
 
-      // Mini population urn inset at top-left (x: 42..212, y: 34..102)
-      ctx.shape(plotLayer, "rect", { x: 42, y: 34, width: 168, height: 68, rx: 14, fill: "var(--surface-lowest)", stroke: "var(--line-strong)", "stroke-width": 1.8 });
-      ctx.shape(plotLayer, "text", { x: 126, y: 51, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--muted)" }, `Population (${popShape})`);
-      const urnPts = [];
-      for (let i = 0; i <= 24; i++) {
-        const x = i / 24;
-        let dens = 0.5;
-        if (popShape === "skewed") dens = 0.9 * Math.pow(1 - x, 2);
-        else if (popShape === "bimodal") dens = 0.45 * Math.exp(-((x - 0.2) ** 2) / 0.012) + 0.45 * Math.exp(-((x - 0.8) ** 2) / 0.012);
-        urnPts.push([58 + x * 136, 94 - dens * 36]);
-      }
-      ctx.shape(plotLayer, "path", { d: pathFromPoints([[58, 94], ...urnPts, [194, 94]]) + " Z", fill: "rgba(15, 110, 86, 0.24)", stroke: "#0f6e56", "stroke-width": 2 });
-
-      // CLT legend top-right
-      ctx.shape(
-        plotLayer,
-        "text",
-        { x: 572, y: 58, "text-anchor": "end", "font-size": 12.5, "font-weight": 800, fill: "var(--cat-words-ink)" },
-        `— CLT Bell N(${fmt(mu)}, ${fmt(se, 3)}²)`,
-      );
-      ctx.shape(
-        plotLayer,
-        "text",
-        { x: 572, y: 78, "text-anchor": "end", "font-size": 12, "font-weight": 700, fill: "var(--cat-numbers)" },
-        `Bars: Sample Means (n = ${sampleN})`,
-      );
-
-      const empMean = means.length ? means.reduce((a, b) => a + b, 0) / means.length : 0;
-      const empSd = means.length > 1 ? Math.sqrt(means.reduce((s, v) => s + (v - empMean) ** 2, 0) / means.length) : 0;
+      moveHandle(fulcrumHandle, fx, 322, isFlat ? "#059669" : "#b45309");
 
       ctx.status(
-        sampleN === 30 && means.length >= 25
-          ? "Notice! Even from a wild population, n=30 sample means hug the amber Gaussian bell!"
-          : `Draw samples of size n=${sampleN} and compare to the amber N(μ, σ²/n) curve.`,
+        isFlat
+          ? "⚖️ Balanced flat! Every block's pull on the left equals the pull on the right!"
+          : `Slide ▲ ${balanceSlot > fulcrumPos ? "right" : "left"} to balance the seesaw!`,
+        isFlat ? "good" : "warn",
       );
+
       addReadout(ctx, [
-        ["Population / n", `${popShape} · n = ${sampleN}`],
-        ["Samples Drawn", String(means.length)],
-        ["Mean of Means", means.length ? fmt(empMean, 3) : "—", "#0284c7"],
-        ["SE (σ/√n vs Emp)", `${fmt(se, 3)} vs ${means.length > 1 ? fmt(empSd, 3) : "—"}`, "#d97706"],
+        ["Total Blocks", String(totalBlocks)],
+        ["Fair Share / Stack", fmt(totalBlocks / stacks.length, 2), "var(--stat-svg-mint)"],
+        ["Balance Spot", fmt(balanceSlot, 2)],
+        ["Seesaw Tilt", isFlat ? "Level ✓" : `${fmt(tiltDeg, 1)}°`, isFlat ? "var(--stat-svg-mint)" : "var(--stat-svg-coral)"],
       ]);
     }
 
     ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "skewed", label: "Skewed" },
-          { value: "bimodal", label: "Bimodal" },
-          { value: "uniform", label: "Uniform" },
-        ],
-        popShape,
-        (v) => {
-          popShape = v;
-          means = [];
-          addSamples(40);
-        },
-      ),
+      ctx.btn("⚖️ Snap to Balance", () => {
+        const total = stacks.reduce((a, b) => a + b, 0);
+        let ws = 0;
+        stacks.forEach((c, i) => (ws += c * (i + 1.5)));
+        fulcrumPos = total > 0 ? clamp(ws / total, 1, 5) : 3.0;
+        ctx.sfx.win();
+        render();
+      }, { primary: true }),
+      ctx.btn("🧱 Share Evenly", () => {
+        const total = stacks.reduce((a, b) => a + b, 0);
+        const base = Math.floor(total / 4);
+        let rem = total % 4;
+        stacks = stacks.map(() => base + (rem-- > 0 ? 1 : 0));
+        fulcrumPos = 3.0;
+        levelMode = true;
+        ctx.sfx.chime();
+        render();
+      }, { className: "stat-btn-mint" }),
+      ctx.btn("🎲 New Stacks", () => {
+        stacks = [1 + Math.floor(Math.random() * 5), 1 + Math.floor(Math.random() * 5), 1 + Math.floor(Math.random() * 5), 1 + Math.floor(Math.random() * 5)];
+        levelMode = false;
+        ctx.sfx.pop();
+        render();
+      }, { className: "stat-btn-sky" }),
     ]);
+
+    render();
+  }
+
+  // 1.5: Gumball Jar Tally (3-6)
+  function mountGumballJarTally(ctx) {
+    const svg = ctx.svg("Interactive gumball jar that kids tap to scoop gumballs and grow tally marks", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const flavors = [
+      { name: "Cherry", color: "#dc2626", prob: 0.5 },
+      { name: "Lemon", color: "#ca8a04", prob: 0.3 },
+      { name: "Berry", color: "#0284c7", prob: 0.2 },
+    ];
+    let counts = [0, 0, 0];
+    let recent = []; // last 12 scooped gumballs
+
+    const btnLayer = ctx.shape(svg, "g", {});
+    const layer = ctx.shape(svg, "g", { "pointer-events": "none" });
+
+    function scoop(times = 1) {
+      for (let t = 0; t < times; t++) {
+        const r = Math.random();
+        const idx = r < 0.5 ? 0 : r < 0.8 ? 1 : 2;
+        counts[idx]++;
+        recent.push(idx);
+        if (recent.length > 10) recent.shift();
+      }
+      ctx.sfx.tone(360 + (recent[recent.length - 1] ?? 0) * 90, 0.08);
+      render();
+    }
+
+    function render() {
+      layer.replaceChildren();
+      btnLayer.replaceChildren();
+
+      // Left jar (clickable)
+      const jarG = svgBtn(ctx, btnLayer, "Tap gumball jar to scoop one gumball", () => scoop(1));
+      ctx.shape(jarG, "rect", { x: 54, y: 76, width: 176, height: 244, rx: 46, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 3 });
+      ctx.shape(jarG, "rect", { x: 88, y: 52, width: 108, height: 28, rx: 10, fill: "#dc2626" });
+      ctx.shape(jarG, "text", { x: 142, y: 71, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "#ffffff" }, "TAP TO SCOOP!");
+
+      // Decorative gumballs inside jar (representing hidden 50% Cherry, 30% Lemon, 20% Berry)
+      const jarBalls = [
+        [98, 286, 0], [130, 290, 0], [162, 288, 1], [190, 282, 2],
+        [92, 252, 1], [124, 256, 0], [156, 254, 0], [188, 250, 1],
+        [104, 220, 0], [138, 222, 2], [172, 218, 0], [120, 188, 1],
+        [156, 188, 0], [140, 156, 2],
+      ];
+      jarBalls.forEach(([bx, by, cIdx]) => {
+        ctx.shape(layer, "circle", { cx: bx, cy: by, r: 16, fill: flavors[cIdx].color, stroke: "#ffffff", "stroke-width": 2 });
+      });
+
+      // Recent tray
+      ctx.shape(layer, "text", { x: 142, y: 344, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--stat-svg-muted)" }, "Latest Scoops:");
+      recent.forEach((cIdx, i) => {
+        ctx.shape(layer, "circle", { cx: 66 + i * 17, cy: 364, r: 7, fill: flavors[cIdx].color });
+      });
+
+      // Right tally board
+      ctx.shape(layer, "rect", { x: 256, y: 52, width: 346, height: 314, rx: 20, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 2 });
+      ctx.shape(layer, "text", { x: 429, y: 82, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "Gumball Tally Marks");
+
+      const total = counts[0] + counts[1] + counts[2];
+      flavors.forEach((fl, rowIdx) => {
+        const ry = 132 + rowIdx * 78;
+        ctx.shape(layer, "circle", { cx: 294, cy: ry, r: 16, fill: fl.color });
+        ctx.shape(layer, "text", { x: 320, y: ry + 5, "font-size": 14, "font-weight": 800, fill: "var(--stat-svg-ink)" }, fl.name);
+
+        // Draw crisp tally groups of 5 (capped at 20 marks + "+N" for zero overflow)
+        const c = counts[rowIdx];
+        const shown = Math.min(20, c);
+        const startTx = 392;
+        for (let m = 0; m < shown; m++) {
+          const grp = Math.floor(m / 5);
+          const pos = m % 5;
+          const gx = startTx + grp * 42;
+          if (pos < 4) {
+            ctx.shape(layer, "line", { x1: gx + pos * 7, y1: ry - 13, x2: gx + pos * 7, y2: ry + 13, stroke: fl.color, "stroke-width": 3, "stroke-linecap": "round" });
+          } else {
+            ctx.shape(layer, "line", { x1: gx - 3, y1: ry + 10, x2: gx + 25, y2: ry - 10, stroke: "var(--stat-svg-ink)", "stroke-width": 3, "stroke-linecap": "round" });
+          }
+        }
+        ctx.shape(layer, "text", { x: 582, y: ry + 6, "text-anchor": "end", "font-size": 15, "font-weight": 900, fill: "var(--stat-svg-ink)" }, c);
+      });
+
+      const winnerIdx = counts.indexOf(Math.max(...counts));
+      ctx.status(
+        total === 0
+          ? "Tap the jar to scoop gumballs and make tally bundles of 5!"
+          : `Scooped ${total} gumballs! ${flavors[winnerIdx].name} leads with ${counts[winnerIdx]}!`,
+      );
+      addReadout(ctx, [
+        ["Total Scoops", String(total)],
+        ["Cherry / Lemon / Berry", `${counts[0]} / ${counts[1]} / ${counts[2]}`],
+        ["Most Frequent", total ? flavors[winnerIdx].name : "—", "var(--stat-svg-mint)"],
+      ]);
+    }
+
     ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "1", label: "n = 1" },
-          { value: "5", label: "n = 5" },
-          { value: "30", label: "n = 30" },
-        ],
-        String(sampleN),
-        (v) => {
-          sampleN = Number(v);
-          means = [];
-          addSamples(40);
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("🧪 +1 Sample", () => addSamples(1), { className: "stat-btn-sky" }),
-      ctx.btn("🧪 +50 Samples", () => addSamples(50), { primary: true }),
-      ctx.btn("↺ Clear", () => {
-        means = [];
+      ctx.btn("🍬 Scoop 1", () => scoop(1), { primary: true }),
+      ctx.btn("🍬 Scoop 5", () => scoop(5), { className: "stat-btn-amber" }),
+      ctx.btn("↺ Empty", () => {
+        counts = [0, 0, 0];
+        recent = [];
         ctx.sfx.pop();
         render();
       }),
     ]);
 
-    addSamples(40);
+    scoop(5);
   }
 
-  // 8. UG: Confidence Intervals Coverage Rain
-  function mountConfidenceIntervals(ctx) {
-    const svg = ctx.svg("20 confidence intervals raining around true population mean", "0 0 640 400");
+  // 1.6: Animal Height Dotplot (3-6)
+  function mountAnimalHeightDotplot(ctx) {
+    const svg = ctx.svg("Meadow dotplot showing stacked animal height dots from 1 to 6", "0 0 640 400");
     ctx.stage.append(svg);
 
-    const trueMu = 50;
-    const popSd = 12;
-    let level = "95"; // 90 | 95 | 99
-    let sampleN = 25;
-    let intervals = [];
-
-    const zMap = { "90": 1.645, "95": 1.96, "99": 2.576 };
+    let dots = [2, 3, 3, 4, 4, 4, 5];
+    const stickers = ["🐭", "🐰", "🦊", "🐼", "🦒", "🐘"];
+    const btnLayer = ctx.shape(svg, "g", {});
     const layer = ctx.shape(svg, "g", { "pointer-events": "none" });
 
-    function dropIntervals(count) {
-      const z = zMap[level];
-      const se = popSd / Math.sqrt(sampleN);
-      const margin = z * se;
-      const batch = [];
-      for (let i = 0; i < count; i++) {
-        let sum = 0;
-        for (let k = 0; k < sampleN; k++) sum += trueMu + popSd * randNorm();
-        const xbar = sum / sampleN;
-        const lo = xbar - margin;
-        const hi = xbar + margin;
-        batch.push({ xbar, lo, hi, hit: lo <= trueMu && trueMu <= hi });
+    function addAnimal(h) {
+      const colCnt = dots.filter((v) => v === h).length;
+      if (colCnt >= 7) {
+        dots = dots.filter((v) => v !== h);
+      } else {
+        dots = [...dots, h];
       }
-      intervals = count >= 20 ? batch.slice(-20) : [...intervals, ...batch].slice(-20);
+      ctx.sfx.tone(240 + h * 45, 0.08);
+      render();
+    }
+
+    function render() {
+      layer.replaceChildren();
+      btnLayer.replaceChildren();
+
+      const baseY = 308;
+      const startX = 104;
+      const stepX = 86;
+
+      ctx.shape(layer, "line", { x1: 62, y1: baseY, x2: 578, y2: baseY, stroke: "var(--stat-svg-ink)", "stroke-width": 4, "stroke-linecap": "round" });
+
+      const counts = [0, 0, 0, 0, 0, 0];
+      for (const d of dots) counts[d - 1]++;
+      const maxC = Math.max(...counts);
+      const modeVal = maxC > 0 ? counts.indexOf(maxC) + 1 : null;
+
+      for (let h = 1; h <= 6; h++) {
+        const cx = startX + (h - 1) * stepX;
+        const g = svgBtn(ctx, btnLayer, `Add animal of height ${h}`, () => addAnimal(h));
+        ctx.shape(g, "rect", { x: cx - 34, y: 54, width: 68, height: 298, rx: 14, fill: "transparent" });
+
+        const cnt = counts[h - 1];
+        for (let k = 0; k < cnt; k++) {
+          const cy = baseY - 24 - k * 34;
+          ctx.shape(layer, "circle", {
+            cx,
+            cy,
+            r: 14,
+            fill: h === modeVal ? "var(--stat-svg-mint-fill)" : "var(--stat-svg-blue-fill)",
+            stroke: h === modeVal ? "var(--stat-svg-mint)" : "var(--stat-svg-blue)",
+            "stroke-width": 2.2,
+          });
+          ctx.shape(layer, "text", { x: cx, y: cy + 5, "text-anchor": "middle", "font-size": 15 }, stickers[h - 1]);
+        }
+
+        ctx.shape(layer, "rect", { x: cx - 22, y: baseY + 14, width: 44, height: 30, rx: 10, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 2 });
+        ctx.shape(layer, "text", { x: cx, y: baseY + 34, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "var(--stat-svg-ink)" }, `${h}`);
+      }
+
+      if (modeVal !== null) {
+        const mx = startX + (modeVal - 1) * stepX;
+        ctx.shape(layer, "text", { x: mx, y: 42, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-mint)" }, `Crowd Mode = ${modeVal}`);
+      }
+
+      ctx.status(
+        dots.length
+          ? `${dots.length} animals lined up! Height ${modeVal} has the tallest dot stack (${maxC}).`
+          : "Tap any column 1–6 to place animal dots!",
+      );
+      addReadout(ctx, [
+        ["Animals Placed", String(dots.length)],
+        ["Tallest Stack (Mode)", modeVal ? `${stickers[modeVal - 1]} Height ${modeVal}` : "—", "var(--stat-svg-mint)"],
+        ["Middle (Median)", dots.length ? String(medianOf(dots)) : "—"],
+      ]);
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn("🐰 Add Random", () => {
+        const h = clamp(Math.round(3.5 + randNorm() * 1.1), 1, 6);
+        addAnimal(h);
+      }, { primary: true }),
+      ctx.btn("↺ Clear Dots", () => {
+        dots = [];
+        ctx.sfx.pop();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 1.7: Mystery Bag Guesses (3-6)
+  function mountMysteryBagGuesses(ctx) {
+    const svg = ctx.svg("Mystery marble bag that reveals marbles one draw at a time", "0 0 640 400");
+    ctx.stage.append(svg);
+
+    const bags = [
+      { name: "Mostly Blue", blue: 7, red: 3 },
+      { name: "Half & Half", blue: 5, red: 5 },
+      { name: "Mostly Red", blue: 2, red: 8 },
+    ];
+    let bagIdx = 0;
+    let blueDraws = 0;
+    let redDraws = 0;
+    let peekOpen = false;
+    let history = [];
+
+    const btnLayer = ctx.shape(svg, "g", {});
+    const layer = ctx.shape(svg, "g", { "pointer-events": "none" });
+
+    function drawMarbles(n) {
+      const bag = bags[bagIdx];
+      const pBlue = bag.blue / 10;
+      for (let i = 0; i < n; i++) {
+        const isBlue = Math.random() < pBlue;
+        if (isBlue) blueDraws++;
+        else redDraws++;
+        history.push(isBlue);
+        if (history.length > 16) history.shift();
+      }
       ctx.sfx.chime();
       render();
     }
 
     function render() {
       layer.replaceChildren();
-      const minV = 30;
-      const maxV = 70;
-      const toPx = (v) => 64 + ((clamp(v, minV, maxV) - minV) / (maxV - minV)) * 512;
+      btnLayer.replaceChildren();
 
-      // Axis
-      ctx.shape(layer, "line", { x1: 64, y1: 344, x2: 576, y2: 344, stroke: "var(--ink)", "stroke-width": 2.5 });
-      for (let v = 30; v <= 70; v += 10) {
-        const px = toPx(v);
-        ctx.shape(layer, "text", { x: px, y: 364, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, v);
-      }
-
-      // True mu line
-      const muX = toPx(trueMu);
-      ctx.shape(layer, "line", { x1: muX, y1: 54, x2: muX, y2: 344, stroke: "#0284c7", "stroke-width": 3, "stroke-dasharray": "6 4" });
-      ctx.shape(
-        layer,
-        "text",
-        { x: muX, y: 44, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--cat-numbers)" },
-        `True μ = ${trueMu}`,
-      );
-
-      // Intervals stacked top to bottom
-      intervals.forEach((iv, idx) => {
-        const yy = 68 + idx * 13.5;
-        const x1 = toPx(iv.lo);
-        const x2 = toPx(iv.hi);
-        const xm = toPx(iv.xbar);
-        const col = iv.hit ? "#15803d" : "#dc2626";
-        ctx.shape(layer, "line", { x1, y1: yy, x2, y2: yy, stroke: col, "stroke-width": 3.5, "stroke-linecap": "round" });
-        ctx.shape(layer, "circle", { cx: xm, cy: yy, r: 3.5, fill: col });
-        if (!iv.hit) {
-          ctx.shape(layer, "text", { x: x2 + 12, y: yy + 4, "font-size": 11, "font-weight": 900, fill: "var(--warn-ink)" }, "✗");
-        }
+      const bag = bags[bagIdx];
+      // Clickable mystery bag on left
+      const bagG = svgBtn(ctx, btnLayer, "Tap mystery bag to pull a marble", () => drawMarbles(1));
+      ctx.shape(bagG, "path", {
+        d: "M 92 126 Q 112 92 162 92 Q 212 92 232 126 L 246 286 Q 248 328 162 328 Q 76 328 78 286 Z",
+        fill: peekOpen ? "var(--stat-svg-panel)" : "#6d28d9",
+        stroke: "#4c1d95",
+        "stroke-width": 3.5,
       });
 
-      const hits = intervals.filter((iv) => iv.hit).length;
-      const pct = intervals.length ? Math.round((hits / intervals.length) * 100) : 0;
+      if (!peekOpen) {
+        ctx.shape(layer, "text", { x: 162, y: 218, "text-anchor": "middle", "font-size": 52, "font-weight": 900, fill: "#ffffff" }, "?");
+        ctx.shape(layer, "text", { x: 162, y: 266, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "#ede9fe" }, "Tap to draw!");
+      } else {
+        for (let i = 0; i < 10; i++) {
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const isBlue = i < bag.blue;
+          ctx.shape(layer, "circle", {
+            cx: 118 + col * 42,
+            cy: 156 + row * 40,
+            r: 14,
+            fill: isBlue ? "#0284c7" : "#dc2626",
+            stroke: "#ffffff",
+            "stroke-width": 2,
+          });
+        }
+      }
 
+      // Right evidence panel
+      ctx.shape(layer, "rect", { x: 288, y: 58, width: 312, height: 282, rx: 20, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 2 });
+      ctx.shape(layer, "text", { x: 444, y: 88, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "Clues Drawn So Far");
+
+      const total = blueDraws + redDraws;
+      const maxBar = 200;
+      const bW = total ? (blueDraws / total) * maxBar : 0;
+      const rW = total ? (redDraws / total) * maxBar : 0;
+
+      ctx.shape(layer, "text", { x: 316, y: 132, "font-size": 13, "font-weight": 800, fill: "var(--stat-svg-blue)" }, `Blue (${blueDraws})`);
+      ctx.shape(layer, "rect", { x: 316, y: 142, width: maxBar, height: 24, rx: 8, fill: "var(--stat-svg-track)" });
+      if (bW > 0) ctx.shape(layer, "rect", { x: 316, y: 142, width: Math.max(8, bW), height: 24, rx: 8, fill: "#0284c7" });
+
+      ctx.shape(layer, "text", { x: 316, y: 202, "font-size": 13, "font-weight": 800, fill: "var(--stat-svg-coral)" }, `Red (${redDraws})`);
+      ctx.shape(layer, "rect", { x: 316, y: 212, width: maxBar, height: 24, rx: 8, fill: "var(--stat-svg-track)" });
+      if (rW > 0) ctx.shape(layer, "rect", { x: 316, y: 212, width: Math.max(8, rW), height: 24, rx: 8, fill: "#dc2626" });
+
+      ctx.shape(layer, "text", { x: 316, y: 268, "font-size": 12, "font-weight": 700, fill: "var(--stat-svg-muted)" }, "Recent Draws:");
+      history.forEach((isBlue, i) => {
+        ctx.shape(layer, "circle", { cx: 324 + i * 16, cy: 294, r: 6.5, fill: isBlue ? "#0284c7" : "#dc2626" });
+      });
+
+      const estBlue10 = total ? Math.round((blueDraws / total) * 10) : 5;
       ctx.status(
-        `${hits} of ${intervals.length} (${pct}%) caught true μ = ${trueMu}! Notice some misses happen naturally.`,
-        hits === intervals.length ? "good" : "",
+        peekOpen
+          ? `Bag revealed! Inside were ${bag.blue} Blue and ${bag.red} Red marbles.`
+          : `Drawn ${total} clues — best guess so far: ~${estBlue10} Blue out of 10!`,
       );
       addReadout(ctx, [
-        ["Confidence Level", `${level}% (z* = ${zMap[level]})`],
-        ["Sample Size (n)", String(sampleN)],
-        ["Catch Rate", `${hits} / ${intervals.length} (${pct}%)`, "#15803d"],
-        ["Half-Width (±ME)", `±${fmt((zMap[level] * popSd) / Math.sqrt(sampleN))}`],
+        ["Draws", String(total)],
+        ["Blue / Red", `${blueDraws} / ${redDraws}`],
+        ["Guessed Ratio", total ? `~${estBlue10} Blue : ${10 - estBlue10} Red` : "Draw clues!", "var(--stat-svg-violet)"],
+        ["True Bag", peekOpen ? `${bag.blue} Blue : ${bag.red} Red` : "Hidden (?)"],
       ]);
     }
 
     ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "90", label: "90% CI" },
-          { value: "95", label: "95% CI" },
-          { value: "99", label: "99% CI" },
-        ],
-        level,
-        (v) => {
-          level = v;
-          dropIntervals(20);
-        },
-      ),
+      ctx.btn("🔮 Draw 1", () => drawMarbles(1), { primary: true }),
+      ctx.btn("🔮 Draw 10", () => drawMarbles(10), { className: "stat-btn-sky" }),
     ]);
     ctrlRow(ctx, [
-      ctx.btn("🌧️ Drop 20 CIs", () => dropIntervals(20), { primary: true }),
-      ctx.btn("n=10 vs n=40", () => {
-        sampleN = sampleN === 40 ? 10 : 40;
-        dropIntervals(20);
-      }, { className: "stat-btn-sky" }),
-    ]);
-
-    dropIntervals(20);
-  }
-
-  // 8b. UG: Birthday Paradox & Law of Large Numbers
-  function mountBirthdayParadoxLln(ctx) {
-    const svg = ctx.svg("Birthday paradox theoretical probability curve and live room collision simulator", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    function birthdayProb(k) {
-      let pNo = 1;
-      for (let i = 0; i < k; i++) pNo *= (365 - i) / 365;
-      return 1 - pNo;
-    }
-
-    const theo = [];
-    for (let k = 0; k <= 60; k++) theo.push(k < 2 ? 0 : birthdayProb(k));
-
-    let n = 23;
-    let trials = 0;
-    let hits = 0;
-    let lastRoom = []; // [{ day, dup }]
-    let lastMatchCount = 0;
-    let history = []; // bounded <= 60 points for LLN trace
-
-    const plotLayer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const cX0 = 64;
-    const cX1 = 398;
-    const cY0 = 50;
-    const cY1 = 324;
-    const toPx = (k) => cX0 + ((k - 2) / 58) * (cX1 - cX0);
-    const toPy = (p) => cY1 - clamp(p, 0, 1) * (cY1 - cY0);
-    const pxToN = (px) => clamp(Math.round(2 + ((px - cX0) / (cX1 - cX0)) * 58), 2, 60);
-
-    function runTrials(count) {
-      const counts = new Int16Array(365);
-      let latestDays = null;
-      let latestMatched = null;
-      for (let t = 0; t < count; t++) {
-        counts.fill(0);
-        let hasMatch = false;
-        const days = t === count - 1 ? new Array(n) : null;
-        for (let g = 0; g < n; g++) {
-          const d = Math.floor(Math.random() * 365);
-          counts[d]++;
-          if (counts[d] >= 2) hasMatch = true;
-          if (days) days[g] = d;
-        }
-        trials++;
-        if (hasMatch) hits++;
-        if (days) {
-          latestDays = days;
-          latestMatched = new Set();
-          for (let g = 0; g < n; g++) {
-            if (counts[days[g]] >= 2) latestMatched.add(days[g]);
-          }
-        }
-        if (trials <= 25 || t === count - 1 || trials % Math.max(1, Math.floor(count / 12)) === 0) {
-          history.push(hits / trials);
-          if (history.length > 60) history = history.slice(-60);
-        }
-      }
-      if (latestDays) {
-        lastRoom = latestDays.map((d) => ({ day: d, dup: latestMatched.has(d) }));
-        lastMatchCount = latestMatched.size;
-      }
-    }
-
-    const nHandle = ctx.handle(handleLayer, toPx(n), toPy(theo[n]), {
-      color: "var(--stat-svg-blue)",
-      r: 12,
-      hitR: 26,
-      label: "n",
-      pulse: true,
-      attrs: { "aria-label": "Drag party size n from 2 to 60 along the probability curve" },
-      onDrag: {
-        onMove: (px) => {
-          const next = pxToN(px);
-          if (next !== n) {
-            n = next;
-            trials = 0;
-            hits = 0;
-            lastRoom = [];
-            lastMatchCount = 0;
-            history = [];
-            ctx.sfx.tone(240 + theo[n] * 320, 0.04);
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      plotLayer.replaceChildren();
-
-      // Left probability curve panel
-      ctx.shape(plotLayer, "rect", { x: 24, y: 20, width: 390, height: 356, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(plotLayer, "text", { x: 222, y: 39, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "P(≥ 1 Shared Birthday) = 1 − Π (365−k)/365");
-
-      // Axes & 50% marker
-      ctx.shape(plotLayer, "line", { x1: cX0, y1: cY1, x2: cX1, y2: cY1, stroke: "var(--stat-svg-ink)", "stroke-width": 2 });
-      ctx.shape(plotLayer, "line", { x1: cX0, y1: cY0, x2: cX0, y2: cY1, stroke: "var(--stat-svg-ink)", "stroke-width": 2 });
-
-      for (const pct of [0, 25, 50, 75, 100]) {
-        const py = toPy(pct / 100);
-        ctx.shape(plotLayer, "line", {
-          x1: cX0,
-          y1: py,
-          x2: cX1,
-          y2: py,
-          stroke: pct === 50 ? "var(--stat-svg-amber)" : "var(--stat-svg-grid)",
-          "stroke-width": pct === 50 ? 1.8 : 1,
-          "stroke-dasharray": pct === 50 ? "5 4" : null,
-        });
-        ctx.shape(plotLayer, "text", { x: cX0 - 8, y: py + 4, "text-anchor": "end", "font-size": 10.5, "font-weight": 700, fill: "var(--stat-svg-muted)" }, `${pct}%`);
-      }
-
-      for (const k of [2, 10, 23, 35, 50, 60]) {
-        const px = toPx(k);
-        ctx.shape(plotLayer, "text", {
-          x: px,
-          y: cY1 + 18,
-          "text-anchor": "middle",
-          "font-size": 11,
-          "font-weight": k === 23 ? 900 : 700,
-          fill: k === 23 ? "var(--stat-svg-amber)" : "var(--stat-svg-muted)",
-        }, k);
-      }
-      ctx.shape(plotLayer, "text", { x: 230, y: 362, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--stat-svg-muted)" }, "Party Size n (drag handle n)");
-
-      // Curve path
-      const curvePts = [];
-      for (let k = 2; k <= 60; k++) curvePts.push([toPx(k), toPy(theo[k])]);
-      ctx.shape(plotLayer, "path", { d: pathFromPoints(curvePts), fill: "none", stroke: "var(--stat-svg-blue)", "stroke-width": 3.5 });
-
-      // Vertical marker at n
-      const curX = toPx(n);
-      const theoP = theo[n];
-      ctx.shape(plotLayer, "line", { x1: curX, y1: cY0, x2: curX, y2: cY1, stroke: "var(--stat-svg-grid)", "stroke-width": 1.6, "stroke-dasharray": "4 3" });
-
-      // Live empirical marker on curve
-      const empP = trials > 0 ? hits / trials : null;
-      if (empP !== null) {
-        ctx.shape(plotLayer, "circle", { cx: curX, cy: toPy(empP), r: 6.5, fill: "var(--stat-svg-amber)", stroke: "var(--stat-svg-panel)", "stroke-width": 2 });
-      }
-
-      // Right top panel: Capped guest dot room (max 60 circles)
-      ctx.shape(plotLayer, "rect", { x: 426, y: 20, width: 190, height: 196, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(plotLayer, "text", { x: 521, y: 40, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--stat-svg-ink)" }, `Latest Room (${n} Guests)`);
-
-      const rX0 = 444;
-      const rY0 = 58;
-      for (let i = 0; i < n; i++) {
-        const col = i % 10;
-        const row = Math.floor(i / 10);
-        const guest = lastRoom[i];
-        const isDup = guest?.dup;
-        ctx.shape(plotLayer, "circle", {
-          cx: rX0 + col * 17,
-          cy: rY0 + row * 20,
-          r: isDup ? 6.5 : 5,
-          fill: guest ? (isDup ? "var(--stat-svg-coral)" : "var(--stat-svg-tp-fill)") : "var(--stat-svg-tn-fill)",
-          stroke: isDup ? "var(--stat-svg-ink)" : "none",
-          "stroke-width": isDup ? 1.5 : 0,
-        });
-      }
-
-      const pairs = (n * (n - 1)) / 2;
-      ctx.shape(
-        plotLayer,
-        "text",
-        { x: 521, y: 188, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: lastRoom.length ? (lastMatchCount > 0 ? "var(--stat-svg-coral)" : "var(--stat-svg-mint)") : "var(--stat-svg-muted)" },
-        lastRoom.length
-          ? (lastMatchCount > 0 ? `🎂 Match! (${lastMatchCount} shared date${lastMatchCount > 1 ? "s" : ""})` : "All unique birthdays")
-          : `Tap +1 or +100 Trials!`,
-      );
-      ctx.shape(plotLayer, "text", { x: 521, y: 205, "text-anchor": "middle", "font-size": 10.5, "font-weight": 700, fill: "var(--stat-svg-muted)" }, `Guest pairs: C(${n},2) = ${pairs}`);
-
-      // Right bottom panel: LLN Convergence bars & trace
-      ctx.shape(plotLayer, "rect", { x: 426, y: 226, width: 190, height: 150, rx: 16, fill: "var(--stat-svg-panel)", stroke: "var(--stat-svg-panel-stroke)", "stroke-width": 1.5 });
-      ctx.shape(plotLayer, "text", { x: 521, y: 246, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--stat-svg-ink)" }, "Theory vs Live Frequency");
-
-      // Theory bar & Empirical bar
-      const bX = 442;
-      const bW = 158;
-      ctx.shape(plotLayer, "text", { x: bX, y: 266, "font-size": 10.5, "font-weight": 800, fill: "var(--stat-svg-blue)" }, `Exact Theory: ${fmt(theoP * 100, 1)}%`);
-      ctx.shape(plotLayer, "rect", { x: bX, y: 271, width: bW, height: 10, rx: 5, fill: "var(--stat-svg-track)" });
-      ctx.shape(plotLayer, "rect", { x: bX, y: 271, width: Math.max(4, bW * theoP), height: 10, rx: 5, fill: "var(--stat-svg-blue)" });
-
-      ctx.shape(
-        plotLayer,
-        "text",
-        { x: bX, y: 298, "font-size": 10.5, "font-weight": 800, fill: "var(--stat-svg-amber)" },
-        trials > 0 ? `Empirical: ${fmt(empP * 100, 1)}% (${hits}/${trials})` : "Empirical: — (0 trials)",
-      );
-      ctx.shape(plotLayer, "rect", { x: bX, y: 303, width: bW, height: 10, rx: 5, fill: "var(--stat-svg-track)" });
-      if (trials > 0) {
-        ctx.shape(plotLayer, "rect", { x: bX, y: 303, width: Math.max(3, bW * empP), height: 10, rx: 5, fill: "var(--stat-svg-amber)" });
-      }
-
-      // LLN mini sparkline (y: 324..364)
-      const sY0 = 324;
-      const sY1 = 364;
-      const theoSparkY = sY1 - theoP * (sY1 - sY0);
-      ctx.shape(plotLayer, "line", { x1: bX, y1: theoSparkY, x2: bX + bW, y2: theoSparkY, stroke: "var(--stat-svg-blue)", "stroke-width": 1.4, "stroke-dasharray": "4 3" });
-      if (history.length >= 2) {
-        const sparkPts = history.map((val, i) => [
-          bX + (i / (history.length - 1)) * bW,
-          sY1 - clamp(val, 0, 1) * (sY1 - sY0),
-        ]);
-        ctx.shape(plotLayer, "path", { d: pathFromPoints(sparkPts), fill: "none", stroke: "var(--stat-svg-amber)", "stroke-width": 2.2 });
-      }
-
-      moveHandle(nHandle, curX, toPy(theoP));
-
-      ctx.status(
-        trials === 0
-          ? `n=${n} (${pairs} pairs): ${fmt(theoP * 100, 1)}% match. Run trials!`
-          : `n=${n}, ${trials} rooms: ${fmt(empP * 100, 1)}% vs ${fmt(theoP * 100, 1)}% theory`,
-        trials >= 100 && Math.abs((empP || 0) - theoP) < 0.05 ? "good" : "",
-      );
-
-      addReadout(ctx, [
-        ["Party Size / Pairs", `n = ${n} · ${pairs} pairs`, "var(--stat-svg-blue)"],
-        ["Theory 1−Π(365−k)/365", `${fmt(theoP * 100, 1)}%`, "var(--stat-svg-blue)"],
-        ["Empirical Collisions", trials > 0 ? `${fmt(empP * 100, 1)}% (${hits}/${trials})` : "0 / 0 (—)", "var(--stat-svg-amber)"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.btn("+1 Trial", () => {
-        runTrials(1);
-        ctx.sfx.pop();
+      ctx.btn("👀 Peek Inside", () => {
+        peekOpen = !peekOpen;
+        ctx.sfx.whoosh();
         render();
-      }, { className: "stat-btn-sky" }),
-      ctx.btn("+100 Trials", () => {
-        runTrials(100);
-        ctx.sfx.chime();
-        render();
-      }, { primary: true }),
-    ]);
-
-    ctrlRow(ctx, [
-      ctx.btn("+1000 Trials", () => {
-        runTrials(1000);
-        ctx.sfx.win();
-        render();
-      }, { className: "stat-btn-mint" }),
-      ctx.btn("↺ Reset", () => {
-        trials = 0;
-        hits = 0;
-        lastRoom = [];
-        lastMatchCount = 0;
+      }, { className: "stat-btn-amber" }),
+      ctx.btn("🎲 New Bag", () => {
+        bagIdx = (bagIdx + 1) % bags.length;
+        blueDraws = 0;
+        redDraws = 0;
+        peekOpen = false;
         history = [];
         ctx.sfx.pop();
         render();
-      }, { className: "stat-btn-coral" }),
+      }, { className: "stat-btn-mint" }),
     ]);
 
-    render();
+    drawMarbles(4);
   }
 
-  // 9. MS: Hypothesis Testing, p-Value & Power
-  function mountHypothesisPower(ctx) {
-    const svg = ctx.svg("Null H0 and Alternative H1 curves showing alpha, beta, and statistical power", "0 0 640 400");
+  // 1.8: Rain–Sun Weather Bar & Seesaw Weight (3-6)
+  function mountRainSunWeatherBar(ctx) {
+    const svg = ctx.svg("Weekly weather bar chart with heavy storm cloud outlier seesaw", "0 0 640 400");
     ctx.stage.append(svg);
 
-    let delta = 2.2; // standardized separation (mu1 - mu0) / SE
-    let alpha = 0.05; // 0.10 | 0.05 | 0.01
-
-    const zCritTable = { "0.1": 1.282, "0.05": 1.645, "0.01": 2.326 };
+    let week = [1, 2, 1, 2, 3, 2, 1]; // raindrops / wind score 1..4; heavy storm pushes Sun/Sat up to 9!
+    let stormActive = false;
+    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const btnLayer = ctx.shape(svg, "g", {});
     const layer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    const handleLayer = ctx.shape(svg, "g", {});
 
-    const minX = 64;
-    const maxX = 576;
-    const baseY = 324;
-    const toPx = (z) => 220 + z * 54; // z in [-2.8, 6.5] -> [69, 571]
-    const toDelta = (px) => clamp(Math.round(((px - 220) / 54) * 10) / 10, 0.4, 4.0);
+    function render() {
+      layer.replaceChildren();
+      btnLayer.replaceChildren();
 
-    const h1Handle = ctx.handle(handleLayer, toPx(delta), 104, {
-      color: "#0f6e56",
-      r: 13,
-      label: "H₁",
-      pulse: true,
-      attrs: { "aria-label": "Drag Alternative distribution H1 effect size" },
-      onDrag: {
-        onMove: (px) => {
-          const next = toDelta(px);
-          if (next !== delta) {
-            delta = next;
-            ctx.sfx.tone(240 + delta * 50, 0.05);
-            render();
+      const vals = stormActive ? [...week.slice(0, 6), 9] : week;
+      const mean = meanOf(vals);
+      const med = medianOf(vals);
+
+      const minX = 96;
+      const stepX = 74;
+      const baseY = 276;
+      const scaleH = 22;
+
+      // Seesaw beam tilting slightly toward mean
+      const tilt = clamp((mean - 4) * 1.4, -7, 7);
+      const beamG = ctx.shape(layer, "g", { transform: `rotate(${tilt.toFixed(1)} 318 ${baseY})` });
+      ctx.shape(beamG, "line", { x1: 62, y1: baseY, x2: 574, y2: baseY, stroke: "var(--stat-svg-ink)", "stroke-width": 4.5, "stroke-linecap": "round" });
+
+      vals.forEach((v, idx) => {
+        const cx = minX + idx * stepX;
+        const h = v * scaleH;
+        const isStorm = stormActive && idx === 6;
+        const color = isStorm ? "#6d28d9" : v <= 2 ? "#ca8a04" : "#0284c7";
+        const icon = isStorm ? "⛈️" : v <= 2 ? "☀️" : v === 3 ? "⛅" : "🌧️";
+
+        const g = svgBtn(ctx, btnLayer, `Cycle weather on ${days[idx]}`, () => {
+          if (idx === 6 && stormActive) {
+            stormActive = false;
+          } else {
+            week[idx] = (week[idx] % 4) + 1;
           }
-        },
-      },
-    });
+          ctx.sfx.tone(240 + week[idx] * 40, 0.07);
+          render();
+        });
+        ctx.shape(g, "rect", { x: cx - 30, y: 54, width: 60, height: 266, rx: 12, fill: "transparent" });
 
-    function render() {
-      layer.replaceChildren();
-      const zc = zCritTable[String(alpha)];
-      const beta = normCdf(zc - delta);
-      const power = 1 - beta;
+        ctx.shape(beamG, "rect", { x: bx = cx - 22, y: baseY - h, width: 44, height: h, rx: 9, fill: color, stroke: "#ffffff", "stroke-width": 1.8 });
+        ctx.shape(beamG, "text", { x: cx, y: baseY - h - 10, "text-anchor": "middle", "font-size": 18 }, icon);
+        ctx.shape(beamG, "text", { x: cx, y: baseY + 42, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--stat-svg-ink)" }, days[idx]);
+      });
 
-      ctx.shape(layer, "line", { x1: minX, y1: baseY, x2: maxX, y2: baseY, stroke: "var(--ink)", "stroke-width": 2.5 });
-
-      // Type I error (alpha): under H0 to the right of zc
-      const aPts = [[toPx(zc), baseY]];
-      for (let i = 0; i <= 30; i++) {
-        const z = zc + (i / 30) * (6.2 - zc);
-        aPts.push([toPx(z), baseY - normPdf(z, 0, 1) * 480]);
-      }
-      aPts.push([toPx(6.2), baseY]);
-      ctx.shape(layer, "path", { d: pathFromPoints(aPts) + " Z", fill: "rgba(220, 38, 38, 0.35)" });
-
-      // Type II error (beta): under H1 to the left of zc
-      const bPts = [[toPx(-2.6), baseY]];
-      for (let i = 0; i <= 30; i++) {
-        const z = -2.6 + (i / 30) * (zc + 2.6);
-        bPts.push([toPx(z), baseY - normPdf(z, delta, 1) * 480]);
-      }
-      bPts.push([toPx(zc), baseY]);
-      ctx.shape(layer, "path", { d: pathFromPoints(bPts) + " Z", fill: "rgba(217, 119, 6, 0.28)" });
-
-      // Power (1 - beta): under H1 to the right of zc
-      const pPts = [[toPx(zc), baseY]];
-      for (let i = 0; i <= 40; i++) {
-        const z = zc + (i / 40) * (6.2 - zc);
-        pPts.push([toPx(z), baseY - normPdf(z, delta, 1) * 480]);
-      }
-      pPts.push([toPx(6.2), baseY]);
-      ctx.shape(layer, "path", { d: pathFromPoints(pPts) + " Z", fill: "rgba(16, 185, 129, 0.28)" });
-
-      // H0 and H1 outlines
-      const c0 = [];
-      const c1 = [];
-      for (let i = 0; i <= 90; i++) {
-        const z = -2.6 + (i / 90) * 8.8;
-        c0.push([toPx(z), baseY - normPdf(z, 0, 1) * 480]);
-        c1.push([toPx(z), baseY - normPdf(z, delta, 1) * 480]);
-      }
-      ctx.shape(layer, "path", { d: pathFromPoints(c0), fill: "none", stroke: "#0284c7", "stroke-width": 3 });
-      ctx.shape(layer, "path", { d: pathFromPoints(c1), fill: "none", stroke: "#0f6e56", "stroke-width": 3 });
-
-      // Critical threshold line
-      const cx = toPx(zc);
-      ctx.shape(layer, "line", { x1: cx, y1: 68, x2: cx, y2: baseY, stroke: "#dc2626", "stroke-width": 2.5, "stroke-dasharray": "6 4" });
-      ctx.shape(layer, "text", { x: cx, y: 58, "text-anchor": "middle", "font-size": 12, "font-weight": 900, fill: "var(--warn-ink)" }, `Cutoff z* = ${fmt(zc)}`);
-
-      ctx.shape(layer, "text", { x: toPx(0), y: 108, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: "var(--cat-numbers)" }, "H₀ (No Effect)");
-      ctx.shape(layer, "text", { x: toPx(delta) + 46, y: 108, "text-anchor": "start", "font-size": 13, "font-weight": 900, fill: "var(--accent)" }, `Power ${Math.round(power * 100)}%`);
-
-      moveHandle(h1Handle, toPx(delta), 132);
+      // Fulcrum & Mean/Median readout banner (day labels sit cleanly below fulcrum at y = baseY + 42)
+      ctx.shape(layer, "polygon", { points: `318,${baseY + 3} 304,${baseY + 22} 332,${baseY + 22}`, fill: "var(--stat-svg-coral)" });
+      ctx.shape(layer, "text", { x: 180, y: 364, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--stat-svg-coral)" }, `Mean Weight = ${fmt(mean)}`);
+      ctx.shape(layer, "text", { x: 460, y: 364, "text-anchor": "middle", "font-size": 13.5, "font-weight": 900, fill: "var(--stat-svg-mint)" }, `Middle Day = ${fmt(med, 0)}`);
 
       ctx.status(
-        power >= 0.8
-          ? `Great design! ${Math.round(power * 100)}% power catches real effects cleanly at α = ${alpha}.`
-          : `Low power (${Math.round(power * 100)}%)! Drag H₁ right (bigger effect / sample n) to boost power ≥ 80%.`,
-        power >= 0.8 ? "good" : "warn",
+        stormActive
+          ? "⛈️ Heavy storm outlier tilted the seesaw! Notice Mean jumped while Middle stayed calm!"
+          : "Tap any day bar to change weather, or drop a Heavy Storm on Sunday!",
+        stormActive ? "warn" : "",
       );
       addReadout(ctx, [
-        ["Effect Separation (δ)", `${fmt(delta, 1)} SE`],
-        ["Type I Error (α)", String(alpha), "#dc2626"],
-        ["Type II Error (β)", fmt(beta, 2), "#d97706"],
-        ["Power (1 − β)", `${Math.round(power * 100)}%`, "#0f6e56"],
+        ["Mean Weight", fmt(mean), "var(--stat-svg-coral)"],
+        ["Middle (Median)", fmt(med, 0), "var(--stat-svg-mint)"],
+        ["Sunday Weight", stormActive ? "9 (Storm!)" : String(week[6])],
       ]);
     }
 
     ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "0.1", label: "α = 0.10" },
-          { value: "0.05", label: "α = 0.05" },
-          { value: "0.01", label: "α = 0.01" },
-        ],
-        String(alpha),
-        (v) => {
-          alpha = Number(v);
-          render();
-        },
-      ),
-    ]);
-
-    render();
-  }
-
-  // 10. MS: Bayesian Beta-Binomial Updater
-  function mountBayesianBeta(ctx) {
-    const svg = ctx.svg("Bayesian Beta prior and posterior curves updating as coin flips arrive", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    const priors = {
-      flat: { label: "Flat (1,1)", a: 1, b: 1 },
-      fair: { label: "Fair (6,6)", a: 6, b: 6 },
-      skeptic: { label: "Low (2,8)", a: 2, b: 8 },
-    };
-    let priorId = "flat";
-    let heads = 0;
-    let tails = 0;
-
-    const layer = ctx.shape(svg, "g", { "pointer-events": "none" });
-
-    function render() {
-      layer.replaceChildren();
-      const pr = priors[priorId];
-      const postA = pr.a + heads;
-      const postB = pr.b + tails;
-
-      const minX = 74;
-      const maxX = 566;
-      const baseY = 326;
-      const chartH = 240;
-
-      ctx.shape(layer, "line", { x1: minX, y1: baseY, x2: maxX, y2: baseY, stroke: "var(--ink)", "stroke-width": 2.5 });
-      for (let t = 0; t <= 10; t += 2) {
-        const px = minX + (t / 10) * (maxX - minX);
-        ctx.shape(layer, "text", { x: px, y: baseY + 24, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, fmt(t / 10, 1));
-      }
-
-      const prPts = [];
-      const poPts = [];
-      let maxDens = 1.5;
-      for (let i = 1; i <= 99; i++) {
-        const x = i / 100;
-        maxDens = Math.max(maxDens, betaPdf(x, pr.a, pr.b), betaPdf(x, postA, postB));
-      }
-      for (let i = 1; i <= 99; i++) {
-        const x = i / 100;
-        const px = minX + x * (maxX - minX);
-        prPts.push([px, baseY - (betaPdf(x, pr.a, pr.b) / maxDens) * chartH]);
-        poPts.push([px, baseY - (betaPdf(x, postA, postB) / maxDens) * chartH]);
-      }
-
-      ctx.shape(layer, "path", {
-        d: pathFromPoints(prPts),
-        fill: "none",
-        stroke: "#94a3b8",
-        "stroke-width": 2.5,
-        "stroke-dasharray": "6 4",
-      });
-      ctx.shape(layer, "path", {
-        d: pathFromPoints([[minX, baseY], ...poPts, [maxX, baseY]]) + " Z",
-        fill: "rgba(124, 58, 237, 0.22)",
-      });
-      ctx.shape(layer, "path", {
-        d: pathFromPoints(poPts),
-        fill: "none",
-        stroke: "#7c3aed",
-        "stroke-width": 3.5,
-      });
-
-      const postMean = postA / (postA + postB);
-      const meanX = minX + postMean * (maxX - minX);
-      ctx.shape(layer, "line", { x1: meanX, y1: 68, x2: meanX, y2: baseY, stroke: "#7c3aed", "stroke-width": 2.5, "stroke-dasharray": "5 4" });
-      ctx.shape(layer, "text", { x: meanX, y: 56, "text-anchor": "middle", "font-size": 12.5, "font-weight": 900, fill: "var(--violet)" }, `E[θ|data] = ${fmt(postMean)}`);
-
-      ctx.status(`Observed ${heads} Heads, ${tails} Tails — watch the purple posterior sharpen around true θ!`);
-      addReadout(ctx, [
-        ["Prior", `Beta(${pr.a}, ${pr.b})`],
-        ["Data", `${heads} H · ${tails} T`],
-        ["Posterior", `Beta(${postA}, ${postB})`, "#7c3aed"],
-        ["Posterior Mean", fmt(postMean), "#0f6e56"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "flat", label: "Flat (1,1)" },
-          { value: "fair", label: "Fair (6,6)" },
-          { value: "skeptic", label: "Skeptic (2,8)" },
-        ],
-        priorId,
-        (v) => {
-          priorId = v;
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("⭐ +1 Heads", () => {
-        heads++;
-        ctx.sfx.chime();
-        render();
-      }, { className: "stat-btn-amber" }),
-      ctx.btn("🔵 +1 Tails", () => {
-        tails++;
-        ctx.sfx.pop();
-        render();
-      }, { className: "stat-btn-sky" }),
-      ctx.btn("🎲 +10 (p=0.7)", () => {
-        for (let i = 0; i < 10; i++) {
-          if (Math.random() < 0.7) heads++;
-          else tails++;
-        }
-        ctx.sfx.win();
-        render();
-      }, { primary: true }),
-      ctx.btn("↺ Reset", () => {
-        heads = 0;
-        tails = 0;
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 11. PhD: Causal DAGs & Collider/Confounder Bias
-  function mountCausalDags(ctx) {
-    const svg = ctx.svg("Causal DAG diagram and scatter plot showing confounding vs collider bias", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let dagType = "confounder"; // confounder | collider
-    let conditionOnZ = false;
-    const layer = ctx.shape(svg, "g", { "pointer-events": "none" });
-
-    // Deterministic clean synthetic cohorts so conditioning effects are unmistakable
-    const nPts = 28;
-    const confPoints = Array.from({ length: nPts }, (_, i) => {
-      const z = (i % 2 === 0 ? 0.25 : 0.78) + ((i * 37) % 11) * 0.012 - 0.06;
-      const x = clamp(z + (((i * 19) % 9) - 4) * 0.035, 0.06, 0.94);
-      const y = clamp(z + (((i * 23) % 9) - 4) * 0.035, 0.06, 0.94);
-      return { x, y, z, highZ: z > 0.5 };
-    });
-    const collPoints = Array.from({ length: nPts }, (_, i) => {
-      const x = clamp(0.12 + ((i * 29) % 23) / 26, 0.08, 0.92);
-      const y = clamp(0.12 + ((i * 17) % 19) / 21, 0.08, 0.92);
-      const z = 0.5 * x + 0.5 * y;
-      return { x, y, z, highZ: z > 0.52 };
-    });
-
-    function corr(arr) {
-      if (arr.length < 2) return 0;
-      const mx = arr.reduce((s, p) => s + p.x, 0) / arr.length;
-      const my = arr.reduce((s, p) => s + p.y, 0) / arr.length;
-      let sxx = 0;
-      let syy = 0;
-      let sxy = 0;
-      for (const p of arr) {
-        sxx += (p.x - mx) ** 2;
-        syy += (p.y - my) ** 2;
-        sxy += (p.x - mx) * (p.y - my);
-      }
-      return sxx > 1e-9 && syy > 1e-9 ? sxy / Math.sqrt(sxx * syy) : 0;
-    }
-
-    function render() {
-      layer.replaceChildren();
-
-      // Left panel: Causal DAG (x: 40..256)
-      ctx.shape(layer, "rect", { x: 40, y: 58, width: 214, height: 280, rx: 20, fill: "var(--surface-lowest)", stroke: "var(--line-strong)", "stroke-width": 2 });
-      ctx.shape(layer, "text", { x: 147, y: 84, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--ink)" }, dagType === "confounder" ? "Confounder Fork" : "Collider (Berkson)");
-
-      const zx = 147;
-      const zy = 140;
-      const xx = 84;
-      const yx = 210;
-      const xy = 266;
-
-      // Arrows
-      if (dagType === "confounder") {
-        ctx.shape(layer, "line", { x1: zx - 14, y1: zy + 20, x2: xx + 12, y2: xy - 20, stroke: "#0284c7", "stroke-width": 3 });
-        ctx.shape(layer, "line", { x1: zx + 14, y1: zy + 20, x2: yx - 12, y2: xy - 20, stroke: "#0284c7", "stroke-width": 3 });
-        ctx.shape(layer, "text", { x: 147, y: 312, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: conditionOnZ ? "var(--success-ink)" : "var(--warn-ink)" }, conditionOnZ ? "Backdoor BLOCKED ✓" : "Backdoor OPEN!");
-      } else {
-        ctx.shape(layer, "line", { x1: xx + 12, y1: xy - 20, x2: zx - 14, y2: zy + 20, stroke: "#7c3aed", "stroke-width": 3 });
-        ctx.shape(layer, "line", { x1: yx - 12, y1: xy - 20, x2: zx + 14, y2: zy + 20, stroke: "#7c3aed", "stroke-width": 3 });
-        ctx.shape(layer, "text", { x: 147, y: 312, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: conditionOnZ ? "var(--warn-ink)" : "var(--success-ink)" }, conditionOnZ ? "Collider OPENED (Bias!)" : "Collider CLOSED ✓");
-      }
-
-      // Nodes X, Y, Z
-      const zFill = conditionOnZ ? "#fde9c6" : "#f1f5f9";
-      const zStroke = conditionOnZ ? "#d97706" : "#64748b";
-      ctx.shape(layer, "rect", { x: zx - 26, y: zy - 22, width: 52, height: 44, rx: 14, fill: zFill, stroke: zStroke, "stroke-width": conditionOnZ ? 3.5 : 2 });
-      ctx.shape(layer, "text", { x: zx, y: zy + 5, "text-anchor": "middle", "font-size": 14, "font-weight": 900, fill: "#1e293b" }, conditionOnZ ? "[Z]" : "Z");
-
-      for (const [cx, lbl] of [[xx, "X"], [yx, "Y"]]) {
-        ctx.shape(layer, "circle", { cx, cy: xy, r: 22, fill: "#d4f3e5", stroke: "#0f6e56", "stroke-width": 2.5 });
-        ctx.shape(layer, "text", { x: cx, y: xy + 6, "text-anchor": "middle", "font-size": 15, "font-weight": 900, fill: "#0a4634" }, lbl);
-      }
-
-      // Right panel: Scatter plot (x: 280..596, y: 58..338)
-      const px0 = 294;
-      const px1 = 584;
-      const py1 = 326;
-      const py0 = 72;
-      ctx.shape(layer, "rect", { x: 276, y: 58, width: 324, height: 280, rx: 20, fill: "var(--surface-lowest)", stroke: "var(--line-strong)", "stroke-width": 2 });
-      ctx.shape(layer, "line", { x1: px0, y1: py1, x2: px1, y2: py1, stroke: "var(--ink)", "stroke-width": 2 });
-      ctx.shape(layer, "line", { x1: px0, y1: py0, x2: px0, y2: py1, stroke: "var(--ink)", "stroke-width": 2 });
-
-      const pts = dagType === "confounder" ? confPoints : collPoints;
-      let measuredR = 0;
-      if (dagType === "confounder") {
-        if (!conditionOnZ) {
-          measuredR = corr(pts);
-        } else {
-          const g1 = pts.filter((p) => !p.highZ);
-          const g2 = pts.filter((p) => p.highZ);
-          measuredR = (corr(g1) + corr(g2)) / 2;
-        }
-      } else {
-        measuredR = conditionOnZ ? corr(pts.filter((p) => p.highZ)) : corr(pts);
-      }
-
-      pts.forEach((p) => {
-        const cx = px0 + p.x * (px1 - px0);
-        const cy = py1 - p.y * (py1 - py0);
-        const dimmed = dagType === "collider" && conditionOnZ && !p.highZ;
-        const fill =
-          dagType === "confounder" && conditionOnZ
-            ? p.highZ
-              ? "#0284c7"
-              : "#d97706"
-            : dimmed
-              ? "#cbd5e1"
-              : "#0f6e56";
-        ctx.shape(layer, "circle", { cx, cy, r: dimmed ? 4.5 : 6.5, fill, opacity: dimmed ? 0.45 : 0.9 });
-      });
-
-      ctx.shape(
-        layer,
-        "text",
-        { x: 438, y: 84, "text-anchor": "middle", "font-size": 13, "font-weight": 900, fill: Math.abs(measuredR) > 0.3 ? "var(--warn-ink)" : "var(--success-ink)" },
-        `Observed r(X, Y) = ${fmt(measuredR)}`,
-      );
-
-      ctx.status(
-        dagType === "confounder"
-          ? conditionOnZ
-            ? "Conditioned on Z! Spurious X–Y correlation vanishes!"
-            : "Fork bias! Common cause Z links X and Y without causation."
-          : conditionOnZ
-            ? "Collider bias! Conditioning on Z adds a fake negative link!"
-            : "Independent! X & Y have r ≈ 0 unless you condition on Z.",
-      );
-      addReadout(ctx, [
-        ["DAG Structure", dagType === "confounder" ? "Confounder (X ← Z → Y)" : "Collider (X → Z ← Y)"],
-        ["Condition on Z?", conditionOnZ ? "YES (Adjusted)" : "NO (Unadjusted)"],
-        ["Observed Corr (r)", fmt(measuredR), Math.abs(measuredR) > 0.3 ? "#dc2626" : "#15803d"],
-        ["True Causal X → Y", "0.00 (None)"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "confounder", label: "Confounder" },
-          { value: "collider", label: "Collider" },
-        ],
-        dagType,
-        (v) => {
-          dagType = v;
-          render();
-        },
-      ),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("🎛️ Toggle Condition on Z", () => {
-        conditionOnZ = !conditionOnZ;
+      ctx.btn("⛈️ Toggle Heavy Storm", () => {
+        stormActive = !stormActive;
         ctx.sfx.whoosh();
         render();
       }, { primary: true }),
-    ]);
-
-    render();
-  }
-
-  // 12. PhD: MCMC Metropolis-Hastings Walker
-  function mountMcmcWalker(ctx) {
-    const svg = ctx.svg("Metropolis-Hastings random walker sampling a bimodal target distribution", "0 0 640 400");
-    ctx.stage.append(svg);
-
-    let propSigma = 1.6;
-    let x = -2.0;
-    let samples = [x];
-    let accepted = 0;
-    let proposed = 0;
-    let timer = null;
-
-    const layer = ctx.shape(svg, "g", { "pointer-events": "none" });
-    ctx.onCleanup(() => {
-      if (timer) clearInterval(timer);
-    });
-
-    function targetPdf(v) {
-      return 0.45 * normPdf(v, -2.2, 0.7) + 0.55 * normPdf(v, 2.2, 0.9);
-    }
-
-    function stepOnce() {
-      const cand = x + propSigma * randNorm();
-      proposed++;
-      const alpha = Math.min(1, targetPdf(cand) / Math.max(1e-12, targetPdf(x)));
-      if (Math.random() < alpha && cand >= -5.5 && cand <= 5.5) {
-        x = cand;
-        accepted++;
-      }
-      samples.push(x);
-      if (samples.length > 500) samples = samples.slice(-500);
-    }
-
-    function render() {
-      layer.replaceChildren();
-      const minX = 64;
-      const maxX = 576;
-      const baseY = 316;
-      const chartH = 228;
-      const toPx = (v) => 320 + (clamp(v, -5.5, 5.5) / 5.5) * 256;
-
-      ctx.shape(layer, "line", { x1: minX, y1: baseY, x2: maxX, y2: baseY, stroke: "var(--ink)", "stroke-width": 2.5 });
-      for (let t = -4; t <= 4; t += 2) {
-        const px = toPx(t);
-        ctx.shape(layer, "text", { x: px, y: baseY + 22, "text-anchor": "middle", "font-size": 12, fill: "var(--ink)" }, t);
-      }
-
-      // Histogram of samples
-      const bins = 24;
-      const counts = Array(bins).fill(0);
-      samples.forEach((v) => {
-        const b = clamp(Math.floor(((v + 5.5) / 11) * bins), 0, bins - 1);
-        counts[b]++;
-      });
-      const maxC = Math.max(1, ...counts);
-      const bw = (maxX - minX) / bins;
-      counts.forEach((c, i) => {
-        if (!c) return;
-        const h = (c / maxC) * chartH * 0.9;
-        ctx.shape(layer, "rect", {
-          x: minX + i * bw + 1,
-          y: baseY - h,
-          width: bw - 2,
-          height: h,
-          rx: 3,
-          fill: "rgba(2, 132, 199, 0.45)",
-        });
-      });
-
-      // Bimodal target curve
-      const maxTarget = 0.28;
-      const pts = [];
-      for (let i = 0; i <= 100; i++) {
-        const v = -5.5 + (i / 100) * 11;
-        pts.push([toPx(v), baseY - (targetPdf(v) / maxTarget) * chartH]);
-      }
-      ctx.shape(layer, "path", { d: pathFromPoints(pts), fill: "none", stroke: "#d97706", "stroke-width": 3.5 });
-
-      // Walker dot & proposal halo
-      const wx = toPx(x);
-      const wy = baseY - (targetPdf(x) / maxTarget) * chartH;
-      const haloW = (propSigma / 5.5) * 256;
-      ctx.shape(layer, "line", { x1: clamp(wx - haloW, minX, maxX), y1: wy, x2: clamp(wx + haloW, minX, maxX), y2: wy, stroke: "#7c3aed", "stroke-width": 3, "stroke-dasharray": "4 3" });
-      ctx.shape(layer, "circle", { cx: wx, cy: wy, r: 8.5, fill: "#7c3aed", stroke: "#ffffff", "stroke-width": 2.5 });
-
-      const accPct = proposed ? Math.round((accepted / proposed) * 100) : 0;
-      ctx.status(`Walker at x = ${fmt(x)} · Acceptance ${accPct}% — balanced σ hops between both hills!`);
-      addReadout(ctx, [
-        ["Proposal Step (σ)", fmt(propSigma, 1)],
-        ["Current x", fmt(x), "#7c3aed"],
-        ["Samples", String(samples.length)],
-        ["Accept Rate", `${accPct}%`, accPct >= 20 && accPct <= 60 ? "#15803d" : "#d97706"],
-      ]);
-    }
-
-    ctrlRow(ctx, [
-      ctx.chipGroup(
-        [
-          { value: "0.3", label: "Tiny σ=0.3" },
-          { value: "1.6", label: "Good σ=1.6" },
-          { value: "5.5", label: "Huge σ=5.5" },
-        ],
-        String(propSigma),
-        (v) => {
-          propSigma = Number(v);
-          render();
-        },
-      ),
-    ]);
-
-    const autoBtn = ctx.btn("▶ Auto Walk", () => {
-      if (timer) {
-        clearInterval(timer);
-        timer = null;
-        autoBtn.textContent = "▶ Auto Walk";
-      } else {
-        autoBtn.textContent = "⏸ Pause";
-        timer = setInterval(() => {
-          for (let i = 0; i < 4; i++) stepOnce();
-          render();
-        }, 70);
-      }
-      ctx.sfx.pop();
-    }, { className: "stat-btn-violet" });
-
-    ctrlRow(ctx, [
-      ctx.btn("👣 Step 1", () => {
-        stepOnce();
-        ctx.sfx.pop();
-        render();
-      }),
-      ctx.btn("🏃 Run 50", () => {
-        for (let i = 0; i < 50; i++) stepOnce();
+      ctx.btn("☀️ Calm Sunny Week", () => {
+        week = [1, 1, 2, 1, 2, 1, 1];
+        stormActive = false;
         ctx.sfx.chime();
         render();
-      }, { primary: true }),
-      autoBtn,
+      }, { className: "stat-btn-amber" }),
     ]);
 
     render();
   }
 
-  const chapters = [
+  const initialChapters = [
     {
       id: "data-garden-tally",
       tier: "3-6",
@@ -2644,241 +1457,288 @@
       mount: (ctx) => mountSpinners(wrapCtx(ctx)),
     },
     {
-      id: "outlier-mean-median",
-      tier: "7-12",
+      id: "tallest-bar-sorting",
+      tier: "3-6",
+      icon: "🦊",
+      title: "Tallest Bar Sorting",
+      prompt: "Tap two animal bars to swap them from shortest to tallest and spot the winner!",
+      speech: {
+        en: "Tap two animal bars to swap their places until they line up from shortest to tallest!",
+        fr: "Touche deux barres d’animaux pour les échanger du plus petit au plus grand !",
+        zh: "点一点两个小动物柱子交换位置，把它们从最矮排到最高！",
+        yue: "撳一撳兩條動物柱交換位置，由最矮排到最高！",
+      },
+      biggerIdea: {
+        summary: "Sorting bars from shortest to tallest reveals the minimum, the maximum, the range between them, and the middle bar all at once.",
+        formula: "Range = Max − Min · Sorted Order: x_(1) ≤ x_(2) ≤ … ≤ x_(n)",
+        note: "Counting the unit blocks inside each bar connects picture bars to numbers.",
+      },
+      mount: (ctx) => mountTallestBarSorting(wrapCtx(ctx)),
+    },
+    {
+      id: "fair-balance-seesaw",
+      tier: "3-6",
       icon: "⚖️",
-      title: "Mean vs Median Outlier Drag",
-      prompt: "Drag the orange ★ outlier dot far right — watch Mean chase it while Median stays put!",
+      title: "Fair Balance Mean Seesaw",
+      prompt: "Slide the ▲ fulcrum under the wooden blocks until the seesaw sits flat — or share evenly!",
       speech: {
-        en: "Drag the star dot far to the right and watch the mean chase it while the median stands firm!",
-        fr: "Fais glisser l’étoile loin vers la droite et regarde la moyenne la suivre tandis que la médiane reste stable !",
-        zh: "把橙色星星拖到最右边，看看平均数被它拉走，而中位数依然稳稳不动！",
-        yue: "將橙色星星拖去最右邊，睇下平均數點樣被拉走，但中位數依然企定定！",
+        en: "Slide the balance triangle left or right until the wooden blocks sit completely flat!",
+        fr: "Fais glisser le triangle d’équilibre jusqu’à ce que la planche reste bien droite !",
+        zh: "左右拖动平衡三角形，让木块跷跷板稳稳平放，也可以把木块平均分！",
+        yue: "左右拉動平衡三角形，令積木搖搖板平放，仲可以平均分開積木！",
       },
       biggerIdea: {
-        summary: "Because the mean adds every value, one giant outlier acts like a heavy kid sitting at the tip of a seesaw. The median only cares about rank order, making it resistant to extreme outliers.",
-        formula: "Mean = ∑xᵢ / n (sensitive) · Median = middle rank (robust)",
-        note: "That is why home prices and incomes usually report median instead of mean!",
+        summary: "The mean has two friendly faces: leveling every stack to the exact same height (fair share), or finding the fulcrum spot where left and right weights balance flat.",
+        formula: "∑ (xᵢ − x̄) = 0  ⇔  x̄ = (∑ xᵢ) / n",
+        note: "Adding one block to the far right pushes the balance point to the right.",
       },
-      mount: (ctx) => mountOutlierDrag(wrapCtx(ctx)),
+      mount: (ctx) => mountFairBalanceSeesaw(wrapCtx(ctx)),
     },
     {
-      id: "boxplot-iqr",
-      tier: "7-12",
-      icon: "📦",
-      title: "Boxplot, IQR & Spread",
-      prompt: "Drag the purple ↑ dot past the red 1.5×IQR fence to create a statistical outlier!",
+      id: "gumball-jar-tally",
+      tier: "3-6",
+      icon: "🍬",
+      title: "Gumball Jar Tally",
+      prompt: "Tap the gumball jar to scoop treats and count bundles of five tally marks!",
       speech: {
-        en: "Drag the top dot past the red dashed fence to see how boxplots spot outliers!",
-        fr: "Fais glisser le point le plus haut au-delà de la ligne rouge pour repérer une valeur aberrante !",
-        zh: "把最高的数据点拖过红色虚线边界，看看箱线图怎么标出异常值！",
-        yue: "將最高嗰點拖過紅色虛線，睇下箱形圖點樣搵出離群值！",
+        en: "Tap the jar to scoop gumballs and watch tally bundles of five grow on the board!",
+        fr: "Touche le bocal pour piocher des bonbons et compter par paquets de cinq !",
+        zh: "点一点糖果罐抓出糖果，看看每五个一捆的计数符号怎么长出来！",
+        yue: "撳一撳糖果樽攞糖果，睇下五個一束嘅計數符號點樣加上去！",
       },
       biggerIdea: {
-        summary: "The Interquartile Range (IQR = Q3 − Q1) captures the middle 50% of the data. John Tukey's classic rule flags points farther than 1.5 × IQR beyond the box as outliers.",
-        formula: "IQR = Q₃ − Q₁ · Upper Fence = Q₃ + 1.5 × IQR",
-        note: "Notice the box width stays calm even when a single outlier leaps far away.",
+        summary: "Tally marks group counts into neat bundles of five so our eyes can read totals at a glance without recounting every single gumball.",
+        formula: "Total = 5 × (bundles) + remainder",
+        note: "Compare Cherry, Lemon, and Berry counts to guess which color fills most of the jar!",
       },
-      mount: (ctx) => mountBoxplotIqr(wrapCtx(ctx)),
+      mount: (ctx) => mountGumballJarTally(wrapCtx(ctx)),
     },
     {
-      id: "normal-binomial-poisson",
-      tier: "hs",
-      icon: "🔔",
-      title: "Normal, Binomial & Poisson Explorer",
-      prompt: "Drag the bell peak (μ, σ) or switch to Binomial & Poisson distributions!",
+      id: "animal-height-dotplot",
+      tier: "3-6",
+      icon: "🐼",
+      title: "Animal Height Dotplot",
+      prompt: "Tap columns 1–6 to stack animal stickers and spot the tallest crowd (Mode)!",
       speech: {
-        en: "Drag the bell curve peak to shift its center and stretch its spread!",
-        fr: "Fais glisser le sommet de la cloche pour déplacer sa moyenne et changer son écart-type !",
-        zh: "拖动钟形曲线的顶点来改变均值和标准差，也可以切换二项分布和泊松分布！",
-        yue: "拖動鐘形曲線個頂點嚟改平均值同標準差，仲可以轉去二項同泊松分佈！",
+        en: "Tap any number column to stack animal stickers and spot which height has the biggest crowd!",
+        fr: "Touche une colonne pour empiler les animaux et trouver la hauteur la plus fréquente !",
+        zh: "点一点数字列把小动物贴纸叠高，找出哪一列的小动物最多！",
+        yue: "撳一撳數字列疊起動物貼紙，搵出邊一列最多動物！",
       },
       biggerIdea: {
-        summary: "Three workhorse probability families: Normal curves describe continuous measurements (68–95–99.7% within 1, 2, 3σ); Binomial counts successes in n coin flips; Poisson counts rare events arriving at rate λ.",
-        formula: "Normal N(μ, σ²) · Binomial(n, p): μ=np · Poisson(λ): μ=σ²=λ",
-        note: "For large n and moderate p, Binomial shapes smoothly approach the Normal bell curve.",
+        summary: "A dotplot turns each animal into one dot above its number. The tallest stack is the Mode—the most popular value in the group.",
+        formula: "Mode = argmax_x count(x)",
+        note: "Dotplots keep every single observation visible while showing the shape of the crowd.",
       },
-      mount: (ctx) => mountDistributions(wrapCtx(ctx)),
+      mount: (ctx) => mountAnimalHeightDotplot(wrapCtx(ctx)),
     },
     {
-      id: "ols-regression-dragger",
-      tier: "hs",
-      icon: "📈",
-      title: "Correlation & OLS Regression Dragger",
-      prompt: "Drag the orange P dot to tilt the best-fit line and watch squared residuals shrink or grow!",
+      id: "mystery-bag-guesses",
+      tier: "3-6",
+      icon: "🔮",
+      title: "Mystery Bag Guesses",
+      prompt: "Pull clues from the hidden bag before peeking — how many draws until your guess is sharp?",
       speech: {
-        en: "Drag the orange point and watch how ordinary least squares minimizes the red error squares!",
-        fr: "Déplace le point orange et observe comment la droite des moindres carrés minimise les carrés rouges !",
-        zh: "拖动橙色数据点，看看最小二乘直线如何让红色误差正方形总面积最小！",
-        yue: "拖動橙色點，睇下最小二乘直線點樣令紅色誤差正方形面積最細！",
+        en: "Pull marbles from the mystery bag and use the clues to guess what is hiding inside!",
+        fr: "Pioche des billes du sac mystère et devine la proportion cachée à l’intérieur !",
+        zh: "从神秘袋子里摸出弹珠收集线索，猜猜里面藏着多少蓝色和红色弹珠！",
+        yue: "由神秘袋抽出波子收集線索，估下入面收埋咗幾多粒藍色同紅色！",
       },
       biggerIdea: {
-        summary: "Ordinary Least Squares (OLS) picks the unique slope and intercept that minimize the total area of the red vertical residual squares. High-leverage points at the edges tug the slope strongly!",
-        formula: "slope = ∑(xᵢ−x̄)(yᵢ−ȳ) / ∑(xᵢ−x̄)² · R² = 1 − SSE / SST",
-        note: "Correlation r measures linear tightness in [−1, +1]; R² gives the fraction of variance explained.",
+        summary: "Inferential statistics is detective work: we never see the whole mystery bag at first, so we draw random clues and update our estimate as evidence grows.",
+        formula: "p̂ = (Blue Draws) / (Total Draws) → True Bag Share",
+        note: "One or two draws can fool us, whereas 20 draws usually point close to the truth!",
       },
-      mount: (ctx) => mountOlsRegression(wrapCtx(ctx)),
+      mount: (ctx) => mountMysteryBagGuesses(wrapCtx(ctx)),
     },
     {
-      id: "bayes-medical-tree",
-      tier: "hs",
-      icon: "🧪",
-      title: "Bayes' Theorem 1000-Person Grid",
-      prompt: "Drag Prevalence and False-Positive handles — see why a 95% test on a rare 1% trait only means 16%!",
+      id: "rain-sun-weather-bar",
+      tier: "3-6",
+      icon: "⛈️",
+      title: "Rain–Sun Weather Bar & Seesaw Weight",
+      prompt: "Tap days to change weather — then drop a heavy storm outlier and watch the seesaw tilt!",
       speech: {
-        en: "Drag the prevalence and false positive handles across a thousand people to see why rare traits trigger so many false alarms!",
-        fr: "Fais glisser la prévalence et les faux positifs sur mille personnes pour voir pourquoi un test à 95% ne donne que 16% sur un trait rare !",
-        zh: "拖动患病率和假阳性率手柄，在一千人的方格图里看看为什么稀有特征的阳性结果多数是虚惊一场！",
-        yue: "拖動發病率同假陽性率手柄，喺一千人方格入面睇下點解罕見情況嘅陽性多數係假警報！",
+        en: "Tap the weather bars for each day, then add a heavy Sunday storm to see how one outlier tilts the balance!",
+        fr: "Touche les barres météo puis ajoute un gros orage dimanche pour voir la balance pencher !",
+        zh: "点一点每天的天气柱子，再放进一场大暴雨，看看一个异常大数怎么压歪跷跷板！",
+        yue: "撳一撳每日天氣柱，再加一場大暴雨落星期日，睇下點樣壓斜個搖搖板！",
       },
       biggerIdea: {
-        summary: "When a trait is rare (1%, just 10 in 1,000 people), even a tiny 5% false-positive rate among the 990 unaffected people creates ~50 false alarms that outnumber the ~10 true positives!",
-        formula: "P(Trait | +) = [P(+ | Trait) · P(Trait)] / [P(+ | Trait)·P(Trait) + P(+ | No)·P(No)]",
-        note: "At 1% prevalence, 95% sensitivity, and 5% false-positive rate: P(Trait | +) = 9.5 / (9.5 + 49.5) ≈ 16.1%.",
+        summary: "Even on a sunny week, one giant storm on Sunday acts like a heavy weight sitting on the edge of a seesaw—pulling the average way up while the middle day stays calm.",
+        formula: "1 heavy outlier shifts Mean strongly, Median barely moves",
+        note: "This playground seesaw intuition is the seed behind robust statistics!",
       },
-      mount: (ctx) => mountBayesMedicalTree(wrapCtx(ctx)),
-    },
-    {
-      id: "clt-sampler",
-      tier: "ug",
-      icon: "🧪",
-      title: "Central Limit Theorem Live Sampler",
-      prompt: "Draw sample means (n=1, 5, 30) from skewed or bimodal urns — watch them turn Gaussian!",
-      speech: {
-        en: "Draw samples of size thirty from a skewed or bimodal urn and watch their means form a bell curve!",
-        fr: "Tire des échantillons de taille trente d’une urne asymétrique et regarde leurs moyennes former une courbe en cloche !",
-        zh: "从偏态或双峰总体中抽取样本容量为三十的样本，看看样本均值怎么变成正态钟形！",
-        yue: "由偏態或者雙峰總體抽樣，睇下三十個樣本嘅平均值點樣變成正態鐘形！",
-      },
-      biggerIdea: {
-        summary: "The Central Limit Theorem (CLT) explains why bell curves appear everywhere: no matter how skewed or two-humped the population is, the distribution of sample means converges to Normal(μ, σ²/n).",
-        formula: "x̄ ~ approx N(μ, σ²/n) · Standard Error SE = σ / √n",
-        note: "Notice how increasing n from 1 to 30 narrows the bell by √30 ≈ 5.5×!",
-      },
-      mount: (ctx) => mountCltSampler(wrapCtx(ctx)),
-    },
-    {
-      id: "confidence-intervals",
-      tier: "ug",
-      icon: "🌧️",
-      title: "Confidence Intervals Coverage Rain",
-      prompt: "Drop 20 confidence intervals around true μ — see roughly 19 out of 20 catch the blue line!",
-      speech: {
-        en: "Drop twenty ninety-five percent confidence intervals and count how many catch the true mean line!",
-        fr: "Laisse tomber vingt intervalles de confiance à quatre-vingt-quinze pour cent et compte combien attrapent la vraie moyenne !",
-        zh: "投下二十个百分之九十五置信区间，看看大概有多少个抓住了真实的总体均值线！",
-        yue: "跌二十個百分之九十五置信區間落嚟，數下有幾多個捉得住真實平均值條線！",
-      },
-      biggerIdea: {
-        summary: "A 95% confidence interval does NOT mean μ jumps around—the parameter μ is fixed while random intervals rain around it. About 95% of repeated intervals cover true μ.",
-        formula: "x̄ ± z* · (σ / √n) · z* = 1.645 (90%), 1.96 (95%), 2.576 (99%)",
-        note: "Quadrupling sample size n halves the interval half-width!",
-      },
-      mount: (ctx) => mountConfidenceIntervals(wrapCtx(ctx)),
-    },
-    {
-      id: "birthday-paradox-lln",
-      tier: "ug",
-      icon: "🎂",
-      title: "Birthday Paradox & Law of Large Numbers",
-      prompt: "Drag party size n along the curve and run +100 or +1000 rooms — watch 23 guests cross 50% matches!",
-      speech: {
-        en: "Drag party size to twenty-three and run hundreds of simulated rooms to watch collision odds converge past fifty percent!",
-        fr: "Fais glisser la taille du groupe à vingt-trois et lance cent ou mille essais pour voir la fréquence converger au-delà de cinquante pour cent !",
-        zh: "把聚会人数拖到二十三人，运行上百或上千次房间模拟，看看大数定律下生日碰撞率怎样稳稳超过百分之五十！",
-        yue: "將派對人數拉去二十三人，模擬幾百或一千個房間，睇下大數定律點樣令撞生日機會穩穩超過百分之五十！",
-      },
-      biggerIdea: {
-        summary: "Why do only 23 people give a 50.7% chance of a shared birthday? Because 23 guests create 23×22/2 = 253 pairs to check! By the Law of Large Numbers, empirical room matches converge to the exact curve as trials grow.",
-        formula: "P(match) = 1 − ∏_{k=0}^{n−1} (365 − k)/365,   Pairs = n(n−1)/2",
-        note: "At n = 23, P(match) ≈ 50.73%; by n = 50, it climbs above 97%!",
-      },
-      mount: (ctx) => mountBirthdayParadoxLln(wrapCtx(ctx)),
-    },
-    {
-      id: "hypothesis-power",
-      tier: "ms",
-      icon: "⚡",
-      title: "Hypothesis Testing, p-Value & Power",
-      prompt: "Drag H₁ right or adjust α to balance Type I error (α), Type II error (β), and Power!",
-      speech: {
-        en: "Drag the alternative curve to trade off false alarms, missed discoveries, and statistical power!",
-        fr: "Fais glisser la courbe alternative pour équilibrer faux positifs, faux négatifs et puissance statistique !",
-        zh: "拖动备择假设曲线，平衡第一类错误、第二类错误和检验功效！",
-        yue: "拖動備擇假設曲線，平衡第一類錯誤、第二類錯誤同檢驗功效！",
-      },
-      biggerIdea: {
-        summary: "Neyman-Pearson testing weighs two risks: α (false alarm when H₀ is true) and β (missing a real effect when H₁ is true). Statistical power 1 − β rises with larger effect size δ or bigger sample size n.",
-        formula: "Power = 1 − β = P(Reject H₀ | H₁ true) = 1 − Φ(z_α − δ)",
-        note: "Lowering α without increasing n shrinks false positives at the cost of higher β (lower power).",
-      },
-      mount: (ctx) => mountHypothesisPower(wrapCtx(ctx)),
-    },
-    {
-      id: "bayesian-beta-binomial",
-      tier: "ms",
-      icon: "🎯",
-      title: "Bayesian Beta-Binomial Updater",
-      prompt: "Flip Heads and Tails to watch your prior belief morph smoothly into a sharper posterior!",
-      speech: {
-        en: "Toss heads and tails to watch Bayes rule update your dashed prior into a sharp purple posterior curve!",
-        fr: "Lance pile ou face pour voir la règle de Bayes transformer la courbe a priori en courbe a posteriori !",
-        zh: "抛几次硬币，看看贝叶斯定理怎么把虚线先验平滑更新成更尖锐的紫色后验分布！",
-        yue: "擲幾次公字，睇下貝葉斯公式點樣將虛線先驗更新成更尖銳嘅紫色後驗分佈！",
-      },
-      biggerIdea: {
-        summary: "Because Beta(α, β) is conjugate to Binomial coin flips, Bayes' theorem reduces to simple counting: add observed heads to α and observed tails to β!",
-        formula: "Prior Beta(α, β) + (H, T) ⇒ Posterior Beta(α + H, β + T)",
-        note: "Even different priors agree closely once plenty of flips accumulate.",
-      },
-      mount: (ctx) => mountBayesianBeta(wrapCtx(ctx)),
-    },
-    {
-      id: "causal-dags",
-      tier: "phd",
-      icon: "🕸️",
-      title: "Causal DAGs & Collider/Confounder Bias",
-      prompt: "Toggle conditioning on Z under Confounder vs Collider to watch fake correlation vanish or appear!",
-      speech: {
-        en: "Toggle conditioning on Z! Controlling a confounder removes bias, while conditioning on a collider creates bias!",
-        fr: "Active le conditionnement sur Z ! Contrôler un facteur de confusion enlève le biais, mais conditionner sur un collisionneur crée un faux biais !",
-        zh: "切换对变量 Z 的条件控制！控制混杂因子能消除伪相关，但控制对撞因子反而会制造偏差！",
-        yue: "切換對 Z 嘅條件控制！控制混雜因子會消除假關聯，但控制對撞因子反而會製造偏差！",
-      },
-      biggerIdea: {
-        summary: "Judea Pearl's d-separation rules explain why 'control for everything' can backfire: forks (X ← Z → Y) open a backdoor path until you condition on Z, whereas colliders (X → Z ← Y) stay closed until you condition on Z (Berkson's paradox).",
-        formula: "Backdoor Criterion: block forks, NEVER condition on colliders or their descendants",
-        note: "Classic Berkson example: among hospitalized patients (Z=1), two independent diseases look negatively correlated!",
-      },
-      mount: (ctx) => mountCausalDags(wrapCtx(ctx)),
-    },
-    {
-      id: "mcmc-walker",
-      tier: "phd",
-      icon: "🥾",
-      title: "MCMC Metropolis-Hastings Walker",
-      prompt: "Tune proposal step σ and step the random walker across a bimodal landscape!",
-      speech: {
-        en: "Step the Metropolis-Hastings walker! Too tiny gets stuck in one peak, while balanced steps explore both peaks!",
-        fr: "Fais marcher l’algorithme de Metropolis-Hastings ! Un pas trop petit reste bloqué dans un seul pic !",
-        zh: "让马尔可夫链蒙特卡洛游走器出发！步长太小会困在一个峰里，合适步长才能跨过两个峰！",
-        yue: "開動 MCMC 隨機行者！步幅太細會困死喺一個山峰，啱啱好先至可以穿梭兩個山峰！",
-      },
-      biggerIdea: {
-        summary: "When normalizing constants are intractable in Bayesian posteriors, Metropolis-Hastings proposes random steps and accepts with probability min(1, p(x')/p(x)), guaranteeing the stationary distribution equals target p(x).",
-        formula: "α(x → x') = min(1, [p(x') q(x|x')] / [p(x) q(x'|x)])",
-        note: "Goldilocks tuning: ~23–44% acceptance balances mode mixing and rejection waste.",
-      },
-      mount: (ctx) => mountMcmcWalker(wrapCtx(ctx)),
+      mount: (ctx) => mountRainSunWeatherBar(wrapCtx(ctx)),
     },
   ];
+
+  window.BabyStatsUnit1Chapters = initialChapters;
 
   S.create({
     id: "statistics",
     title: "Statistics · Data Garden",
     icon: "📊",
-    subtitle: "From little flower tallies to Bayesian inference & MCMC.",
-    help: "Grow flower tallies, spin chance wheels, pull outliers, explore Bayes' theorem, simulate the birthday paradox, and steer MCMC chains across 14 hands-on chapters from Ages 3–6 to PhD.",
-    chapters,
+    subtitle: "From little flower tallies & spinners to Bayesian inference, causal DAGs & PhD frontiers.",
+    help: "Grow flower tallies, spin chance wheels, pull outliers, explore Bayes' theorem, simulate Monte Carlo & MCMC chains, and master 68 chapters from Ages 3–6 to PhD.",
+    initialChapters,
+    units: [
+      {
+        id: "u1-early-data-garden",
+        level: "3-6",
+        course: "Early Data Sense",
+        title: "Unit 1 · Tallies, Spinners & Seesaw Balance",
+        shortTitle: "Unit 1 · Data Garden",
+        icon: "🌷",
+        script: "units/u1-early-data-garden.js",
+        chapters: initialChapters.map((c) => ({
+          id: c.id,
+          tier: c.tier,
+          title: c.title,
+          icon: c.icon,
+          prompt: c.prompt,
+          formula: c.biggerIdea.formula,
+        })),
+      },
+      {
+        id: "u2-data-detective",
+        level: "7-12",
+        course: "Exploratory Data & Chance",
+        title: "Unit 2 · Spread, Boxplots, Dice & Sampling",
+        shortTitle: "Unit 2 · Spread",
+        icon: "📦",
+        script: "units/u2-data-detective.js",
+        chapters: [
+          { id: "outlier-mean-median", tier: "7-12", title: "Mean vs Median Outlier Drag", icon: "⚖️", prompt: "Drag the orange ★ outlier dot far right — watch Mean chase it while Median stays put!", formula: "Mean = ∑xᵢ/n · Median = middle rank" },
+          { id: "boxplot-iqr", tier: "7-12", title: "Boxplot, IQR & Spread", icon: "📦", prompt: "Drag the purple ↑ dot past the red 1.5×IQR fence to create a statistical outlier!", formula: "IQR = Q₃ − Q₁ · Fence = Q₃ + 1.5·IQR" },
+          { id: "variance-spread-whiskers", tier: "7-12", title: "Variance & Standard Deviation Squares", icon: "🟧", prompt: "Drag points away from the mean to watch squared deviation tiles inflate variance s²!", formula: "s² = ∑(xᵢ − x̄)² / (n − 1)" },
+          { id: "stem-leaf-histograms", tier: "7-12", title: "Stem-and-Leaf & Histograms", icon: "📊", prompt: "Step histogram bin widths and tap stem rows to see how grouping changes visual peaks!", formula: "Bin Count = ⌈Range / Width⌉" },
+          { id: "two-way-frequency-tables", tier: "7-12", title: "Two-Way Frequency Tables", icon: "🔲", prompt: "Tap cells in the 2×2 contingency grid and toggle Row % vs Column % conditionals!", formula: "P(A | B) = Count(A ∩ B) / Count(B)" },
+          { id: "scatter-correlation-intuition", tier: "7-12", title: "Scatter Correlation Intuition", icon: "✨", prompt: "Drag scatter handles or flip slope sign to feel strong, weak, and zero linear correlation!", formula: "r = ∑(xᵢ−x̄)(yᵢ−ȳ) / √(Sxx·Syy)" },
+          { id: "fair-dice-monte-carlo", tier: "7-12", title: "Fair Dice Monte Carlo", icon: "🎲", prompt: "Blast hundreds of 2-dice rolls on the canvas to watch the 7-peak triangle emerge!", formula: "P(Sum = 7) = 6 / 36 = 1/6" },
+          { id: "sampling-frame-bias", tier: "7-12", title: "Bias in Sampling Frames", icon: "🎯", prompt: "Compare Shallow-Pond convenience nets against true Simple Random Samples!", formula: "Selection Bias = E[x̄_biased] − μ" },
+        ],
+      },
+      {
+        id: "u3-hs-inference",
+        level: "hs",
+        course: "High School Statistics & Probability",
+        title: "Unit 3 · Bell Curves, Regression & Paradoxes",
+        shortTitle: "Unit 3 · HS Stats",
+        icon: "🔔",
+        script: "units/u3-hs-inference.js",
+        chapters: [
+          { id: "normal-binomial-poisson", tier: "hs", title: "Normal, Binomial & Poisson Explorer", icon: "🔔", prompt: "Drag the bell peak (μ, σ) or switch to Binomial & Poisson distributions!", formula: "68–95–99.7% within ±1σ, ±2σ, ±3σ" },
+          { id: "ols-regression-dragger", tier: "hs", title: "Correlation & OLS Regression Dragger", icon: "📈", prompt: "Drag the orange P dot to tilt the best-fit line and watch squared residuals shrink or grow!", formula: "slope = Sxy / Sxx · R² = 1 − SSE/SST" },
+          { id: "bayes-medical-tree", tier: "hs", title: "Bayes' Theorem 1000-Person Grid", icon: "🧪", prompt: "Drag Prevalence and False-Positive handles — see why a 95% test on a rare 1% trait only means 16%!", formula: "P(Trait|+) = TP / (TP + FP)" },
+          { id: "z-scores-standardizer", tier: "hs", title: "Z-Scores & Standardized Curves", icon: "📐", prompt: "Drag score x across two exams with different μ and σ to compare standardized z-scores!", formula: "z = (x − μ) / σ" },
+          { id: "anscombes-quartet-trap", tier: "hs", title: "Anscombe's Quartet Trap", icon: "🎭", prompt: "Flip between Datasets I–IV — identical mean, variance, r, and OLS line hide four wild shapes!", formula: "x̄=9, ȳ=7.5, r=0.816, ŷ=3+0.5x" },
+          { id: "binomial-poisson-bridge", tier: "hs", title: "Binomial vs Poisson Counts", icon: "💧", prompt: "Keep expected rate λ = n·p fixed while raising n to watch Binomial bars lock onto Poisson!", formula: "Bin(n, λ/n) → Poisson(λ)" },
+          { id: "chi-square-goodness-fit", tier: "hs", title: "Chi-Square Goodness of Fit", icon: "🍬", prompt: "Drag candy bag counts away from expected shares and watch χ² = ∑(O − E)²/E climb!", formula: "χ² = ∑ (Oᵢ − Eᵢ)² / Eᵢ" },
+          { id: "simpsons-paradox-reversal", tier: "hs", title: "Simpson's Paradox Reversal", icon: "🔀", prompt: "Toggle Pooled vs Department view to watch a winning treatment reverse when split by severity!", formula: "P(Y|A,Z) > P(Y|B,Z) ∀Z yet P(Y|A) < P(Y|B)" },
+        ],
+      },
+      {
+        id: "u4-ug-estimation",
+        level: "ug",
+        course: "Undergraduate Inference & Regression",
+        title: "Unit 4 · CLT, MLE, Bootstrap & Shrinkage",
+        shortTitle: "Unit 4 · Inference",
+        icon: "🧪",
+        script: "units/u4-ug-estimation.js",
+        chapters: [
+          { id: "clt-sampler", tier: "ug", title: "Central Limit Theorem Live Sampler", icon: "🧪", prompt: "Draw sample means (n=1, 5, 30) from skewed or bimodal urns — watch them turn Gaussian!", formula: "x̄ ~ approx N(μ, σ²/n)" },
+          { id: "confidence-intervals", tier: "ug", title: "Confidence Intervals Coverage Rain", icon: "🌧️", prompt: "Drop 20 confidence intervals around true μ — see roughly 19 out of 20 catch the blue line!", formula: "x̄ ± z*·(σ/√n)" },
+          { id: "birthday-paradox-lln", tier: "ug", title: "Birthday Paradox & Law of Large Numbers", icon: "🎂", prompt: "Drag party size n along the curve and run +100 or +1000 rooms — watch 23 guests cross 50% matches!", formula: "P(match) = 1 − ∏(365−k)/365" },
+          { id: "mle-log-likelihood", tier: "ug", title: "MLE & Log-Likelihood Curves", icon: "⛰️", prompt: "Drag candidate θ along the log-likelihood hill until score ℓ'(θ) = 0 hits the peak!", formula: "θ̂_MLE = argmax_θ ℓ(θ; x)" },
+          { id: "t-test-p-value-tails", tier: "ug", title: "Student's t-Tests & p-Value Curves", icon: "🏔️", prompt: "Drag t-statistic and step df ν to compare heavy-tailed t_ν against Normal Z!", formula: "t = (x̄ − μ₀) / (s / √n)" },
+          { id: "roc-auc-tradeoff", tier: "ug", title: "ROC/AUC & Type I/II Trade-Offs", icon: "📡", prompt: "Slide classifier cutoff τ to trace sensitivity vs false-alarm rate along the ROC curve!", formula: "AUC = P(Score₁ > Score₀)" },
+          { id: "anova-f-ratio", tier: "ug", title: "ANOVA F-Ratio Variance Split", icon: "🎼", prompt: "Drag group means apart or stretch within-group spread to watch F = MS_Between / MS_Within!", formula: "F = MS_Between / MS_Within" },
+          { id: "bootstrap-resampling", tier: "ug", title: "Bootstrap Resampling Canvas", icon: "🥾", prompt: "Resample with replacement on the canvas to build percentile confidence intervals without normality!", formula: "SE_boot = SD(θ̂*₁, …, θ̂*_B)" },
+          { id: "fisher-info-cramer-rao", tier: "ug", title: "Fisher Information & Cramér-Rao Bound", icon: "💎", prompt: "Sharpen sample size n and curvature −ℓ''(θ) to tighten the Cramér-Rao variance floor!", formula: "Var(θ̂) ≥ 1 / I_n(θ)" },
+          { id: "ridge-lasso-shrinkage", tier: "ug", title: "Ridge vs Lasso Shrinkage Geometry", icon: "💠", prompt: "Shrink constraint radius t and toggle L₂ circle vs L₁ diamond to see why Lasso hits exact zeros!", formula: "min ||y − Xβ||² + λ||β||_q" },
+        ],
+      },
+      {
+        id: "u5-ms-modeling",
+        level: "ms",
+        course: "Graduate Statistical Modeling",
+        title: "Unit 5 · Bayes, EM, GLM, PCA, KDE & Survival",
+        shortTitle: "Unit 5 · Modeling",
+        icon: "🎯",
+        script: "units/u5-ms-modeling.js",
+        chapters: [
+          { id: "hypothesis-power", tier: "ms", title: "Hypothesis Testing, p-Value & Power", icon: "⚡", prompt: "Drag H₁ right or adjust α to balance Type I error (α), Type II error (β), and Power!", formula: "Power = 1 − Φ(z_α − δ)" },
+          { id: "bayesian-beta-binomial", tier: "ms", title: "Conjugate Beta-Binomial & Gamma-Poisson", icon: "🎯", prompt: "Flip events and switch Beta-Binomial vs Gamma-Poisson conjugate families!", formula: "Beta(α+H, β+T) · Gamma(α+∑k, β+n)" },
+          { id: "mcmc-walker", tier: "phd", title: "MCMC Metropolis-Hastings Walker", icon: "🥾", prompt: "Tune proposal step σ and watch the canvas sampler + walker explore a bimodal landscape!", formula: "α(x→x') = min(1, p(x')/p(x))" },
+          { id: "em-gaussian-mixtures", tier: "ms", title: "EM Algorithm: Gaussian Mixtures", icon: "🧬", prompt: "Step E (soft responsibilities) and M (refit centers) or drag μ₁, μ₂ to untangle two clouds!", formula: "γᵢₖ = πₖN(xᵢ|μₖ,σₖ²) / ∑ⱼ πⱼN(xᵢ|μⱼ,σⱼ²)" },
+          { id: "glm-logistic-link", tier: "ms", title: "GLM Logistic Link & Odds", icon: "📈", prompt: "Drag slope β₁ and midpoint x₀ to fit the sigmoid probability curve σ(β₀ + β₁x)!", formula: "logit(p) = log(p/(1−p)) = β₀ + β₁x" },
+          { id: "pca-covariance-ellipse", tier: "ms", title: "PCA & Covariance Ellipse", icon: "🧭", prompt: "Rotate the projection line θ until projected variance hits the major eigenvalue λ₁!", formula: "Σ v₁ = λ₁ v₁ · max Var(vᵀx)" },
+          { id: "kde-bandwidth-explorer", tier: "ms", title: "KDE Bandwidth Bias–Variance", icon: "〰️", prompt: "Drag bandwidth h from spiky bumps to smooth waves to balance KDE bias vs variance!", formula: "f̂_h(x) = (1/nh) ∑ K((x − xᵢ)/h)" },
+          { id: "multiple-testing-fdr", tier: "ms", title: "Multiple Testing & FDR (BH)", icon: "🚦", prompt: "Drag false-discovery target q to step up the Benjamini-Hochberg threshold line!", formula: "p_(k) ≤ (k / m) · q" },
+          { id: "kaplan-meier-censoring", tier: "ms", title: "Survival Analysis: Kaplan-Meier", icon: "⏱️", prompt: "Toggle right-censored patients to see how Kaplan-Meier adjusts risk sets without bias!", formula: "Ŝ(t) = ∏_{tᵢ≤t} (1 − dᵢ / nᵢ)" },
+        ],
+      },
+      {
+        id: "u6-causal-bayes-theory",
+        level: "ms",
+        course: "Causal Inference & Mathematical Statistics",
+        title: "Unit 6 · Causality, Shrinkage, VI, GP & Martingales",
+        shortTitle: "Unit 6 · Theory",
+        icon: "🕸️",
+        script: "units/u6-causal-bayes-theory.js",
+        chapters: [
+          { id: "causal-dags", tier: "phd", title: "Causal DAGs & Pearl's do(X)", icon: "🕸️", prompt: "Toggle conditioning on Z or do(X) interventions to block forks and keep colliders shut!", formula: "P(Y|do(x)) = ∑_z P(Y|x,z)P(z)" },
+          { id: "instrumental-variables", tier: "ms", title: "Instrumental Variables & 2SLS", icon: "🎻", prompt: "Drag instrument strength Cov(Z,X) to recover true causal slope β = Cov(Z,Y)/Cov(Z,X)!", formula: "β̂_IV = Cov(Z, Y) / Cov(Z, X)" },
+          { id: "james-stein-shrinkage", tier: "phd", title: "Stein's James-Stein Shrinkage Paradox", icon: "🌀", prompt: "Drag shrinkage toward 0 in p ≥ 3 dimensions and watch total MSE beat the sample mean!", formula: "θ̂_JS = (1 − (p−2)/||y||²) y" },
+          { id: "empirical-bayes-pooling", tier: "ms", title: "Empirical Bayes Partial Pooling", icon: "🏀", prompt: "Adjust prior variance τ² to pull noisy small-sample players toward the league average!", formula: "θ̂ᵢ = Bᵢ μ + (1 − Bᵢ) yᵢ" },
+          { id: "concentration-inequalities", tier: "phd", title: "Concentration: Chebyshev to Chernoff", icon: "🛡️", prompt: "Drag tail threshold ε and n to see Hoeffding's e⁻²ⁿε² crush Chebyshev's 1/(nε²)!", formula: "P(|X̄−μ|≥ε) ≤ 2 exp(−2nε²)" },
+          { id: "variational-inference-elbo", tier: "phd", title: "Variational Inference: ELBO & KL", icon: "🏔️", prompt: "Drag Gaussian q(z) mean and spread to maximize ELBO and shrink KL(q || p)!", formula: "log p(x) = ELBO(q) + KL(q || p)" },
+          { id: "gaussian-process-kernels", tier: "ms", title: "Gaussian Process Kernel Regression", icon: "🌊", prompt: "Drag RBF length-scale ℓ and watch the posterior mean + 95% uncertainty tube bend!", formula: "k(x,x') = exp(−||x−x'||² / (2ℓ²))" },
+          { id: "martingale-sequential-tests", tier: "phd", title: "Martingale Stopping & Anytime Tests", icon: "📈", prompt: "Stream bets on the canvas and watch Ville's inequality keep anytime Type I error ≤ α!", formula: "P(∃t: M_t ≥ 1/α) ≤ α" },
+        ],
+      },
+      {
+        id: "u7-phd-frontiers",
+        level: "phd",
+        course: "Doctoral Statistical Theory",
+        title: "Unit 7 · Optimal Transport, Geometry & High-Dim",
+        shortTitle: "Unit 7 · PhD",
+        icon: "🔬",
+        script: "units/u7-phd-frontiers.js",
+        chapters: [
+          { id: "wasserstein-optimal-transport", tier: "phd", title: "Wasserstein Optimal Transport", icon: "🚚", prompt: "Slide distribution Q across empty space — KL explodes to ∞ while Wasserstein W₁ grows linearly!", formula: "W₁(P,Q) = ∫ |F_P⁻¹(u) − F_Q⁻¹(u)| du" },
+          { id: "fisher-rao-info-geometry", tier: "phd", title: "Information Geometry & Fisher-Rao", icon: "🌐", prompt: "Drag Gaussian endpoints in (μ, σ) space to bend the hyperbolic Fisher-Rao geodesic!", formula: "ds² = (dμ² + 2 dσ²) / σ²" },
+          { id: "conformal-prediction", tier: "phd", title: "Conformal Prediction Intervals", icon: "🎁", prompt: "Step quantile level 1−α on calibration residuals to guarantee finite-sample coverage!", formula: "P(Y_{n+1} ∈ C(X_{n+1})) ≥ 1 − α" },
+          { id: "minimax-le-cam", tier: "phd", title: "Minimax Lower Bounds (Le Cam)", icon: "⚔️", prompt: "Slide two hypotheses P₀, P₁ closer until TV(P₀,P₁) blurs them and forces minimax error!", formula: "inf_θ̂ sup_P R ≥ (Δ/2)(1 − TV(P₀ⁿ, P₁ⁿ))" },
+          { id: "u-statistics-jackknife", tier: "phd", title: "U-Statistics & Jackknife Asymptotics", icon: "🔪", prompt: "Toggle leave-one-out jackknife pseudovalues to debias estimators and track variance!", formula: "θ̂_jack = nθ̂ − (n−1)θ̄_{(·)}" },
+          { id: "differential-privacy-laplace", tier: "phd", title: "Differential Privacy (ε-Laplace)", icon: "🔒", prompt: "Drag privacy budget ε to trade query accuracy against indistinguishable Laplace noise!", formula: "M(D) = f(D) + Lap(Δf / ε)" },
+          { id: "marchenko-pastur-spectra", tier: "phd", title: "High-Dim Marchenko-Pastur Spectra", icon: "🌈", prompt: "Raise aspect ratio γ = p/n toward 1 and watch sample eigenvalues smear across [λ₋, λ₊]!", formula: "λ_± = σ²(1 ± √γ)²" },
+          { id: "double-machine-learning", tier: "phd", title: "Double Machine Learning Orthogonality", icon: "⚖️", prompt: "Compare naive ML residual bias against Neyman-orthogonal cross-fitted residuals!", formula: "θ̂_DML = (∑ W̃ᵢ Ỹᵢ) / (∑ W̃ᵢ²)" },
+        ],
+      },
+      {
+        id: "u8-extra-case-studies",
+        level: "ug",
+        isExtra: true,
+        course: "Extra Material · Real-World Case Studies & Labs",
+        title: "Unit 8 · Trials, Elections, Fairness & Tails",
+        shortTitle: "Unit 8 · Extra",
+        icon: "🌟",
+        script: "units/u8-extra-case-studies.js",
+        chapters: [
+          { id: "extra-ab-peeking-alpha", tier: "ug", isExtra: true, title: "Clinical Trial A/B Peeking Trap", icon: "🏥", prompt: "Peek repeatedly at a null A/B trial vs O'Brien-Fleming alpha-spending boundaries!", formula: "P(any peek p < 0.05) ≫ 0.05" },
+          { id: "extra-baseball-james-stein", tier: "hs", isExtra: true, title: "Baseball Batting & Shrinkage", icon: "⚾", prompt: "Adjust early-season at-bats to shrink noisy 0.400 April streaks toward the true mean!", formula: "θ̂_i = w·yᵢ + (1−w)·μ_league" },
+          { id: "extra-election-house-effects", tier: "ms", isExtra: true, title: "Election Polling & House Effects", icon: "🗳️", prompt: "Adjust pollster house bias and sample size to aggregate a hierarchical election forecast!", formula: "yᵢⱼ ~ N(θ + δⱼ, σᵢⱼ²)" },
+          { id: "extra-challenger-oring", tier: "ug", isExtra: true, title: "Challenger O-Ring Failure Analysis", icon: "🚀", prompt: "Compare fatal zero-omission plots vs full logistic regression down to 31°F launch!", formula: "logit P(fail) = β₀ + β₁·Temp" },
+          { id: "extra-benfords-law-fraud", tier: "7-12", isExtra: true, title: "Fraud Detection: Benford's Law", icon: "🔍", prompt: "Tap digit bars or mix forged random numbers to spot departure from log₁₀(1 + 1/d)!", formula: "P(d) = log₁₀(1 + 1/d)" },
+          { id: "extra-p-hacking-challenge", tier: "hs", isExtra: true, title: "Challenge: Break p-Hacking", icon: "🧪", prompt: "Test 20 noisy jellybean flavors under pure chance and watch Bonferroni restore truth!", formula: "α_Bonf = α / m" },
+          { id: "extra-fairness-impossibility", tier: "ms", isExtra: true, title: "Fairness Impossibility Theorem", icon: "⚖️", prompt: "Shift group base rates to see Calibration and Equalized Odds clash mathematically!", formula: "Calibration ∩ Equalized Odds ⇒ Equal Base Rates" },
+          { id: "extra-elo-bradley-terry", tier: "ug", isExtra: true, title: "Sports Elo vs Bradley-Terry Ratings", icon: "🏆", prompt: "Simulate match upsets and drag rating gap ΔR to update Elo & Bradley-Terry win odds!", formula: "P(i > j) = 1 / (1 + 10^{−ΔR/400})" },
+          { id: "extra-gumbel-extreme-tails", tier: "phd", isExtra: true, title: "Climate Extreme-Value Gumbel Tails", icon: "🌊", prompt: "Drag climate shift μ and scale β to see how tiny mean shifts multiply 100-year floods!", formula: "F(x) = exp(−exp(−(x − μ)/β))" },
+        ],
+      },
+    ],
   });
+
+  document.title = "Statistics · Data Garden · Baby Apps";
 })();

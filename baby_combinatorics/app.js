@@ -1,7 +1,16 @@
-/* Combinatorics · Outfit Factory — 12 interactive chapters from Ages 3–6 to PhD. */
+/* Combinatorics · Outfit Factory — 68 interactive chapters across 8 units (Ages 3–6 to PhD + Extra). */
 (() => {
   const S = window.StemStudio;
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const C = window.StemEngines?.common;
+  const clamp = C ? C.clamp : (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const fmt = C
+    ? C.fmt
+    : (v, d = 2) => {
+        if (!Number.isFinite(v)) return "0";
+        const n = Math.abs(v) < 1e-9 ? 0 : v;
+        return n.toFixed(d);
+      };
+  const safeDiv = C ? C.safeDiv : (n, d, fb = 0) => (d === 0 || !Number.isFinite(n / d) ? fb : n / d);
 
   function wrapCtx(ctx) {
     const origShape = ctx.shape;
@@ -38,6 +47,10 @@
   }
 
   function addReadout(ctx, rows) {
+    if (C && typeof C.readout === "function") {
+      C.readout(ctx, rows);
+      return;
+    }
     ctx.readout.replaceChildren(
       ...rows.map(([label, val, color]) => {
         const vNode = ctx.E("span", { class: "stem-readout-val", text: String(val) });
@@ -90,7 +103,7 @@
     for (let i = 1; i <= r; i++) {
       num = (num * (nn - r + i)) / i;
     }
-    return Math.round(num);
+    return Number.isFinite(num) ? Math.round(num) : 0;
   }
 
   function perm(n, k) {
@@ -99,14 +112,14 @@
     if (kk < 0 || kk > nn || nn < 0) return 0;
     let res = 1;
     for (let i = 0; i < kk; i++) res *= nn - i;
-    return res;
+    return Number.isFinite(res) ? res : 0;
   }
 
   function derangement(n) {
     if (n <= 0) return 1;
     if (n === 1) return 0;
-    let d0 = 1,
-      d1 = 0;
+    let d0 = 1;
+    let d1 = 0;
     for (let i = 2; i <= n; i++) {
       const next = (i - 1) * (d0 + d1);
       d0 = d1;
@@ -115,11 +128,87 @@
     return d1;
   }
 
-  // 1. 3-6: Outfit Product Grid (hats × shirts)
+  function catalan(n) {
+    const m = Math.max(0, Math.min(10, Math.trunc(n)));
+    return Math.round(comb(2 * m, m) / (m + 1));
+  }
+
+  function fib(n) {
+    const m = Math.max(0, Math.min(30, Math.trunc(n)));
+    if (m <= 1) return m;
+    let a = 0;
+    let b = 1;
+    for (let i = 2; i <= m; i++) {
+      const nxt = a + b;
+      a = b;
+      b = nxt;
+    }
+    return b;
+  }
+
+  function stirling2(n, k) {
+    if (n === 0 && k === 0) return 1;
+    if (n <= 0 || k <= 0 || k > n) return 0;
+    const dp = Array.from({ length: n + 1 }, () => Array(k + 1).fill(0));
+    dp[0][0] = 1;
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= Math.min(i, k); j++) {
+        dp[i][j] = j * dp[i - 1][j] + dp[i - 1][j - 1];
+      }
+    }
+    return dp[n][k];
+  }
+
+  function stirling1(n, k) {
+    if (n === 0 && k === 0) return 1;
+    if (n <= 0 || k <= 0 || k > n) return 0;
+    const dp = Array.from({ length: n + 1 }, () => Array(k + 1).fill(0));
+    dp[0][0] = 1;
+    for (let i = 1; i <= n; i++) {
+      for (let j = 1; j <= Math.min(i, k); j++) {
+        dp[i][j] = (i - 1) * dp[i - 1][j] + dp[i - 1][j - 1];
+      }
+    }
+    return dp[n][k];
+  }
+
+  function bell(n) {
+    if (n <= 0) return 1;
+    let sum = 0;
+    for (let k = 1; k <= n; k++) sum += stirling2(n, k);
+    return sum;
+  }
+
+  function gcd(a, b) {
+    let x = Math.abs(Math.trunc(a));
+    let y = Math.abs(Math.trunc(b));
+    while (y !== 0) {
+      const t = x % y;
+      x = y;
+      y = t;
+    }
+    return x;
+  }
+
+  function modPow(base, exp, mod) {
+    let res = 1 % mod;
+    let b = ((base % mod) + mod) % mod;
+    let e = Math.max(0, Math.trunc(exp));
+    while (e > 0) {
+      if (e & 1) res = (res * b) % mod;
+      b = (b * b) % mod;
+      e >>= 1;
+    }
+    return res;
+  }
+
+  // --- Unit 1 (Ages 3–6): Synchronous initialChapters for instant 0-fetch boot ---
+
+  // 1. 3-6: Outfit Product Grid (hats × shirts) [PRESERVED]
   function mountOutfitProductGrid(ctx) {
     let hats = 2;
     let shirts = 3;
-    let found = new Set();
+    const found = new Set();
 
     const hatList = [
       { icon: "🧢", name: "Cap" },
@@ -141,7 +230,6 @@
       stageLayer.replaceChildren();
       const total = hats * shirts;
 
-      // Grid box geometry
       const gx = 108;
       const gy = 74;
       const gw = 504;
@@ -150,7 +238,6 @@
       const cellW = (gw - gap * (shirts - 1)) / shirts;
       const cellH = (gh - gap * (hats - 1)) / hats;
 
-      // Top shirt headers
       for (let c = 0; c < shirts; c++) {
         const cx = gx + c * (cellW + gap) + cellW / 2;
         const sh = shirtList[c];
@@ -167,7 +254,6 @@
         ctx.shape(stageLayer, "text", { x: cx, y: 47, "text-anchor": "middle", "font-size": 22 }, "👕");
       }
 
-      // Left hat headers + outfit cells
       for (let r = 0; r < hats; r++) {
         const cy = gy + r * (cellH + gap) + cellH / 2;
         const ht = hatList[r];
@@ -247,7 +333,6 @@
         }
       }
 
-      // Bottom celebration / progress bar
       const complete = found.size === total;
       ctx.shape(stageLayer, "rect", {
         x: 24,
@@ -333,7 +418,7 @@
     render();
   }
 
-  // 2. 3-6: Cone Order vs Scoop Bowl
+  // 2. 3-6: Cone Order vs Scoop Bowl [PRESERVED]
   function mountIceCreamTower(ctx) {
     const flavors = [
       { id: "S", icon: "🍓", name: "Berry", fill: "var(--cb-svg-coral-fill)", stroke: "var(--cb-svg-coral)" },
@@ -341,10 +426,10 @@
       { id: "V", icon: "🍦", name: "Cream", fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)" },
       { id: "L", icon: "🍋", name: "Lemon", fill: "var(--cb-svg-mint-fill)", stroke: "var(--cb-svg-mint)" },
     ];
-    let mode = "cone"; // "cone" (ordered P(4,2)=12) | "bowl" (unordered C(4,2)=6)
+    let mode = "cone";
     let scoops = [];
-    let collectedCones = new Map();
-    let collectedBowls = new Map();
+    const collectedCones = new Map();
+    const collectedBowls = new Map();
     let duplicateNotice = "";
 
     const svg = ctx.svg("Cone order versus scoop bowl", "0 0 640 400");
@@ -396,9 +481,6 @@
       }
       duplicateNotice = "";
       ctx.sfx.pop();
-      if (scoops.length === 2) {
-        // Let learner either see the 2-scoop build or click Serve; auto-highlight Serve
-      }
       render();
     }
 
@@ -407,7 +489,6 @@
       const map = activeMap();
       const target = totalPossible();
 
-      // Left builder panel
       ctx.shape(stageLayer, "rect", {
         x: 16,
         y: 16,
@@ -425,7 +506,6 @@
         mode === "cone" ? "🍦 Cone: Order Matters!" : "🥣 Bowl: Order Doesn't Matter!",
       );
 
-      // 4 clickable flavor scoops
       flavors.forEach((f, idx) => {
         const fx = 28 + idx * 61;
         const picked = scoops.includes(idx);
@@ -450,16 +530,13 @@
         makeClickable(btn, () => addScoop(idx), `Add ${f.name} scoop`, picked);
       });
 
-      // Visual cone or bowl in center-left
       if (mode === "cone") {
-        // Waffle cone
         ctx.shape(stageLayer, "polygon", {
           points: "115,244 183,244 149,314",
           fill: "var(--cb-svg-amber-fill)",
           stroke: "var(--cb-svg-amber)",
           "stroke-width": 2.4,
         });
-        // Bottom scoop = scoop[0], Top scoop = scoop[1]
         for (let i = 0; i < 2; i++) {
           const cy = i === 0 ? 222 : 174;
           if (scoops[i] !== undefined) {
@@ -492,7 +569,6 @@
           }
         }
       } else {
-        // Bowl
         ctx.shape(stageLayer, "path", {
           d: "M84 226 H214 C210 278 182 296 149 296 C116 296 88 278 84 226 Z",
           fill: "var(--cb-svg-blue-fill)",
@@ -527,7 +603,6 @@
         }
       }
 
-      // Serve & Collect button on stage
       const canServe = scoops.length === 2;
       const serveG = ctx.shape(stageLayer, "g", { class: "cb-clickable" });
       ctx.shape(serveG, "rect", {
@@ -555,7 +630,6 @@
       );
       makeClickable(serveG, serveCurrent, "Serve and collect treat");
 
-      // Right shelf panel
       ctx.shape(stageLayer, "rect", {
         x: 296,
         y: 16,
@@ -586,7 +660,6 @@
         duplicateNotice || (mode === "cone" ? "🍓-🍫 ≠ 🍫-🍓 (top vs bottom counts!)" : "{🍓,🍫} = {🍫,🍓} (order ignored!)"),
       );
 
-      // Display collected items in 3 cols × 4 rows
       const cols = 3;
       const entries = [...map.entries()];
       for (let slot = 0; slot < target; slot++) {
@@ -634,7 +707,7 @@
       addReadout(ctx, [
         ["Mode", mode === "cone" ? "Cone (Ordered)" : "Bowl (Unordered)"],
         ["Collected", `${map.size} / ${target}`, done ? "var(--cb-svg-mint)" : null],
-        ["Compare", `12 cones vs 6 bowls`],
+        ["Compare", "12 cones vs 6 bowls"],
       ]);
       ctx.status(
         done
@@ -678,599 +751,464 @@
     render();
   }
 
-  // 3. 7-12: Animal Lineup n!
-  function mountFactorialLineup(ctx) {
-    const friends = [
-      { id: 0, icon: "🐶", name: "Pup", fill: "var(--cb-svg-amber-fill)", stroke: "var(--cb-svg-amber)" },
-      { id: 1, icon: "🐱", name: "Cat", fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)" },
-      { id: 2, icon: "🦊", name: "Fox", fill: "var(--cb-svg-coral-fill)", stroke: "var(--cb-svg-coral)" },
-      { id: 3, icon: "🐼", name: "Panda", fill: "var(--cb-svg-mint-fill)", stroke: "var(--cb-svg-mint)" },
+  // 3. 3-6: Bead Necklace Orders
+  function mountBeadNecklaceOrders(ctx) {
+    const beads = [
+      { id: 0, icon: "🍓", name: "Red", fill: "var(--cb-svg-coral-fill)", stroke: "var(--cb-svg-coral)" },
+      { id: 1, icon: "🍋", name: "Yellow", fill: "var(--cb-svg-amber-fill)", stroke: "var(--cb-svg-amber)" },
+      { id: 2, icon: "🫐", name: "Blue", fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)" },
+      { id: 3, icon: "🍏", name: "Green", fill: "var(--cb-svg-mint-fill)", stroke: "var(--cb-svg-mint)" },
     ];
     let n = 3;
-    let lineup = [0, 1, 2];
-    let selectedSpot = null;
-    let found = new Map();
+    let order = [0, 1, 2];
+    let sel = null;
+    let found = new Map([["0-1-2", [0, 1, 2]]]);
 
-    const svg = ctx.svg("Animal lineup permutations", "0 0 640 400");
+    const svg = ctx.svg("Bead necklace orders", "0 0 640 400");
     ctx.stage.append(svg);
-    const stageLayer = ctx.shape(svg, "g", {});
+    const layer = ctx.shape(svg, "g", {});
 
-    function recordLineup() {
-      const key = lineup.join("-");
-      const isNew = !found.has(key);
-      if (isNew) {
-        found.set(key, [...lineup]);
+    function setCount(newN) {
+      n = newN;
+      order = Array.from({ length: n }, (_, i) => i);
+      sel = null;
+      found = new Map([[order.join("-"), [...order]]]);
+      render();
+    }
+
+    function swapBeads(i, j) {
+      if (i === j) return;
+      [order[i], order[j]] = [order[j], order[i]];
+      sel = null;
+      const key = order.join("-");
+      if (!found.has(key)) {
+        found.set(key, [...order]);
         if (found.size === fact(n)) ctx.sfx.win();
         else ctx.sfx.chime();
       } else {
         ctx.sfx.pop();
       }
-      return isNew;
-    }
-
-    function swapSpots(i, j) {
-      if (i === j || i < 0 || j < 0 || i >= n || j >= n) return;
-      [lineup[i], lineup[j]] = [lineup[j], lineup[i]];
-      selectedSpot = null;
-      recordLineup();
-      render();
-    }
-
-    function resetN(newN) {
-      n = newN;
-      lineup = Array.from({ length: n }, (_, i) => i);
-      selectedSpot = null;
-      found = new Map();
-      found.set(lineup.join("-"), [...lineup]);
       render();
     }
 
     function render() {
-      stageLayer.replaceChildren();
+      layer.replaceChildren();
       const total = fact(n);
       const complete = found.size === total;
 
-      // Top lineup card
-      ctx.shape(stageLayer, "rect", {
+      ctx.shape(layer, "rect", {
         x: 20,
         y: 16,
         width: 600,
-        height: 156,
-        rx: 20,
+        height: 158,
+        rx: 22,
         fill: "var(--cb-svg-panel)",
         stroke: "var(--cb-svg-panel-stroke)",
         "stroke-width": 1.6,
       });
 
-      const slotW = n === 3 ? 136 : 116;
-      const gap = n === 3 ? 28 : 18;
-      const startX = 320 - (n * slotW + (n - 1) * gap) / 2;
+      // Cord
+      ctx.shape(layer, "path", {
+        d: "M 74 96 Q 320 128 566 96",
+        fill: "none",
+        stroke: "var(--cb-svg-amber)",
+        "stroke-width": 5,
+        "stroke-linecap": "round",
+      });
 
+      const gap = n === 3 ? 136 : 108;
+      const x0 = 320 - ((n - 1) * gap) / 2;
       for (let i = 0; i < n; i++) {
-        const sx = startX + i * (slotW + gap);
-        const f = friends[lineup[i]];
-        const isSel = selectedSpot === i;
-
-        // Spot label (n-i choices)
-        ctx.shape(
-          stageLayer,
-          "text",
-          { x: sx + slotW / 2, y: 38, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--cb-svg-muted)" },
-          `Spot ${i + 1} (${n - i} ${n - i === 1 ? "choice" : "choices"})`,
-        );
-
-        const card = ctx.shape(stageLayer, "g", { class: "stem-draggable" });
-        ctx.shape(card, "rect", {
-          x: sx,
-          y: 46,
-          width: slotW,
-          height: 86,
-          rx: 18,
-          fill: f.fill,
-          stroke: isSel ? "var(--cb-svg-violet)" : f.stroke,
-          "stroke-width": isSel ? 4 : 2.2,
+        const bx = x0 + i * gap;
+        const by = 96 + (i === 0 || i === n - 1 ? 4 : 12);
+        const b = beads[order[i]];
+        const isSel = sel === i;
+        const g = ctx.shape(layer, "g", { class: "stem-draggable" });
+        ctx.shape(g, "circle", {
+          cx: bx,
+          cy: by,
+          r: 36,
+          fill: b.fill,
+          stroke: isSel ? "var(--cb-svg-violet)" : b.stroke,
+          "stroke-width": isSel ? 4.5 : 2.6,
         });
-        ctx.shape(card, "text", { x: sx + slotW / 2, y: 94, "text-anchor": "middle", "font-size": 34 }, f.icon);
+        ctx.shape(g, "text", { x: bx, y: by + 10, "text-anchor": "middle", "font-size": 30 }, b.icon);
         ctx.shape(
-          card,
+          layer,
           "text",
-          { x: sx + slotW / 2, y: 120, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800 },
-          f.name,
+          { x: bx, y: 44, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--cb-svg-muted)" },
+          `#${i + 1}`,
         );
 
-        let moved = false;
-        ctx.drag(card, {
+        let dragged = false;
+        ctx.drag(g, {
           onStart: () => {
-            moved = false;
+            dragged = false;
           },
           onMove: (px) => {
-            if (Math.abs(px - (sx + slotW / 2)) > slotW * 0.45) moved = true;
+            if (Math.abs(px - bx) > gap * 0.4) dragged = true;
           },
           onEnd: (px) => {
-            if (moved) {
-              let targetSpot = 0;
-              let bestDist = Infinity;
+            if (dragged) {
+              let best = i;
+              let bestD = Infinity;
               for (let j = 0; j < n; j++) {
-                const cx = startX + j * (slotW + gap) + slotW / 2;
-                const d = Math.abs(px - cx);
-                if (d < bestDist) {
-                  bestDist = d;
-                  targetSpot = j;
+                const d = Math.abs(px - (x0 + j * gap));
+                if (d < bestD) {
+                  bestD = d;
+                  best = j;
                 }
               }
-              if (targetSpot !== i) {
-                swapSpots(i, targetSpot);
+              if (best !== i) {
+                swapBeads(i, best);
                 return;
               }
             }
-            if (selectedSpot === null) {
-              selectedSpot = i;
+            if (sel === null) {
+              sel = i;
               ctx.sfx.pop();
               render();
-            } else if (selectedSpot === i) {
-              selectedSpot = null;
+            } else if (sel === i) {
+              sel = null;
               ctx.sfx.pop();
               render();
             } else {
-              swapSpots(selectedSpot, i);
+              swapBeads(sel, i);
             }
           },
         });
-        card.setAttribute("role", "button");
-        card.setAttribute("tabindex", "0");
-        card.setAttribute("aria-label", `${f.name} at spot ${i + 1}`);
-        card.onkeydown = (e) => {
+        g.setAttribute("role", "button");
+        g.setAttribute("tabindex", "0");
+        g.setAttribute("aria-label", `${b.name} bead at slot ${i + 1}`);
+        g.onkeydown = (e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            if (selectedSpot === null) {
-              selectedSpot = i;
+            if (sel === null) {
+              sel = i;
               render();
-            } else {
-              swapSpots(selectedSpot, i);
-            }
+            } else swapBeads(sel, i);
           }
         };
       }
 
-      const eqText = Array.from({ length: n }, (_, i) => n - i).join(" × ") + ` = ${total} lineups (${n}!)`;
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 320, y: 158, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--cb-svg-mint)" },
-        eqText,
-      );
-
-      // Bottom shelf of discovered lineups
-      ctx.shape(stageLayer, "rect", {
+      // Shelf of discovered necklaces
+      ctx.shape(layer, "rect", {
         x: 20,
-        y: 182,
+        y: 186,
         width: 600,
-        height: 202,
+        height: 198,
         rx: 20,
         fill: "var(--cb-svg-panel)",
         stroke: complete ? "var(--cb-svg-mint)" : "var(--cb-svg-panel-stroke)",
         "stroke-width": complete ? 2.5 : 1.6,
       });
       ctx.shape(
-        stageLayer,
+        layer,
         "text",
-        { x: 320, y: 206, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
+        { x: 320, y: 210, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
         complete
-          ? `🌟 All ${total}/${total} lineups found!`
-          : `Lineup Logbook: ${found.size} / ${total} (tap or drag two friends to swap)`,
+          ? `🌟 All ${total}/${total} bead necklaces strung!`
+          : `Necklaces Found: ${found.size} / ${total} (drag or tap two beads to swap)`,
       );
 
       const cols = n === 3 ? 3 : 6;
-      const badgeW = n === 3 ? 180 : 92;
-      const badgeH = n === 3 ? 64 : 34;
-      const bx0 = n === 3 ? 42 : 34;
-      const bGapX = n === 3 ? 18 : 7;
-      const bGapY = n === 3 ? 14 : 6;
+      const bw = n === 3 ? 176 : 90;
+      const bh = n === 3 ? 64 : 34;
+      const bx0 = n === 3 ? 42 : 36;
+      const gx = n === 3 ? 18 : 7;
+      const gy = n === 3 ? 14 : 6;
       const entries = [...found.entries()];
-      const curKey = lineup.join("-");
+      const curKey = order.join("-");
 
       for (let idx = 0; idx < total; idx++) {
         const c = idx % cols;
         const r = Math.floor(idx / cols);
-        const bx = bx0 + c * (badgeW + bGapX);
-        const by = 220 + r * (badgeH + bGapY);
+        const cx = bx0 + c * (bw + gx);
+        const cy = 224 + r * (bh + gy);
         const entry = entries[idx];
-        const isCurrent = entry && entry[0] === curKey;
-        const g = ctx.shape(stageLayer, "g", { class: entry ? "cb-clickable" : "" });
+        const isCur = entry && entry[0] === curKey;
+        const g = ctx.shape(layer, "g", { class: entry ? "cb-clickable" : "" });
         ctx.shape(g, "rect", {
-          x: bx,
-          y: by,
-          width: badgeW,
-          height: badgeH,
-          rx: n === 3 ? 14 : 9,
-          fill: isCurrent ? "var(--cb-svg-mint-fill)" : entry ? "var(--cb-svg-panel-soft)" : "none",
-          stroke: isCurrent ? "var(--cb-svg-mint)" : entry ? "var(--cb-svg-panel-stroke)" : "var(--cb-svg-grid)",
-          "stroke-width": isCurrent ? 2.4 : 1.3,
+          x: cx,
+          y: cy,
+          width: bw,
+          height: bh,
+          rx: 10,
+          fill: isCur ? "var(--cb-svg-mint-fill)" : entry ? "var(--cb-svg-panel-soft)" : "none",
+          stroke: isCur ? "var(--cb-svg-mint)" : entry ? "var(--cb-svg-panel-stroke)" : "var(--cb-svg-grid)",
+          "stroke-width": isCur ? 2.4 : 1.3,
           "stroke-dasharray": entry ? null : "4 3",
         });
         if (entry) {
-          const icons = entry[1].map((id) => friends[id].icon).join(n === 3 ? " " : "");
           ctx.shape(
             g,
             "text",
-            { x: bx + badgeW / 2, y: by + (n === 3 ? 40 : 23), "text-anchor": "middle", "font-size": n === 3 ? 24 : 15 },
-            icons,
+            { x: cx + bw / 2, y: cy + (n === 3 ? 40 : 23), "text-anchor": "middle", "font-size": n === 3 ? 23 : 14 },
+            entry[1].map((id) => beads[id].icon).join(n === 3 ? "·" : ""),
           );
           makeClickable(
             g,
             () => {
-              lineup = [...entry[1]];
-              selectedSpot = null;
+              order = [...entry[1]];
+              sel = null;
               ctx.sfx.pop();
               render();
             },
-            `Load lineup ${idx + 1}`,
+            `Load necklace ${idx + 1}`,
           );
         } else {
           ctx.shape(
             g,
             "text",
-            { x: bx + badgeW / 2, y: by + (n === 3 ? 38 : 22), "text-anchor": "middle", "font-size": 12, fill: "var(--cb-svg-muted)" },
+            { x: cx + bw / 2, y: cy + (n === 3 ? 38 : 22), "text-anchor": "middle", "font-size": 12, fill: "var(--cb-svg-muted)" },
             "?",
           );
         }
       }
 
       addReadout(ctx, [
-        ["Friends (n)", `${n}`],
-        ["Formula", `${n}! = ${total}`],
-        ["Discovered", `${found.size} / ${total}`, complete ? "var(--cb-svg-mint)" : null],
+        ["Beads", `${n}`],
+        ["Found", `${found.size} / ${total}`, complete ? "var(--cb-svg-mint)" : null],
+        ["Rule", `${n}! = ${total}`],
       ]);
-      ctx.status(
-        complete ? `🌟 Found all ${total} lineups (${n}!)!` : `Lineups found: ${found.size}/${total} — swap friends!`,
-        complete ? "good" : "",
-      );
+      ctx.status(complete ? `🌟 Found all ${total} necklaces!` : `${found.size}/${total} necklaces — swap beads!`, complete ? "good" : "");
     }
 
-    const nChip = ctx.chipGroup(
-      [
-        { value: "3", label: "3 Friends (3!=6)" },
-        { value: "4", label: "4 Friends (4!=24)" },
-      ],
-      "3",
-      (v) => {
-        resetN(Number(v));
-      },
-    );
-    ctrlRow(ctx, [nChip]);
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "3", label: "3 Beads (6)" },
+          { value: "4", label: "4 Beads (24)" },
+        ],
+        "3",
+        (v) => setCount(Number(v)),
+      ),
+    ]);
     ctrlRow(ctx, [
       ctx.btn(
-        "🔀 New Swap",
+        "🔀 Find Next",
         () => {
-          // Find an undiscovered permutation if any, else shuffle
-          const allPerms = [];
-          function gen(arr, l) {
-            if (l === arr.length) allPerms.push([...arr]);
+          const perms = [];
+          const gen = (a, l) => {
+            if (l === a.length) perms.push([...a]);
             else {
-              for (let i = l; i < arr.length; i++) {
-                [arr[l], arr[i]] = [arr[i], arr[l]];
-                gen(arr, l + 1);
-                [arr[l], arr[i]] = [arr[i], arr[l]];
+              for (let i = l; i < a.length; i++) {
+                [a[l], a[i]] = [a[i], a[l]];
+                gen(a, l + 1);
+                [a[l], a[i]] = [a[i], a[l]];
               }
             }
-          }
+          };
           gen(Array.from({ length: n }, (_, i) => i), 0);
-          const unseen = allPerms.find((p) => !found.has(p.join("-")));
-          if (unseen) lineup = unseen;
-          else {
-            const i = Math.floor(Math.random() * n);
-            const j = (i + 1) % n;
-            [lineup[i], lineup[j]] = [lineup[j], lineup[i]];
-          }
-          selectedSpot = null;
-          recordLineup();
-          render();
-        },
-        { className: "cb-btn-sky" },
-      ),
-      ctx.btn("↺ Reset", () => {
-        ctx.sfx.whoosh();
-        resetN(n);
-      }),
-    ]);
-
-    resetN(3);
-  }
-
-  // 4. 7-12: Pigeonhole Socks
-  function mountPigeonholeSocks(ctx) {
-    const colors = [
-      { id: 0, name: "Coral", fill: "var(--cb-svg-coral-fill)", stroke: "var(--cb-svg-coral)" },
-      { id: 1, name: "Sky", fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)" },
-      { id: 2, name: "Mint", fill: "var(--cb-svg-mint-fill)", stroke: "var(--cb-svg-mint)" },
-    ];
-    let c = 3; // 2 or 3 colors (pigeonholes)
-    let k = 1; // 1..8 socks drawn
-    let counts = [1, 0, 0];
-
-    const svg = ctx.svg("Pigeonhole principle socks", "0 0 640 400");
-    ctx.stage.append(svg);
-    const baseLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const trackX0 = 42;
-    const trackX1 = 212;
-    const trackY = 260;
-
-    function applyWorstCase(newK) {
-      k = clamp(Math.round(newK), 1, 8);
-      counts = [0, 0, 0];
-      for (let i = 0; i < k; i++) {
-        counts[i % c]++;
-      }
-    }
-
-    const kHandle = ctx.handle(handleLayer, trackX0, trackY, {
-      color: "var(--cb-svg-amber)",
-      r: 14,
-      hitR: 24,
-      label: "🧦",
-      pulse: true,
-      attrs: { "aria-label": "Drag sock count k from 1 to 8" },
-      onDrag: {
-        onMove: (px) => {
-          const t = clamp((px - trackX0) / (trackX1 - trackX0), 0, 1);
-          const nextK = clamp(Math.round(1 + t * 7), 1, 8);
-          if (nextK !== k) {
-            applyWorstCase(nextK);
-            if (nextK === c + 1) ctx.sfx.win();
-            else ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function dropIntoDrawer(idx) {
-      if (k >= 8) {
-        applyWorstCase(1);
-        ctx.sfx.whoosh();
-        render();
-        return;
-      }
-      k++;
-      counts[idx]++;
-      const maxInOne = Math.max(...counts.slice(0, c));
-      if (maxInOne >= 2 && k === c + 1) ctx.sfx.win();
-      else ctx.sfx.pop();
-      render();
-    }
-
-    function drawSockIcon(parent, x, y, fill, stroke) {
-      const g = ctx.shape(parent, "g", {});
-      ctx.shape(g, "path", {
-        d: `M${x - 7} ${y - 12} H${x + 4} V${y + 3} L${x + 12} ${y + 8} A5 5 0 0 1 ${x + 6} ${y + 16} L${x - 7} ${y + 8} Z`,
-        fill,
-        stroke,
-        "stroke-width": 2,
-      });
-    }
-
-    function render() {
-      baseLayer.replaceChildren();
-      const maxInOne = Math.max(...counts.slice(0, c));
-      const hasPair = maxInOne >= 2;
-      const guaranteed = k >= c + 1;
-
-      // Left Mystery Drawer + k slider track
-      ctx.shape(baseLayer, "rect", {
-        x: 18,
-        y: 16,
-        width: 214,
-        height: 274,
-        rx: 20,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 125, y: 42, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
-        "Dark Sock Bin",
-      );
-
-      const bag = ctx.shape(baseLayer, "g", { class: "cb-clickable" });
-      ctx.shape(bag, "rect", {
-        x: 52,
-        y: 56,
-        width: 146,
-        height: 112,
-        rx: 22,
-        fill: "var(--cb-svg-violet-fill)",
-        stroke: "var(--cb-svg-violet)",
-        "stroke-width": 2.4,
-      });
-      ctx.shape(bag, "text", { x: 125, y: 108, "text-anchor": "middle", "font-size": 38 }, "🧦");
-      ctx.shape(
-        bag,
-        "text",
-        { x: 125, y: 142, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--cb-svg-violet-ink)" },
-        k < 8 ? "+ Draw Worst-Case" : "Full (8 socks)",
-      );
-      makeClickable(
-        bag,
-        () => {
-          applyWorstCase(k < 8 ? k + 1 : 1);
-          if (k === c + 1) ctx.sfx.win();
-          else ctx.sfx.pop();
-          render();
-        },
-        "Draw another sock",
-      );
-
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 125, y: 202, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800 },
-        `Socks Drawn: k = ${k}`,
-      );
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 125, y: 222, "text-anchor": "middle", "font-size": 11.5, fill: "var(--cb-svg-muted)" },
-        `Drag handle (1 to 8)`,
-      );
-
-      // Track line
-      ctx.shape(baseLayer, "line", {
-        x1: trackX0,
-        y1: trackY,
-        x2: trackX1,
-        y2: trackY,
-        stroke: "var(--cb-svg-grid)",
-        "stroke-width": 6,
-        "stroke-linecap": "round",
-      });
-      const hx = trackX0 + ((k - 1) / 7) * (trackX1 - trackX0);
-      moveHandle(kHandle, hx, trackY);
-
-      // Right Pigeonhole Drawers
-      const dAreaW = 374;
-      const dGap = 12;
-      const dw = (dAreaW - dGap * (c - 1)) / c;
-      for (let i = 0; i < c; i++) {
-        const dx = 248 + i * (dw + dGap);
-        const col = colors[i];
-        const cnt = counts[i];
-        const matched = cnt >= 2;
-
-        const drawer = ctx.shape(baseLayer, "g", { class: "cb-clickable" });
-        ctx.shape(drawer, "rect", {
-          x: dx,
-          y: 16,
-          width: dw,
-          height: 274,
-          rx: 18,
-          fill: matched ? col.fill : "var(--cb-svg-panel)",
-          stroke: matched ? col.stroke : "var(--cb-svg-panel-stroke)",
-          "stroke-width": matched ? 3 : 1.6,
-        });
-        ctx.shape(
-          drawer,
-          "text",
-          { x: dx + dw / 2, y: 42, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800 },
-          `${col.name}`,
-        );
-        ctx.shape(
-          drawer,
-          "text",
-          {
-            x: dx + dw / 2,
-            y: 62,
-            "text-anchor": "middle",
-            "font-size": 12,
-            "font-weight": 800,
-            fill: matched ? col.stroke : "var(--cb-svg-muted)",
-          },
-          matched ? `${cnt} socks · PAIR!` : `${cnt} sock${cnt === 1 ? "" : "s"}`,
-        );
-
-        // Draw up to 8 socks neatly inside the drawer
-        for (let s = 0; s < cnt; s++) {
-          const sx = dx + (s % 2 === 0 ? dw * 0.34 : dw * 0.66);
-          const sy = 98 + Math.floor(s / 2) * 42;
-          drawSockIcon(drawer, sx, sy, col.fill, col.stroke);
-        }
-
-        ctx.shape(
-          drawer,
-          "text",
-          { x: dx + dw / 2, y: 275, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "var(--cb-svg-muted)" },
-          "Tap to drop here",
-        );
-
-        makeClickable(drawer, () => dropIntoDrawer(i), `Drop sock into ${col.name} drawer`);
-      }
-
-      // Bottom Pigeonhole Proof Bar
-      ctx.shape(baseLayer, "rect", {
-        x: 18,
-        y: 306,
-        width: 604,
-        height: 76,
-        rx: 18,
-        fill: guaranteed ? "var(--cb-svg-mint-fill)" : hasPair ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-panel)",
-        stroke: guaranteed ? "var(--cb-svg-mint)" : hasPair ? "var(--cb-svg-amber)" : "var(--cb-svg-panel-stroke)",
-        "stroke-width": guaranteed || hasPair ? 2.4 : 1.6,
-      });
-      ctx.shape(
-        baseLayer,
-        "text",
-        {
-          x: 320,
-          y: 336,
-          "text-anchor": "middle",
-          "font-size": 15.5,
-          "font-weight": 800,
-          fill: guaranteed ? "var(--cb-svg-mint-ink)" : "var(--cb-svg-ink)",
-        },
-        guaranteed
-          ? `🧦 PAIR GUARANTEED! ${k} socks > ${c} colors ⇒ ⌈${k}/${c}⌉ = ${Math.ceil(k / c)} in a box`
-          : hasPair
-            ? `Lucky pair with ${k} socks! Worst case needs ${c + 1} socks.`
-            : `No pair yet (${k} ≤ ${c}). Draw ${c + 1 - k} more to FORCE a match!`,
-      );
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 362, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--cb-svg-muted)" },
-        `Pigeons = ${k} socks · Holes = ${c} colors · Threshold = c + 1 = ${c + 1}`,
-      );
-
-      addReadout(ctx, [
-        ["Colors (holes)", `${c}`],
-        ["Socks (pigeons)", `${k}`],
-        ["Pair Forced?", guaranteed ? `Yes (k ≥ ${c + 1})` : `Not yet (need ${c + 1})`, guaranteed ? "var(--cb-svg-mint)" : null],
-      ]);
-      ctx.status(
-        guaranteed
-          ? `🌟 ${k} socks in ${c} colors forces a match!`
-          : `Pigeons: ${k} socks · Holes: ${c} colors (need ${c + 1})`,
-        guaranteed ? "good" : "",
-      );
-    }
-
-    const cChip = ctx.chipGroup(
-      [
-        { value: "2", label: "2 Colors (need 3)" },
-        { value: "3", label: "3 Colors (need 4)" },
-      ],
-      "3",
-      (v) => {
-        c = Number(v);
-        applyWorstCase(Math.min(k, 8));
-        render();
-      },
-    );
-    ctrlRow(ctx, [cChip]);
-    ctrlRow(ctx, [
-      ctx.btn(
-        "+ Draw Sock",
-        () => {
-          applyWorstCase(k < 8 ? k + 1 : 1);
-          if (k === c + 1) ctx.sfx.win();
-          else ctx.sfx.pop();
+          const unseen = perms.find((p) => !found.has(p.join("-")));
+          if (unseen) order = unseen;
+          else [order[0], order[1]] = [order[1], order[0]];
+          sel = null;
+          found.set(order.join("-"), [...order]);
+          if (found.size === fact(n)) ctx.sfx.win();
+          else ctx.sfx.chime();
           render();
         },
         { className: "cb-btn-mint" },
       ),
-      ctx.btn(
-        "Jump to c+1",
-        () => {
-          applyWorstCase(c + 1);
-          ctx.sfx.win();
+      ctx.btn("↺ Reset", () => {
+        ctx.sfx.whoosh();
+        setCount(n);
+      }),
+    ]);
+
+    setCount(3);
+  }
+
+  // 4. 3-6: Pigeonhole Socks in Boxes
+  function mountSockBoxPigeonhole(ctx) {
+    let boxes = 3;
+    let socks = [0, 0, 0];
+    const boxThemes = [
+      { name: "Coral Box", fill: "var(--cb-svg-coral-fill)", stroke: "var(--cb-svg-coral)" },
+      { name: "Sky Box", fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)" },
+      { name: "Mint Box", fill: "var(--cb-svg-mint-fill)", stroke: "var(--cb-svg-mint)" },
+    ];
+
+    const svg = ctx.svg("Socks in cozy boxes", "0 0 640 400");
+    ctx.stage.append(svg);
+    const layer = ctx.shape(svg, "g", {});
+
+    function totalSocks() {
+      return socks.slice(0, boxes).reduce((a, b) => a + b, 0);
+    }
+
+    function dropBalanced() {
+      if (totalSocks() >= boxes * 3) {
+        socks = [0, 0, 0];
+        ctx.sfx.whoosh();
+        render();
+        return;
+      }
+      // Put into box with fewest socks first (adversarial spread)
+      let minIdx = 0;
+      for (let i = 1; i < boxes; i++) {
+        if (socks[i] < socks[minIdx]) minIdx = i;
+      }
+      socks[minIdx]++;
+      if (totalSocks() === boxes + 1) ctx.sfx.win();
+      else ctx.sfx.pop();
+      render();
+    }
+
+    function render() {
+      layer.replaceChildren();
+      const total = totalSocks();
+      const hasDouble = socks.slice(0, boxes).some((c) => c >= 2);
+      const forced = total >= boxes + 1;
+
+      // Top Sock Basket
+      const basket = ctx.shape(layer, "g", { class: "cb-clickable" });
+      ctx.shape(basket, "rect", {
+        x: 150,
+        y: 14,
+        width: 340,
+        height: 82,
+        rx: 22,
+        fill: "var(--cb-svg-amber-fill)",
+        stroke: "var(--cb-svg-amber)",
+        "stroke-width": 2.4,
+      });
+      ctx.shape(basket, "text", { x: 204, y: 66, "text-anchor": "middle", "font-size": 38 }, "🧦");
+      ctx.shape(
+        basket,
+        "text",
+        { x: 355, y: 48, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cb-svg-amber-ink)" },
+        total < boxes * 3 ? "Tap Basket to Drop +1 Sock!" : "Boxes Full — Tap to Empty",
+      );
+      ctx.shape(
+        basket,
+        "text",
+        { x: 355, y: 74, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--cb-svg-ink)" },
+        `Total dropped: ${total} sock${total === 1 ? "" : "s"}`,
+      );
+      makeClickable(basket, dropBalanced, "Drop one sock into boxes");
+
+      // Cozy Boxes
+      const gap = 18;
+      const bw = (596 - gap * (boxes - 1)) / boxes;
+      for (let i = 0; i < boxes; i++) {
+        const bx = 22 + i * (bw + gap);
+        const th = boxThemes[i];
+        const cnt = socks[i];
+        const cozyPair = cnt >= 2;
+
+        const g = ctx.shape(layer, "g", { class: "cb-clickable" });
+        ctx.shape(g, "rect", {
+          x: bx,
+          y: 112,
+          width: bw,
+          height: 196,
+          rx: 22,
+          fill: cozyPair ? th.fill : "var(--cb-svg-panel)",
+          stroke: cozyPair ? th.stroke : "var(--cb-svg-panel-stroke)",
+          "stroke-width": cozyPair ? 3.2 : 1.8,
+        });
+        ctx.shape(
+          g,
+          "text",
+          { x: bx + bw / 2, y: 140, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
+          th.name,
+        );
+        ctx.shape(
+          g,
+          "text",
+          {
+            x: bx + bw / 2,
+            y: 162,
+            "text-anchor": "middle",
+            "font-size": 12.5,
+            "font-weight": 800,
+            fill: cozyPair ? th.stroke : "var(--cb-svg-muted)",
+          },
+          cozyPair ? `🌟 ${cnt} socks · Cozy Pair!` : `${cnt} sock${cnt === 1 ? "" : "s"}`,
+        );
+
+        for (let s = 0; s < cnt; s++) {
+          const sx = bx + bw * (cnt === 1 ? 0.5 : s % 2 === 0 ? 0.34 : 0.66);
+          const sy = 214 + Math.floor(s / 2) * 44;
+          ctx.shape(g, "text", { x: sx, y: sy, "text-anchor": "middle", "font-size": 32 }, "🧦");
+        }
+        ctx.shape(
+          g,
+          "text",
+          { x: bx + bw / 2, y: 294, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--cb-svg-muted)" },
+          "Tap box to add +1",
+        );
+
+        makeClickable(
+          g,
+          () => {
+            if (socks[i] < 4) {
+              socks[i]++;
+              if (socks[i] === 2) ctx.sfx.win();
+              else ctx.sfx.pop();
+              render();
+            } else {
+              ctx.sfx.whoosh();
+            }
+          },
+          `Add sock to ${th.name}`,
+        );
+      }
+
+      ctx.shape(layer, "rect", {
+        x: 22,
+        y: 322,
+        width: 596,
+        height: 62,
+        rx: 18,
+        fill: forced ? "var(--cb-svg-mint-fill)" : hasDouble ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-panel)",
+        stroke: forced ? "var(--cb-svg-mint)" : hasDouble ? "var(--cb-svg-amber)" : "var(--cb-svg-panel-stroke)",
+        "stroke-width": forced || hasDouble ? 2.4 : 1.6,
+      });
+      ctx.shape(
+        layer,
+        "text",
+        {
+          x: 320,
+          y: 358,
+          "text-anchor": "middle",
+          "font-size": 15,
+          "font-weight": 800,
+          fill: forced ? "var(--cb-svg-mint-ink)" : "var(--cb-svg-ink)",
+        },
+        forced
+          ? `🌟 ${total} socks in ${boxes} boxes — a shared box is GUARANTEED!`
+          : `Drop ${boxes + 1 - total} more sock${boxes + 1 - total === 1 ? "" : "s"} to guarantee two share!`,
+      );
+
+      addReadout(ctx, [
+        ["Boxes", `${boxes}`],
+        ["Socks", `${total}`],
+        ["Forced Share?", forced ? `Yes! (${total} > ${boxes})` : `Need ${boxes + 1}`, forced ? "var(--cb-svg-mint)" : null],
+      ]);
+      ctx.status(forced ? `🌟 ${total} socks > ${boxes} boxes: forced share!` : `${total} socks in ${boxes} boxes`, forced ? "good" : "");
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "2", label: "2 Boxes (need 3)" },
+          { value: "3", label: "3 Boxes (need 4)" },
+        ],
+        "3",
+        (v) => {
+          boxes = Number(v);
+          socks = [0, 0, 0];
           render();
         },
-        { className: "cb-btn-amber" },
       ),
-      ctx.btn("↺ Reset", () => {
-        applyWorstCase(1);
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("🧦 +1 Fair Sock", dropBalanced, { className: "cb-btn-mint" }),
+      ctx.btn("↺ Empty Boxes", () => {
+        socks = [0, 0, 0];
         ctx.sfx.whoosh();
         render();
       }),
@@ -1279,1693 +1217,197 @@
     render();
   }
 
-  // 5. hs: Permutations vs Choose nCr
-  function mountChooseCommittee(ctx) {
-    const people = ["A", "B", "C", "D", "E", "F"];
-    let n = 5;
-    let k = 2;
-    let collapsed = true; // false = P(n,k), true = C(n,k)
-    let showSymmetry = false;
-    let chosen = new Set([0, 1]);
+  // 5. 3-6: Grid Street Paths
+  function mountGridStreetPaths(ctx) {
+    let cols = 2;
+    let rows = 2;
+    let steps = [];
+    let found = new Map();
 
-    const svg = ctx.svg("Permutations versus Combinations nCr", "0 0 640 400");
+    const svg = ctx.svg("Grid street paths", "0 0 640 400");
     ctx.stage.append(svg);
-    const baseLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
+    const layer = ctx.shape(svg, "g", {});
 
-    const kX0 = 330;
-    const kX1 = 590;
-    const kY = 58;
-
-    function syncChosenToK(targetK) {
-      k = clamp(Math.round(targetK), 0, n);
-      while (chosen.size > k) {
-        const last = [...chosen].pop();
-        chosen.delete(last);
+    function curPos() {
+      let r = 0;
+      let u = 0;
+      for (const s of steps) {
+        if (s === "R") r++;
+        else u++;
       }
-      for (let i = 0; i < n && chosen.size < k; i++) {
-        if (!chosen.has(i)) chosen.add(i);
-      }
+      return { r, u };
     }
 
-    const kHandle = ctx.handle(handleLayer, kX0, kY, {
-      color: "var(--cb-svg-blue)",
-      r: 13,
-      hitR: 24,
-      label: "k",
-      pulse: true,
-      attrs: { "aria-label": "Drag k committee size" },
-      onDrag: {
-        onMove: (px) => {
-          const t = clamp((px - kX0) / (kX1 - kX0), 0, 1);
-          const nextK = clamp(Math.round(t * n), 0, n);
-          if (nextK !== k) {
-            syncChosenToK(nextK);
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function enumerateSubsets(nn, kk) {
-      const res = [];
-      function bt(start, cur) {
-        if (cur.length === kk) {
-          res.push([...cur]);
-          return;
-        }
-        for (let i = start; i < nn; i++) {
-          cur.push(i);
-          bt(i + 1, cur);
-          cur.pop();
-        }
+    function takeStep(dir) {
+      const { r, u } = curPos();
+      if (dir === "R" && r >= cols) {
+        ctx.sfx.whoosh();
+        return;
       }
-      bt(0, []);
-      return res;
+      if (dir === "U" && u >= rows) {
+        ctx.sfx.whoosh();
+        return;
+      }
+      steps.push(dir);
+      const nr = r + (dir === "R" ? 1 : 0);
+      const nu = u + (dir === "U" ? 1 : 0);
+      if (nr === cols && nu === rows) {
+        const key = steps.join("");
+        const isNew = !found.has(key);
+        found.set(key, [...steps]);
+        if (found.size === comb(cols + rows, cols) && isNew) ctx.sfx.win();
+        else ctx.sfx.chime();
+      } else {
+        ctx.sfx.pop();
+      }
+      render();
     }
 
     function render() {
-      baseLayer.replaceChildren();
-      const pVal = perm(n, k);
-      const kFact = fact(k);
-      const cVal = comb(n, k);
-      const cSym = comb(n, n - k);
+      layer.replaceChildren();
+      const total = comb(cols + rows, cols);
+      const { r, u } = curPos();
+      const arrived = r === cols && u === rows;
+      const complete = found.size === total;
 
-      // Top bar: Players + k slider
-      ctx.shape(baseLayer, "rect", {
+      // Left map panel
+      ctx.shape(layer, "rect", {
         x: 16,
-        y: 14,
-        width: 608,
-        height: 88,
-        rx: 18,
+        y: 16,
+        width: 356,
+        height: 368,
+        rx: 22,
         fill: "var(--cb-svg-panel)",
         stroke: "var(--cb-svg-panel-stroke)",
         "stroke-width": 1.6,
       });
 
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 32, y: 36, "text-anchor": "start", "font-size": 12.5, "font-weight": 800, fill: "var(--cb-svg-muted)" },
-        `Tap teammates (n = ${n})`,
-      );
+      const gx0 = 76;
+      const gy0 = 310;
+      const cw = 236 / cols;
+      const ch = 228 / rows;
 
-      for (let i = 0; i < n; i++) {
-        const px = 34 + i * 44;
-        const isIn = chosen.has(i);
-        const g = ctx.shape(baseLayer, "g", { class: "cb-clickable" });
-        ctx.shape(g, "circle", {
-          cx: px + 18,
-          cy: 68,
-          r: 18,
-          fill: isIn ? "var(--cb-svg-mint-fill)" : showSymmetry ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-panel-soft)",
-          stroke: isIn ? "var(--cb-svg-mint)" : showSymmetry ? "var(--cb-svg-amber)" : "var(--cb-svg-panel-stroke)",
-          "stroke-width": isIn || showSymmetry ? 2.4 : 1.4,
-        });
-        ctx.shape(g, "text", { x: px + 18, y: 73, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, people[i]);
-        makeClickable(
-          g,
-          () => {
-            if (chosen.has(i)) chosen.delete(i);
-            else chosen.add(i);
-            k = chosen.size;
-            ctx.sfx.pop();
-            render();
-          },
-          `Toggle player ${people[i]}`,
-          isIn,
-        );
-      }
-
-      // k slider track on top right
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: (kX0 + kX1) / 2, y: 36, "text-anchor": "middle", "font-size": 13, "font-weight": 800 },
-        `Choose k = ${k} (Bench n−k = ${n - k})`,
-      );
-      ctx.shape(baseLayer, "line", {
-        x1: kX0,
-        y1: kY,
-        x2: kX1,
-        y2: kY,
-        stroke: "var(--cb-svg-grid)",
-        "stroke-width": 6,
-        "stroke-linecap": "round",
-      });
-      moveHandle(kHandle, kX0 + (n > 0 ? (k / n) * (kX1 - kX0) : 0), kY);
-
-      // Middle: P(n,k) vs C(n,k) visual buckets
-      ctx.shape(baseLayer, "rect", {
-        x: 16,
-        y: 112,
-        width: 608,
-        height: 194,
-        rx: 18,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-
-      const subsets = enumerateSubsets(n, k);
-      const maxShow = 10;
-      const shown = subsets.slice(0, maxShow);
-      const cols = Math.min(5, Math.max(1, shown.length));
-      const boxW = shown.length <= 3 ? 172 : 112;
-      const boxGap = 8;
-      const bxStart = 320 - (cols * boxW + (cols - 1) * boxGap) / 2;
-
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 136, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
-        collapsed
-          ? `Collapsed ${k}! identical orders → C(${n},${k}) = ${cVal} teams`
-          : `Expanded: ${cVal} teams × ${k}! (${kFact}) orders = P(${n},${k}) = ${pVal}`,
-      );
-
-      shown.forEach((sub, idx) => {
-        const col = idx % cols;
-        const row = Math.floor(idx / cols);
-        const bx = bxStart + col * (boxW + boxGap);
-        const by = 148 + row * 68;
-        const matchesUser = sub.length === chosen.size && sub.every((x) => chosen.has(x));
-        const teamStr = sub.length ? sub.map((x) => people[x]).join("") : "∅";
-        const benchStr = people
-          .slice(0, n)
-          .filter((_, idxP) => !sub.includes(idxP))
-          .join("");
-
-        ctx.shape(baseLayer, "rect", {
-          x: bx,
-          y: by,
-          width: boxW,
-          height: 58,
-          rx: 12,
-          fill: matchesUser ? "var(--cb-svg-mint-fill)" : "var(--cb-svg-panel-soft)",
-          stroke: matchesUser ? "var(--cb-svg-mint)" : "var(--cb-svg-panel-stroke)",
-          "stroke-width": matchesUser ? 2.4 : 1.4,
-        });
-        ctx.shape(
-          baseLayer,
-          "text",
-          { x: bx + boxW / 2, y: by + 25, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
-          collapsed ? `{${teamStr}}` : `${teamStr} (×${kFact})`,
-        );
-        ctx.shape(
-          baseLayer,
-          "text",
-          {
-            x: bx + boxW / 2,
-            y: by + 45,
-            "text-anchor": "middle",
-            "font-size": 11,
-            "font-weight": 700,
-            fill: showSymmetry ? "var(--cb-svg-amber-ink)" : "var(--cb-svg-muted)",
-          },
-          showSymmetry ? `out: {${benchStr || "∅"}}` : collapsed ? `1 team` : `${kFact} orders`,
-        );
-      });
-
-      if (subsets.length > maxShow) {
-        ctx.shape(
-          baseLayer,
-          "text",
-          { x: 320, y: 296, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--cb-svg-muted)" },
-          `Showing ${maxShow} of ${cVal} teams (${pVal} total ordered lineups)`,
-        );
-      }
-
-      // Bottom formula comparison
-      ctx.shape(baseLayer, "rect", {
-        x: 16,
-        y: 316,
-        width: 608,
-        height: 68,
-        rx: 18,
-        fill: showSymmetry ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-blue-fill)",
-        stroke: showSymmetry ? "var(--cb-svg-amber)" : "var(--cb-svg-blue)",
-        "stroke-width": 2,
-      });
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 344, "text-anchor": "middle", "font-size": 15, "font-weight": 800 },
-        `P(${n},${k}) = ${pVal}   ÷   ${k}! (${kFact})   =   C(${n},${k}) = ${cVal}`,
-      );
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 368, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--cb-svg-muted)" },
-        `Symmetry: picking ${k} in = leaving ${n - k} out ⇒ C(${n},${k}) = C(${n},${n - k}) = ${cSym}`,
-      );
-
-      addReadout(ctx, [
-        [`P(${n}, ${k})`, `${pVal}`],
-        [`Divide by ${k}!`, `÷ ${kFact}`],
-        [`C(${n}, ${k}) = C(${n}, ${n - k})`, `${cVal}`, "var(--cb-svg-mint)"],
-      ]);
-      ctx.status(`C(${n},${k}) = P(${n},${k})/${k}! = ${cVal} (= C(${n},${n - k}))`, "good");
-    }
-
-    const nChip = ctx.chipGroup(
-      [
-        { value: "4", label: "n = 4" },
-        { value: "5", label: "n = 5" },
-        { value: "6", label: "n = 6" },
-      ],
-      "5",
-      (v) => {
-        n = Number(v);
-        syncChosenToK(Math.min(k, n));
-        render();
-      },
-    );
-    ctrlRow(ctx, [nChip]);
-
-    let collapseBtn, symBtn;
-    collapseBtn = ctx.btn(
-      "Collapse k! Orders",
-      () => {
-        collapsed = !collapsed;
-        collapseBtn.setAttribute("aria-pressed", String(collapsed));
-        collapseBtn.classList.toggle("is-active", collapsed);
-        ctx.sfx.whoosh();
-        render();
-      },
-      { pressed: true, active: true, className: "cb-btn-mint" },
-    );
-    symBtn = ctx.btn(
-      "Symmetry C(n,n−k)",
-      () => {
-        showSymmetry = !showSymmetry;
-        symBtn.setAttribute("aria-pressed", String(showSymmetry));
-        symBtn.classList.toggle("is-active", showSymmetry);
-        ctx.sfx.chime();
-        render();
-      },
-      { pressed: false, className: "cb-btn-amber" },
-    );
-    ctrlRow(ctx, [collapseBtn, symBtn]);
-
-    render();
-  }
-
-  // 6. hs: Pascal's Triangle & Grid Paths
-  function mountPascalTrianglePaths(ctx) {
-    let selN = 4;
-    let selK = 2;
-    let showRowSum = false;
-    let walkSteps = []; // "R" or "U"
-
-    const svg = ctx.svg("Pascal triangle and grid paths", "0 0 640 400");
-    ctx.stage.append(svg);
-    const stageLayer = ctx.shape(svg, "g", {});
-
-    function stepRight() {
-      const rightCount = walkSteps.filter((s) => s === "R").length;
-      if (rightCount < selK) {
-        walkSteps.push("R");
-        if (walkSteps.length === selN) ctx.sfx.win();
-        else ctx.sfx.pop();
-        render();
-      } else {
-        ctx.sfx.whoosh();
-      }
-    }
-
-    function stepUp() {
-      const upCount = walkSteps.filter((s) => s === "U").length;
-      if (upCount < selN - selK) {
-        walkSteps.push("U");
-        if (walkSteps.length === selN) ctx.sfx.win();
-        else ctx.sfx.pop();
-        render();
-      } else {
-        ctx.sfx.whoosh();
-      }
-    }
-
-    function render() {
-      stageLayer.replaceChildren();
-
-      // Left panel: Pascal's Triangle rows 0..6
-      ctx.shape(stageLayer, "rect", {
-        x: 12,
-        y: 12,
-        width: 344,
-        height: 376,
-        rx: 20,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-
-      const cxCenter = 184;
-      const dx = 45;
-      const dy = 45;
-      const topY = 44;
-
-      // Connecting arrows from parents (selN-1, selK-1) and (selN-1, selK)
-      const childX = cxCenter + (selK - selN / 2) * dx;
-      const childY = topY + selN * dy;
-      if (selN > 0) {
-        for (const pk of [selK - 1, selK]) {
-          if (pk >= 0 && pk <= selN - 1) {
-            const px = cxCenter + (pk - (selN - 1) / 2) * dx;
-            const py = topY + (selN - 1) * dy;
-            ctx.shape(stageLayer, "line", {
-              x1: px,
-              y1: py,
-              x2: childX,
-              y2: childY,
-              stroke: "var(--cb-svg-amber)",
-              "stroke-width": 3,
-              "stroke-linecap": "round",
-            });
-          }
-        }
-      }
-
-      for (let r = 0; r <= 6; r++) {
-        for (let c = 0; c <= r; c++) {
-          const x = cxCenter + (c - r / 2) * dx;
-          const y = topY + r * dy;
-          const isSel = r === selN && c === selK;
-          const isParent = r === selN - 1 && (c === selK - 1 || c === selK);
-          const isRow = showRowSum && r === selN;
-          const val = comb(r, c);
-
-          const node = ctx.shape(stageLayer, "g", { class: "cb-clickable" });
-          ctx.shape(node, "circle", {
-            cx: x,
-            cy: y,
-            r: 18.5,
-            fill: isSel
-              ? "var(--cb-svg-mint-fill)"
-              : isParent
-                ? "var(--cb-svg-amber-fill)"
-                : isRow
-                  ? "var(--cb-svg-blue-fill)"
-                  : "var(--cb-svg-panel-soft)",
-            stroke: isSel
-              ? "var(--cb-svg-mint)"
-              : isParent
-                ? "var(--cb-svg-amber)"
-                : isRow
-                  ? "var(--cb-svg-blue)"
-                  : "var(--cb-svg-panel-stroke)",
-            "stroke-width": isSel || isParent ? 2.6 : 1.4,
-          });
-          ctx.shape(
-            node,
-            "text",
-            { x, y: y + 5, "text-anchor": "middle", "font-size": val >= 10 ? 12.5 : 14, "font-weight": 800 },
-            String(val),
-          );
-          makeClickable(
-            node,
-            () => {
-              selN = r;
-              selK = c;
-              walkSteps = [];
-              ctx.sfx.pop();
-              render();
-            },
-            `Select C(${r},${c}) equals ${val}`,
-            isSel,
-          );
-        }
-      }
-
-      const leftVal = selN > 0 && selK > 0 ? comb(selN - 1, selK - 1) : 0;
-      const rightVal = selN > 0 && selK < selN ? comb(selN - 1, selK) : 0;
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 184, y: 356, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cb-svg-amber)" },
-        selN === 0
-          ? "C(0,0) = 1 · Row 0 sum = 2⁰ = 1"
-          : `C(${selN},${selK}) = ${leftVal} + ${rightVal} = ${comb(selN, selK)}`,
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 184, y: 376, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "var(--cb-svg-blue)" },
-        `Row ${selN} sum = 2^${selN} = ${2 ** selN}`,
-      );
-
-      // Right panel: Matching street grid (selK right × (selN - selK) up)
-      ctx.shape(stageLayer, "rect", {
-        x: 368,
-        y: 12,
-        width: 260,
-        height: 376,
-        rx: 20,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 498, y: 38, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
-        `Street Grid: ${selK}→ × ${selN - selK}↑`,
-      );
-
-      const cols = Math.max(1, selK);
-      const rows = Math.max(1, selN - selK);
-      const gx0 = 412;
-      const gx1 = 584;
-      const gy0 = 248; // bottom (0,0)
-      const gy1 = 76; // top
-      const cellW = selK === 0 ? 0 : (gx1 - gx0) / cols;
-      const cellH = selN - selK === 0 ? 0 : (gy0 - gy1) / rows;
-      const ox = selK === 0 ? 498 : gx0;
-      const oy = selN - selK === 0 ? 162 : gy0;
-
-      // Grid lines
-      for (let i = 0; i <= selK; i++) {
-        const x = ox + i * cellW;
-        ctx.shape(stageLayer, "line", {
-          x1: x,
-          y1: oy,
-          x2: x,
-          y2: oy - (selN - selK) * cellH,
+      for (let i = 0; i <= cols; i++) {
+        ctx.shape(layer, "line", {
+          x1: gx0 + i * cw,
+          y1: gy0,
+          x2: gx0 + i * cw,
+          y2: gy0 - rows * ch,
           stroke: "var(--cb-svg-grid)",
-          "stroke-width": 2.4,
+          "stroke-width": 5,
+          "stroke-linecap": "round",
         });
       }
-      for (let j = 0; j <= selN - selK; j++) {
-        const y = oy - j * cellH;
-        ctx.shape(stageLayer, "line", {
-          x1: ox,
-          y1: y,
-          x2: ox + selK * cellW,
-          y2: y,
+      for (let j = 0; j <= rows; j++) {
+        ctx.shape(layer, "line", {
+          x1: gx0,
+          y1: gy0 - j * ch,
+          x2: gx0 + cols * cw,
+          y2: gy0 - j * ch,
           stroke: "var(--cb-svg-grid)",
-          "stroke-width": 2.4,
+          "stroke-width": 5,
+          "stroke-linecap": "round",
         });
       }
 
       // Walked path
-      let curR = 0;
-      let curU = 0;
-      let dPath = `M ${ox} ${oy}`;
-      for (const s of walkSteps) {
-        if (s === "R") curR++;
-        else curU++;
-        dPath += ` L ${ox + curR * cellW} ${oy - curU * cellH}`;
+      let px = gx0;
+      let py = gy0;
+      let d = `M ${px} ${py}`;
+      for (const s of steps) {
+        if (s === "R") px += cw;
+        else py -= ch;
+        d += ` L ${px} ${py}`;
       }
-      ctx.shape(stageLayer, "path", {
-        d: dPath,
+      ctx.shape(layer, "path", {
+        d,
         fill: "none",
         stroke: "var(--cb-svg-mint)",
-        "stroke-width": 5,
+        "stroke-width": 8,
         "stroke-linecap": "round",
         "stroke-linejoin": "round",
       });
 
-      // Goal flag & walker
-      const goalX = ox + selK * cellW;
-      const goalY = oy - (selN - selK) * cellH;
-      ctx.shape(stageLayer, "circle", { cx: goalX, cy: goalY, r: 9, fill: "var(--cb-svg-amber)" });
-      ctx.shape(stageLayer, "text", { x: goalX + 12, y: goalY + 4, "font-size": 13, "font-weight": 800 }, "🏁");
-      const wx = ox + curR * cellW;
-      const wy = oy - curU * cellH;
-      ctx.shape(stageLayer, "circle", {
-        cx: wx,
-        cy: wy,
-        r: 10,
-        fill: "var(--cb-svg-mint)",
-        stroke: "var(--cb-svg-panel)",
-        "stroke-width": 2.5,
-      });
-
-      // Clickable Right & Up step buttons inside SVG
-      const rBtn = ctx.shape(stageLayer, "g", { class: "cb-clickable" });
-      const canR = curR < selK;
-      ctx.shape(rBtn, "rect", {
-        x: 386,
-        y: 274,
-        width: 104,
-        height: 44,
-        rx: 14,
-        fill: canR ? "var(--cb-svg-blue-fill)" : "var(--cb-svg-panel-soft)",
-        stroke: canR ? "var(--cb-svg-blue)" : "var(--cb-svg-panel-stroke)",
-        "stroke-width": canR ? 2 : 1.2,
-      });
-      ctx.shape(rBtn, "text", { x: 438, y: 301, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800 }, "→ Right");
-      makeClickable(rBtn, stepRight, "Step right on grid");
-
-      const uBtn = ctx.shape(stageLayer, "g", { class: "cb-clickable" });
-      const canU = curU < selN - selK;
-      ctx.shape(uBtn, "rect", {
-        x: 506,
-        y: 274,
-        width: 104,
-        height: 44,
-        rx: 14,
-        fill: canU ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-panel-soft)",
-        stroke: canU ? "var(--cb-svg-amber)" : "var(--cb-svg-panel-stroke)",
-        "stroke-width": canU ? 2 : 1.2,
-      });
-      ctx.shape(uBtn, "text", { x: 558, y: 301, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800 }, "↑ Up");
-      makeClickable(uBtn, stepUp, "Step up on grid");
-
-      const arrived = walkSteps.length === selN;
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 498, y: 344, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800 },
-        walkSteps.length ? walkSteps.map((s) => (s === "R" ? "→" : "↑")).join(" ") : "Tap → or ↑ to walk",
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 498, y: 368, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800, fill: "var(--cb-svg-mint)" },
-        arrived ? `🏁 Reached goal! 1 of ${comb(selN, selK)} paths` : `${comb(selN, selK)} total shortest paths`,
-      );
-
-      addReadout(ctx, [
-        [`Pascal C(${selN},${selK})`, `${comb(selN, selK)}`],
-        [`Parents Sum`, selN === 0 ? "1 (Apex)" : `${leftVal} + ${rightVal}`],
-        [`Row ${selN} Sum (2^${selN})`, `${2 ** selN}`],
-      ]);
-      ctx.status(
-        arrived
-          ? `🏁 Walked 1 of ${comb(selN, selK)} paths to (${selK}, ${selN - selK})!`
-          : `C(${selN},${selK}) = ${comb(selN, selK)} · Row ${selN} sum = ${2 ** selN}`,
-        arrived ? "good" : "",
-      );
-    }
-
-    let rowBtn;
-    rowBtn = ctx.btn(
-      "Highlight 2ⁿ Row",
-      () => {
-        showRowSum = !showRowSum;
-        rowBtn.setAttribute("aria-pressed", String(showRowSum));
-        rowBtn.classList.toggle("is-active", showRowSum);
-        ctx.sfx.chime();
-        render();
-      },
-      { pressed: false, className: "cb-btn-sky" },
-    );
-    ctrlRow(ctx, [
-      ctx.btn("→ Right", stepRight, { className: "cb-btn-mint" }),
-      ctx.btn("↑ Up", stepUp, { className: "cb-btn-amber" }),
-    ]);
-    ctrlRow(ctx, [
-      rowBtn,
-      ctx.btn("↺ Clear Walk", () => {
-        walkSteps = [];
-        ctx.sfx.whoosh();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 7. ug: Stars & Bars Candy Dividers
-  function mountStarsAndBars(ctx) {
-    let n = 5; // candy stars ★
-    let k = 3; // jars
-    let positiveOnly = false; // false => >=0 (C(n+k-1, k-1)), true => >=1 (C(n-1, k-1))
-    let bars = [2, 4]; // positions in [0..n], sorted non-decreasing
-    let seen = new Set(["2,4"]);
-
-    const svg = ctx.svg("Stars and bars candy dividers", "0 0 640 400");
-    ctx.stage.append(svg);
-    const baseLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const starTrackX0 = 76;
-    const starTrackX1 = 564;
-
-    function normalizeBars() {
-      const targetLen = k - 1;
-      if (bars.length !== targetLen) {
-        bars = Array.from({ length: targetLen }, (_, i) =>
-          clamp(Math.round(((i + 1) * n) / k), positiveOnly ? 1 : 0, positiveOnly ? n - 1 : n),
-        );
-      }
-      if (positiveOnly) {
-        // Strictly increasing inside 1..n-1
-        bars.sort((a, b) => a - b);
-        for (let i = 0; i < bars.length; i++) {
-          const minV = i + 1;
-          const maxV = n - (bars.length - i);
-          bars[i] = clamp(bars[i], minV, maxV);
-        }
-      } else {
-        bars = bars.map((b) => clamp(b, 0, n)).sort((a, b) => a - b);
-      }
-    }
-
-    function countsFromBars() {
-      const pts = [0, ...bars, n];
-      return Array.from({ length: k }, (_, i) => pts[i + 1] - pts[i]);
-    }
-
-    function slotX(pos) {
-      return starTrackX0 + (pos / n) * (starTrackX1 - starTrackX0);
-    }
-
-    let handles = [];
-    function rebuildHandles() {
-      handleLayer.replaceChildren();
-      handles = [];
-      for (let i = 0; i < k - 1; i++) {
-        const idx = i;
-        const h = ctx.handle(handleLayer, slotX(bars[idx]), 124, {
-          color: idx % 2 === 0 ? "var(--cb-svg-coral)" : "var(--cb-svg-violet)",
-          r: 13,
-          hitR: 24,
-          label: "|",
-          pulse: idx === 0,
-          attrs: { "aria-label": `Drag divider bar ${idx + 1}` },
-          onDrag: {
-            onMove: (px) => {
-              const raw = clamp(Math.round(((px - starTrackX0) / (starTrackX1 - starTrackX0)) * n), 0, n);
-              let nextVal = raw;
-              if (positiveOnly) {
-                const lo = idx > 0 ? bars[idx - 1] + 1 : 1;
-                const hi = idx < bars.length - 1 ? bars[idx + 1] - 1 : n - 1;
-                nextVal = clamp(raw, lo, hi);
-              } else {
-                const lo = idx > 0 ? bars[idx - 1] : 0;
-                const hi = idx < bars.length - 1 ? bars[idx + 1] : n;
-                nextVal = clamp(raw, lo, hi);
-              }
-              if (nextVal !== bars[idx]) {
-                bars[idx] = nextVal;
-                seen.add(bars.join(","));
-                ctx.sfx.pop();
-                render();
-              }
-            },
-          },
-        });
-        handles.push(h);
-      }
-    }
-
-    function totalWays() {
-      return positiveOnly ? comb(n - 1, k - 1) : comb(n + k - 1, k - 1);
-    }
-
-    function render() {
-      normalizeBars();
-      if (handles.length !== k - 1) rebuildHandles();
-      baseLayer.replaceChildren();
-
-      const counts = countsFromBars();
-      const total = totalWays();
-
-      // Top stars & bars track
-      ctx.shape(baseLayer, "rect", {
-        x: 20,
-        y: 14,
-        width: 600,
-        height: 158,
-        rx: 20,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 38, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
-        positiveOnly
-          ? `Positive Jars (≥1 each): ${n} stars, choose ${k - 1} of ${n - 1} inner gaps`
-          : `Any Jars (≥0 each): ${n} stars + ${k - 1} divider bars`,
-      );
-
-      // Guide track
-      ctx.shape(baseLayer, "line", {
-        x1: starTrackX0 - 16,
-        y1: 92,
-        x2: starTrackX1 + 16,
-        y2: 92,
-        stroke: "var(--cb-svg-grid)",
-        "stroke-width": 4,
-        "stroke-linecap": "round",
-      });
-
-      // Stars positioned between slots i..i+1
-      for (let i = 0; i < n; i++) {
-        const sx = (slotX(i) + slotX(i + 1)) / 2;
-        ctx.shape(baseLayer, "circle", {
-          cx: sx,
-          cy: 92,
-          r: 22,
-          fill: "var(--cb-svg-amber-fill)",
-          stroke: "var(--cb-svg-amber)",
-          "stroke-width": 2,
-        });
-        ctx.shape(baseLayer, "text", { x: sx, y: 99, "text-anchor": "middle", "font-size": 21 }, "🍬");
-      }
-
-      // Draw divider vertical bars and position handles (stagger y slightly if stacked on same slot)
-      const slotStack = new Map();
-      for (let i = 0; i < bars.length; i++) {
-        const pos = bars[i];
-        const stackIdx = slotStack.get(pos) || 0;
-        slotStack.set(pos, stackIdx + 1);
-        const bx = slotX(pos) + (stackIdx === 0 ? 0 : stackIdx * 8 - 4);
-        const col = i % 2 === 0 ? "var(--cb-svg-coral)" : "var(--cb-svg-violet)";
-        ctx.shape(baseLayer, "line", {
-          x1: bx,
-          y1: 52,
-          x2: bx,
-          y2: 142,
-          stroke: col,
-          "stroke-width": 4.5,
-          "stroke-linecap": "round",
-        });
-        moveHandle(handles[i], bx, 146 - stackIdx * 10);
-      }
-
-      // Bottom Jars
-      const jarAreaW = 600;
-      const jarGap = 14;
-      const jarW = (jarAreaW - jarGap * (k - 1)) / k;
-      const jarColors = [
-        { fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)" },
-        { fill: "var(--cb-svg-mint-fill)", stroke: "var(--cb-svg-mint)" },
-        { fill: "var(--cb-svg-amber-fill)", stroke: "var(--cb-svg-amber)" },
-        { fill: "var(--cb-svg-violet-fill)", stroke: "var(--cb-svg-violet)" },
-      ];
-
-      for (let j = 0; j < k; j++) {
-        const jx = 20 + j * (jarW + jarGap);
-        const jc = jarColors[j % jarColors.length];
-        ctx.shape(baseLayer, "rect", {
-          x: jx,
-          y: 186,
-          width: jarW,
-          height: 124,
-          rx: 18,
-          fill: counts[j] > 0 ? jc.fill : "var(--cb-svg-panel)",
-          stroke: jc.stroke,
-          "stroke-width": 2.2,
-        });
-        ctx.shape(
-          baseLayer,
-          "text",
-          { x: jx + jarW / 2, y: 210, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800 },
-          `Jar ${j + 1}: ${counts[j]}`,
-        );
-        const starsStr = counts[j] > 0 ? "★ ".repeat(counts[j]).trim() : "empty (0)";
-        ctx.shape(
-          baseLayer,
-          "text",
-          {
-            x: jx + jarW / 2,
-            y: 256,
-            "text-anchor": "middle",
-            "font-size": counts[j] >= 5 ? 16 : 20,
-            "font-weight": 800,
-            fill: counts[j] > 0 ? "var(--cb-svg-amber-ink)" : "var(--cb-svg-muted)",
-          },
-          starsStr,
-        );
-      }
-
-      // Formula bar
-      ctx.shape(baseLayer, "rect", {
-        x: 20,
-        y: 322,
-        width: 600,
-        height: 62,
-        rx: 18,
-        fill: "var(--cb-svg-mint-fill)",
-        stroke: "var(--cb-svg-mint)",
-        "stroke-width": 2,
-      });
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 348, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cb-svg-mint-ink)" },
-        `${counts.join(" + ")} = ${n} candies`,
-      );
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 371, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--cb-svg-ink)" },
-        positiveOnly
-          ? `Positive variant: C(${n}−1, ${k}−1) = C(${n - 1}, ${k - 1}) = ${total} ways (seen ${seen.size})`
-          : `Standard: C(${n}+${k}−1, ${k}−1) = C(${n + k - 1}, ${k - 1}) = ${total} ways (seen ${seen.size})`,
-      );
-
-      addReadout(ctx, [
-        ["Split", `${counts.join(" + ")} = ${n}`],
-        ["Formula", positiveOnly ? `C(${n - 1},${k - 1})` : `C(${n + k - 1},${k - 1})`],
-        ["Total Ways", `${total} (${seen.size} seen)`, "var(--cb-svg-mint)"],
-      ]);
-      ctx.status(`Split (${counts.join(", ")}) — ${total} total ways`, "good");
-    }
-
-    const nChip = ctx.chipGroup(
-      [
-        { value: "4", label: "4 ★" },
-        { value: "5", label: "5 ★" },
-        { value: "6", label: "6 ★" },
-      ],
-      "5",
-      (v) => {
-        n = Number(v);
-        seen.clear();
-        normalizeBars();
-        seen.add(bars.join(","));
-        render();
-      },
-    );
-    const kChip = ctx.chipGroup(
-      [
-        { value: "2", label: "2 Jars" },
-        { value: "3", label: "3 Jars" },
-        { value: "4", label: "4 Jars" },
-      ],
-      "3",
-      (v) => {
-        k = Number(v);
-        seen.clear();
-        bars = [];
-        normalizeBars();
-        seen.add(bars.join(","));
-        rebuildHandles();
-        render();
-      },
-    );
-    ctrlRow(ctx, [nChip]);
-    ctrlRow(ctx, [kChip]);
-
-    let posBtn;
-    posBtn = ctx.btn(
-      "Positive Jars (≥1)",
-      () => {
-        positiveOnly = !positiveOnly;
-        posBtn.setAttribute("aria-pressed", String(positiveOnly));
-        posBtn.classList.toggle("is-active", positiveOnly);
-        seen.clear();
-        normalizeBars();
-        seen.add(bars.join(","));
-        ctx.sfx.chime();
-        render();
-      },
-      { pressed: false, className: "cb-btn-amber" },
-    );
-    ctrlRow(ctx, [
-      posBtn,
-      ctx.btn(
-        "🎲 Random Split",
-        () => {
-          bars = Array.from({ length: k - 1 }, () =>
-            positiveOnly ? 1 + Math.floor(Math.random() * (n - 1)) : Math.floor(Math.random() * (n + 1)),
-          );
-          normalizeBars();
-          seen.add(bars.join(","));
-          ctx.sfx.pop();
-          render();
-        },
-        { className: "cb-btn-sky" },
-      ),
-    ]);
-
-    rebuildHandles();
-    render();
-  }
-
-  // 8. ug: Inclusion-Exclusion Venn (dragChapter!)
-  function mountInclusionExclusionVenn(ctx) {
-    let setsCount = 2; // 2 or 3
-    let bx = 355; // Circle B center x (draggable!)
-    const ax = 225;
-    const ay = 166;
-    const by = 166;
-    const cx = 290;
-    const cy = 240;
-    const R = 94;
-
-    let tokens = [
-      { id: 1, x: 175, y: 152, active: true },
-      { id: 2, x: 200, y: 196, active: true },
-      { id: 3, x: 268, y: 146, active: true },
-      { id: 4, x: 290, y: 178, active: true },
-      { id: 5, x: 312, y: 150, active: true },
-      { id: 6, x: 382, y: 148, active: true },
-      { id: 7, x: 405, y: 192, active: true },
-      { id: 8, x: 290, y: 274, active: true },
-    ];
-
-    const svg = ctx.svg("Inclusion-Exclusion Venn diagram", "0 0 640 400");
-    ctx.stage.append(svg);
-    const baseLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
-
-    const overlapHandle = ctx.handle(handleLayer, bx + R, by, {
-      color: "var(--cb-svg-amber)",
-      r: 14,
-      hitR: 24,
-      label: "↔",
-      pulse: true,
-      attrs: { "aria-label": "Drag Circle B to change set overlap" },
-      onDrag: {
-        onMove: (px) => {
-          const nextBx = clamp(Math.round(px - R), 240, 445);
-          if (nextBx !== bx) {
-            bx = nextBx;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function dist(x1, y1, x2, y2) {
-      return Math.hypot(x1 - x2, y1 - y2);
-    }
-
-    function classifyTokens() {
-      let nA = 0,
-        nB = 0,
-        nC = 0,
-        nAB = 0,
-        nAC = 0,
-        nBC = 0,
-        nABC = 0,
-        nUnion = 0;
-      for (const t of tokens) {
-        if (!t.active) continue;
-        const inA = dist(t.x, t.y, ax, ay) <= R;
-        const inB = dist(t.x, t.y, bx, by) <= R;
-        const inC = setsCount === 3 && dist(t.x, t.y, cx, cy) <= R;
-        if (inA) nA++;
-        if (inB) nB++;
-        if (inC) nC++;
-        if (inA && inB) nAB++;
-        if (inA && inC) nAC++;
-        if (inB && inC) nBC++;
-        if (inA && inB && inC) nABC++;
-        if (inA || inB || inC) nUnion++;
-      }
-      return { nA, nB, nC, nAB, nAC, nBC, nABC, nUnion };
-    }
-
-    function render() {
-      baseLayer.replaceChildren();
-
-      // Background canvas box (clicking adds or toggles a token)
-      const bg = ctx.shape(baseLayer, "rect", {
-        x: 16,
-        y: 14,
-        width: 608,
-        height: 294,
-        rx: 20,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-
-      // Venn circles
-      ctx.shape(baseLayer, "circle", {
-        cx: ax,
-        cy: ay,
-        r: R,
-        fill: "var(--cb-svg-venn-a)",
-        stroke: "var(--cb-svg-blue)",
-        "stroke-width": 2.8,
-        "pointer-events": "none",
-      });
-      ctx.shape(baseLayer, "circle", {
-        cx: bx,
-        cy: by,
-        r: R,
-        fill: "var(--cb-svg-venn-b)",
+      // Goal doghouse
+      ctx.shape(layer, "circle", {
+        cx: gx0 + cols * cw,
+        cy: gy0 - rows * ch,
+        r: 22,
+        fill: "var(--cb-svg-amber-fill)",
         stroke: "var(--cb-svg-amber)",
-        "stroke-width": 2.8,
-        "pointer-events": "none",
-      });
-      if (setsCount === 3) {
-        ctx.shape(baseLayer, "circle", {
-          cx,
-          cy,
-          r: R,
-          fill: "var(--cb-svg-venn-c)",
-          stroke: "var(--cb-svg-violet)",
-          "stroke-width": 2.8,
-          "pointer-events": "none",
-        });
-        ctx.shape(
-          baseLayer,
-          "text",
-          { x: cx, y: cy + R - 14, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cb-svg-violet)" },
-          "Set C",
-        );
-      }
-
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: ax - 54, y: ay - R + 24, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cb-svg-blue)" },
-        "Set A",
-      );
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: bx + 54, y: by - R + 24, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cb-svg-amber-ink)" },
-        "Set B",
-      );
-
-      // Clicking empty Venn area drops a new token (up to 12)
-      bg.style.cursor = "crosshair";
-      bg.onclick = (e) => {
-        const ctm = svg.getScreenCTM();
-        if (!ctm) return;
-        const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
-        if (pt.x < 36 || pt.x > 604 || pt.y < 34 || pt.y > 290) return;
-        if (tokens.length < 12) {
-          tokens.push({ id: tokens.length + 1, x: Math.round(pt.x), y: Math.round(pt.y), active: true });
-          ctx.sfx.pop();
-          render();
-        }
-      };
-
-      // Tokens
-      for (const t of tokens) {
-        const inA = t.active && dist(t.x, t.y, ax, ay) <= R;
-        const inB = t.active && dist(t.x, t.y, bx, by) <= R;
-        const inC = t.active && setsCount === 3 && dist(t.x, t.y, cx, cy) <= R;
-        const countIn = (inA ? 1 : 0) + (inB ? 1 : 0) + (inC ? 1 : 0);
-
-        const tg = ctx.shape(baseLayer, "g", { class: "cb-clickable" });
-        ctx.shape(tg, "circle", {
-          cx: t.x,
-          cy: t.y,
-          r: 14,
-          fill: !t.active
-            ? "var(--cb-svg-panel-soft)"
-            : countIn >= 2
-              ? "var(--cb-svg-coral-fill)"
-              : countIn === 1
-                ? "var(--cb-svg-mint-fill)"
-                : "var(--cb-svg-panel)",
-          stroke: !t.active
-            ? "var(--cb-svg-grid)"
-            : countIn >= 2
-              ? "var(--cb-svg-coral)"
-              : countIn === 1
-                ? "var(--cb-svg-mint)"
-                : "var(--cb-svg-muted)",
-          "stroke-width": countIn >= 2 ? 2.6 : 1.8,
-        });
-        ctx.shape(
-          tg,
-          "text",
-          {
-            x: t.x,
-            y: t.y + 4.5,
-            "text-anchor": "middle",
-            "font-size": 12,
-            "font-weight": 800,
-            fill: t.active ? "var(--cb-svg-ink)" : "var(--cb-svg-muted)",
-          },
-          countIn >= 2 ? `${countIn}×` : String(t.id),
-        );
-        makeClickable(
-          tg,
-          () => {
-            t.active = !t.active;
-            ctx.sfx.pop();
-            render();
-          },
-          `Toggle token ${t.id}`,
-          t.active,
-        );
-      }
-
-      moveHandle(overlapHandle, bx + R, by);
-
-      const s = classifyTokens();
-      const naive = s.nA + s.nB + (setsCount === 3 ? s.nC : 0);
-
-      // Bottom Inclusion-Exclusion banner
-      ctx.shape(baseLayer, "rect", {
-        x: 16,
-        y: 316,
-        width: 608,
-        height: 70,
-        rx: 18,
-        fill: "var(--cb-svg-mint-fill)",
-        stroke: "var(--cb-svg-mint)",
-        "stroke-width": 2,
-      });
-      const formulaLine =
-        setsCount === 2
-          ? `|A∪B| = |A|(${s.nA}) + |B|(${s.nB}) − |A∩B|(${s.nAB}) = ${s.nUnion}`
-          : `|A∪B∪C| = ${s.nA}+${s.nB}+${s.nC} − (${s.nAB}+${s.nAC}+${s.nBC}) + ${s.nABC} = ${s.nUnion}`;
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 344, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800, fill: "var(--cb-svg-mint-ink)" },
-        formulaLine,
-      );
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 370, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--cb-svg-coral-ink)" },
-        naive > s.nUnion
-          ? `Naive sum = ${naive} overcounted by ${naive - s.nUnion} (coral badges counted 2× or 3×!)`
-          : `Zero overlap double-counting right now! Drag ↔ closer to overlap.`,
-      );
-
-      addReadout(ctx, [
-        ["Naive Sum", `${naive}`],
-        ["True Union", `${s.nUnion}`, "var(--cb-svg-mint)"],
-        [setsCount === 2 ? "|A ∩ B|" : "|A∩B∩C|", setsCount === 2 ? `${s.nAB}` : `${s.nABC}`],
-      ]);
-      ctx.status(
-        setsCount === 2
-          ? `|A∪B| = ${s.nA} + ${s.nB} − ${s.nAB} = ${s.nUnion} (naive ${naive})`
-          : `|A∪B∪C| = ${s.nUnion} (naive sum ${naive})`,
-        "good",
-      );
-    }
-
-    const setsChip = ctx.chipGroup(
-      [
-        { value: "2", label: "2 Sets (A, B)" },
-        { value: "3", label: "3 Sets (A, B, C)" },
-      ],
-      "2",
-      (v) => {
-        setsCount = Number(v);
-        render();
-      },
-    );
-    ctrlRow(ctx, [setsChip]);
-    ctrlRow(ctx, [
-      ctx.btn(
-        "Tight Overlap",
-        () => {
-          bx = 295;
-          ctx.sfx.whoosh();
-          render();
-        },
-        { className: "cb-btn-amber" },
-      ),
-      ctx.btn(
-        "Separate Sets",
-        () => {
-          bx = 445;
-          ctx.sfx.whoosh();
-          render();
-        },
-        { className: "cb-btn-sky" },
-      ),
-      ctx.btn("↺ Reset Tokens", () => {
-        tokens = tokens.slice(0, 8).map((t) => ({ ...t, active: true }));
-        bx = 355;
-        ctx.sfx.pop();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 9. ms: Catalan Mountain Dyck Paths
-  function mountCatalanMountainDyck(ctx) {
-    let n = 3; // n pairs => 2n steps
-    let steps = []; // 1 = Up, -1 = Down
-    let found = new Map();
-    let seaWarning = false;
-
-    const svg = ctx.svg("Catalan mountain Dyck paths", "0 0 640 400");
-    ctx.stage.append(svg);
-    const stageLayer = ctx.shape(svg, "g", {});
-
-    function catalan(m) {
-      return Math.round(comb(2 * m, m) / (m + 1));
-    }
-
-    function currentHeight() {
-      return steps.reduce((a, b) => a + b, 0);
-    }
-
-    function pushStep(dir) {
-      if (steps.length >= 2 * n) return;
-      const h = currentHeight();
-      if (dir === -1 && h === 0) {
-        seaWarning = true;
-        ctx.sfx.whoosh();
-        render();
-        return;
-      }
-      // Also guard: cannot climb higher than remaining steps allow to return to 0!
-      const remAfter = 2 * n - (steps.length + 1);
-      if (h + dir > remAfter) {
-        seaWarning = true;
-        ctx.sfx.whoosh();
-        render();
-        return;
-      }
-      seaWarning = false;
-      steps.push(dir);
-      if (steps.length === 2 * n && h + dir === 0) {
-        const key = steps.map((s) => (s === 1 ? "(" : ")")).join("");
-        const isNew = !found.has(key);
-        found.set(key, [...steps]);
-        if (found.size === catalan(n) && isNew) ctx.sfx.win();
-        else ctx.sfx.chime();
-      } else {
-        ctx.sfx.pop();
-      }
-      render();
-    }
-
-    function render() {
-      stageLayer.replaceChildren();
-      const target = catalan(n);
-      const h = currentHeight();
-      const complete = found.size === target;
-
-      // Mountain canvas
-      ctx.shape(stageLayer, "rect", {
-        x: 20,
-        y: 14,
-        width: 600,
-        height: 240,
-        rx: 20,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-
-      const gx0 = 56;
-      const gx1 = 584;
-      const seaY = 202;
-      const stepW = (gx1 - gx0) / (2 * n);
-      const stepH = Math.min(38, 146 / n);
-
-      // Sea below y = 0
-      ctx.shape(stageLayer, "rect", {
-        x: 24,
-        y: seaY,
-        width: 592,
-        height: 48,
-        rx: 12,
-        fill: "var(--cb-svg-sea)",
-      });
-      ctx.shape(stageLayer, "line", {
-        x1: 32,
-        y1: seaY,
-        x2: 608,
-        y2: seaY,
-        stroke: "var(--cb-svg-blue)",
         "stroke-width": 2.4,
       });
+      ctx.shape(layer, "text", { x: gx0 + cols * cw, y: gy0 - rows * ch + 9, "text-anchor": "middle", "font-size": 24 }, "🏠");
+
+      // Puppy
+      ctx.shape(layer, "circle", {
+        cx: px,
+        cy: py,
+        r: 22,
+        fill: "var(--cb-svg-mint-fill)",
+        stroke: "var(--cb-svg-mint)",
+        "stroke-width": 2.6,
+      });
+      ctx.shape(layer, "text", { x: px, y: py + 9, "text-anchor": "middle", "font-size": 24 }, "🐶");
+
+      // Tappable next-corner targets directly on the grid!
+      if (r < cols) {
+        const tx = px + cw;
+        const ty = py;
+        const gR = ctx.shape(layer, "g", { class: "cb-clickable" });
+        ctx.shape(gR, "circle", { cx: tx, cy: ty, r: 22, fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)", "stroke-width": 2.4, "stroke-dasharray": "4 3" });
+        ctx.shape(gR, "text", { x: tx, y: ty + 6, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--cb-svg-blue-ink)" }, "→");
+        makeClickable(gR, () => takeStep("R"), "Walk right one block");
+      }
+      if (u < rows) {
+        const tx = px;
+        const ty = py - ch;
+        const gU = ctx.shape(layer, "g", { class: "cb-clickable" });
+        ctx.shape(gU, "circle", { cx: tx, cy: ty, r: 22, fill: "var(--cb-svg-amber-fill)", stroke: "var(--cb-svg-amber)", "stroke-width": 2.4, "stroke-dasharray": "4 3" });
+        ctx.shape(gU, "text", { x: tx, y: ty + 6, "text-anchor": "middle", "font-size": 18, "font-weight": 800, fill: "var(--cb-svg-amber-ink)" }, "↑");
+        makeClickable(gU, () => takeStep("U"), "Walk up one block");
+      }
+
       ctx.shape(
-        stageLayer,
+        layer,
         "text",
-        { x: 40, y: seaY + 28, "font-size": 12, "font-weight": 800, fill: "var(--cb-svg-blue)" },
-        seaWarning ? "⚠ Stay above sea level (height ≥ 0) and return to 0!" : "🌊 Sea Level (y = 0) — never dip below!",
+        { x: 194, y: 365, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: arrived ? "var(--cb-svg-mint)" : "var(--cb-svg-muted)" },
+        arrived ? "🎉 Puppy reached home!" : "Tap → or ↑ circles to walk!",
       );
 
-      // Mountain polyline
-      let pts = [[gx0, seaY]];
-      let curH = 0;
-      for (let i = 0; i < steps.length; i++) {
-        curH += steps[i];
-        pts.push([gx0 + (i + 1) * stepW, seaY - curH * stepH]);
-      }
-      if (pts.length > 1) {
-        const lastX = pts[pts.length - 1][0];
-        const polyPts = [...pts, [lastX, seaY], [gx0, seaY]].map((p) => p.join(",")).join(" ");
-        ctx.shape(stageLayer, "polygon", { points: polyPts, fill: "var(--cb-svg-mint-fill)" });
-        ctx.shape(stageLayer, "polyline", {
-          points: pts.map((p) => p.join(",")).join(" "),
-          fill: "none",
-          stroke: "var(--cb-svg-mint)",
-          "stroke-width": 4.5,
-          "stroke-linecap": "round",
-          "stroke-linejoin": "round",
-        });
-      }
-
-      // Guide dots along step columns
-      for (let i = 0; i <= 2 * n; i++) {
-        ctx.shape(stageLayer, "circle", {
-          cx: gx0 + i * stepW,
-          cy: seaY,
-          r: 3.5,
-          fill: i === 2 * n ? "var(--cb-svg-amber)" : "var(--cb-svg-muted)",
-        });
-      }
-
-      // Hiker dot
-      const [hx, hy] = pts[pts.length - 1];
-      ctx.shape(stageLayer, "circle", {
-        cx: hx,
-        cy: hy,
-        r: 9,
-        fill: "var(--cb-svg-amber)",
-        stroke: "var(--cb-svg-panel)",
-        "stroke-width": 2.5,
-      });
-
-      // Parentheses ribbon
-      const parenStr = steps.map((s) => (s === 1 ? "(" : ")")).join(" ");
-      ctx.shape(stageLayer, "rect", {
-        x: 20,
-        y: 262,
-        width: 600,
-        height: 40,
-        rx: 14,
+      // Right routes panel
+      ctx.shape(layer, "rect", {
+        x: 386,
+        y: 16,
+        width: 238,
+        height: 368,
+        rx: 22,
         fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.5,
-      });
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 320, y: 287, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "var(--cb-svg-violet)" },
-        steps.length ? `Parentheses: ${parenStr}` : `Tap ↗ Up or ↘ Down (${2 * n} steps needed)`,
-      );
-
-      // Discovered Catalan paths shelf
-      ctx.shape(stageLayer, "rect", {
-        x: 20,
-        y: 310,
-        width: 600,
-        height: 76,
-        rx: 18,
-        fill: complete ? "var(--cb-svg-mint-fill)" : "var(--cb-svg-panel)",
         stroke: complete ? "var(--cb-svg-mint)" : "var(--cb-svg-panel-stroke)",
-        "stroke-width": complete ? 2.2 : 1.5,
+        "stroke-width": complete ? 2.5 : 1.6,
       });
       ctx.shape(
-        stageLayer,
+        layer,
         "text",
-        { x: 320, y: 332, "text-anchor": "middle", "font-size": 13, "font-weight": 800 },
-        `Valid Mountains Found: ${found.size} / C_${n} = ${target}`,
+        { x: 505, y: 44, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800 },
+        `Routes Found: ${found.size} / ${total}`,
       );
 
       const entries = [...found.entries()];
-      const maxChips = Math.min(target, 7);
-      const hasMore = target > 7 && found.size > 7;
-      const chipW = hasMore ? 68 : 78;
-      const chipGap = hasMore ? 5 : 6;
-      const extraW = hasMore ? 72 : 0;
-      const rowW = maxChips * chipW + (maxChips - 1) * chipGap + extraW;
-      const chipX0 = 320 - rowW / 2;
-      for (let i = 0; i < maxChips; i++) {
-        const cx = chipX0 + i * (chipW + chipGap);
+      const listCols = 2;
+      for (let i = 0; i < total; i++) {
+        const c = i % listCols;
+        const rw = Math.floor(i / listCols);
+        const rx = 400 + c * 108;
+        const ry = 62 + rw * 58;
         const entry = entries[i];
-        const g = ctx.shape(stageLayer, "g", { class: entry ? "cb-clickable" : "" });
+        const g = ctx.shape(layer, "g", { class: entry ? "cb-clickable" : "" });
         ctx.shape(g, "rect", {
-          x: cx,
-          y: 342,
-          width: chipW,
-          height: 32,
-          rx: 10,
-          fill: entry ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-panel-soft)",
-          stroke: entry ? "var(--cb-svg-amber)" : "var(--cb-svg-grid)",
-          "stroke-width": 1.4,
-        });
-        ctx.shape(
-          g,
-          "text",
-          { x: cx + chipW / 2, y: 363, "text-anchor": "middle", "font-size": hasMore ? 11 : 12, "font-weight": 800 },
-          entry ? entry[0] : "?",
-        );
-        if (entry) {
-          makeClickable(
-            g,
-            () => {
-              steps = [...entry[1]];
-              seaWarning = false;
-              ctx.sfx.pop();
-              render();
-            },
-            `Replay mountain ${entry[0]}`,
-          );
-        }
-      }
-      if (hasMore) {
-        const moreX = chipX0 + maxChips * (chipW + chipGap) + 34;
-        ctx.shape(
-          stageLayer,
-          "text",
-          { x: moreX, y: 363, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--cb-svg-muted)" },
-          `+${found.size - 7} more`,
-        );
-      }
-
-      addReadout(ctx, [
-        ["Pairs (n)", `${n} (${2 * n} steps)`],
-        ["Height", `${h}`],
-        [`Catalan C_${n}`, `${found.size} / ${target}`, complete ? "var(--cb-svg-mint)" : null],
-      ]);
-      ctx.status(
-        complete
-          ? `🌟 Found all C_${n} = ${target} Catalan mountains!`
-          : `Height ${h} · Step ${steps.length}/${2 * n} · Found ${found.size}/${target}`,
-        complete ? "good" : seaWarning ? "warn" : "",
-      );
-    }
-
-    const nChip = ctx.chipGroup(
-      [
-        { value: "2", label: "n=2 (C₂=2)" },
-        { value: "3", label: "n=3 (C₃=5)" },
-        { value: "4", label: "n=4 (C₄=14)" },
-      ],
-      "3",
-      (v) => {
-        n = Number(v);
-        steps = [];
-        found.clear();
-        seaWarning = false;
-        render();
-      },
-    );
-    ctrlRow(ctx, [nChip]);
-    ctrlRow(ctx, [
-      ctx.btn("↗ Up (+1)", () => pushStep(1), { className: "cb-btn-mint" }),
-      ctx.btn("↘ Down (−1)", () => pushStep(-1), { className: "cb-btn-sky" }),
-    ]);
-    ctrlRow(ctx, [
-      ctx.btn("⌫ Undo", () => {
-        if (steps.length) {
-          steps.pop();
-          seaWarning = false;
-          ctx.sfx.pop();
-          render();
-        }
-      }),
-      ctx.btn("↺ New Path", () => {
-        steps = [];
-        seaWarning = false;
-        ctx.sfx.whoosh();
-        render();
-      }),
-    ]);
-
-    render();
-  }
-
-  // 10. ms: Derangements !n & Hat Swaps
-  function mountDerangementsHatSwap(ctx) {
-    const guests = [
-      { id: 0, guest: "🦊", hat: "🎩", color: "var(--cb-svg-coral)", fill: "var(--cb-svg-coral-fill)" },
-      { id: 1, guest: "🐼", hat: "🧢", color: "var(--cb-svg-blue)", fill: "var(--cb-svg-blue-fill)" },
-      { id: 2, guest: "🐶", hat: "👑", color: "var(--cb-svg-amber)", fill: "var(--cb-svg-amber-fill)" },
-      { id: 3, guest: "🐱", hat: "🎓", color: "var(--cb-svg-violet)", fill: "var(--cb-svg-violet-fill)" },
-    ];
-    let n = 4;
-    let hats = [1, 0, 3, 2]; // start on a valid derangement or identity? Let's start with [0,1,2,3] so user fixes fixed points!
-    hats = [0, 1, 2, 3];
-    let selected = null;
-    let found = new Map();
-
-    const svg = ctx.svg("Derangements hat swap", "0 0 640 400");
-    ctx.stage.append(svg);
-    const stageLayer = ctx.shape(svg, "g", {});
-
-    function fixedPointsCount() {
-      let fp = 0;
-      for (let i = 0; i < n; i++) if (hats[i] === i) fp++;
-      return fp;
-    }
-
-    function swapGuests(i, j) {
-      if (i === j || i < 0 || j < 0 || i >= n || j >= n) return;
-      [hats[i], hats[j]] = [hats[j], hats[i]];
-      selected = null;
-      const fp = fixedPointsCount();
-      if (fp === 0) {
-        const key = hats.join("-");
-        const isNew = !found.has(key);
-        found.set(key, [...hats]);
-        if (found.size === derangement(n) && isNew) ctx.sfx.win();
-        else ctx.sfx.chime();
-      } else {
-        ctx.sfx.pop();
-      }
-      render();
-    }
-
-    function setN(nextN) {
-      n = nextN;
-      hats = Array.from({ length: n }, (_, i) => i);
-      selected = null;
-      found = new Map();
-      render();
-    }
-
-    function render() {
-      stageLayer.replaceChildren();
-      const totalD = derangement(n);
-      const totalP = fact(n);
-      const fp = fixedPointsCount();
-      const isDer = fp === 0;
-      const ratioPct = ((totalD / totalP) * 100).toFixed(1);
-
-      // Top guest stage
-      ctx.shape(stageLayer, "rect", {
-        x: 18,
-        y: 14,
-        width: 604,
-        height: 194,
-        rx: 20,
-        fill: "var(--cb-svg-panel)",
-        stroke: isDer ? "var(--cb-svg-mint)" : "var(--cb-svg-panel-stroke)",
-        "stroke-width": isDer ? 2.6 : 1.6,
-      });
-
-      const cardW = n === 3 ? 156 : 128;
-      const gap = n === 3 ? 28 : 16;
-      const x0 = 320 - (n * cardW + (n - 1) * gap) / 2;
-
-      for (let i = 0; i < n; i++) {
-        const cx = x0 + i * (cardW + gap);
-        const owner = guests[i];
-        const worn = guests[hats[i]];
-        const isOwn = hats[i] === i;
-        const isSel = selected === i;
-
-        const g = ctx.shape(stageLayer, "g", { class: "cb-clickable" });
-        ctx.shape(g, "rect", {
-          x: cx,
-          y: 28,
-          width: cardW,
-          height: 146,
-          rx: 18,
-          fill: isOwn ? "var(--cb-svg-coral-fill)" : "var(--cb-svg-mint-fill)",
-          stroke: isSel ? "var(--cb-svg-amber)" : isOwn ? "var(--cb-svg-coral)" : "var(--cb-svg-mint)",
-          "stroke-width": isSel ? 4 : 2.2,
-        });
-
-        // Hat worn on top
-        ctx.shape(g, "text", { x: cx + cardW / 2, y: 66, "text-anchor": "middle", "font-size": 30 }, worn.hat);
-        // Guest animal below
-        ctx.shape(g, "text", { x: cx + cardW / 2, y: 112, "text-anchor": "middle", "font-size": 34 }, owner.guest);
-        // Badge: own hat vs swapped
-        ctx.shape(
-          g,
-          "text",
-          {
-            x: cx + cardW / 2,
-            y: 140,
-            "text-anchor": "middle",
-            "font-size": 11.5,
-            "font-weight": 800,
-            fill: isOwn ? "var(--cb-svg-coral-ink)" : "var(--cb-svg-mint-ink)",
-          },
-          isOwn ? `✗ Own Hat #${i + 1}` : `✓ Hat #${hats[i] + 1}`,
-        );
-        ctx.shape(
-          g,
-          "text",
-          { x: cx + cardW / 2, y: 162, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "var(--cb-svg-muted)" },
-          `Guest #${i + 1} (${owner.hat})`,
-        );
-
-        makeClickable(
-          g,
-          () => {
-            if (selected === null) {
-              selected = i;
-              ctx.sfx.pop();
-              render();
-            } else if (selected === i) {
-              selected = null;
-              ctx.sfx.pop();
-              render();
-            } else {
-              swapGuests(selected, i);
-            }
-          },
-          `Swap hat with guest ${i + 1}`,
-          isSel,
-        );
-      }
-
-      ctx.shape(
-        stageLayer,
-        "text",
-        {
-          x: 320,
-          y: 196,
-          "text-anchor": "middle",
-          "font-size": 13.5,
-          "font-weight": 800,
-          fill: isDer ? "var(--cb-svg-mint)" : "var(--cb-svg-coral)",
-        },
-        isDer
-          ? `🌟 Valid Derangement! Zero guests wear their own hat!`
-          : `Tap two guests to swap hats (${fp} fixed point${fp === 1 ? "" : "s"} left)`,
-      );
-
-      // Bottom left: Found derangements
-      ctx.shape(stageLayer, "rect", {
-        x: 18,
-        y: 220,
-        width: 378,
-        height: 164,
-        rx: 18,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 207, y: 244, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800 },
-        `Derangements Found: ${found.size} / !${n} = ${totalD}`,
-      );
-
-      const entries = [...found.entries()];
-      const cols = 3;
-      for (let idx = 0; idx < totalD; idx++) {
-        const c = idx % cols;
-        const r = Math.floor(idx / cols);
-        const bx = 32 + c * 118;
-        const by = 258 + r * 40;
-        const entry = entries[idx];
-        const g = ctx.shape(stageLayer, "g", { class: entry ? "cb-clickable" : "" });
-        ctx.shape(g, "rect", {
-          x: bx,
-          y: by,
-          width: 110,
-          height: 32,
-          rx: 10,
+          x: rx,
+          y: ry,
+          width: 100,
+          height: 46,
+          rx: 12,
           fill: entry ? "var(--cb-svg-mint-fill)" : "var(--cb-svg-panel-soft)",
           stroke: entry ? "var(--cb-svg-mint)" : "var(--cb-svg-grid)",
           "stroke-width": 1.4,
@@ -2973,968 +1415,1247 @@
         ctx.shape(
           g,
           "text",
-          { x: bx + 55, y: by + 22, "text-anchor": "middle", "font-size": entry ? 16 : 12, "font-weight": 800 },
-          entry ? entry[1].map((h) => guests[h].hat).join("") : "?",
+          { x: rx + 50, y: ry + 28, "text-anchor": "middle", "font-size": entry ? 14 : 12, "font-weight": 800 },
+          entry ? entry[1].map((s) => (s === "R" ? "→" : "↑")).join("") : "?",
         );
         if (entry) {
           makeClickable(
             g,
             () => {
-              hats = [...entry[1]];
-              selected = null;
+              steps = [...entry[1]];
               ctx.sfx.pop();
               render();
             },
-            `Load derangement ${idx + 1}`,
+            `Replay route ${i + 1}`,
           );
         }
       }
 
-      // Bottom right: 1/e asymptote gauge
-      ctx.shape(stageLayer, "rect", {
-        x: 408,
-        y: 220,
-        width: 214,
-        height: 164,
-        rx: 18,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 515, y: 244, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800 },
-        `!${n} / ${n}! vs 1/e`,
-      );
-      // Horizontal probability bar 0..60%
-      const barX = 430;
-      const barW = 170;
-      const barY = 280;
-      ctx.shape(stageLayer, "rect", {
-        x: barX,
-        y: barY,
-        width: barW,
-        height: 26,
-        rx: 8,
-        fill: "var(--cb-svg-panel-soft)",
-        stroke: "var(--cb-svg-grid)",
-      });
-      const fillRatio = clamp((totalD / totalP) / 0.6, 0, 1);
-      ctx.shape(stageLayer, "rect", {
-        x: barX,
-        y: barY,
-        width: Math.round(fillRatio * barW),
-        height: 26,
-        rx: 8,
-        fill: "var(--cb-svg-amber-fill)",
-        stroke: "var(--cb-svg-amber)",
-        "stroke-width": 1.8,
-      });
-      // 1/e dashed marker (~36.79%)
-      const eX = barX + ((1 / Math.E) / 0.6) * barW;
-      ctx.shape(stageLayer, "line", {
-        x1: eX,
-        y1: barY - 10,
-        x2: eX,
-        y2: barY + 38,
-        stroke: "var(--cb-svg-violet)",
-        "stroke-width": 2.4,
-        "stroke-dasharray": "4 3",
-      });
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: eX, y: barY + 54, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800, fill: "var(--cb-svg-violet)" },
-        `1/e ≈ 36.8%`,
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 515, y: 364, "text-anchor": "middle", "font-size": 13, "font-weight": 800 },
-        `!${n}/${n}! = ${totalD}/${totalP} = ${ratioPct}%`,
-      );
-
       addReadout(ctx, [
-        [`Fixed Points`, `${fp}`, isDer ? "var(--cb-svg-mint)" : "var(--cb-svg-coral)"],
-        [`Derangements !${n}`, `${found.size} / ${totalD}`],
-        [`!${n} / ${n}!`, `${ratioPct}% (1/e ≈ 36.8%)`],
+        ["Grid", `${cols}→ × ${rows}↑`],
+        ["Routes", `${found.size} / ${total}`, complete ? "var(--cb-svg-mint)" : null],
+        ["Steps", `${steps.length} / ${cols + rows}`],
       ]);
-      ctx.status(
-        isDer ? `🌟 Valid derangement! (${found.size}/${totalD} found)` : `${fp} guest(s) have own hat — swap to fix!`,
-        isDer ? "good" : "",
-      );
+      ctx.status(complete ? `🌟 Found all ${total} puppy paths!` : `Routes found: ${found.size}/${total}`, complete ? "good" : "");
     }
 
-    const nChip = ctx.chipGroup(
-      [
-        { value: "3", label: "3 Guests (!3=2)" },
-        { value: "4", label: "4 Guests (!4=9)" },
-      ],
-      "4",
-      (v) => setN(Number(v)),
-    );
-    ctrlRow(ctx, [nChip]);
     ctrlRow(ctx, [
-      ctx.btn(
-        "🔀 Find Next !n",
-        () => {
-          // Deterministic cyclic/paired derangement search
-          const all = [];
-          function gen(arr, l) {
-            if (l === arr.length) {
-              if (arr.every((v, i) => v !== i)) all.push([...arr]);
-            } else {
-              for (let i = l; i < arr.length; i++) {
-                [arr[l], arr[i]] = [arr[i], arr[l]];
-                gen(arr, l + 1);
-                [arr[l], arr[i]] = [arr[i], arr[l]];
-              }
-            }
-          }
-          gen(Array.from({ length: n }, (_, i) => i), 0);
-          const unseen = all.find((p) => !found.has(p.join("-")));
-          hats = unseen ? unseen : all[0];
-          found.set(hats.join("-"), [...hats]);
-          if (found.size === derangement(n)) ctx.sfx.win();
-          else ctx.sfx.chime();
-          selected = null;
+      ctx.chipGroup(
+        [
+          { value: "2x2", label: "2×2 (6)" },
+          { value: "3x2", label: "3×2 (10)" },
+        ],
+        "2x2",
+        (v) => {
+          const [c, r] = v.split("x").map(Number);
+          cols = c;
+          rows = r;
+          steps = [];
+          found.clear();
           render();
         },
-        { className: "cb-btn-mint" },
       ),
-      ctx.btn("↺ Reset Hats", () => {
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("→ Walk Right", () => takeStep("R"), { className: "cb-btn-sky" }),
+      ctx.btn("↑ Walk Up", () => takeStep("U"), { className: "cb-btn-amber" }),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn("↺ Walk Again", () => {
+        steps = [];
         ctx.sfx.whoosh();
-        setN(n);
+        render();
       }),
     ]);
 
     render();
   }
 
-  // 11. phd: Generating Function Coins (NO banned emojis — use 💰 / crisp SVG coins!)
-  function mountGeneratingFunctionCoins(ctx) {
-    let bag1 = true; // (1 + x + x^2) -> 0, 1, or 2 pennies
-    let bag2 = true; // (1 + x^2 + x^4) -> 0, 1, or 2 nickels(2c)
-    let bag5 = true; // (1 + x^5) -> 0 or 1 five-cent coin
-    let targetS = 4;
+  // 6. 3-6: Fair Pairing Handshakes
+  function mountFairPairingHandshakes(ctx) {
+    const animals = [
+      { icon: "🐶", name: "Pup" },
+      { icon: "🐱", name: "Cat" },
+      { icon: "🦊", name: "Fox" },
+      { icon: "🐼", name: "Panda" },
+      { icon: "🐸", name: "Frog" },
+    ];
+    let n = 4;
+    let sel = null;
+    const pairs = new Set();
 
-    const svg = ctx.svg("Generating function coin polynomials", "0 0 640 400");
+    const svg = ctx.svg("Fair pairing handshakes", "0 0 640 400");
     ctx.stage.append(svg);
-    const baseLayer = ctx.shape(svg, "g", {});
-    const handleLayer = ctx.shape(svg, "g", {});
+    const layer = ctx.shape(svg, "g", {});
 
-    const barX0 = 56;
-    const barX1 = 584;
-    const handleY = 272;
-
-    function activeFactors() {
-      const factors = [];
-      if (bag1) factors.push({ label: "(1+x+x²)", terms: [0, 1, 2], coin: "1¢" });
-      if (bag2) factors.push({ label: "(1+x²+x⁴)", terms: [0, 2, 4], coin: "2¢" });
-      if (bag5) factors.push({ label: "(1+x⁵)", terms: [0, 5], coin: "5¢" });
-      return factors;
+    function pKey(a, b) {
+      return a < b ? `${a}-${b}` : `${b}-${a}`;
     }
 
-    function expandProduct() {
-      const factors = activeFactors();
-      let dist = new Map([[0, [""]]]);
-      for (const f of factors) {
-        const next = new Map();
-        for (const [sum, combos] of dist.entries()) {
-          for (const t of f.terms) {
-            const ns = sum + t;
-            const addStr = t === 0 ? "" : f.coin === "1¢" ? (t === 2 ? "1¢+1¢" : "1¢") : f.coin === "2¢" ? (t === 4 ? "2¢+2¢" : "2¢") : "5¢";
-            const list = next.get(ns) || [];
-            for (const c of combos) {
-              list.push(c && addStr ? `${c}+${addStr}` : c || addStr);
-            }
-            next.set(ns, list);
-          }
-        }
-        dist = next;
+    function togglePair(a, b) {
+      if (a === b) return;
+      const k = pKey(a, b);
+      if (pairs.has(k)) {
+        pairs.delete(k);
+        ctx.sfx.pop();
+      } else {
+        pairs.add(k);
+        if (pairs.size === comb(n, 2)) ctx.sfx.win();
+        else ctx.sfx.chime();
       }
-      const maxDeg = Math.max(0, ...dist.keys());
-      return { factors, dist, maxDeg };
-    }
-
-    const sHandle = ctx.handle(handleLayer, barX0, handleY, {
-      color: "var(--cb-svg-amber)",
-      r: 14,
-      hitR: 24,
-      label: "S",
-      pulse: true,
-      attrs: { "aria-label": "Drag target sum S along x powers" },
-      onDrag: {
-        onMove: (px) => {
-          const { maxDeg } = expandProduct();
-          const t = clamp((px - barX0) / (barX1 - barX0), 0, 1);
-          const nextS = clamp(Math.round(t * maxDeg), 0, maxDeg);
-          if (nextS !== targetS) {
-            targetS = nextS;
-            ctx.sfx.pop();
-            render();
-          }
-        },
-      },
-    });
-
-    function render() {
-      baseLayer.replaceChildren();
-      const { factors, dist, maxDeg } = expandProduct();
-      targetS = clamp(targetS, 0, maxDeg);
-
-      // Top polynomial banner
-      ctx.shape(baseLayer, "rect", {
-        x: 16,
-        y: 14,
-        width: 608,
-        height: 54,
-        rx: 16,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 46, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--cb-svg-violet)" },
-        `P(x) = ${factors.map((f) => f.label).join(" · ")}`,
-      );
-
-      // Bar chart panel
-      ctx.shape(baseLayer, "rect", {
-        x: 16,
-        y: 78,
-        width: 608,
-        height: 214,
-        rx: 18,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-
-      let maxCoeff = 1;
-      for (let d = 0; d <= maxDeg; d++) {
-        maxCoeff = Math.max(maxCoeff, (dist.get(d) || []).length);
-      }
-
-      const countCols = maxDeg + 1;
-      const slotW = (barX1 - barX0) / Math.max(1, countCols - 1);
-      const rectW = clamp(slotW * 0.72, 18, 46);
-      const baseY = 236;
-      const maxH = 128;
-
-      for (let d = 0; d <= maxDeg; d++) {
-        const cx = countCols === 1 ? 320 : barX0 + d * slotW;
-        const coeff = (dist.get(d) || []).length;
-        const bh = coeff > 0 ? Math.max(12, (coeff / maxCoeff) * maxH) : 4;
-        const isSel = d === targetS;
-
-        const bg = ctx.shape(baseLayer, "g", { class: "cb-clickable" });
-        ctx.shape(bg, "rect", {
-          x: cx - rectW / 2,
-          y: baseY - bh,
-          width: rectW,
-          height: bh,
-          rx: 7,
-          fill: isSel ? "var(--cb-svg-amber-fill)" : coeff > 0 ? "var(--cb-svg-mint-fill)" : "var(--cb-svg-panel-soft)",
-          stroke: isSel ? "var(--cb-svg-amber)" : coeff > 0 ? "var(--cb-svg-mint)" : "var(--cb-svg-grid)",
-          "stroke-width": isSel ? 2.6 : 1.4,
-        });
-        if (coeff > 0) {
-          ctx.shape(
-            bg,
-            "text",
-            { x: cx, y: baseY - bh - 6, "text-anchor": "middle", "font-size": 11.5, "font-weight": 800 },
-            String(coeff),
-          );
-        }
-        ctx.shape(
-          bg,
-          "text",
-          {
-            x: cx,
-            y: baseY + 16,
-            "text-anchor": "middle",
-            "font-size": 11,
-            "font-weight": isSel ? 800 : 700,
-            fill: isSel ? "var(--cb-svg-amber)" : "var(--cb-svg-muted)",
-          },
-          `x^${d}`,
-        );
-        makeClickable(
-          bg,
-          () => {
-            targetS = d;
-            ctx.sfx.pop();
-            render();
-          },
-          `Select sum S equals ${d}`,
-          isSel,
-        );
-      }
-
-      const hx = countCols === 1 ? 320 : barX0 + targetS * slotW;
-      moveHandle(sHandle, hx, handleY);
-
-      // Bottom combinations card
-      const ways = dist.get(targetS) || [];
-      ctx.shape(baseLayer, "rect", {
-        x: 16,
-        y: 304,
-        width: 608,
-        height: 82,
-        rx: 18,
-        fill: ways.length ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-panel)",
-        stroke: ways.length ? "var(--cb-svg-amber)" : "var(--cb-svg-panel-stroke)",
-        "stroke-width": 2,
-      });
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 332, "text-anchor": "middle", "font-size": 15, "font-weight": 800 },
-        `[x^${targetS}] P(x) = ${ways.length} way${ways.length === 1 ? "" : "s"} to make ${targetS}¢`,
-      );
-      const comboText =
-        ways.length === 0
-          ? `Impossible with current coin bags (coefficient = 0)`
-          : ways
-              .slice(0, 4)
-              .map((w) => (w ? w : "0¢ (no coins)"))
-              .join("   |   ") + (ways.length > 4 ? `  (+${ways.length - 4} more)` : "");
-      ctx.shape(
-        baseLayer,
-        "text",
-        { x: 320, y: 362, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "var(--cb-svg-muted)" },
-        comboText,
-      );
-
-      addReadout(ctx, [
-        ["Target Sum S", `${targetS}¢`],
-        [`Coefficient [x^${targetS}]`, `${ways.length} ways`, ways.length ? "var(--cb-svg-mint)" : "var(--cb-svg-coral)"],
-        ["Max Sum", `${maxDeg}¢`],
-      ]);
-      ctx.status(`[x^${targetS}] P(x) = ${ways.length} coin ways for ${targetS}¢`, ways.length ? "good" : "warn");
-    }
-
-    function toggleBag(which, button) {
-      const nextCount = (which === 1 ? !bag1 : bag1 ? 1 : 0) + (which === 2 ? !bag2 : bag2 ? 1 : 0) + (which === 5 ? !bag5 : bag5 ? 1 : 0);
-      if (nextCount === 0) {
-        ctx.sfx.whoosh();
-        return; // Keep at least 1 active bag
-      }
-      if (which === 1) bag1 = !bag1;
-      if (which === 2) bag2 = !bag2;
-      if (which === 5) bag5 = !bag5;
-      const on = which === 1 ? bag1 : which === 2 ? bag2 : bag5;
-      button.setAttribute("aria-pressed", String(on));
-      button.classList.toggle("is-active", on);
-      ctx.sfx.pop();
+      sel = null;
       render();
     }
 
-    const b1 = ctx.btn("1¢ (0..2)", () => toggleBag(1, b1), { pressed: true, active: true, className: "cb-btn-mint" });
-    const b2 = ctx.btn("2¢ (0..2)", () => toggleBag(2, b2), { pressed: true, active: true, className: "cb-btn-sky" });
-    const b5 = ctx.btn("5¢ (0..1)", () => toggleBag(5, b5), { pressed: true, active: true, className: "cb-btn-amber" });
-    ctrlRow(ctx, [b1, b2, b5]);
-    ctrlRow(ctx, [
-      ctx.btn("S − 1", () => {
-        if (targetS > 0) {
-          targetS--;
-          ctx.sfx.pop();
-          render();
-        }
-      }),
-      ctx.btn("S + 1", () => {
-        const { maxDeg } = expandProduct();
-        if (targetS < maxDeg) {
-          targetS++;
-          ctx.sfx.pop();
-          render();
-        }
-      }),
-    ]);
-
-    render();
-  }
-
-  // 12. phd: Ramsey Party R(3,3) = 6
-  function mountRamseyPartyK6(ctx) {
-    let n = 6; // 5 (K5) or 6 (K6)
-    let brush = "cycle"; // "cycle" | "red" | "blue"
-    let edges = new Map(); // "i-j" -> 0 (none), 1 (Red), 2 (Blue)
-
-    const svg = ctx.svg("Ramsey theory complete graph K5 and K6", "0 0 640 400");
-    ctx.stage.append(svg);
-    const stageLayer = ctx.shape(svg, "g", {});
-
-    function edgeKey(i, j) {
-      return i < j ? `${i}-${j}` : `${j}-${i}`;
-    }
-
-    function initGraph(newN, preset = "empty") {
-      n = newN;
-      edges = new Map();
-      for (let i = 0; i < n; i++) {
-        for (let j = i + 1; j < n; j++) {
-          let val = 0;
-          if (preset === "k5-safe" && n === 5) {
-            const diff = (j - i + 5) % 5;
-            val = diff === 1 || diff === 4 ? 1 : 2;
-          } else if (preset === "random") {
-            val = Math.random() < 0.5 ? 1 : 2;
-          }
-          edges.set(edgeKey(i, j), val);
-        }
-      }
-    }
-
-    function findMonoTriangles() {
-      const redTris = [];
-      const blueTris = [];
-      for (let i = 0; i < n; i++) {
-        for (let j = i + 1; j < n; j++) {
-          const c1 = edges.get(edgeKey(i, j));
-          if (!c1) continue;
-          for (let k = j + 1; k < n; k++) {
-            const c2 = edges.get(edgeKey(i, k));
-            const c3 = edges.get(edgeKey(j, k));
-            if (c1 === c2 && c2 === c3) {
-              if (c1 === 1) redTris.push([i, j, k]);
-              else blueTris.push([i, j, k]);
-            }
-          }
-        }
-      }
-      return { redTris, blueTris };
-    }
-
     function render() {
-      stageLayer.replaceChildren();
+      layer.replaceChildren();
+      const total = comb(n, 2);
+      const complete = pairs.size === total;
+
+      ctx.shape(layer, "rect", {
+        x: 16,
+        y: 16,
+        width: 364,
+        height: 368,
+        rx: 22,
+        fill: "var(--cb-svg-panel)",
+        stroke: "var(--cb-svg-panel-stroke)",
+        "stroke-width": 1.6,
+      });
+
       const cx = 198;
       const cy = 200;
-      const R = 144;
+      const R = 128;
       const pts = Array.from({ length: n }, (_, i) => {
         const ang = (i * 2 * Math.PI) / n - Math.PI / 2;
         return [cx + R * Math.cos(ang), cy + R * Math.sin(ang)];
       });
 
-      const { redTris, blueTris } = findMonoTriangles();
-      const totalEdges = (n * (n - 1)) / 2;
-      const coloredCount = [...edges.values()].filter((v) => v > 0).length;
-      const allColored = coloredCount === totalEdges;
-      const totalMono = redTris.length + blueTris.length;
-
-      // Graph panel
-      ctx.shape(stageLayer, "rect", {
-        x: 16,
-        y: 16,
-        width: 364,
-        height: 368,
-        rx: 20,
-        fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
-      });
-
-      // Highlight monochromatic triangles softly behind edges
-      for (const tri of redTris) {
-        ctx.shape(stageLayer, "polygon", {
-          points: tri.map((v) => pts[v].join(",")).join(" "),
-          fill: "var(--cb-svg-coral-fill)",
-          opacity: 0.7,
-        });
-      }
-      for (const tri of blueTris) {
-        ctx.shape(stageLayer, "polygon", {
-          points: tri.map((v) => pts[v].join(",")).join(" "),
-          fill: "var(--cb-svg-blue-fill)",
-          opacity: 0.7,
-        });
-      }
-
-      // Draw edges with wide transparent click targets
+      // Ribbons between pairs
       for (let i = 0; i < n; i++) {
         for (let j = i + 1; j < n; j++) {
-          const key = edgeKey(i, j);
-          const col = edges.get(key) || 0;
-          const [x1, y1] = pts[i];
-          const [x2, y2] = pts[j];
-          const eg = ctx.shape(stageLayer, "g", { class: "cb-clickable" });
-          ctx.shape(eg, "line", {
-            x1,
-            y1,
-            x2,
-            y2,
-            stroke: col === 1 ? "var(--cb-svg-coral)" : col === 2 ? "var(--cb-svg-blue)" : "var(--cb-svg-grid)",
-            "stroke-width": col === 0 ? 2.5 : 4.2,
-            "stroke-dasharray": col === 0 ? "5 4" : null,
+          const k = pKey(i, j);
+          const on = pairs.has(k);
+          const g = ctx.shape(layer, "g", { class: "cb-clickable" });
+          ctx.shape(g, "line", {
+            x1: pts[i][0],
+            y1: pts[i][1],
+            x2: pts[j][0],
+            y2: pts[j][1],
+            stroke: on ? "var(--cb-svg-mint)" : "var(--cb-svg-grid)",
+            "stroke-width": on ? 5 : 2.5,
+            "stroke-dasharray": on ? null : "6 5",
             "stroke-linecap": "round",
           });
-          ctx.shape(eg, "line", {
-            x1,
-            y1,
-            x2,
-            y2,
+          ctx.shape(g, "line", {
+            x1: pts[i][0],
+            y1: pts[i][1],
+            x2: pts[j][0],
+            y2: pts[j][1],
             stroke: "transparent",
-            "stroke-width": 18,
+            "stroke-width": 22,
           });
-          makeClickable(
-            eg,
-            () => {
-              const cur = edges.get(key) || 0;
-              const next = brush === "red" ? 1 : brush === "blue" ? 2 : (cur + 1) % 3;
-              edges.set(key, next);
-              const after = findMonoTriangles();
-              const afterAll = [...edges.values()].filter((v) => v > 0).length === totalEdges;
-              if (n === 5 && afterAll && after.redTris.length + after.blueTris.length === 0) ctx.sfx.win();
-              else if (after.redTris.length + after.blueTris.length > totalMono) ctx.sfx.whoosh();
-              else ctx.sfx.pop();
-              render();
-            },
-            `Color edge between guest ${i + 1} and ${j + 1}`,
-          );
+          makeClickable(g, () => togglePair(i, j), `Handshake between ${animals[i].name} and ${animals[j].name}`, on);
         }
       }
 
-      // Draw guest vertices
       for (let i = 0; i < n; i++) {
         const [vx, vy] = pts[i];
-        ctx.shape(stageLayer, "circle", {
+        const isSel = sel === i;
+        const g = ctx.shape(layer, "g", { class: "cb-clickable" });
+        ctx.shape(g, "circle", {
           cx: vx,
           cy: vy,
-          r: 17,
-          fill: i === 0 ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-panel-soft)",
-          stroke: i === 0 ? "var(--cb-svg-amber)" : "var(--cb-svg-ink)",
-          "stroke-width": 2.4,
+          r: 28,
+          fill: isSel ? "var(--cb-svg-amber-fill)" : "var(--cb-svg-panel-soft)",
+          stroke: isSel ? "var(--cb-svg-amber)" : "var(--cb-svg-blue)",
+          "stroke-width": isSel ? 3.5 : 2.2,
         });
-        ctx.shape(stageLayer, "text", { x: vx, y: vy + 5, "text-anchor": "middle", "font-size": 14, "font-weight": 800 }, String(i + 1));
+        ctx.shape(g, "text", { x: vx, y: vy + 9, "text-anchor": "middle", "font-size": 26 }, animals[i].icon);
+        makeClickable(
+          g,
+          () => {
+            if (sel === null) {
+              sel = i;
+              ctx.sfx.pop();
+              render();
+            } else if (sel === i) {
+              sel = null;
+              ctx.sfx.pop();
+              render();
+            } else {
+              togglePair(sel, i);
+            }
+          },
+          `Select ${animals[i].name} to shake hands`,
+          isSel,
+        );
       }
 
-      // Right info & Pigeonhole Proof panel
-      ctx.shape(stageLayer, "rect", {
-        x: 392,
+      // Right checklist panel
+      ctx.shape(layer, "rect", {
+        x: 394,
         y: 16,
-        width: 232,
+        width: 230,
         height: 368,
-        rx: 20,
+        rx: 22,
         fill: "var(--cb-svg-panel)",
-        stroke: "var(--cb-svg-panel-stroke)",
-        "stroke-width": 1.6,
+        stroke: complete ? "var(--cb-svg-mint)" : "var(--cb-svg-panel-stroke)",
+        "stroke-width": complete ? 2.5 : 1.6,
       });
       ctx.shape(
-        stageLayer,
+        layer,
         "text",
-        { x: 508, y: 44, "text-anchor": "middle", "font-size": 15, "font-weight": 800 },
-        `Party Graph K_${n}`,
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 508, y: 66, "text-anchor": "middle", "font-size": 12.5, "font-weight": 700, fill: "var(--cb-svg-muted)" },
-        `Colored: ${coloredCount} / ${totalEdges} edges`,
+        { x: 509, y: 44, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800 },
+        `Handshakes: ${pairs.size} / ${total}`,
       );
 
-      // Guest 1 degree check
-      let g1Red = 0,
-        g1Blue = 0;
-      for (let j = 1; j < n; j++) {
-        const c = edges.get(edgeKey(0, j));
-        if (c === 1) g1Red++;
-        if (c === 2) g1Blue++;
-      }
-
-      ctx.shape(stageLayer, "rect", {
-        x: 408,
-        y: 84,
-        width: 200,
-        height: 92,
-        rx: 14,
-        fill: "var(--cb-svg-amber-fill)",
-        stroke: "var(--cb-svg-amber)",
-        "stroke-width": 1.6,
+      const allKeys = [];
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) allKeys.push([i, j, pKey(i, j)]);
+      allKeys.forEach(([i, j, k], idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const rx = 408 + col * 104;
+        const ry = 62 + row * 56;
+        const on = pairs.has(k);
+        const g = ctx.shape(layer, "g", { class: "cb-clickable" });
+        ctx.shape(g, "rect", {
+          x: rx,
+          y: ry,
+          width: 96,
+          height: 44,
+          rx: 12,
+          fill: on ? "var(--cb-svg-mint-fill)" : "var(--cb-svg-panel-soft)",
+          stroke: on ? "var(--cb-svg-mint)" : "var(--cb-svg-grid)",
+          "stroke-width": 1.6,
+        });
+        ctx.shape(
+          g,
+          "text",
+          { x: rx + 48, y: ry + 29, "text-anchor": "middle", "font-size": 18 },
+          `${animals[i].icon}🤝${animals[j].icon}`,
+        );
+        makeClickable(g, () => togglePair(i, j), `Toggle handshake ${i + 1}-${j + 1}`, on);
       });
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 508, y: 106, "text-anchor": "middle", "font-size": 12.5, "font-weight": 800 },
-        `Guest #1 meets ${n - 1} others:`,
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 508, y: 130, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--cb-svg-coral-ink)" },
-        `🔴 Red: ${g1Red}   ·   🔵 Blue: ${g1Blue}`,
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 508, y: 158, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--cb-svg-muted)" },
-        n === 6 ? "5 edges ⇒ ≥3 share a color!" : "4 edges ⇒ can stay 2 Red + 2 Blue",
-      );
-
-      // Triangle counter card
-      const safeWin = n === 5 && allColored && totalMono === 0;
-      ctx.shape(stageLayer, "rect", {
-        x: 408,
-        y: 192,
-        width: 200,
-        height: 174,
-        rx: 16,
-        fill: safeWin ? "var(--cb-svg-mint-fill)" : totalMono > 0 ? "var(--cb-svg-coral-fill)" : "var(--cb-svg-panel-soft)",
-        stroke: safeWin ? "var(--cb-svg-mint)" : totalMono > 0 ? "var(--cb-svg-coral)" : "var(--cb-svg-panel-stroke)",
-        "stroke-width": 2,
-      });
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 508, y: 220, "text-anchor": "middle", "font-size": 14, "font-weight": 800 },
-        `Mono Triangles: ${totalMono}`,
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 508, y: 246, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--cb-svg-coral-ink)" },
-        `All-Red ▲: ${redTris.length}`,
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 508, y: 268, "text-anchor": "middle", "font-size": 13, "font-weight": 800, fill: "var(--cb-svg-blue-ink)" },
-        `All-Blue ▲: ${blueTris.length}`,
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        {
-          x: 508,
-          y: 306,
-          "text-anchor": "middle",
-          "font-size": 12.5,
-          "font-weight": 800,
-          fill: safeWin ? "var(--cb-svg-mint-ink)" : totalMono > 0 ? "var(--cb-svg-coral-ink)" : "var(--cb-svg-muted)",
-        },
-        safeWin
-          ? "🌟 K₅ Safe! Zero ▲!"
-          : totalMono > 0
-            ? n === 6
-              ? "Proof: K₆ ALWAYS has ≥1 ▲!"
-              : "Oops — mono ▲ formed!"
-            : "Tap edges to paint!",
-      );
-      ctx.shape(
-        stageLayer,
-        "text",
-        { x: 508, y: 344, "text-anchor": "middle", "font-size": 11.5, "font-weight": 700, fill: "var(--cb-svg-muted)" },
-        "Ramsey R(3,3) = 6",
-      );
 
       addReadout(ctx, [
-        ["Graph", `K_${n} (${totalEdges} edges)`],
-        ["Colored", `${coloredCount} / ${totalEdges}`],
-        ["Mono Triangles", `${totalMono}`, safeWin ? "var(--cb-svg-mint)" : totalMono > 0 ? "var(--cb-svg-coral)" : null],
+        ["Friends (n)", `${n}`],
+        ["Handshakes", `${pairs.size} / ${total}`, complete ? "var(--cb-svg-mint)" : null],
+        ["Formula", `${n}×${n - 1} ÷ 2 = ${total}`],
       ]);
-      ctx.status(
-        safeWin
-          ? `🌟 K₅ solved with 0 monochromatic triangles!`
-          : totalMono > 0
-            ? `Found ${totalMono} monochromatic triangle(s) in K_${n}`
-            : `Tap edges of K_${n} (${coloredCount}/${totalEdges} colored)`,
-        safeWin ? "good" : totalMono > 0 ? "warn" : "",
-      );
+      ctx.status(complete ? `🌟 All ${total} handshakes shared!` : `Tap two friends or ribbons (${pairs.size}/${total})`, complete ? "good" : "");
     }
 
-    const graphChip = ctx.chipGroup(
-      [
-        { value: "5", label: "K₅ (Possible!)" },
-        { value: "6", label: "K₆ (Impossible!)" },
-      ],
-      "6",
-      (v) => {
-        initGraph(Number(v), "empty");
-        render();
-      },
-    );
-    const brushChip = ctx.chipGroup(
-      [
-        { value: "cycle", label: "Cycle" },
-        { value: "red", label: "🔴 Red" },
-        { value: "blue", label: "🔵 Blue" },
-      ],
-      "cycle",
-      (v) => {
-        brush = v;
-      },
-    );
-    ctrlRow(ctx, [graphChip]);
-    ctrlRow(ctx, [brushChip]);
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "3", label: "3 Friends (3)" },
+          { value: "4", label: "4 Friends (6)" },
+          { value: "5", label: "5 Friends (10)" },
+        ],
+        "4",
+        (v) => {
+          n = Number(v);
+          sel = null;
+          pairs.clear();
+          render();
+        },
+      ),
+    ]);
     ctrlRow(ctx, [
       ctx.btn(
-        "🌟 K₅ Safe Demo",
+        "🤝 Connect All",
         () => {
-          graphChip.setValue("5");
-          initGraph(5, "k5-safe");
+          for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.add(pKey(i, j));
           ctx.sfx.win();
           render();
         },
         { className: "cb-btn-mint" },
       ),
-      ctx.btn(
-        "🎲 Paint All",
-        () => {
-          initGraph(n, "random");
-          ctx.sfx.chime();
-          render();
-        },
-        { className: "cb-btn-sky" },
-      ),
       ctx.btn("↺ Clear", () => {
-        initGraph(n, "empty");
+        pairs.clear();
+        sel = null;
         ctx.sfx.whoosh();
         render();
       }),
     ]);
 
-    initGraph(6, "empty");
     render();
   }
+
+  // 7. 3-6: Tower Stacking Permutations
+  function mountTowerStackOrders(ctx) {
+    const blocks = [
+      { id: 0, name: "Berry", fill: "var(--cb-svg-coral-fill)", stroke: "var(--cb-svg-coral)" },
+      { id: 1, name: "Sky", fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)" },
+      { id: 2, name: "Mint", fill: "var(--cb-svg-mint-fill)", stroke: "var(--cb-svg-mint)" },
+    ];
+    let stack = [0, 1, 2]; // bottom -> top
+    let sel = null;
+    const found = new Map([["0-1-2", [0, 1, 2]]]);
+
+    const svg = ctx.svg("Tower stacking permutations", "0 0 640 400");
+    ctx.stage.append(svg);
+    const layer = ctx.shape(svg, "g", {});
+
+    function swapBlocks(i, j) {
+      if (i === j) return;
+      [stack[i], stack[j]] = [stack[j], stack[i]];
+      sel = null;
+      const key = stack.join("-");
+      if (!found.has(key)) {
+        found.set(key, [...stack]);
+        if (found.size === 6) ctx.sfx.win();
+        else ctx.sfx.chime();
+      } else {
+        ctx.sfx.pop();
+      }
+      render();
+    }
+
+    function render() {
+      layer.replaceChildren();
+      const complete = found.size === 6;
+
+      // Left build pad
+      ctx.shape(layer, "rect", {
+        x: 20,
+        y: 16,
+        width: 244,
+        height: 368,
+        rx: 22,
+        fill: "var(--cb-svg-panel)",
+        stroke: "var(--cb-svg-panel-stroke)",
+        "stroke-width": 1.6,
+      });
+      ctx.shape(
+        layer,
+        "text",
+        { x: 142, y: 44, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800 },
+        "Drag or Tap Blocks",
+      );
+      ctx.shape(layer, "rect", { x: 46, y: 326, width: 192, height: 14, rx: 7, fill: "var(--cb-svg-amber)" });
+
+      for (let pos = 0; pos < 3; pos++) {
+        const b = blocks[stack[pos]];
+        const by = 250 - pos * 80;
+        const isSel = sel === pos;
+        const g = ctx.shape(layer, "g", { class: "stem-draggable" });
+        ctx.shape(g, "rect", {
+          x: 68,
+          y: by,
+          width: 148,
+          height: 68,
+          rx: 16,
+          fill: b.fill,
+          stroke: isSel ? "var(--cb-svg-violet)" : b.stroke,
+          "stroke-width": isSel ? 4 : 2.6,
+        });
+        ctx.shape(
+          g,
+          "text",
+          { x: 142, y: by + 40, "text-anchor": "middle", "font-size": 16, "font-weight": 800 },
+          `${b.name} (${pos === 0 ? "Bottom" : pos === 1 ? "Middle" : "Top"})`,
+        );
+
+        let moved = false;
+        ctx.drag(g, {
+          onStart: () => {
+            moved = false;
+          },
+          onMove: (_, py) => {
+            if (Math.abs(py - (by + 34)) > 36) moved = true;
+          },
+          onEnd: (_, py) => {
+            if (moved) {
+              let best = pos;
+              let bestD = Infinity;
+              for (let p = 0; p < 3; p++) {
+                const d = Math.abs(py - (250 - p * 80 + 34));
+                if (d < bestD) {
+                  bestD = d;
+                  best = p;
+                }
+              }
+              if (best !== pos) {
+                swapBlocks(pos, best);
+                return;
+              }
+            }
+            if (sel === null) {
+              sel = pos;
+              ctx.sfx.pop();
+              render();
+            } else if (sel === pos) {
+              sel = null;
+              ctx.sfx.pop();
+              render();
+            } else {
+              swapBlocks(sel, pos);
+            }
+          },
+        });
+        g.setAttribute("role", "button");
+        g.setAttribute("tabindex", "0");
+        g.setAttribute("aria-label", `${b.name} block`);
+        g.onkeydown = (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            if (sel === null) {
+              sel = pos;
+              render();
+            } else swapBlocks(sel, pos);
+          }
+        };
+      }
+
+      // Right shelf of all 6 towers
+      ctx.shape(layer, "rect", {
+        x: 280,
+        y: 16,
+        width: 344,
+        height: 368,
+        rx: 22,
+        fill: "var(--cb-svg-panel)",
+        stroke: complete ? "var(--cb-svg-mint)" : "var(--cb-svg-panel-stroke)",
+        "stroke-width": complete ? 2.5 : 1.6,
+      });
+      ctx.shape(
+        layer,
+        "text",
+        { x: 452, y: 44, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800 },
+        `Towers Found: ${found.size} / 6 (3! = 3×2×1)`,
+      );
+
+      const entries = [...found.entries()];
+      const curKey = stack.join("-");
+      for (let i = 0; i < 6; i++) {
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const tx = 296 + col * 106;
+        const ty = 64 + row * 154;
+        const entry = entries[i];
+        const isCur = entry && entry[0] === curKey;
+        const g = ctx.shape(layer, "g", { class: entry ? "cb-clickable" : "" });
+        ctx.shape(g, "rect", {
+          x: tx,
+          y: ty,
+          width: 96,
+          height: 140,
+          rx: 14,
+          fill: isCur ? "var(--cb-svg-mint-fill)" : "var(--cb-svg-panel-soft)",
+          stroke: isCur ? "var(--cb-svg-mint)" : "var(--cb-svg-grid)",
+          "stroke-width": isCur ? 2.4 : 1.4,
+        });
+        if (entry) {
+          for (let p = 0; p < 3; p++) {
+            const bl = blocks[entry[1][p]];
+            ctx.shape(g, "rect", {
+              x: tx + 16,
+              y: ty + 96 - p * 34,
+              width: 64,
+              height: 28,
+              rx: 7,
+              fill: bl.fill,
+              stroke: bl.stroke,
+              "stroke-width": 2,
+            });
+          }
+          makeClickable(
+            g,
+            () => {
+              stack = [...entry[1]];
+              sel = null;
+              ctx.sfx.pop();
+              render();
+            },
+            `Load tower ${i + 1}`,
+          );
+        } else {
+          ctx.shape(
+            g,
+            "text",
+            { x: tx + 48, y: ty + 76, "text-anchor": "middle", "font-size": 22, fill: "var(--cb-svg-muted)" },
+            "?",
+          );
+        }
+      }
+
+      addReadout(ctx, [
+        ["Blocks", "3 (3×2×1)"],
+        ["Towers Found", `${found.size} / 6`, complete ? "var(--cb-svg-mint)" : null],
+      ]);
+      ctx.status(complete ? "🌟 All 6 block towers stacked!" : `Stacked ${found.size}/6 towers — swap blocks!`, complete ? "good" : "");
+    }
+
+    ctrlRow(ctx, [
+      ctx.btn(
+        "🔀 Next Tower",
+        () => {
+          const all = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+          const next = all.find((p) => !found.has(p.join("-"))) || all[(found.size) % 6];
+          stack = [...next];
+          sel = null;
+          found.set(stack.join("-"), [...stack]);
+          if (found.size === 6) ctx.sfx.win();
+          else ctx.sfx.chime();
+          render();
+        },
+        { className: "cb-btn-mint" },
+      ),
+      ctx.btn("↺ Reset", () => {
+        stack = [0, 1, 2];
+        sel = null;
+        found.clear();
+        found.set("0-1-2", [0, 1, 2]);
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 8. 3-6: Secret Lock Combinations
+  function mountSecretLockDials(ctx) {
+    const wheelA = ["⭐", "🌙", "☀️"];
+    const wheelB = ["🍎", "🍇", "🍋"];
+    const wheelC = ["🔑", "🔔"];
+    let numDials = 2;
+    let idx = [0, 0, 0];
+    const unlocked = new Set(["0-0"]);
+
+    const svg = ctx.svg("Secret lock combinations", "0 0 640 400");
+    ctx.stage.append(svg);
+    const layer = ctx.shape(svg, "g", {});
+
+    function curKey() {
+      return idx.slice(0, numDials).join("-");
+    }
+
+    function spinDial(d) {
+      const len = d === 0 ? wheelA.length : d === 1 ? wheelB.length : wheelC.length;
+      idx[d] = (idx[d] + 1) % len;
+      const k = curKey();
+      const total = numDials === 2 ? 9 : 18;
+      if (!unlocked.has(k)) {
+        unlocked.add(k);
+        if (unlocked.size === total) ctx.sfx.win();
+        else ctx.sfx.chime();
+      } else {
+        ctx.sfx.pop();
+      }
+      render();
+    }
+
+    function render() {
+      layer.replaceChildren();
+      const total = numDials === 2 ? 9 : 18;
+      const complete = unlocked.size === total;
+
+      // Left Lock Body
+      ctx.shape(layer, "rect", {
+        x: 20,
+        y: 16,
+        width: 288,
+        height: 368,
+        rx: 24,
+        fill: "var(--cb-svg-panel)",
+        stroke: "var(--cb-svg-panel-stroke)",
+        "stroke-width": 1.6,
+      });
+
+      // Shackle arch
+      ctx.shape(layer, "path", {
+        d: complete ? "M 114 96 V 60 A 50 42 0 0 1 214 60 V 74" : "M 114 106 V 66 A 50 42 0 0 1 214 66 V 106",
+        fill: "none",
+        stroke: complete ? "var(--cb-svg-mint)" : "var(--cb-svg-amber)",
+        "stroke-width": 14,
+        "stroke-linecap": "round",
+      });
+      ctx.shape(layer, "rect", {
+        x: 42,
+        y: 102,
+        width: 244,
+        height: 214,
+        rx: 24,
+        fill: "var(--cb-svg-amber-fill)",
+        stroke: "var(--cb-svg-amber)",
+        "stroke-width": 2.6,
+      });
+
+      const wheels = numDials === 2 ? [wheelA, wheelB] : [wheelA, wheelB, wheelC];
+      const dw = numDials === 2 ? 86 : 64;
+      const dGap = 14;
+      const dx0 = 164 - (numDials * dw + (numDials - 1) * dGap) / 2;
+
+      wheels.forEach((w, d) => {
+        const x = dx0 + d * (dw + dGap);
+        const g = ctx.shape(layer, "g", { class: "cb-clickable" });
+        ctx.shape(g, "rect", {
+          x,
+          y: 132,
+          width: dw,
+          height: 122,
+          rx: 16,
+          fill: "var(--cb-svg-panel)",
+          stroke: "var(--cb-svg-amber)",
+          "stroke-width": 2.4,
+        });
+        ctx.shape(g, "text", { x: x + dw / 2, y: 158, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--cb-svg-muted)" }, "▲");
+        ctx.shape(g, "text", { x: x + dw / 2, y: 204, "text-anchor": "middle", "font-size": 34 }, w[idx[d]]);
+        ctx.shape(g, "text", { x: x + dw / 2, y: 240, "text-anchor": "middle", "font-size": 11, "font-weight": 800, fill: "var(--cb-svg-muted)" }, `${w.length} icons`);
+        makeClickable(g, () => spinDial(d), `Spin dial ${d + 1}`);
+      });
+
+      ctx.shape(
+        layer,
+        "text",
+        { x: 164, y: 354, "text-anchor": "middle", "font-size": 13.5, "font-weight": 800, fill: "var(--cb-svg-ink)" },
+        "Tap any dial to spin a new code!",
+      );
+
+      // Right Codebook
+      ctx.shape(layer, "rect", {
+        x: 322,
+        y: 16,
+        width: 302,
+        height: 368,
+        rx: 24,
+        fill: "var(--cb-svg-panel)",
+        stroke: complete ? "var(--cb-svg-mint)" : "var(--cb-svg-panel-stroke)",
+        "stroke-width": complete ? 2.5 : 1.6,
+      });
+      ctx.shape(
+        layer,
+        "text",
+        { x: 473, y: 44, "text-anchor": "middle", "font-size": 14.5, "font-weight": 800 },
+        `Codes Found: ${unlocked.size} / ${total}`,
+      );
+
+      const cols = 3;
+      const bw = 88;
+      const bh = numDials === 2 ? 84 : 42;
+      const allCombos = [];
+      for (let a = 0; a < wheelA.length; a++) {
+        for (let b = 0; b < wheelB.length; b++) {
+          if (numDials === 2) allCombos.push([a, b]);
+          else for (let c = 0; c < wheelC.length; c++) allCombos.push([a, b, c]);
+        }
+      }
+
+      allCombos.forEach((combo, pos) => {
+        const col = pos % cols;
+        const row = Math.floor(pos / cols);
+        const bx = 336 + col * 94;
+        const by = 64 + row * (bh + 8);
+        const key = combo.join("-");
+        const seen = unlocked.has(key);
+        const isCur = key === curKey();
+        ctx.shape(layer, "rect", {
+          x: bx,
+          y: by,
+          width: bw,
+          height: bh,
+          rx: 12,
+          fill: isCur ? "var(--cb-svg-amber-fill)" : seen ? "var(--cb-svg-mint-fill)" : "var(--cb-svg-panel-soft)",
+          stroke: isCur ? "var(--cb-svg-amber)" : seen ? "var(--cb-svg-mint)" : "var(--cb-svg-grid)",
+          "stroke-width": isCur ? 2.4 : 1.4,
+        });
+        const label = seen
+          ? combo.map((v, d) => (d === 0 ? wheelA[v] : d === 1 ? wheelB[v] : wheelC[v])).join("")
+          : "?";
+        ctx.shape(
+          layer,
+          "text",
+          { x: bx + bw / 2, y: by + bh / 2 + 7, "text-anchor": "middle", "font-size": numDials === 2 ? 22 : 16, "font-weight": 800 },
+          label,
+        );
+      });
+
+      addReadout(ctx, [
+        ["Dials", numDials === 2 ? "3 × 3 = 9" : "3 × 3 × 2 = 18"],
+        ["Unlocked", `${unlocked.size} / ${total}`, complete ? "var(--cb-svg-mint)" : null],
+      ]);
+      ctx.status(complete ? `🔓 All ${total} lock codes found!` : `Found ${unlocked.size}/${total} lock codes`, complete ? "good" : "");
+    }
+
+    ctrlRow(ctx, [
+      ctx.chipGroup(
+        [
+          { value: "2", label: "2 Dials (3×3=9)" },
+          { value: "3", label: "3 Dials (3×3×2=18)" },
+        ],
+        "2",
+        (v) => {
+          numDials = Number(v);
+          idx = [0, 0, 0];
+          unlocked.clear();
+          unlocked.add(curKey());
+          render();
+        },
+      ),
+    ]);
+    ctrlRow(ctx, [
+      ctx.btn(
+        "🔓 Unlock All",
+        () => {
+          for (let a = 0; a < 3; a++) {
+            for (let b = 0; b < 3; b++) {
+              if (numDials === 2) unlocked.add(`${a}-${b}`);
+              else for (let c = 0; c < 2; c++) unlocked.add(`${a}-${b}-${c}`);
+            }
+          }
+          ctx.sfx.win();
+          render();
+        },
+        { className: "cb-btn-mint" },
+      ),
+      ctx.btn("↺ Lock Reset", () => {
+        idx = [0, 0, 0];
+        unlocked.clear();
+        unlocked.add(curKey());
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  // 9. 3-6: Coloring Without Neighbors
+  function mountMapNeighborColors(ctx) {
+    const palette = [
+      { id: 0, name: "Mint", fill: "var(--cb-svg-mint-fill)", stroke: "var(--cb-svg-mint)" },
+      { id: 1, name: "Sky", fill: "var(--cb-svg-blue-fill)", stroke: "var(--cb-svg-blue)" },
+      { id: 2, name: "Amber", fill: "var(--cb-svg-amber-fill)", stroke: "var(--cb-svg-amber)" },
+      { id: 3, name: "Coral", fill: "var(--cb-svg-coral-fill)", stroke: "var(--cb-svg-coral)" },
+    ];
+    let brush = 0;
+    // 5 garden regions with polygon coords & adjacency
+    const patches = [
+      { id: 0, name: "Sun", pts: "64,54 244,54 244,186 64,186", cx: 154, cy: 120 },
+      { id: 1, name: "Pond", pts: "244,54 434,54 434,160 244,186", cx: 339, cy: 114 },
+      { id: 2, name: "Oak", pts: "64,186 244,186 210,334 64,334", cx: 146, cy: 262 },
+      { id: 3, name: "Hill", pts: "244,186 434,160 434,334 210,334", cx: 336, cy: 256 },
+      { id: 4, name: "Gate", pts: "434,54 576,54 576,334 434,334", cx: 505, cy: 194 },
+    ];
+    const edges = [
+      [0, 1],
+      [0, 2],
+      [0, 3],
+      [1, 3],
+      [1, 4],
+      [2, 3],
+      [3, 4],
+    ];
+    let colors = [0, 0, -1, -1, -1]; // starts with a neighbor clash on 0-1 so child fixes it!
+
+    const svg = ctx.svg("Garden coloring without matching neighbors", "0 0 640 400");
+    ctx.stage.append(svg);
+    const layer = ctx.shape(svg, "g", {});
+
+    function clashes() {
+      return edges.filter(([a, b]) => colors[a] >= 0 && colors[a] === colors[b]);
+    }
+
+    function render() {
+      layer.replaceChildren();
+      const bad = clashes();
+      const allColored = colors.every((c) => c >= 0);
+      const solved = allColored && bad.length === 0;
+      const usedColors = new Set(colors.filter((c) => c >= 0)).size;
+
+      ctx.shape(layer, "rect", {
+        x: 22,
+        y: 20,
+        width: 596,
+        height: 360,
+        rx: 24,
+        fill: "var(--cb-svg-panel)",
+        stroke: solved ? "var(--cb-svg-mint)" : "var(--cb-svg-panel-stroke)",
+        "stroke-width": solved ? 3 : 1.6,
+      });
+
+      const clashingNodes = new Set(bad.flat());
+
+      for (const p of patches) {
+        const cIdx = colors[p.id];
+        const pal = cIdx >= 0 ? palette[cIdx] : null;
+        const hasClash = clashingNodes.has(p.id);
+        const g = ctx.shape(layer, "g", { class: "cb-clickable" });
+        ctx.shape(g, "polygon", {
+          points: p.pts,
+          fill: pal ? pal.fill : "var(--cb-svg-panel-soft)",
+          stroke: hasClash ? "var(--cb-svg-coral)" : pal ? pal.stroke : "var(--cb-svg-panel-stroke)",
+          "stroke-width": hasClash ? 4.5 : 2.6,
+          "stroke-dasharray": hasClash ? "7 4" : null,
+        });
+        ctx.shape(
+          g,
+          "text",
+          { x: p.cx, y: p.cy - 4, "text-anchor": "middle", "font-size": 16, "font-weight": 800 },
+          p.name,
+        );
+        if (hasClash && C && typeof C.callout === "function") {
+          C.callout(ctx, g, p.cx, p.cy + 18, "⚠ Clash!", {
+            fontSize: 12,
+            fontWeight: 800,
+            bg: "var(--cb-svg-panel)",
+            stroke: "var(--cb-svg-coral)",
+            color: "var(--cb-svg-coral-ink)",
+            padX: 9,
+            padY: 3,
+          });
+        } else {
+          ctx.shape(
+            g,
+            "text",
+            {
+              x: p.cx,
+              y: p.cy + 18,
+              "text-anchor": "middle",
+              "font-size": 12,
+              "font-weight": 800,
+              fill: "var(--cb-svg-muted)",
+            },
+            pal ? pal.name : "Tap to paint",
+          );
+        }
+
+        makeClickable(
+          g,
+          () => {
+            colors[p.id] = brush;
+            const nowBad = clashes();
+            const nowAll = colors.every((c) => c >= 0);
+            if (nowAll && nowBad.length === 0) ctx.sfx.win();
+            else if (nowBad.some((pair) => pair.includes(p.id))) ctx.sfx.whoosh();
+            else ctx.sfx.pop();
+            render();
+          },
+          `Paint ${p.name} patch ${palette[brush].name}`,
+        );
+      }
+
+      ctx.shape(
+        layer,
+        "text",
+        {
+          x: 320,
+          y: 364,
+          "text-anchor": "middle",
+          "font-size": 14,
+          "font-weight": 800,
+          fill: solved ? "var(--cb-svg-mint)" : bad.length ? "var(--cb-svg-coral)" : "var(--cb-svg-muted)",
+        },
+        solved
+          ? `🌟 Valid map! Colored with ${usedColors} colors & 0 neighbor clashes!`
+          : bad.length
+            ? `Oops! ${bad.length} touching pair(s) share a color — repaint one!`
+            : `Paint every patch so touching neighbors stay different!`,
+      );
+
+      addReadout(ctx, [
+        ["Colored", `${colors.filter((c) => c >= 0).length} / 5`],
+        ["Clashes", `${bad.length}`, bad.length === 0 ? "var(--cb-svg-mint)" : "var(--cb-svg-coral)"],
+        ["Colors Used", `${usedColors} (min 3)`],
+      ]);
+      ctx.status(
+        solved ? `🌟 Valid garden coloring (${usedColors} colors)!` : bad.length ? `${bad.length} neighbor clash(es)!` : "Tap patches to paint",
+        solved ? "good" : bad.length ? "warn" : "",
+      );
+    }
+
+    const colorChip = ctx.chipGroup(
+      palette.map((p) => ({ value: String(p.id), label: p.name })),
+      "0",
+      (v) => {
+        brush = Number(v);
+      },
+    );
+    ctrlRow(ctx, [colorChip]);
+    ctrlRow(ctx, [
+      ctx.btn(
+        "🎨 3-Color Solve",
+        () => {
+          colors = [0, 1, 1, 2, 0];
+          ctx.sfx.win();
+          render();
+        },
+        { className: "cb-btn-mint" },
+      ),
+      ctx.btn("↺ Clear Paint", () => {
+        colors = [-1, -1, -1, -1, -1];
+        ctx.sfx.whoosh();
+        render();
+      }),
+    ]);
+
+    render();
+  }
+
+  const initialChapters = [
+    {
+      id: "outfit-product-grid",
+      tier: "3-6",
+      icon: "👕",
+      title: "Outfit Product Grid",
+      prompt: "Tap every hat-and-shirt card until the whole outfit closet is full!",
+      speech: {
+        en: "Each hat can match every shirt. Tap every square to fill the outfit grid!",
+        fr: "Chaque chapeau va avec chaque chemise. Touche toutes les tenues !",
+        zh: "每顶帽子都能配每件上衣。点一点，找出全部搭配！",
+        yue: "每頂帽都可以襯每件衫。撳下每一格，搵齊全部配搭！",
+      },
+      biggerIdea: {
+        summary: "When two choices don't get in each other's way, every row of hats pairs with every column of shirts—so you multiply instead of guessing!",
+        formula: "|H × S| = m × n  (2×3 = 6, 3×3 = 9, 3×4 = 12)",
+        note: "This Cartesian product grid is the Product Rule of counting—the bedrock of probability sample spaces.",
+      },
+      mount: (ctx) => mountOutfitProductGrid(wrapCtx(ctx)),
+    },
+    {
+      id: "ice-cream-tower",
+      tier: "3-6",
+      icon: "🍦",
+      title: "Cone Order vs Scoop Bowl",
+      prompt: "Stack cones where top-vs-bottom matters, or bowls where scoops mix together!",
+      speech: {
+        en: "On a cone, strawberry on top is different from chocolate on top. In a bowl, they are the same!",
+        fr: "Sur un cornet, l'ordre compte. Dans un bol, l'ordre ne change rien !",
+        zh: "甜筒讲究上下顺序，而碗里把口味放在一起，顺序不重要！",
+        yue: "甜筒講究上下次序，但係碗入面擺埋一齊就唔理次序啦！",
+      },
+      biggerIdea: {
+        summary: "A tall cone remembers which scoop went on first and second, while a cozy scoop bowl mixes the same two flavors into one happy treat.",
+        formula: "Ordered cones P(4,2) = 4×3 = 12  vs  Unordered bowls C(4,2) = 12/2 = 6",
+        note: "Order matters ⇒ permutations P(n,k). Order ignored ⇒ combinations C(n,k) = P(n,k)/k!.",
+      },
+      mount: (ctx) => mountIceCreamTower(wrapCtx(ctx)),
+    },
+    {
+      id: "bead-necklace-orders",
+      tier: "3-6",
+      icon: "📿",
+      title: "Bead Necklace Orders",
+      prompt: "Drag or tap two beads on the cord to swap them and string every necklace!",
+      speech: {
+        en: "Swap beads along the string to find every unique colorful necklace!",
+        fr: "Échange les perles sur le fil pour découvrir tous les colliers possibles !",
+        zh: "拖动或点击交换串绳上的彩色珠子，找出全部不同的项链排法！",
+        yue: "拉動或者撳兩粒珠仔調換次序，搵出全部唔同嘅頸鏈串法！",
+      },
+      biggerIdea: {
+        summary: "Each spot along the cord picks from the beads that haven't been placed yet—so 3 beads give 3×2×1 = 6 necklaces, and 4 beads give 24!",
+        formula: "n! = n × (n − 1) × … × 1  (3! = 6, 4! = 24)",
+        note: "Unlike closed circular bracelets, a straight string with a clasp remembers left-to-right order.",
+      },
+      mount: (ctx) => mountBeadNecklaceOrders(wrapCtx(ctx)),
+    },
+    {
+      id: "sock-box-pigeonhole",
+      tier: "3-6",
+      icon: "🧦",
+      title: "Socks in Cozy Boxes",
+      prompt: "Drop socks into the boxes until two socks MUST share the same cozy box!",
+      speech: {
+        en: "Drop one more sock than you have boxes, and at least one box has to hold two!",
+        fr: "Avec une chaussette de plus que de boîtes, une boîte contient forcément deux chaussettes !",
+        zh: "放进去的袜子比盒子多一只时，至少有一个盒子必须装两只袜子！",
+        yue: "放入去嘅襪多過個盒一隻時，至少有一個盒一定會裝住兩隻襪！",
+      },
+      biggerIdea: {
+        summary: "Even if you spread socks as evenly as possible—one in each box—the very next sock has nowhere empty left to land!",
+        formula: "k > b  ⇒  at least one box holds ≥ 2 socks",
+        note: "This simple sharing truth grows into Dirichlet's Pigeonhole Principle.",
+      },
+      mount: (ctx) => mountSockBoxPigeonhole(wrapCtx(ctx)),
+    },
+    {
+      id: "grid-street-paths",
+      tier: "3-6",
+      icon: "🐶",
+      title: "Puppy Grid Paths",
+      prompt: "Guide the puppy right → and up ↑ along the streets to find every shortest route home!",
+      speech: {
+        en: "Walk only right and up along the neighborhood blocks to count every way home!",
+        fr: "Marche seulement vers la droite et vers le haut pour compter tous les chemins !",
+        zh: "沿着街区只向右或向上走，数一数小狗回家有多少条最短路线！",
+        yue: "沿住街區只可以向右或者向上行，數下小狗返屋企有幾多條最短路線！",
+      },
+      biggerIdea: {
+        summary: "Every shortest walk takes the exact same number of right steps and up steps—only the order of turns changes!",
+        formula: "Paths on w×h grid = C(w + h, w)  (2×2 ⇒ 6,  3×2 ⇒ 10)",
+        note: "Choosing which steps go right automatically fixes the up steps.",
+      },
+      mount: (ctx) => mountGridStreetPaths(wrapCtx(ctx)),
+    },
+    {
+      id: "fair-pairing-handshakes",
+      tier: "3-6",
+      icon: "🤝",
+      title: "Fair Pairing Handshakes",
+      prompt: "Tap any two friends or dashed ribbons until every pair has shaken hands!",
+      speech: {
+        en: "Connect every pair of friends once with a handshake ribbon and count all pairs!",
+        fr: "Relie chaque paire d'amis une seule fois pour compter toutes les poignées de main !",
+        zh: "让每对朋友握一次手，数一数一共有多少条握手丝带！",
+        yue: "令每對朋友握一次手，數下總共有幾多條握手絲帶！",
+      },
+      biggerIdea: {
+        summary: "Each friend shakes hands with everyone else, and dividing by 2 makes sure A-with-B and B-with-A aren't counted twice!",
+        formula: "Handshakes = n(n − 1) / 2  (3→3, 4→6, 5→10)",
+        note: "These ribbons form the edges of the complete graph Kₙ.",
+      },
+      mount: (ctx) => mountFairPairingHandshakes(wrapCtx(ctx)),
+    },
+    {
+      id: "tower-stack-orders",
+      tier: "3-6",
+      icon: "🧱",
+      title: "Tower Stacking Orders",
+      prompt: "Drag colorful blocks up and down to build all 6 different 3-block towers!",
+      speech: {
+        en: "Swap blocks up and down to discover all six tall tower orders!",
+        fr: "Empile et échange les blocs de haut en bas pour trouver les six tours différentes !",
+        zh: "上下拖动或交换彩色积木，搭出全部六种不同顺序的小高塔！",
+        yue: "上下拉動或者調換彩色積木，砌出全部六種唔同次序嘅小高塔！",
+      },
+      biggerIdea: {
+        summary: "Pick any of 3 blocks for the bottom, 2 remaining blocks for the middle, and 1 block for the top: 3 × 2 × 1 = 6!",
+        formula: "3! = 3 × 2 × 1 = 6 vertical orders",
+        note: "Every tower is a permutation of the three colors.",
+      },
+      mount: (ctx) => mountTowerStackOrders(wrapCtx(ctx)),
+    },
+    {
+      id: "secret-lock-dials",
+      tier: "3-6",
+      icon: "🔒",
+      title: "Secret Lock Combinations",
+      prompt: "Tap each dial wheel to spin picture codes and unlock every treasure combo!",
+      speech: {
+        en: "Spin the lock wheels to discover every secret picture code!",
+        fr: "Fais tourner les roues du cadenas pour trouver tous les codes secrets !",
+        zh: "拨动密码锁上的图案转轮，找出全部秘密组合！",
+        yue: "轉動密碼鎖上面嘅圖案轉輪，搵出全部秘密組合！",
+      },
+      biggerIdea: {
+        summary: "Because each dial spins freely without blocking the others, you multiply the number of pictures on every wheel!",
+        formula: "Total codes = d₁ × d₂ × … × dₘ  (3×3 = 9, 3×3×2 = 18)",
+        note: "Combination locks are actually Cartesian products of dial symbols.",
+      },
+      mount: (ctx) => mountSecretLockDials(wrapCtx(ctx)),
+    },
+    {
+      id: "map-neighbor-colors",
+      tier: "3-6",
+      icon: "🎨",
+      title: "Coloring Without Neighbors",
+      prompt: "Pick paint colors and tap garden patches so no touching neighbors match!",
+      speech: {
+        en: "Paint every garden patch so touching neighbors always wear different colors!",
+        fr: "Colorie chaque parcelle pour que deux voisines n'aient jamais la même couleur !",
+        zh: "给花园地块涂颜色，让相邻的块块永远不撞色！",
+        yue: "幫花園地塊油顏色，令相鄰嘅地塊永遠唔會撞色！",
+      },
+      biggerIdea: {
+        summary: "Proper graph coloring picks one label per region while forbidding shared borders from having the same color—and our 5-patch garden only needs 3 colors!",
+        formula: "χ(G) ≤ Δ(G) + 1   (here χ = 3 colors suffice)",
+        note: "Even giant planar maps never need more than 4 colors (Four-Color Theorem)!",
+      },
+      mount: (ctx) => mountMapNeighborColors(wrapCtx(ctx)),
+    },
+  ];
+
+  window.ComboLab = {
+    clamp,
+    fmt,
+    safeDiv,
+    wrapCtx,
+    moveHandle,
+    addReadout,
+    ctrlRow,
+    makeClickable,
+    fact,
+    comb,
+    perm,
+    derangement,
+    catalan,
+    fib,
+    stirling2,
+    stirling1,
+    bell,
+    gcd,
+    modPow,
+    u1Chapters: initialChapters,
+  };
 
   S.create({
     id: "combinatorics",
     title: "Combinatorics · Outfit Factory",
     icon: "👕",
-    subtitle: "Count outfit pairs, swap animal seats, split candies, and tame huge choices.",
-    help: "Tap and drag directly on the stage in all 12 chapters from Ages 3–6 to PhD. Open 'Open the bigger idea' anytime for the math behind the play.",
-    chapters: [
+    subtitle: "Count outfits, paths, trees, Ramsey parties, Young tableaux, sandpiles & genome assembly.",
+    help: "Tap and drag directly on the stage across 68 chapters in 8 units from Ages 3–6 to PhD + Extra.",
+    initialChapters,
+    units: [
       {
-        id: "outfit-product-grid",
-        tier: "3-6",
+        id: "u1-early-counting",
+        level: "3-6",
+        course: "Early Counting",
+        title: "Unit 1 · Outfits, Orders & Boxes",
+        shortTitle: "Unit 1 · Outfits",
         icon: "👕",
-        title: "Outfit Product Grid",
-        prompt: "Tap every hat-and-shirt card until the whole outfit closet is full!",
-        speech: {
-          en: "Each hat can match every shirt. Tap every square to fill the outfit grid!",
-          fr: "Chaque chapeau va avec chaque chemise. Touche toutes les tenues !",
-          zh: "每顶帽子都能配每件上衣。点一点，找出全部搭配！",
-          yue: "每頂帽都可以襯每件衫。撳下每一格，搵齊全部配搭！",
-        },
-        biggerIdea: {
-          summary: "When two choices don't get in each other's way, every row of hats pairs with every column of shirts—so you multiply instead of guessing!",
-          formula: "|H × S| = m × n  (2×3 = 6, 3×3 = 9, 3×4 = 12)",
-          note: "This Cartesian product grid is the Product Rule of counting—the bedrock of probability sample spaces.",
-        },
-        mount: (ctx) => mountOutfitProductGrid(wrapCtx(ctx)),
+        script: "units/u1-early-counting.js",
+        chapters: initialChapters.map((c) => ({
+          id: c.id,
+          tier: c.tier,
+          title: c.title,
+          icon: c.icon,
+          prompt: c.prompt,
+          formula: c.biggerIdea.formula,
+        })),
       },
       {
-        id: "ice-cream-tower",
-        tier: "3-6",
-        icon: "🍦",
-        title: "Cone Order vs Scoop Bowl",
-        prompt: "Stack cones where top-vs-bottom matters, or bowls where scoops mix together!",
-        speech: {
-          en: "On a cone, strawberry on top is different from chocolate on top. In a bowl, they are the same!",
-          fr: "Sur un cornet, l'ordre compte. Dans un bol, l'ordre ne change rien !",
-          zh: "甜筒讲究上下顺序，而碗里把口味放在一起，顺序不重要！",
-          yue: "甜筒講究上下次序，但係碗入面擺埋一齊就唔理次序啦！",
-        },
-        biggerIdea: {
-          summary: "A tall cone remembers which scoop went on first and second, while a cozy scoop bowl mixes the same two flavors into one happy treat.",
-          formula: "Ordered cones P(4,2) = 4×3 = 12  vs  Unordered bowls C(4,2) = 12/2 = 6",
-          note: "Order matters ⇒ permutations P(n,k). Order ignored ⇒ combinations C(n,k) = P(n,k)/k!.",
-        },
-        mount: (ctx) => mountIceCreamTower(wrapCtx(ctx)),
+        id: "u2-counting-principles",
+        level: "7-12",
+        course: "Counting Principles",
+        title: "Unit 2 · Trees, Stars & Bars, Venn & Brackets",
+        shortTitle: "Unit 2 · Counting",
+        icon: "🌳",
+        script: "units/u2-counting-principles.js",
+        chapters: [
+          { id: "multiplication-tree", tier: "7-12", title: "Multiplication Decision Trees", icon: "🌳", prompt: "Tap branches or toggle stage sizes to watch the decision tree multiply leaves!", formula: "Total leaves = b₁ × b₂ × b₃" },
+          { id: "factorial-lineup", tier: "7-12", title: "Animal Lineup n!", icon: "🐾", prompt: "Drag or tap animal friends to swap spots and discover every lineup!", formula: "n! = n × (n − 1) × … × 1" },
+          { id: "pigeonhole-socks", tier: "7-12", title: "Pigeonhole Socks", icon: "🧦", prompt: "Drag the sock handle or tap drawers in the dark until a matching pair is forced!", formula: "k > c ⇒ ≥ ⌈k/c⌉ ≥ 2 in one box" },
+          { id: "stars-and-bars", tier: "7-12", title: "Stars & Bars Candy Dividers", icon: "🍬", prompt: "Slide the divider bars between candies to split n sweets into k jars!", formula: "C(n + k − 1, k − 1)" },
+          { id: "inclusion-exclusion-venn", tier: "7-12", title: "Inclusion-Exclusion Venn", icon: "⭕", prompt: "Drag the ↔ overlap handle and tap tokens to stop double-counting!", formula: "|A∪B| = |A| + |B| − |A∩B|" },
+          { id: "derangements-hat-swap", tier: "7-12", title: "Derangements !n & Secret Santa", icon: "🎩", prompt: "Swap hats between guests until NO guest wears their own hat back!", formula: "!n = n! ∑ (−1)^k / k! ≈ n!/e" },
+          { id: "lattice-grid-walks", tier: "7-12", title: "Lattice Grid Walks & Obstacles", icon: "🗺️", prompt: "Tap grid corners to add or clear puddles and watch DP route counts update live!", formula: "W(x,y) = W(x−1,y) + W(x,y−1)" },
+          { id: "tournament-brackets", tier: "7-12", title: "Knockout vs Round-Robin Brackets", icon: "🏆", prompt: "Tap teams to crown winners and compare n−1 knockout games vs C(n,2) round-robin!", formula: "Knockout: n − 1 vs Round-Robin: C(n,2)" },
+        ],
       },
       {
-        id: "factorial-lineup",
-        tier: "7-12",
-        icon: "🐾",
-        title: "Animal Lineup n!",
-        prompt: "Drag or tap animal friends to swap spots and discover every lineup!",
-        speech: {
-          en: "Swap the animal friends in line! Watch how choices shrink from n down to one.",
-          fr: "Échange les amis animaux dans la file pour trouver toutes les n factorielle façons !",
-          zh: "交换小动物的排队位置，找出全部 n 的阶乘种排法！",
-          yue: "調換小動物嘅排隊次序，搵出全部 n 階乘種排法！",
-        },
-        biggerIdea: {
-          summary: "Whoever stands first has all n spots open, the next friend picks from n−1 spots, and so on until the last friend slips into the one spot left.",
-          formula: "n! = n × (n − 1) × … × 2 × 1   (3! = 6,  4! = 24)",
-          note: "Factorial n! grows explosively: 10! is already over 3.6 million lineups.",
-        },
-        mount: (ctx) => mountFactorialLineup(wrapCtx(ctx)),
-      },
-      {
-        id: "pigeonhole-socks",
-        tier: "7-12",
-        icon: "🧦",
-        title: "Pigeonhole Socks",
-        prompt: "Drag the sock handle or tap drawers in the dark until a matching pair is forced!",
-        speech: {
-          en: "If you have three sock colors and pull four socks in the dark, a matching pair is guaranteed!",
-          fr: "Avec c couleurs, tirer c plus une chaussettes garantit toujours une paire !",
-          zh: "如果有c种颜色的袜子，盲摸c加1只就一定会凑成一双！",
-          yue: "如果有c種顏色嘅襪，喺黑盒抽出c加1隻就一定配成一對！",
-        },
-        biggerIdea: {
-          summary: "Even if the universe tries its hardest to give you one of every color, the very next sock has nowhere new to hide—it has to make a pair!",
-          formula: "k > c  ⇒  at least one color has ≥ ⌈k/c⌉ ≥ 2 socks",
-          note: "Dirichlet's Pigeonhole Principle proves existence without knowing which specific color matched.",
-        },
-        mount: (ctx) => mountPigeonholeSocks(wrapCtx(ctx)),
-      },
-      {
-        id: "choose-committee-ncr",
-        tier: "hs",
-        icon: "👥",
-        title: "Permutations vs Choose nCr",
-        prompt: "Pick k teammates, then collapse k! duplicate orderings into C(n,k)!",
-        speech: {
-          en: "Permutations count every seating order. Divide by k factorial to collapse them into combinations!",
-          fr: "Divise les arrangements par k factorielle pour obtenir les combinaisons C(n, k) !",
-          zh: "排列数除以 k 的阶乘，把相同小队的不同顺序合并，就得到组合数！",
-          yue: "將排列數除以 k 階乘，合併同一隊嘅唔同排法，就係組合數！",
-        },
-        biggerIdea: {
-          summary: "Every committee of k teammates can stand in k! different lines, so dividing P(n,k) by k! bundles all identical teams into one choice.",
-          formula: "C(n,k) = P(n,k) / k! = n! / (k!(n−k)!) = C(n, n−k)",
-          note: "Choosing k people for the team automatically chooses n−k people for the bench—that's why C(n,k) = C(n,n−k).",
-        },
-        mount: (ctx) => mountChooseCommittee(wrapCtx(ctx)),
-      },
-      {
-        id: "pascal-triangle-paths",
-        tier: "hs",
+        id: "u3-hs-combinatorics",
+        level: "hs",
+        course: "High School Combinatorics",
+        title: "Unit 3 · Binomials, Catalan, Euler & Hall",
+        shortTitle: "Unit 3 · HS Combo",
         icon: "🔺",
-        title: "Pascal's Triangle & Grid Paths",
-        prompt: "Tap any Pascal number or walk → and ↑ on the street grid to count paths!",
-        speech: {
-          en: "Every number in Pascal's triangle adds the two shoulders above it, and equals the grid paths there!",
-          fr: "Chaque nombre du triangle de Pascal est la somme des deux au-dessus et compte les chemins !",
-          zh: "杨辉三角的每个数等于上方两数之和，也等于网格上的最短路径数！",
-          yue: "巴斯卡三角形入面每個數等於上面兩個數相加，亦等於格仔最短路徑數！",
-        },
-        biggerIdea: {
-          summary: "To reach any corner on a city grid, your very last step came from the left or from below—just like adding the two numbers right above in Pascal's Triangle!",
-          formula: "C(n,k) = C(n−1,k−1) + C(n−1,k)   and   ∑ C(n,k) = 2ⁿ",
-          note: "Each row sum equals 2ⁿ because every of the n items is independently either in or out of a subset.",
-        },
-        mount: (ctx) => mountPascalTrianglePaths(wrapCtx(ctx)),
+        script: "units/u3-hs-combinatorics.js",
+        chapters: [
+          { id: "choose-committee-ncr", tier: "hs", title: "Permutations vs Choose nCr", icon: "👥", prompt: "Pick k teammates, then collapse k! duplicate orderings into C(n,k)!", formula: "C(n,k) = P(n,k) / k!" },
+          { id: "pascal-triangle-paths", tier: "hs", title: "Pascal's Triangle & Grid Paths", icon: "🔺", prompt: "Tap any Pascal number or walk → and ↑ on the street grid to count paths!", formula: "C(n,k) = C(n−1,k−1) + C(n−1,k)" },
+          { id: "pigeonhole-proofs-mod", tier: "hs", title: "Pigeonhole Modular & Square Proofs", icon: "🎯", prompt: "Drop dots into unit sub-squares or pick integers mod m until a collision forces a proof!", formula: "k > m² ⇒ two dots within √2/m" },
+          { id: "catalan-parentheses-dyck", tier: "hs", title: "Catalan Mountain Dyck Paths", icon: "⛰️", prompt: "Climb ↗ Up and ↘ Down to trace valid mountains that never dip under water!", formula: "Cₙ = C(2n,n) / (n + 1)" },
+          { id: "fibonacci-domino-tilings", tier: "hs", title: "Fibonacci Domino Tilings", icon: "🀫", prompt: "Tap board slots to place 1×1 squares or 1×2 dominoes and verify F_{n+1} tilings!", formula: "T(n) = T(n−1) + T(n−2) = Fₙ₊₁" },
+          { id: "eulerian-konigsberg-bridges", tier: "hs", title: "Eulerian Trails & Königsberg", icon: "🌉", prompt: "Cross bridges across the Pregel river, or build an 8th bridge to unlock an Eulerian trail!", formula: "Euler trail ⇔ 0 or 2 odd-degree vertices" },
+          { id: "bipartite-hall-marriage", tier: "hs", title: "Bipartite Matching & Hall's Theorem", icon: "💞", prompt: "Tap edges to match workers to jobs, or spot Hall's bottleneck where |N(S)| < |S|!", formula: "Perfect matching ⇔ ∀S, |N(S)| ≥ |S|" },
+          { id: "multinomial-circular-burnside", tier: "hs", title: "Multinomial Words & Circular Seating", icon: "🎡", prompt: "Swap word letters for n!/(a!b!c!) anagrams or spin circular seats to divide out rotations!", formula: "n! / (a!b!c!)  |  (n−1)! circular" },
+        ],
       },
       {
-        id: "stars-and-bars",
-        tier: "ug",
-        icon: "🍬",
-        title: "Stars & Bars Candy Dividers",
-        prompt: "Slide the divider bars between candies to split n sweets into k jars!",
-        speech: {
-          en: "Slide the bars between the candies! Each bar arrangement splits n candies across k jars.",
-          fr: "Glisse les barres entre les bonbons pour partager n étoiles dans k bocaux !",
-          zh: "拖动隔板把 n 颗糖果分进 k 个罐子，这就是隔板法组合公式！",
-          yue: "拉動分隔棒將 n 粒糖分入 k 個樽，呢個就係隔板法組合公式！",
-        },
-        biggerIdea: {
-          summary: "Line up n candies and k−1 wooden dividers in a row. Wherever you drop the dividers instantly decides how many sweets land in each jar!",
-          formula: "x₁ + … + x_k = n (x_i ≥ 0): C(n+k−1, k−1)  |  (x_i ≥ 1): C(n−1, k−1)",
-          note: "Stars and Bars turns integer composition equations into choosing divider slots along a line.",
-        },
-        mount: (ctx) => mountStarsAndBars(wrapCtx(ctx)),
-      },
-      {
-        id: "inclusion-exclusion-venn",
-        tier: "ug",
-        icon: "⭕",
-        title: "Inclusion-Exclusion Venn",
-        prompt: "Drag the ↔ overlap handle and tap tokens to stop double-counting!",
-        speech: {
-          en: "Drag the circles together! Subtract the overlap so shared tokens are only counted once.",
-          fr: "Rapproche les cercles et soustrais l'intersection pour ne compter chaque jeton qu'une fois !",
-          zh: "把圆圈拉近重叠，减去交集就能避免重复计数！",
-          yue: "將圓圈拉近重疊，減去重疊部分就唔會重複數啦！",
-        },
-        biggerIdea: {
-          summary: "Adding Circle A and Circle B counts every token sitting in the middle overlap twice—so Inclusion-Exclusion gently takes the overlap back out once.",
-          formula: "|A∪B| = |A|+|B|−|A∩B|   |   |A∪B∪C| = ∑|A| − ∑|A∩B| + |A∩B∩C|",
-          note: "For 3 sets, subtracting pairwise overlaps removes the triple center 3 times after adding it 3 times—so +|A∩B∩C| restores it!",
-        },
-        mount: (ctx) => mountInclusionExclusionVenn(wrapCtx(ctx)),
-      },
-      {
-        id: "catalan-parentheses-dyck",
-        tier: "ms",
-        icon: "⛰️",
-        title: "Catalan Mountain Dyck Paths",
-        prompt: "Climb ↗ Up and ↘ Down to trace valid mountains that never dip under water!",
-        speech: {
-          en: "Climb up and down without dipping below sea level to build Catalan mountains and balanced brackets!",
-          fr: "Monte et descends sans passer sous la mer pour tracer les chemins de Catalan !",
-          zh: "向上爬再向下走，不掉进海平面以下，就能画出卡特兰山脉和合法括号！",
-          yue: "向上行再向下行，唔跌落海平面以下，就可以畫出卡特蘭山脈同合法括號！",
-        },
-        biggerIdea: {
-          summary: "Every mountain hike that stays above sea level matches a tidy string of opening and closing parentheses—and André's reflection trick counts them cleanly.",
-          formula: "C_n = (1/(n+1)) C(2n, n)   (C₂ = 2, C₃ = 5, C₄ = 14)",
-          note: "Catalan numbers also count binary trees, polygon triangulations, and stack-sortable permutations.",
-        },
-        mount: (ctx) => mountCatalanMountainDyck(wrapCtx(ctx)),
-      },
-      {
-        id: "derangements-hat-swap",
-        tier: "ms",
-        icon: "🎩",
-        title: "Derangements !n & Hat Swaps",
-        prompt: "Swap hats between guests until NO guest wears their own hat back!",
-        speech: {
-          en: "Swap the guests' hats so nobody gets their own hat! Watch the ratio approach one over e.",
-          fr: "Échange les chapeaux pour que personne ne retrouve le sien : le rapport tend vers 1 sur e !",
-          zh: "交换客人的帽子，让每个人都拿不到自己的帽子，比例会逼近 e 分之一！",
-          yue: "調換客人嘅帽，令到無人戴返自己頂帽，比例會接近 e 分之一！",
-        },
-        biggerIdea: {
-          summary: "Imagine guests tossing hats into the air in the dark. A derangement is a scramble with zero lucky matches—and roughly 36.8% of scrambles pull it off!",
-          formula: "!n = n! ∑_{k=0}^n (−1)^k / k!   ⇒   lim (!n / n!) = 1/e ≈ 36.79%",
-          note: "Derived directly by Inclusion-Exclusion over fixed-point sets F_i = {guest i keeps hat i}.",
-        },
-        mount: (ctx) => mountDerangementsHatSwap(wrapCtx(ctx)),
-      },
-      {
-        id: "generating-functions-coins",
-        tier: "phd",
-        icon: "💰",
-        title: "Generating Function Coins",
-        prompt: "Toggle coin bags and drag the S handle to read [xˢ] combinations off a polynomial!",
-        speech: {
-          en: "Multiply coin polynomials together and drag S to read how many ways make that exact sum!",
-          fr: "Multiplie les polynômes de pièces et lis le coefficient de x puissance S !",
-          zh: "把硬币多项式相乘，拖动目标总和 S，就能直接读出凑出 S 的方案数！",
-          yue: "將銀仔多項式乘埋一齊，拉動目標總和 S 就可以讀出有幾多種方法！",
-        },
-        biggerIdea: {
-          summary: "Exponents add when polynomials multiply—so each coin bag becomes a neat bracket, and the coefficient in front of xˢ counts every exact way to pay S cents!",
-          formula: "[xˢ] (1+x+x²)(1+x²+x⁴)(1+x⁵) = # of coin selections summing to S",
-          note: "Ordinary generating functions convert constrained integer partition problems into polynomial multiplication and Cauchy residues.",
-        },
-        mount: (ctx) => mountGeneratingFunctionCoins(wrapCtx(ctx)),
-      },
-      {
-        id: "ramsey-party-k6",
-        tier: "phd",
+        id: "u4-ug-enumerative",
+        level: "ug",
+        course: "Undergraduate Enumerative & Graph Theory",
+        title: "Unit 4 · Generating Functions, Trees & Extremal",
+        shortTitle: "Unit 4 · UG Enum",
         icon: "🕸️",
-        title: "Ramsey Party R(3,3) = 6",
-        prompt: "Paint every edge Red or Blue and try to dodge a single-color triangle!",
-        speech: {
-          en: "Try coloring every line red or blue without making a same-color triangle. Five guests succeed, six is impossible!",
-          fr: "Essaie d'éviter un triangle unicolore : possible à cinq sommets, impossible à six !",
-          zh: "用红蓝两色连线，试着避开同色三角形：五个人可以做到，六个人绝对不可能！",
-          yue: "用紅藍兩色畫線，試下避開同色三角形：五個人做到，六個人絕對冇可能！",
-        },
-        biggerIdea: {
-          summary: "With 5 party guests, a tidy red pentagon and blue star keeps every triangle mixed. Invite a 6th guest, and pure chaos vanishes—a monochromatic triangle MUST appear!",
-          formula: "R(3,3) = 6: every 2-coloring of K₆ contains a monochromatic K₃",
-          note: "Proof: Guest 1 has 5 edges ⇒ ≥3 share one color (say Red to {u,v,w}). Any Red edge in {u,v,w} closes a Red K₃; otherwise {u,v,w} is a Blue K₃.",
-        },
-        mount: (ctx) => mountRamseyPartyK6(wrapCtx(ctx)),
+        script: "units/u4-ug-enumerative.js",
+        chapters: [
+          { id: "generating-functions-coins", tier: "ug", title: "Generating Function Coins", icon: "💰", prompt: "Toggle coin bags and drag the S handle to read [xˢ] combinations off a polynomial!", formula: "[xˢ] ∏ (1 + x^{cᵢ} + …)" },
+          { id: "exponential-generating-functions", tier: "ug", title: "Exponential Generating Functions", icon: "📈", prompt: "Compare OGF vs EGF coefficients n![xⁿ/n!] for labeled sequences, sets, and derangements!", formula: "e^{−x}/(1−x) = ∑ !n · xⁿ/n!" },
+          { id: "stirling-numbers-kinds", tier: "ug", title: "Stirling Numbers 1st & 2nd Kind", icon: "🌀", prompt: "Split n elements into k cycles c(n,k) or k non-empty blocks S(n,k)!", formula: "xⁿ = ∑ S(n,k) x^{k̲}" },
+          { id: "bell-set-partitions", tier: "ug", title: "Bell Numbers & Set Partitions", icon: "🔔", prompt: "Assign elements into groups to explore all Bₙ set partitions and Bell's recurrence!", formula: "Bₙ₊₁ = ∑ C(n,k) Bₖ" },
+          { id: "prufer-cayley-trees", tier: "ug", title: "Prüfer Codes & Cayley's nⁿ⁻²", icon: "🌲", prompt: "Tap Prüfer digits or prune the smallest leaf to walk the tree ↔ sequence bijection!", formula: "# labeled trees on n = nⁿ⁻²" },
+          { id: "chromatic-polynomials", tier: "ug", title: "Chromatic Polynomials P(G, k)", icon: "🎨", prompt: "Test k-colorings on graphs and step deletion-contraction P(G) = P(G−e) − P(G/e)!", formula: "P(G,k) = P(G−e,k) − P(G/e,k)" },
+          { id: "ramsey-party-k6", tier: "ug", title: "Ramsey Party R(3,3) = 6", icon: "🕸️", prompt: "Paint every edge Red or Blue and try to dodge a single-color triangle!", formula: "R(3,3) = 6" },
+          { id: "turan-extremal-graphs", tier: "ug", title: "Turán Triangle-Free Graphs", icon: "📐", prompt: "Add edges on n vertices without making a triangle and test Mantel's ⌊n²/4⌋ ceiling!", formula: "ex(n, K₃) = ⌊n² / 4⌋" },
+          { id: "polya-necklace-enumeration", tier: "ug", title: "Pólya Necklace Enumeration", icon: "📿", prompt: "Rotate and flip k-colored rings to verify Pólya's cycle-index average!", formula: "Z_G(k, k, …) = (1/|G|) ∑ k^{c(g)}" },
+          { id: "sperner-chains-posets", tier: "ug", title: "Sperner Antichains & Posets", icon: "💎", prompt: "Pick subsets in the Boolean lattice Bₙ to build the largest incomparable antichain!", formula: "max |A| = C(n, ⌊n/2⌋)" },
+        ],
+      },
+      {
+        id: "u5-ms-algebraic",
+        level: "ms",
+        course: "Graduate Algebraic & Spectral Combinatorics",
+        title: "Unit 5 · Tableaux, Matroids, Tutte & Expanders",
+        shortTitle: "Unit 5 · MS Algebraic",
+        icon: "📊",
+        script: "units/u5-ms-algebraic.js",
+        chapters: [
+          { id: "young-tableaux-hooks", tier: "ms", title: "Young Tableaux & Hook-Length", icon: "📊", prompt: "Tap any box in a Ferrers diagram to inspect its hook length and compute f^λ!", formula: "f^λ = n! / ∏ h(□)" },
+          { id: "rsk-correspondence", tier: "ms", title: "RSK Insertion Correspondence", icon: "📥", prompt: "Step numbers into (P, Q) Young tableaux and watch row 1 equal the longest increasing subseq!", formula: "w ↔ (P, Q),  |P₁| = LIS(w)" },
+          { id: "symmetric-schur-polynomials", tier: "ms", title: "Symmetric Schur Polynomials", icon: "💠", prompt: "Fill semistandard Young tableaux (SSYT) to build s_λ(x₁, x₂, x₃) monomial by monomial!", formula: "s_λ(x) = ∑_{T∈SSYT} x^{wt(T)}" },
+          { id: "matroids-greedy-bases", tier: "ms", title: "Matroids & Greedy Bases", icon: "⚖️", prompt: "Toggle edges or vectors to verify exchange axioms and watch Greedy find the max-weight basis!", formula: "I₁,I₂∈𝓘, |I₁|<|I₂| ⇒ ∃e: I₁∪{e}∈𝓘" },
+          { id: "tutte-polynomial-trees", tier: "ms", title: "Tutte Polynomial & Spanning Trees", icon: "🌿", prompt: "Delete or contract edges to evaluate T_G(1,1) spanning trees and T_G(2,0) acyclic orientations!", formula: "T_G(x,y) = T_{G−e} + T_{G/e}" },
+          { id: "lovasz-local-lemma", tier: "ms", title: "Lovász Local Lemma Intuition", icon: "🎲", prompt: "Drag probability p and dependency degree d across e·p·(d+1) ≤ 1 to dodge all bad events!", formula: "e·p·(d + 1) ≤ 1 ⇒ P(∩ Āᵢ) > 0" },
+          { id: "szemeredi-regularity-3ap", tier: "ms", title: "Szemerédi Regularity & 3-APs", icon: "🟦", prompt: "Toggle edges to test ε-regular bipartite density and spot monochromatic 3-term progressions!", formula: "|d(X,Y) − d(A,B)| ≤ ε" },
+          { id: "expander-spectral-gap", tier: "ms", title: "Expander Graphs & Spectral Gap", icon: "🕸️", prompt: "Compare cycle vs expander graphs, watch lazy random walks mix, and track λ₁ − λ₂!", formula: "h(G) ≥ (d − λ₂) / 2" },
+        ],
+      },
+      {
+        id: "u6-ms-phd-probabilistic",
+        level: "phd",
+        course: "Probabilistic, Analytic & Geometric Combinatorics",
+        title: "Unit 6 · Random Graphs, Designs, Ehrhart & Clusters",
+        shortTitle: "Unit 6 · Prob & Geom",
+        icon: "🔬",
+        script: "units/u6-ms-phd-probabilistic.js",
+        chapters: [
+          { id: "analytic-singularity-transfer", tier: "ms", title: "Analytic Singularity Transfer", icon: "🌀", prompt: "Drag dominant pole ρ in ℂ to watch coefficient asymptotics [zⁿ]f(z) ~ C·ρ⁻ⁿ·n^{α−1}!", formula: "[zⁿ](1 − z/ρ)^{−α} ~ ρ⁻ⁿ n^{α−1}/Γ(α)" },
+          { id: "random-graph-phase-transition", tier: "ms", title: "Random Graphs G(n,p) Giant Component", icon: "🌐", prompt: "Drag mean degree c = np past c = 1 to watch the giant component snap into existence!", formula: "c = np > 1 ⇒ θ = 1 − e^{−cθ} > 0" },
+          { id: "probabilistic-alteration-moment", tier: "ms", title: "Probabilistic Alteration & 2nd Moment", icon: "🧪", prompt: "Tune edge probability p to delete bad triangles and survive with a large independent set!", formula: "α(G) ≥ n − (n choose 3)p³ / …" },
+          { id: "steiner-triple-systems", tier: "ms", title: "Steiner Triple Systems STS(7)", icon: "🌟", prompt: "Tap lines on the Fano plane PG(2,2) so every pair of 7 points meets in a unique triple!", formula: "b = v(v − 1) / 6  (STS(7): 7 blocks)" },
+          { id: "ehrhart-lattice-polynomials", tier: "phd", title: "Ehrhart Lattice Polynomials", icon: "📐", prompt: "Dilate a lattice polygon by t = 1..4 and verify L_P(t) = Area·t² + ½∂·t + 1!", formula: "L_P(t) = Vol(P)·tᵈ + … + 1" },
+          { id: "hyperplane-zaslavsky-regions", tier: "phd", title: "Hyperplanes & Zaslavsky Regions", icon: "✂️", prompt: "Drag arrangement lines into concurrency to watch regions drop per Zaslavsky's χ_A(−1)!", formula: "r(𝒜) = (−1)ⁿ χ_𝒜(−1)" },
+          { id: "cluster-associahedron", tier: "phd", title: "Cluster Algebras & Associahedra", icon: "💠", prompt: "Flip polygon diagonals to mutate cluster variables via Ptolemy's exchange x·x' = ac + bd!", formula: "xᵢ x'ᵢ = xₐx_c + x_b x_d" },
+          { id: "flag-algebras-mantel", tier: "phd", title: "Flag Algebras & Cauchy-Schwarz", icon: "🚩", prompt: "Tune edge density p and graph balance to verify Razborov's flag sum-of-squares Mantel bound!", formula: "t(K₃, G) ≥ 0 ⇒ t(K₂) ≤ 1/2" },
+        ],
+      },
+      {
+        id: "u7-phd-frontiers",
+        level: "phd",
+        course: "PhD Combinatorial Frontiers",
+        title: "Unit 7 · Incidences, VC, Sandpiles & Graphons",
+        shortTitle: "Unit 7 · PhD Frontiers",
+        icon: "🧬",
+        script: "units/u7-phd-frontiers.js",
+        chapters: [
+          { id: "szemeredi-trotter-incidences", tier: "phd", title: "Szemerédi-Trotter Incidences", icon: "✨", prompt: "Drag lines across a point grid to maximize incidences and test the (mn)^{2/3} + m + n bound!", formula: "I(P, L) = O((mn)^{2/3} + m + n)" },
+          { id: "vc-dimension-sauer-shelah", tier: "phd", title: "VC Dimension & Sauer-Shelah", icon: "🎯", prompt: "Drag classifier cutoffs or toggle points to shatter subsets and test the Sauer-Shelah cap!", formula: "|ℱ| ≤ ∑_{i=0}^d C(n, i)" },
+          { id: "additive-cauchy-davenport", tier: "phd", title: "Cauchy-Davenport & Sumsets A+A", icon: "➕", prompt: "Pick elements A ⊆ ℤₚ to squeeze |A+A| down to min(p, 2|A| − 1) in arithmetic progressions!", formula: "|A + B| ≥ min(p, |A| + |B| − 1)" },
+          { id: "coxeter-bruhat-intervals", tier: "phd", title: "Coxeter Groups & Bruhat Poset", icon: "🪢", prompt: "Apply adjacent swaps sᵢ in S₃/S₄ to climb the Bruhat interval and track inversion length ℓ(w)!", formula: "u ≤ v ⇔ subword of reduced expr" },
+          { id: "permanent-vs-determinant", tier: "phd", title: "Permanent vs Determinant (#P)", icon: "🧮", prompt: "Toggle matrix entries to watch det(M) cancel with ±signs while perm(M) counts every matching!", formula: "perm(A) = ∑_{σ∈Sₙ} ∏ A_{i,σ(i)}" },
+          { id: "chip-firing-sandpile", tier: "phd", title: "Chip-Firing & Abelian Sandpile", icon: "⏳", prompt: "Tap grid cells to drop sand grains and watch toppling cascades reach recurrent states!", formula: "xᵢ ≥ deg(i) ⇒ fire xᵢ − 4, +1 nbrs" },
+          { id: "tropical-grassmannian-trees", tier: "phd", title: "Tropical Grassmannian Trees", icon: "🌴", prompt: "Drag tropical Plücker weights wᵢⱼ to satisfy the tropical 3-term relation and morph 4-leaf trees!", formula: "max(w₁₂+w₃₄, w₁₃+w₂₄, w₁₄+w₂₃) achieved ≥2×" },
+          { id: "graphons-homomorphism-density", tier: "phd", title: "Graphons & Homomorphism Density", icon: "🟦", prompt: "Switch or paint symmetric kernel W(x,y) to integrate edge density t(K₂,W) and triangle t(K₃,W)!", formula: "t(F, W) = ∫ ∏_{(i,j)∈E} W(xᵢ,xⱼ) dx" },
+        ],
+      },
+      {
+        id: "u8-extra-applications",
+        level: "ug",
+        isExtra: true,
+        course: "Extra Material · Real-World & Challenge Labs",
+        title: "Unit 8 · Genomes, Ising, Voting & Challenge Labs",
+        shortTitle: "Unit 8 · Extra Labs",
+        icon: "🌟",
+        script: "units/u8-extra-applications.js",
+        chapters: [
+          { id: "extra-dna-debruijn-assembly", tier: "ug", isExtra: true, title: "DNA k-mer de Bruijn Assembly", icon: "🧬", prompt: "Step an Eulerian path across overlapping 3-mers to assemble the full DNA strand!", formula: "Euler path in de Bruijn G_{k−1} ⇒ read" },
+          { id: "extra-rubiks-burnside-count", tier: "ug", isExtra: true, title: "Rubik's Cube & Burnside Count", icon: "🧊", prompt: "Spin symmetry transformations of a 2×2 face to average fixed colorings via Burnside's Lemma!", formula: "|X/G| = (1/|G|) ∑ |X^g|" },
+          { id: "extra-ising-dimer-tilings", tier: "phd", isExtra: true, title: "Ising Spins & Dimer Tilings", icon: "🧲", prompt: "Flip lattice spins or domino dimers to compute Boltzmann energy H = −J ∑ sᵢsⱼ and Z!", formula: "Z(β) = ∑_σ exp(−β H(σ))" },
+          { id: "extra-latin-square-sudoku", tier: "7-12", isExtra: true, title: "Latin Squares & Orthogonal Pairs", icon: "🔢", prompt: "Tap cells to finish the 3×3 number-and-letter grid so every pair appears once!", formula: "Every row & column is a permutation" },
+          { id: "extra-network-coding-butterfly", tier: "ms", isExtra: true, title: "Network Coding Butterfly Graph", icon: "🦋", prompt: "Toggle XOR coding at the bottleneck edge so BOTH receivers recover both packets a and b!", formula: "a ⊕ b at bottleneck ⇒ {a, b} at both sinks" },
+          { id: "extra-challenge-ramsey-k5", tier: "3-6", isExtra: true, title: "Challenge: Paint K₅ Safe!", icon: "⭐", prompt: "Paint all 10 star-and-pentagon lines Red or Blue without making a single-color triangle!", formula: "K₅ safe 2-coloring (R(3,3) > 5)" },
+          { id: "extra-rna-catalan-folding", tier: "hs", isExtra: true, title: "RNA Secondary Structure Folding", icon: "🧬", prompt: "Pair RNA bases A–U and G–C with noncrossing arcs to discover Catalan hairpin folds!", formula: "Noncrossing arcs on n pairs = Cₙ" },
+          { id: "extra-arrows-voting-paradox", tier: "hs", isExtra: true, title: "Arrow's Voting & Condorcet Cycles", icon: "🗳️", prompt: "Drag voter group sizes to trigger a Condorcet rock-paper-scissors cycle A ≻ B ≻ C ≻ A!", formula: "No IIA, non-dictatorial, unanimous rule" },
+          { id: "extra-kidney-exchange-matching", tier: "ug", isExtra: true, title: "Optimal Kidney Exchange Matching", icon: "🏥", prompt: "Select compatible 2-cycles and 3-cycles on the donor graph to maximize patient transplants!", formula: "max ∑ |Cᵢ| over vertex-disjoint cycles" },
+        ],
       },
     ],
   });
+
+  document.title = "Combinatorics · Outfit Factory · Baby Apps";
 })();
