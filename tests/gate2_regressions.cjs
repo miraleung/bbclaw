@@ -279,7 +279,26 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       );
     }
 
-    // 4a. Sharing Factory (baby_long_division) all 14 chapters at 800x600 & 1024x768
+    // 4a. Sharing Factory (baby_long_division) 68 chapters (Ch.0-13 across Unit 1 & Unit 2 + sampled expanded units) at 800x600 & 1024x768
+    const longDivExpandedSamples = [
+      "decimal-repeating-lab",
+      "prime-factor-tree",
+      "polynomial-long-division",
+      "synthetic-factor-theorem",
+      "euclidean-gcd-tiler",
+      "modular-inverse-wheel",
+      "finite-field-poly",
+      "chinese-remainder-grid",
+      "gaussian-norm-domain",
+      "barrett-reduction-lab",
+      "newton-raphson-reciprocal",
+      "continued-fractions",
+      "fermat-totient-rsa",
+      "reed-solomon-syndrome",
+      "srt-radix4-divider",
+      "eisenstein-hex-division",
+    ];
+
     for (const vp of [
       { width: 800, height: 600 },
       { width: 1024, height: 768 },
@@ -287,21 +306,65 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       await page.setViewportSize(vp);
       await page.goto(`${base}/baby_long_division/index.html?chapter=0`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(".stem-svg");
-      const chCount = await page.locator(".stem-chapter-pill").count();
-      assert.equal(chCount, 14, `baby_long_division must have 14 chapters, got ${chCount}`);
+
+      await page.locator(".stem-all-btn").click();
+      const dialog = page.locator("dialog.stem-chapter-dialog");
+      assert.ok(await dialog.evaluate((el) => el.open), "baby_long_division All Chapters dialog opens");
+      const chCount = await dialog.locator(".stem-dialog-card").count();
+      assert.ok(chCount >= 60 && chCount <= 100, `baby_long_division must have 60..100 chapters, got ${chCount}`);
+      const allCardIds = await dialog.locator(".stem-dialog-card").evaluateAll((els) =>
+        els.map((el) => el.dataset.chapterId),
+      );
+      await dialog.locator(".stem-dialog-close").click();
 
       for (let idx = 0; idx < 14; idx++) {
-        if (idx > 0) {
-          await page.goto(`${base}/baby_long_division/index.html?chapter=${idx}`, { waitUntil: "domcontentloaded" });
-          await page.waitForSelector(".stem-svg");
+        if (idx === 9) {
+          // Jump into Unit 2 via All Chapters modal for Ch.9-13
+          await page.locator(".stem-all-btn").click();
+          await dialog.locator(".stem-dialog-card").nth(9).click();
+          await page.waitForFunction(
+            (id) =>
+              document.querySelector('.stem-chapter-pill[aria-selected="true"]')?.getAttribute("data-chapter-id") === id &&
+              Boolean(document.querySelector(".stem-svg")) &&
+              !document.querySelector(".stem-stage-loading"),
+            allCardIds[9],
+          );
+        } else if (idx > 0) {
+          await page.getByRole("button", { name: "Next chapter" }).click();
+          await page.waitForFunction(
+            (id) =>
+              document.querySelector('.stem-chapter-pill[aria-selected="true"]')?.getAttribute("data-chapter-id") === id &&
+              Boolean(document.querySelector(".stem-svg")) &&
+              !document.querySelector(".stem-stage-loading"),
+            allCardIds[idx],
+          );
         }
         const chId = await page
           .locator('.stem-chapter-pill[aria-selected="true"]')
           .getAttribute("data-chapter-id");
+        assert.equal(chId, allCardIds[idx], `baby_long_division ch.${idx} expected ${allCardIds[idx]}, got ${chId}`);
         const metrics = await collectOverflowMetrics(page);
         assertCleanOverflowMetrics(
           metrics,
           `baby_long_division ch.${idx} (${chId}) @ ${vp.width}x${vp.height}`,
+          { requireStatusPill: true },
+        );
+      }
+
+      // Sampled chapters across expanded Units 3-8 (including original Sharing Factory chapters)
+      for (const sampleId of longDivExpandedSamples) {
+        await page.goto(`${base}/baby_long_division/index.html?chapter=${sampleId}`, { waitUntil: "domcontentloaded" });
+        await page.waitForFunction(
+          (id) =>
+            document.querySelector('.stem-chapter-pill[aria-selected="true"]')?.getAttribute("data-chapter-id") === id &&
+            Boolean(document.querySelector(".stem-svg")) &&
+            !document.querySelector(".stem-stage-loading"),
+          sampleId,
+        );
+        const metrics = await collectOverflowMetrics(page);
+        assertCleanOverflowMetrics(
+          metrics,
+          `baby_long_division sampled (${sampleId}) @ ${vp.width}x${vp.height}`,
           { requireStatusPill: true },
         );
       }

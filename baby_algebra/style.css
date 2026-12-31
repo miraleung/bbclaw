@@ -2,13 +2,14 @@
 
 :root {
   --alg-ink: #19221f;
-  --alg-muted: #4e5c57;
-  --alg-ink-teal: #0f6e56;
-  --alg-ink-blue: #0369a1;
-  --alg-ink-amber: #b45309;
-  --alg-ink-violet: #6d28d9;
+  --alg-muted: #43504b;
+  --alg-ink-teal: #0b5d48;
+  --alg-ink-blue: #035c8d;
+  --alg-ink-amber: #8f3905;
+  --alg-ink-violet: #5b21b6;
   --alg-ink-crimson: #b91c1c;
-  --alg-ink-green: #15803d;
+  --alg-ink-green: #116932;
+  --alg-on-accent: #ffffff;
   --alg-panel: #ffffff;
   --alg-panel-alt: #f4efe4;
   --alg-line: #ddd4c2;
@@ -34,6 +35,7 @@
   --alg-ink-violet: #c4b5fd;
   --alg-ink-crimson: #fca5a5;
   --alg-ink-green: #4ade80;
+  --alg-on-accent: #0f172a;
   --alg-panel: #121b24;
   --alg-panel-alt: #17222d;
   --alg-line: #2b3d4f;
@@ -132,6 +134,39 @@
   background: var(--alg-violet);
   color: var(--alg-violet-ink);
   border-color: color-mix(in srgb, var(--alg-violet-ink) 24%, transparent);
+}
+
+.alg-btn-rose {
+  background: var(--alg-rose-bg);
+  color: var(--alg-rose-fg);
+  border-color: color-mix(in srgb, var(--alg-rose-fg) 24%, transparent);
+}
+
+.stem-app[data-stem-id="algebra"] .stem-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.stem-app[data-stem-id="algebra"] .stem-controls .stem-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.stem-app[data-stem-id="algebra"] .stem-controls .stem-chip,
+.stem-app[data-stem-id="algebra"] .stem-controls > .stem-btn {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
 }
 
 /* Chapter 1 Mystery Balance hybrid stage */
@@ -242,7 +277,9 @@
     padding: 7px 9px;
   }
   .stem-app[data-stem-id="algebra"] .alg-ctrl-row .stem-btn,
-  .stem-app[data-stem-id="algebra"] .alg-ctrl-row .stem-chip {
+  .stem-app[data-stem-id="algebra"] .alg-ctrl-row .stem-chip,
+  .stem-app[data-stem-id="algebra"] .stem-controls .stem-chip,
+  .stem-app[data-stem-id="algebra"] .stem-controls > .stem-btn {
     min-height: 44px;
     padding: 4px 7px;
     font-size: 12.5px;

@@ -370,8 +370,24 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       await page.goto(base + subj.url);
       await page.waitForSelector(".stem-app");
       assert.equal(await page.locator(".practice-link").count(), 0, `${subj.id}: .practice-link removed`);
+      assert.equal(
+        await page.locator('select[aria-label="Chapter"]').count(),
+        0,
+        `${subj.id}: zero duplicate <select aria-label="Chapter">`,
+      );
+      const isUnitGrouped = (await page.locator(".stem-unit-btn").count()) > 0;
       const expectedCount = await page.locator(".stem-chapter-pill").count();
-      assert.ok(expectedCount >= 12, `${subj.id}: >= 12 inline chapter pills visible on screen (got ${expectedCount})`);
+      if (isUnitGrouped) {
+        assert.ok(
+          expectedCount >= 6,
+          `${subj.id}: >= 6 concise unit-level chapter pills visible on screen (got ${expectedCount})`,
+        );
+      } else {
+        assert.ok(
+          expectedCount >= 12,
+          `${subj.id}: >= 12 inline chapter pills visible on screen (got ${expectedCount})`,
+        );
+      }
       if ((await page.locator(".stem-companion-chip").count()) > 0) {
         await page.locator(".stem-companion-chip").click();
         await page.waitForSelector(".game-board");
@@ -431,48 +447,142 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       await page.locator(".stem-all-btn").click();
       const dialog = page.locator("dialog.stem-chapter-dialog");
       assert.ok(await dialog.evaluate((el) => el.open), `${subj.id}: All Chapters dialog opens`);
-      assert.equal(await dialog.locator(".stem-dialog-card").count(), expectedCount, `${subj.id}: ${expectedCount} chapters in modal`);
-      for (const tier of TIERS) {
-        await dialog.locator(`.stem-tier-filter[data-tier="${tier}"]`).click();
-        const tierCount = await dialog.locator(".stem-dialog-card").count();
+      const dialogCards = await dialog.locator(".stem-dialog-card").count();
+      if (isUnitGrouped) {
         assert.ok(
-          tierCount >= 2,
-          `${subj.id}: tier ${tier} has >= 2 chapters (got ${tierCount})`,
+          dialogCards >= 60 && dialogCards <= 100,
+          `${subj.id}: 60 <= dialogCards <= 100 (got ${dialogCards})`,
         );
+        assert.ok(
+          expectedCount < dialogCards,
+          `${subj.id}: unit-level pills (${expectedCount}) < dialogCards (${dialogCards})`,
+        );
+        assert.ok(
+          (await dialog.locator(".stem-dialog-unit-group").count()) >= 6,
+          `${subj.id}: >= 6 unit groups in modal`,
+        );
+        for (const tier of [...TIERS, "extra"]) {
+          const tierBtn = dialog.locator(`.stem-tier-filter[data-tier="${tier}"]`);
+          assert.equal(await tierBtn.count(), 1, `${subj.id}: tier filter "${tier}" present`);
+          await tierBtn.click();
+          const tierCount = await dialog.locator(".stem-dialog-card").count();
+          assert.ok(
+            tierCount >= 2,
+            `${subj.id}: tier ${tier} has >= 2 chapters (got ${tierCount})`,
+          );
+        }
+      } else {
+        assert.equal(dialogCards, expectedCount, `${subj.id}: ${expectedCount} chapters in modal`);
+        for (const tier of TIERS) {
+          await dialog.locator(`.stem-tier-filter[data-tier="${tier}"]`).click();
+          const tierCount = await dialog.locator(".stem-dialog-card").count();
+          assert.ok(
+            tierCount >= 2,
+            `${subj.id}: tier ${tier} has >= 2 chapters (got ${tierCount})`,
+          );
+        }
       }
       await dialog.locator('.stem-tier-filter[data-tier="all"]').click();
       const secondTitle = await dialog.locator(".stem-dialog-card-title span:last-child").nth(1).innerText();
       await dialog.locator(".stem-dialog-search").fill(secondTitle.trim().slice(0, 8));
       assert.ok((await dialog.locator(".stem-dialog-card").count()) >= 1, `${subj.id}: modal search matches`);
       await dialog.locator(".stem-dialog-search").fill("");
-      await dialog.locator(".stem-dialog-card").nth(5).click();
-      assert.equal(await dialog.evaluate((el) => el.open), false, `${subj.id}: modal closes on select`);
 
-      // Verify ?chapter= URL deep-linking (jump to chapter 0 and last chapter via URL)
-      const pillIds = await page.locator(".stem-chapter-pill").evaluateAll((els) =>
-        els.map((el) => el.dataset.chapterId),
-      );
-      assert.equal(pillIds.length, expectedCount, `${subj.id}: ${expectedCount} chapter pills`);
-      const lastPillId = pillIds[pillIds.length - 1];
       const deepSep = subj.url.includes("?") ? "&" : "?";
+      let expectedOrder;
+
+      if (isUnitGrouped) {
+        expectedOrder = await dialog.locator(".stem-dialog-card").evaluateAll((els) =>
+          els.map((el) => el.dataset.chapterId),
+        );
+        assert.equal(expectedOrder.length, dialogCards, `${subj.id}: all modal cards carry data-chapter-id`);
+
+        // Modal jump across units (Unit 1 -> Unit 2 via All dialog, then -> last unit via .stem-unit-btn)
+        const unit1BtnText = (await page.locator(".stem-unit-btn").innerText()).trim();
+        const unit2Card = dialog.locator(".stem-dialog-unit-group").nth(1).locator(".stem-dialog-card").first();
+        const unit2CardId = await unit2Card.getAttribute("data-chapter-id");
+        await unit2Card.click();
+        assert.equal(await dialog.evaluate((el) => el.open), false, `${subj.id}: modal closes on select`);
+        await page.waitForFunction(
+          (id) =>
+            document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === id &&
+            Boolean(document.querySelector(".stem-stage svg, .stem-stage canvas")) &&
+            !document.querySelector(".stem-stage-loading"),
+          unit2CardId,
+        );
+        const unit2BtnText = (await page.locator(".stem-unit-btn").innerText()).trim();
+        assert.notEqual(unit2BtnText, unit1BtnText, `${subj.id}: .stem-unit-btn updates on modal jump across units`);
+
+        await page.locator(".stem-unit-btn").click();
+        assert.ok(await dialog.evaluate((el) => el.open), `${subj.id}: .stem-unit-btn opens directory`);
+        const lastUnitCard = dialog.locator(".stem-dialog-unit-group").last().locator(".stem-dialog-card").first();
+        const lastUnitCardId = await lastUnitCard.getAttribute("data-chapter-id");
+        await lastUnitCard.click();
+        assert.equal(await dialog.evaluate((el) => el.open), false, `${subj.id}: modal closes on unit-btn jump`);
+        await page.waitForFunction(
+          (id) =>
+            document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === id &&
+            Boolean(document.querySelector(".stem-stage svg, .stem-stage canvas")) &&
+            !document.querySelector(".stem-stage-loading"),
+          lastUnitCardId,
+        );
+
+        // Unit-boundary Prev/Next check from Unit 1's last chapter into Unit 2 and back
+        const unit1LastIdx = expectedCount - 1;
+        await page.goto(`${base}${subj.url}${deepSep}chapter=${expectedOrder[unit1LastIdx]}`);
+        await page.waitForSelector(`.stem-chapter-pill.is-active[data-chapter-id="${expectedOrder[unit1LastIdx]}"]`);
+        await page.waitForSelector(".stem-stage svg, .stem-stage canvas");
+        const beforeBoundaryUnit = (await page.locator(".stem-unit-btn").innerText()).trim();
+        await page.getByRole("button", { name: "Next chapter" }).click();
+        await page.waitForFunction(
+          (id) =>
+            document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === id &&
+            Boolean(document.querySelector(".stem-stage svg, .stem-stage canvas")) &&
+            !document.querySelector(".stem-stage-loading"),
+          expectedOrder[unit1LastIdx + 1],
+        );
+        const afterBoundaryUnit = (await page.locator(".stem-unit-btn").innerText()).trim();
+        assert.notEqual(afterBoundaryUnit, beforeBoundaryUnit, `${subj.id}: Next crosses unit boundary`);
+        await page.getByRole("button", { name: "Previous chapter" }).click();
+        await page.waitForFunction(
+          (id) =>
+            document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === id &&
+            Boolean(document.querySelector(".stem-stage svg, .stem-stage canvas")) &&
+            !document.querySelector(".stem-stage-loading"),
+          expectedOrder[unit1LastIdx],
+        );
+      } else {
+        await dialog.locator(".stem-dialog-card").nth(5).click();
+        assert.equal(await dialog.evaluate((el) => el.open), false, `${subj.id}: modal closes on select`);
+
+        // Verify ?chapter= URL deep-linking (jump to chapter 0 and last chapter via URL)
+        expectedOrder = await page.locator(".stem-chapter-pill").evaluateAll((els) =>
+          els.map((el) => el.dataset.chapterId),
+        );
+        assert.equal(expectedOrder.length, expectedCount, `${subj.id}: ${expectedCount} chapter pills`);
+      }
+
+      const lastPillId = expectedOrder[expectedOrder.length - 1];
       await page.goto(`${base}${subj.url}${deepSep}chapter=${lastPillId}`);
-      await page.waitForSelector(".stem-app");
-      assert.equal(
-        await page.locator(".stem-chapter-pill.is-active").getAttribute("data-chapter-id"),
+      await page.waitForFunction(
+        (id) =>
+          document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === id &&
+          Boolean(document.querySelector(".stem-stage svg, .stem-stage canvas")) &&
+          !document.querySelector(".stem-stage-loading"),
         lastPillId,
-        `${subj.id}: ?chapter=${lastPillId} deep link`,
       );
 
       // Start at chapter 0 and visit ALL chapters via Next ▶
-      await page.goto(`${base}${subj.url}${deepSep}chapter=${pillIds[0]}`);
+      await page.goto(`${base}${subj.url}${deepSep}chapter=${expectedOrder[0]}`);
       await page.waitForSelector(".stem-app");
+      await page.waitForSelector(".stem-stage svg, .stem-stage canvas");
 
       const seenIds = new Set();
       const seenTiers = [];
-      for (let idx = 0; idx < expectedCount; idx++) {
+      for (let idx = 0; idx < expectedOrder.length; idx++) {
         const chId = await page.locator(".stem-chapter-pill.is-active").getAttribute("data-chapter-id");
         const chTier = await page.locator(".stem-chapter-pill.is-active").getAttribute("data-tier");
-        assert.equal(chId, pillIds[idx], `${subj.id}: chapter ${idx} active id`);
+        assert.equal(chId, expectedOrder[idx], `${subj.id}: chapter ${idx} active id`);
         assert.ok(page.url().includes(`chapter=${chId}`), `${subj.id}: URL synced to chapter=${chId}`);
         seenIds.add(chId);
         seenTiers.push(chTier);
@@ -526,11 +636,19 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
         await details.locator("summary").click();
 
         totalVisitedChapters++;
-        if (idx < expectedCount - 1) {
+        if (idx < expectedOrder.length - 1) {
+          const nextId = expectedOrder[idx + 1];
           await page.getByRole("button", { name: "Next chapter" }).click();
+          await page.waitForFunction(
+            (id) =>
+              document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === id &&
+              Boolean(document.querySelector(".stem-stage svg, .stem-stage canvas")) &&
+              !document.querySelector(".stem-stage-loading"),
+            nextId,
+          );
         }
       }
-      assert.equal(seenIds.size, expectedCount, `${subj.id}: all ${expectedCount} distinct chapters visited`);
+      assert.equal(seenIds.size, expectedOrder.length, `${subj.id}: all ${expectedOrder.length} distinct chapters visited`);
       for (const t of TIERS) {
         const tierCount = seenTiers.filter((x) => x === t).length;
         assert.ok(
