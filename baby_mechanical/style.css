@@ -1,0 +1,193 @@
+/* Machine Studio — Mechanical Engineering Workbench (Ages 3–6 through PhD + Extra Material) */
+
+.stem-app[data-stem-id="mechanical"] {
+  --mech-stage-a: #fbf8f2;
+  --mech-stage-b: #eef3fa;
+  --mech-grid: rgba(3, 105, 161, 0.07);
+  --mech-mint: #d4f3e5;
+  --mech-mint-ink: #0a4634;
+  --mech-sky: #d9effd;
+  --mech-sky-ink: #0b4166;
+  --mech-amber: #fde9c6;
+  --mech-amber-ink: #662d04;
+  --mech-violet: #ede6fe;
+  --mech-violet-ink: #4c1d95;
+  --mech-coral: #fee2e2;
+  --mech-coral-ink: #881337;
+
+  /* WCAG AA SVG & Readout palette (Light mode, >= 6.0:1 against #ffffff, #f1f5f9 & #F4EFE4) */
+  --mech-svg-ink: #0f172a;
+  --mech-svg-muted: #475569;
+  --mech-svg-panel: #ffffff;
+  --mech-svg-panel-alt: #f1f5f9;
+  --mech-svg-panel-stroke: #cbd5e1;
+  --mech-svg-grid: rgba(15, 23, 42, 0.1);
+  --mech-svg-axis: #334155;
+  --mech-svg-blue: #075985;
+  --mech-svg-green: #065f46;
+  --mech-svg-amber: #92400e;
+  --mech-svg-violet: #5b21b6;
+  --mech-svg-coral: #9f1239;
+  --mech-svg-teal: #115e59;
+  --mech-svg-steel: #334155;
+  --mech-svg-on-accent: #ffffff;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="mechanical"] {
+  --mech-stage-a: #111b26;
+  --mech-stage-b: #162334;
+  --mech-grid: rgba(56, 189, 248, 0.08);
+  --mech-mint: #10382b;
+  --mech-mint-ink: #a7f3d0;
+  --mech-sky: #103046;
+  --mech-sky-ink: #bae6fd;
+  --mech-amber: #3d2b10;
+  --mech-amber-ink: #fde68a;
+  --mech-violet: #2b214a;
+  --mech-violet-ink: #ddd6fe;
+  --mech-coral: #3f1822;
+  --mech-coral-ink: #fecdd3;
+
+  /* WCAG AA SVG & Readout palette (Dark mode, >= 6.5:1 against #0f172a, #1e293b & #17222D) */
+  --mech-svg-ink: #f1f5f9;
+  --mech-svg-muted: #cbd5e1;
+  --mech-svg-panel: #0f172a;
+  --mech-svg-panel-alt: #1e293b;
+  --mech-svg-panel-stroke: #334155;
+  --mech-svg-grid: rgba(148, 163, 184, 0.14);
+  --mech-svg-axis: #cbd5e1;
+  --mech-svg-blue: #38bdf8;
+  --mech-svg-green: #34d399;
+  --mech-svg-amber: #fbbf24;
+  --mech-svg-violet: #c4b5fd;
+  --mech-svg-coral: #fda4af;
+  --mech-svg-teal: #2dd4bf;
+  --mech-svg-steel: #cbd5e1;
+  --mech-svg-on-accent: #0f172a;
+}
+
+.stem-app[data-stem-id="mechanical"] .stem-stage {
+  background:
+    linear-gradient(var(--mech-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--mech-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--mech-stage-a), var(--mech-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="mechanical"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.mech-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mech-ctrl-row .stem-btn,
+.mech-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.mech-btn-mint {
+  background: var(--mech-mint);
+  color: var(--mech-mint-ink);
+  border-color: color-mix(in srgb, var(--mech-mint-ink) 24%, transparent);
+}
+
+.mech-btn-amber {
+  background: var(--mech-amber);
+  color: var(--mech-amber-ink);
+  border-color: color-mix(in srgb, var(--mech-amber-ink) 24%, transparent);
+}
+
+.mech-btn-sky {
+  background: var(--mech-sky);
+  color: var(--mech-sky-ink);
+  border-color: color-mix(in srgb, var(--mech-sky-ink) 24%, transparent);
+}
+
+.mech-btn-violet {
+  background: var(--mech-violet);
+  color: var(--mech-violet-ink);
+  border-color: color-mix(in srgb, var(--mech-violet-ink) 24%, transparent);
+}
+
+.mech-btn-coral {
+  background: var(--mech-coral);
+  color: var(--mech-coral-ink);
+  border-color: color-mix(in srgb, var(--mech-coral-ink) 24%, transparent);
+}
+
+.mech-svg-btn {
+  cursor: pointer;
+}
+
+.mech-svg-btn:focus-visible rect,
+.mech-svg-btn:focus-visible circle,
+.mech-svg-btn:focus-visible polygon,
+.mech-svg-btn:focus-visible path {
+  stroke: var(--mech-svg-amber);
+  stroke-width: 3.5;
+}
+
+.mech-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.mech-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 18px;
+}
+
+.mech-canvas-wrap svg.stem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="mechanical"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="mechanical"] .mech-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="mechanical"] .mech-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="mechanical"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="mechanical"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .mech-ctrl-row .stem-btn,
+  .mech-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

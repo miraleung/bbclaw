@@ -1,0 +1,244 @@
+/* Power & Signal Lab — GM3 Expressive Electrical Engineering Workbench */
+
+.stem-app[data-stem-id="electrical"] {
+  --el-stage-a: #f8fafc;
+  --el-stage-b: #eef6fc;
+  --el-grid: rgba(2, 132, 199, 0.075);
+
+  --el-mint: #d1fae5;
+  --el-mint-ink: #064e3b;
+  --el-sky: #dbeafe;
+  --el-sky-ink: #0c4a6e;
+  --el-amber: #fef3c7;
+  --el-amber-ink: #78350f;
+  --el-violet: #ede9fe;
+  --el-violet-ink: #4c1d95;
+  --el-coral: #fee2e2;
+  --el-coral-ink: #7f1d1d;
+
+  /* WCAG AA Light-mode SVG & Readout tokens */
+  --el-svg-ink: #0f172a;
+  --el-svg-muted: #475569;
+  --el-svg-panel: #ffffff;
+  --el-svg-panel-alt: #f1f5f9;
+  --el-svg-panel-dark: #0f172a;
+  --el-svg-dark-ink: #f1f5f9;
+  --el-svg-dark-muted: #cbd5e1;
+  --el-svg-stroke: #cbd5e1;
+  --el-svg-axis: #334155;
+  --el-svg-blue: #0369a1;
+  --el-svg-cyan: #0e7490;
+  --el-svg-green: #0e6b32;
+  --el-svg-amber: #92400e;
+  --el-svg-gold: #854d0e;
+  --el-svg-violet: #5b21b6;
+  --el-svg-coral: #a31818;
+  --el-svg-on-accent: #ffffff;
+  --el-svg-blue-soft: rgba(3, 105, 161, 0.16);
+  --el-svg-green-soft: rgba(21, 128, 61, 0.16);
+  --el-svg-amber-soft: rgba(180, 83, 9, 0.16);
+  --el-svg-violet-soft: rgba(109, 40, 217, 0.16);
+  --el-svg-coral-soft: rgba(185, 28, 28, 0.16);
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="electrical"] {
+  --el-stage-a: #0d1722;
+  --el-stage-b: #122132;
+  --el-grid: rgba(56, 189, 248, 0.08);
+
+  --el-mint: #0f3a2c;
+  --el-mint-ink: #a7f3d0;
+  --el-sky: #0f2f47;
+  --el-sky-ink: #bae6fd;
+  --el-amber: #3d2b0d;
+  --el-amber-ink: #fde68a;
+  --el-violet: #2d204d;
+  --el-violet-ink: #ddd6fe;
+  --el-coral: #451a1d;
+  --el-coral-ink: #fecaca;
+
+  /* WCAG AA Dark-mode SVG & Readout tokens */
+  --el-svg-ink: #f1f5f9;
+  --el-svg-muted: #94a3b8;
+  --el-svg-panel: #132030;
+  --el-svg-panel-alt: #1e293b;
+  --el-svg-panel-dark: #0b1320;
+  --el-svg-dark-ink: #f8fafc;
+  --el-svg-dark-muted: #cbd5e1;
+  --el-svg-stroke: #334155;
+  --el-svg-axis: #cbd5e1;
+  --el-svg-blue: #38bdf8;
+  --el-svg-cyan: #22d3ee;
+  --el-svg-green: #4ade80;
+  --el-svg-amber: #fbbf24;
+  --el-svg-gold: #facc15;
+  --el-svg-violet: #c4b5fd;
+  --el-svg-coral: #f87171;
+  --el-svg-on-accent: #0f172a;
+  --el-svg-blue-soft: rgba(56, 189, 248, 0.18);
+  --el-svg-green-soft: rgba(74, 222, 128, 0.18);
+  --el-svg-amber-soft: rgba(251, 191, 36, 0.18);
+  --el-svg-violet-soft: rgba(196, 181, 253, 0.18);
+  --el-svg-coral-soft: rgba(248, 113, 113, 0.18);
+}
+
+.stem-app[data-stem-id="electrical"] .stem-stage {
+  background:
+    linear-gradient(var(--el-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--el-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--el-stage-a), var(--el-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="electrical"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.el-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.el-ctrl-row .stem-btn,
+.el-ctrl-row .stem-chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.el-btn-mint {
+  background: var(--el-mint);
+  color: var(--el-mint-ink);
+  border-color: color-mix(in srgb, var(--el-mint-ink) 24%, transparent);
+}
+
+.el-btn-amber {
+  background: var(--el-amber);
+  color: var(--el-amber-ink);
+  border-color: color-mix(in srgb, var(--el-amber-ink) 24%, transparent);
+}
+
+.el-btn-sky {
+  background: var(--el-sky);
+  color: var(--el-sky-ink);
+  border-color: color-mix(in srgb, var(--el-sky-ink) 24%, transparent);
+}
+
+.el-btn-violet {
+  background: var(--el-violet);
+  color: var(--el-violet-ink);
+  border-color: color-mix(in srgb, var(--el-violet-ink) 24%, transparent);
+}
+
+.el-btn-coral {
+  background: var(--el-coral);
+  color: var(--el-coral-ink);
+  border-color: color-mix(in srgb, var(--el-coral-ink) 24%, transparent);
+}
+
+.el-svg-btn {
+  cursor: pointer;
+}
+
+.el-svg-btn:focus-visible rect,
+.el-svg-btn:focus-visible circle,
+.el-svg-btn:focus-visible path {
+  stroke: var(--el-svg-amber);
+  stroke-width: 3.5;
+}
+
+.el-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.el-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 18px;
+}
+
+.el-canvas-wrap svg.stem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="electrical"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="electrical"] .el-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="electrical"] .el-ctrl-row .stem-chip,
+  .stem-app[data-stem-id="electrical"] .stem-controls .stem-btn,
+  .stem-app[data-stem-id="electrical"] .stem-controls .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="electrical"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="electrical"] .stem-bigger-idea {
+    padding: 2px 8px;
+  }
+  .stem-app[data-stem-id="electrical"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="electrical"] .stem-bigger-idea-body {
+    max-height: 12dvh;
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="electrical"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.02fr) minmax(0, 1fr);
+  }
+  .stem-app[data-stem-id="electrical"] .stem-side-panel {
+    gap: 4px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="electrical"] .el-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="electrical"] .el-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 7px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="electrical"] .stem-readout {
+    padding: 4px 8px;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="electrical"] .stem-bigger-idea-body {
+    max-height: 118px;
+    overflow-y: auto;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .el-ctrl-row .stem-btn,
+  .el-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}

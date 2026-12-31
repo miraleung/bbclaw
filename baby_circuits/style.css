@@ -1,0 +1,222 @@
+/* Circuit Studio — GM3 Expressive Electronics & Circuits Workbench */
+
+.stem-app[data-stem-id="circuits"] {
+  --cir-stage-a: #fbf8f1;
+  --cir-stage-b: #eef5f7;
+  --cir-grid: rgba(13, 122, 95, 0.075);
+
+  /* Override shared readout tokens inside Circuit Studio for >= 4.5:1 WCAG AA on #fff & #F4EFE4 */
+  --sky: #0369a1;
+  --coral: #b91c1c;
+  --success: #0f6e56;
+  --violet: #6d28d9;
+
+  --cir-mint: #d4f3e5;
+  --cir-mint-ink: #0a4634;
+  --cir-sky: #d9effd;
+  --cir-sky-ink: #0b4166;
+  --cir-amber: #fde9c6;
+  --cir-amber-ink: #662d04;
+  --cir-violet: #ede6fe;
+  --cir-violet-ink: #4c1d95;
+  --cir-coral: #fee2e2;
+  --cir-coral-ink: #881337;
+
+  /* WCAG AA >= 4.5:1 SVG & Canvas palette (Light mode) */
+  --cir-svg-ink: #0f172a;
+  --cir-svg-muted: #475569;
+  --cir-svg-panel: #ffffff;
+  --cir-svg-panel-alt: #f8fafc;
+  --cir-svg-panel-stroke: #cbd5e1;
+  --cir-svg-wire: #b45309;
+  --cir-svg-wire-dim: #64748b;
+  --cir-svg-grid: rgba(15, 23, 42, 0.11);
+  --cir-svg-blue: #0369a1;
+  --cir-svg-green: #0f6e56;
+  --cir-svg-amber: #92400e;
+  --cir-svg-violet: #6d28d9;
+  --cir-svg-coral: #b91c1c;
+  --cir-svg-gold: #854d0e;
+  --cir-svg-scope-bg: #0f172a;
+  --cir-svg-scope-ink: #e2e8f0;
+  --cir-svg-scope-cyan: #38bdf8;
+  --cir-svg-scope-gold: #facc15;
+  --cir-svg-scope-green: #4ade80;
+  --cir-svg-res-bg: #fef3c7;
+  --cir-svg-res-stroke: #b45309;
+  --cir-svg-res-ink: #78350f;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="circuits"] {
+  --cir-stage-a: #101a23;
+  --cir-stage-b: #162431;
+  --cir-grid: rgba(56, 189, 248, 0.075);
+
+  --sky: #38bdf8;
+  --coral: #fca5a5;
+  --success: #4ade80;
+  --violet: #c4b5fd;
+
+  --cir-mint: #10382b;
+  --cir-mint-ink: #a7f3d0;
+  --cir-sky: #103046;
+  --cir-sky-ink: #bae6fd;
+  --cir-amber: #3d2b10;
+  --cir-amber-ink: #fde68a;
+  --cir-violet: #2b214a;
+  --cir-violet-ink: #ddd6fe;
+  --cir-coral: #3f1822;
+  --cir-coral-ink: #fecdd3;
+
+  /* WCAG AA >= 4.5:1 SVG & Canvas palette (Dark mode) */
+  --cir-svg-ink: #f1f5f9;
+  --cir-svg-muted: #94a3b8;
+  --cir-svg-panel: #0f172a;
+  --cir-svg-panel-alt: #1e293b;
+  --cir-svg-panel-stroke: #334155;
+  --cir-svg-wire: #f59e0b;
+  --cir-svg-wire-dim: #94a3b8;
+  --cir-svg-grid: rgba(148, 163, 184, 0.14);
+  --cir-svg-blue: #38bdf8;
+  --cir-svg-green: #4ade80;
+  --cir-svg-amber: #fbbf24;
+  --cir-svg-violet: #c4b5fd;
+  --cir-svg-coral: #fca5a5;
+  --cir-svg-gold: #facc15;
+  --cir-svg-scope-bg: #090e1a;
+  --cir-svg-scope-ink: #e2e8f0;
+  --cir-svg-scope-cyan: #38bdf8;
+  --cir-svg-scope-gold: #facc15;
+  --cir-svg-scope-green: #4ade80;
+  --cir-svg-res-bg: #3b2a10;
+  --cir-svg-res-stroke: #fbbf24;
+  --cir-svg-res-ink: #fde68a;
+}
+
+.stem-app[data-stem-id="circuits"] .stem-stage {
+  background:
+    linear-gradient(var(--cir-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cir-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--cir-stage-a), var(--cir-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.stem-app[data-stem-id="circuits"] .stem-side-panel {
+  border-radius: 24px;
+}
+
+.cir-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.cir-ctrl-row .stem-btn,
+.cir-ctrl-row .stem-chip {
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 14px;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+.cir-btn-mint {
+  background: var(--cir-mint);
+  color: var(--cir-mint-ink);
+  border-color: color-mix(in srgb, var(--cir-mint-ink) 24%, transparent);
+}
+
+.cir-btn-amber {
+  background: var(--cir-amber);
+  color: var(--cir-amber-ink);
+  border-color: color-mix(in srgb, var(--cir-amber-ink) 24%, transparent);
+}
+
+.cir-btn-sky {
+  background: var(--cir-sky);
+  color: var(--cir-sky-ink);
+  border-color: color-mix(in srgb, var(--cir-sky-ink) 24%, transparent);
+}
+
+.cir-btn-violet {
+  background: var(--cir-violet);
+  color: var(--cir-violet-ink);
+  border-color: color-mix(in srgb, var(--cir-violet-ink) 24%, transparent);
+}
+
+.cir-btn-coral {
+  background: var(--cir-coral);
+  color: var(--cir-coral-ink);
+  border-color: color-mix(in srgb, var(--cir-coral-ink) 24%, transparent);
+}
+
+.cir-clickable {
+  cursor: pointer;
+}
+
+.cir-clickable:hover {
+  filter: brightness(1.06);
+}
+
+.cir-clickable:focus-visible rect,
+.cir-clickable:focus-visible circle {
+  stroke: var(--cir-svg-amber);
+  stroke-width: 3.5;
+}
+
+.cir-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.cir-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 18px;
+}
+
+.cir-canvas-wrap svg.stem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="circuits"] .stem-side-panel {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+  .stem-app[data-stem-id="circuits"] .cir-ctrl-row .stem-btn,
+  .stem-app[data-stem-id="circuits"] .cir-ctrl-row .stem-chip {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="circuits"] .stem-readout {
+    padding: 5px 8px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .stem-app[data-stem-id="circuits"] .stem-bigger-idea-body {
+    max-height: 14dvh;
+  }
+}
+
+@media (max-width: 640px) {
+  .cir-ctrl-row .stem-btn,
+  .cir-ctrl-row .stem-chip {
+    font-size: 12.5px;
+    padding: 6px;
+  }
+}
