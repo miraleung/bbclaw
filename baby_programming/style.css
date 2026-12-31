@@ -59,6 +59,8 @@
 .robot-controls button {
   font-size: 26px;
   padding: 6px;
+  min-width: 44px;
+  min-height: 44px;
 }
 .robot-controls .up {
   grid-column: 2;
@@ -148,7 +150,8 @@
 }
 .insert-button {
   font-size: 12px;
-  min-height: 40px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 7px 12px;
   margin: 5px 0;
   border-style: dashed;
@@ -164,7 +167,8 @@
 }
 .event-tabs button {
   font-size: 12px;
-  min-height: 42px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 7px 11px;
 }
 .code-container {
@@ -273,7 +277,20 @@
 .world-score {font-size:14px}
 .workshop .controls {justify-content:center}
 }
-@media(min-width:640px){.robot-world{width:min(44dvh,100%)}.workshop .controls{margin:3px}.workspace-caption{display:none}.robot-controls{margin:2px}.workshop .controls button{padding:6px 9px;min-height:44px}.workshop .panel{padding:8px}.code-container{max-height:36dvh}}
+@media (max-width: 640px) {
+  .app-main:has(.workshop) {
+    padding-inline: 2px;
+  }
+  .workshop > .panel {
+    padding: 6px 4px;
+  }
+  .robot-world {
+    padding: 2px;
+    gap: 1px;
+    border-radius: 12px;
+  }
+}
+@media(min-width:640px){.robot-world{width:min(49dvh,100%)}.workshop .controls{margin:3px}.workspace-caption{display:none}.robot-controls{margin:2px}.workshop .controls button{padding:6px 9px;min-height:44px}.workshop .panel{padding:8px}.code-container{max-height:36dvh}}
 @media (min-width: 640px) {
   .world-cell {font-size:clamp(16px,3.6dvh,32px)}
   .world-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.5fr);gap:4px}
@@ -333,7 +350,45 @@
   color: var(--accent-on);
   border-color: transparent;
 }
-@media (min-width: 640px) and (min-height: 661px) and (max-height: 780px) {
+@media (min-width: 640px) and (min-height: 740px) and (max-height: 820px) {
+  .app-main:has(.robot-mode-bar) {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .robot-mode-bar {
+    margin-bottom: 4px;
+    padding: 2px;
+  }
+  .robot-mode-bar button {
+    min-height: 44px;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+  .robot-world {
+    width: min(50.2dvh, 100%);
+  }
+  .workshop .world-score,
+  .workshop .palette-caption {
+    margin: 0;
+  }
+  .workshop .robot-bubble {
+    font-size: 16px;
+    min-height: 24px;
+    margin: 0;
+  }
+  .workshop .controls {
+    margin: 2px 0;
+  }
+  .workshop .robot-controls button {
+    min-height: 44px;
+    padding: 4px;
+  }
+  .workshop .status {
+    margin-top: 2px;
+    min-height: 0;
+  }
+}
+@media (min-width: 640px) and (min-height: 661px) and (max-height: 739px) {
   .app-main:has(.robot-mode-bar) {
     padding-top: 6px;
     padding-bottom: 6px;
@@ -430,5 +485,137 @@
     min-height: 44px;
     font-size: 12.5px;
     padding: 4px 10px;
+  }
+}
+
+/* CS & Robotics Lab (StemStudio) theme tokens & light/dark contrast */
+.stem-app[data-stem-id="robotics"] {
+  --rob-stage-a: #f7fbf9;
+  --rob-stage-b: #ecf5f3;
+  --rob-grid: rgba(15, 110, 86, 0.07);
+  --rob-panel: #f4efe4;
+  --rob-card: #ffffff;
+  --rob-card-alt: #f8fafc;
+  --rob-ink: #17201e;
+  --rob-muted: #465450;
+  --rob-line: #cbd5e1;
+  --rob-line-strong: #64748b;
+
+  --rob-accent: #0f6e56;
+  --rob-accent-soft: #d4f3e5;
+  --rob-accent-ink: #0a4634;
+
+  --rob-sky: #0284c7;
+  --rob-sky-soft: #d9effd;
+  --rob-sky-ink: #0b4166;
+
+  --rob-amber: #d97706;
+  --rob-amber-soft: #fef3c7;
+  --rob-amber-ink: #662d04;
+
+  --rob-violet: #6d28d9;
+  --rob-violet-soft: #ede6fe;
+  --rob-violet-ink: #4c1d95;
+
+  --rob-coral: #dc2626;
+  --rob-coral-soft: #fee2e2;
+  --rob-coral-ink: #7f1d1d;
+
+  --rob-green: #15803d;
+  --rob-green-soft: #dcfce7;
+  --rob-green-ink: #14532d;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="robotics"] {
+  --rob-stage-a: #101922;
+  --rob-stage-b: #15242f;
+  --rob-grid: rgba(74, 217, 164, 0.08);
+  --rob-panel: #16222d;
+  --rob-card: #1b2a38;
+  --rob-card-alt: #213243;
+  --rob-ink: #f1f5f7;
+  --rob-muted: #b0c2d3;
+  --rob-line: #33485c;
+  --rob-line-strong: #64748b;
+
+  --rob-accent: #4ad9a4;
+  --rob-accent-soft: #10382b;
+  --rob-accent-ink: #a7f3d0;
+
+  --rob-sky: #38bdf8;
+  --rob-sky-soft: #103046;
+  --rob-sky-ink: #bae6fd;
+
+  --rob-amber: #fbbf24;
+  --rob-amber-soft: #3d2b10;
+  --rob-amber-ink: #fde68a;
+
+  --rob-violet: #c4b5fd;
+  --rob-violet-soft: #2b214a;
+  --rob-violet-ink: #ddd6fe;
+
+  --rob-coral: #f87171;
+  --rob-coral-soft: #451a1a;
+  --rob-coral-ink: #fecaca;
+
+  --rob-green: #4ade80;
+  --rob-green-soft: #10382b;
+  --rob-green-ink: #bbf7d0;
+}
+
+.stem-app[data-stem-id="robotics"] .stem-stage {
+  background:
+    linear-gradient(var(--rob-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--rob-grid) 1px, transparent 1px),
+    radial-gradient(circle at 18% 15%, var(--rob-stage-a), var(--rob-stage-b));
+  background-size: 28px 28px, 28px 28px, 100% 100%;
+  border-radius: 22px;
+}
+
+.rob-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.rob-ctrl-row > button {
+  flex: 1 1 auto;
+}
+
+.stem-app[data-stem-id="robotics"] canvas.rob-canvas {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+  border-radius: 18px;
+  touch-action: none;
+}
+
+.rob-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+}
+
+.rob-canvas-wrap svg.stem-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 700px) and (max-height: 660px) {
+  .robotics-pane .stem-app[data-stem-id="robotics"] {
+    gap: 4px;
+  }
+  .robotics-pane .stem-app[data-stem-id="robotics"] .stem-side-panel {
+    padding: 8px;
+    gap: 6px;
   }
 }

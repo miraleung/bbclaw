@@ -290,7 +290,7 @@
   const roboticsModeBtn = E("button", {
     type: "button",
     "aria-pressed": "false",
-    text: "⚙️ Robotics Lab (12 Chapters)",
+    text: "⚙️ CS & Robotics Lab",
     onclick: () => switchMode("robotics"),
   });
   const modeBar = E("div", { class: "robot-mode-bar", role: "group", "aria-label": "Workspace mode" }, [

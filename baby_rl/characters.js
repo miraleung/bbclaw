@@ -173,14 +173,27 @@ window.RLCharacters = (() => {
       svgEl("line", { x1: 4.5, y1: 1.8, x2: 9.5, y2: 1.2, stroke: "#9a3412", "stroke-width": 0.9 }, parts.head);
     }
 
-    // Shared mood badge (?, ✨, !) kept strictly inside [-18, +18]
+    // Shared mood badge (?, ★, !) with high-contrast backing pill kept strictly inside [-18, +18]
+    parts.badgeBg = svgEl(
+      "circle",
+      {
+        cx: 11,
+        cy: -15.5,
+        r: 6.2,
+        fill: "#ffffff",
+        stroke: "#0f172a",
+        "stroke-width": 1.1,
+        opacity: 0,
+      },
+      root,
+    );
     parts.badge = svgEl(
       "text",
       {
         x: 11,
-        y: -12,
+        y: -12.2,
         "text-anchor": "middle",
-        "font-size": 10,
+        "font-size": 9.5,
         "font-weight": 900,
         fill: "#0f172a",
         opacity: 0,
@@ -294,18 +307,22 @@ window.RLCharacters = (() => {
 
       if (parts.badge) {
         if (mood === "explore") {
+          parts.badgeBg?.setAttribute("opacity", "0.96");
           parts.badge.setAttribute("opacity", "1");
-          parts.badge.setAttribute("fill", "#6366f1");
+          parts.badge.setAttribute("fill", "#4338ca");
           parts.badge.textContent = "?";
         } else if (mood === "happy" || mood === "celebrate") {
+          parts.badgeBg?.setAttribute("opacity", "0.96");
           parts.badge.setAttribute("opacity", "1");
-          parts.badge.setAttribute("fill", "#d97706");
+          parts.badge.setAttribute("fill", "#92400e");
           parts.badge.textContent = "★";
         } else if (mood === "oops") {
+          parts.badgeBg?.setAttribute("opacity", "0.96");
           parts.badge.setAttribute("opacity", "1");
-          parts.badge.setAttribute("fill", "#dc2626");
+          parts.badge.setAttribute("fill", "#b91c1c");
           parts.badge.textContent = "!";
         } else {
+          parts.badgeBg?.setAttribute("opacity", "0");
           parts.badge.setAttribute("opacity", "0");
         }
       }

@@ -12,6 +12,16 @@
   --rl-berry-ink: #3730a3;
   --rl-coral-container: #ffedd5;
   --rl-coral-ink: #9a3412;
+  --rl-svg-ink: #0f172a;
+  --rl-svg-muted: #475569;
+  --rl-svg-panel: #ffffff;
+  --rl-svg-grid: #cbd5e1;
+  --rl-svg-mint: #047857;
+  --rl-svg-blue: #0369a1;
+  --rl-svg-amber: #92400e;
+  --rl-svg-coral: #991b1b;
+  --rl-svg-violet: #5b21b6;
+  --rl-svg-pink: #9d174d;
 }
 
 :root[data-theme="dark"] .stem-app[data-stem-id="rl"] {
@@ -26,6 +36,16 @@
   --rl-berry-ink: #c7d2fe;
   --rl-coral-container: #3f2213;
   --rl-coral-ink: #fdba74;
+  --rl-svg-ink: #f1f5f9;
+  --rl-svg-muted: #cbd5e1;
+  --rl-svg-panel: #15212c;
+  --rl-svg-grid: #334155;
+  --rl-svg-mint: #6ee7b7;
+  --rl-svg-blue: #7dd3fc;
+  --rl-svg-amber: #fcd34d;
+  --rl-svg-coral: #fda4af;
+  --rl-svg-violet: #ddd6fe;
+  --rl-svg-pink: #f9a8d4;
 }
 
 .stem-app[data-stem-id="rl"] .stem-stage {
@@ -184,11 +204,36 @@
   }
 }
 
-/* Mobile zero-overflow safety */
+/* Canvas + SVG hybrid stage wrapper */
+.rl-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 640 / 400;
+  max-height: 100%;
+}
+
+.rl-canvas-wrap canvas,
+.rl-canvas-wrap svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Mobile zero-overflow safety (390x844 and 320x900) */
 @media (max-width: 640px) {
   .stem-app[data-stem-id="rl"] .rl-ctrl-row .stem-btn,
   .stem-app[data-stem-id="rl"] .rl-ctrl-row .stem-chip {
     flex: 1 1 calc(50% - 4px);
+    white-space: normal;
+  }
+  .stem-app[data-stem-id="rl"] .stem-chip-group {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .stem-app[data-stem-id="rl"] .stem-chip-group .stem-chip {
+    min-width: 44px;
     white-space: normal;
   }
 }

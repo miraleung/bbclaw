@@ -341,8 +341,8 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       await page.getByRole("button", { name: "■ Stop" }).click();
     }
 
-    // Switch to Robotics Lab & back
-    await page.getByRole("button", { name: /Robotics Lab/ }).click();
+    // Switch to CS & Robotics Lab & back
+    await page.getByRole("button", { name: /CS & Robotics Lab|Robotics Lab/ }).click();
     assert.ok(await page.locator(".robotics-pane .stem-app").isVisible(), "Robotics Lab mounted");
     assert.equal(await page.locator("h1").count(), 1, "single h1 in Robotics Lab mode");
     assert.equal(await page.locator(".app-header").count(), 1, "single header in Robotics Lab mode");

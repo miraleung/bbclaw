@@ -166,6 +166,17 @@ async function clickControlMatching(page, regex, desc) {
   return btn;
 }
 
+async function gotoRlChapter(page, chId) {
+  await page.goto(`${base}/baby_rl/index.html?chapter=${chId}`);
+  await page.waitForFunction(
+    (id) =>
+      document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === id &&
+      Boolean(document.querySelector(".stem-stage svg")) &&
+      !document.querySelector(".stem-stage-loading"),
+    chId,
+  );
+}
+
 (async () => {
   checkStaticInvariants();
 
@@ -239,7 +250,7 @@ async function clickControlMatching(page, regex, desc) {
   });
 
   try {
-    // 1. Mount & Chapter Inventory (all 12 chapters, 2 per tier)
+    // 1. Mount & Chapter Inventory (concise Unit 1 pills + 60..100 chapters in modal across 6 tiers + extra)
     await page.goto(base + "/baby_rl/index.html");
     await page.waitForSelector(".stem-app");
     assert.equal(await page.locator("h1").count(), 1, "single h1");
@@ -255,21 +266,53 @@ async function clickControlMatching(page, regex, desc) {
       assert.ok(globalsOk.charIds.includes(id), `RLCharacters.LIST includes "${id}"`);
     }
 
+    assert.ok(await page.locator(".stem-unit-btn").isVisible(), "unit selector button visible");
     const pills = await page.locator(".stem-chapter-pill").evaluateAll((els) =>
       els.map((el) => ({ id: el.dataset.chapterId, tier: el.dataset.tier })),
     );
-    assert.deepEqual(
-      pills.map((p) => p.id),
-      EXPECTED_CHAPTERS,
-      "all 12 RL chapters present in expected order",
+    assert.ok(pills.length >= 6, `Unit 1 shows concise pills >= 6 (got ${pills.length})`);
+
+    await page.locator(".stem-all-btn").click();
+    const dialog = page.locator("dialog.stem-chapter-dialog");
+    assert.ok(await dialog.evaluate((el) => el.open), "All Chapters dialog opens");
+    const dialogCards = await dialog.locator(".stem-dialog-card").evaluateAll((els) =>
+      els.map((el) => ({ id: el.dataset.chapterId, tier: el.dataset.tier })),
     );
-    for (const tier of TIERS) {
-      assert.equal(
-        pills.filter((p) => p.tier === tier).length,
-        2,
-        `tier ${tier} has 2 chapters`,
-      );
+    assert.ok(
+      dialogCards.length >= 60 && dialogCards.length <= 100,
+      `modal shows 60..100 chapters (got ${dialogCards.length})`,
+    );
+    assert.ok(
+      pills.length < dialogCards.length,
+      `Unit 1 pills (${pills.length}) < total modal chapters (${dialogCards.length})`,
+    );
+
+    for (const tier of [...TIERS, "extra"]) {
+      const tierBtn = dialog.locator(`.stem-tier-filter[data-tier="${tier}"]`);
+      assert.equal(await tierBtn.count(), 1, `tier filter "${tier}" present in modal`);
+      await tierBtn.click();
+      const tierCount = await dialog.locator(".stem-dialog-card").count();
+      assert.ok(tierCount >= 2, `tier "${tier}" has >= 2 chapters in modal (got ${tierCount})`);
     }
+    await dialog.locator('.stem-tier-filter[data-tier="all"]').click();
+
+    const dialogIds = dialogCards.map((c) => c.id);
+    for (const id of EXPECTED_CHAPTERS) {
+      assert.ok(dialogIds.includes(id), `modal directory includes core RL chapter "${id}"`);
+    }
+
+    // Modal jump across units (to mdp-discount in Unit 3) and back to buddy-sandbox
+    const u1BtnText = (await page.locator(".stem-unit-btn").innerText()).trim();
+    await dialog.locator('.stem-dialog-card[data-chapter-id="mdp-discount"]').click();
+    assert.equal(await dialog.evaluate((el) => el.open), false, "modal closes on chapter select");
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === "mdp-discount" &&
+        Boolean(document.querySelector(".stem-stage svg")) &&
+        !document.querySelector(".stem-stage-loading"),
+    );
+    assert.notEqual((await page.locator(".stem-unit-btn").innerText()).trim(), u1BtnText, "unit button updates on modal jump");
+    await gotoRlChapter(page, "buddy-sandbox");
 
     // 2. All 7 SVG characters: switch, bounds, persistence across reload
     const charStripBtns = page.locator(".rl-char-strip button");
@@ -323,8 +366,7 @@ async function clickControlMatching(page, regex, desc) {
     // 3. All 12 chapters: layout, zero-scroll, touch targets, optional reading, contrast, speech, zero NaN
     for (let idx = 0; idx < EXPECTED_CHAPTERS.length; idx++) {
       const chId = EXPECTED_CHAPTERS[idx];
-      await page.goto(`${base}/baby_rl/index.html?chapter=${chId}`);
-      await page.waitForSelector(".stem-app");
+      await gotoRlChapter(page, chId);
 
       // Zero <input type="range">
       assert.equal(
@@ -695,8 +737,7 @@ async function clickControlMatching(page, regex, desc) {
     console.log("PASS Ch.1 sandbox tile paint, 7 BFS-verified random tasks, +100 Ep, and Show Off");
 
     // 5b. Ch.2 (clicker-trainer): Repeated 👍 Yummy increases selection probability π(toy)
-    await page.goto(`${base}/baby_rl/index.html?chapter=clicker-trainer`);
-    await page.waitForSelector(".stem-app");
+    await gotoRlChapter(page, "clicker-trainer");
     const readoutBeforeClicker = await page.locator(".stem-readout").innerText();
     const yummyBtn = page.locator(".stem-controls button", { hasText: /Yummy|👍/i }).first();
     assert.ok((await yummyBtn.count()) >= 1, "Ch.2 👍 Yummy button present");
@@ -710,8 +751,7 @@ async function clickControlMatching(page, regex, desc) {
     assert.ok(clickerNums.some((n) => n > 25), `Ch.2 rewarded toy probability rises above 25%: ${readoutAfterClicker}`);
 
     // 5c. Ch.5 (mdp-discount): Dragging .stem-handle updates state/policy/readout
-    await page.goto(`${base}/baby_rl/index.html?chapter=mdp-discount`);
-    await page.waitForSelector(".stem-app");
+    await gotoRlChapter(page, "mdp-discount");
     assert.equal(await page.locator("details.stem-bigger-idea").evaluate((el) => el.open), false);
     const beforeMdp = await page.evaluate(() => ({
       transform: document.querySelector(".stem-stage .stem-handle")?.getAttribute("transform"),
@@ -733,8 +773,7 @@ async function clickControlMatching(page, regex, desc) {
     );
 
     // 5d. Ch.6 (bellman-wave): Value Iteration sweeps strictly decrease max ΔV -> 0
-    await page.goto(`${base}/baby_rl/index.html?chapter=bellman-wave`);
-    await page.waitForSelector(".stem-app");
+    await gotoRlChapter(page, "bellman-wave");
     const sweepBtn = page.locator(".stem-controls button", { hasText: /Sweep/i }).first();
     assert.ok((await sweepBtn.count()) >= 1, "Ch.6 Sweep All button present");
     const deltas = [];
@@ -749,8 +788,7 @@ async function clickControlMatching(page, regex, desc) {
     assert.ok(deltas[deltas.length - 1] < deltas[0], `Ch.6 max ΔV decreases strictly (${deltas[0]} -> ${deltas[deltas.length - 1]})`);
 
     // 5e. Ch.7 (qlearning-sarsa): Burst training diverges between Q-Learning and SARSA at ε=0.15
-    await page.goto(`${base}/baby_rl/index.html?chapter=qlearning-sarsa`);
-    await page.waitForSelector(".stem-app");
+    await gotoRlChapter(page, "qlearning-sarsa");
     const eps15Btn = page.locator(".stem-controls button", { hasText: /15%|0\.15/i }).first();
     if (await eps15Btn.count()) await eps15Btn.click();
     await clickControlMatching(page, /\+250|\+100|Train|Burst|Race/i, "Ch.7 burst training");
@@ -771,8 +809,7 @@ async function clickControlMatching(page, regex, desc) {
     assert.ok(qSteps <= sSteps, `Ch.7 Q-Learning greedy path (${qSteps}) <= SARSA detour (${sSteps})`);
 
     // 5f. Ch.10 (ppo-clip): PPO achieves lower D_KL / better stability than Unclipped PG (zero NaN)
-    await page.goto(`${base}/baby_rl/index.html?chapter=ppo-clip`);
-    await page.waitForSelector(".stem-app");
+    await gotoRlChapter(page, "ppo-clip");
     const trainBtn10 = page.locator(".stem-controls button", { hasText: /Step|Train|\+5|\+10|Update/i }).first();
     assert.ok((await trainBtn10.count()) >= 1, "Ch.10 update/train button present");
 
@@ -805,8 +842,7 @@ async function clickControlMatching(page, regex, desc) {
     assert.ok(klPpo < klUnclipped, `Ch.10 PPO D_KL (${klPpo}) < Unclipped (${klUnclipped})`);
 
     // 5g. Ch.11 (rlhf-preferences): Preference comparisons shift weights; β changes D_KL monotonically
-    await page.goto(`${base}/baby_rl/index.html?chapter=rlhf-preferences`);
-    await page.waitForSelector(".stem-app");
+    await gotoRlChapter(page, "rlhf-preferences");
     const rlhfBefore = await page.locator(".stem-readout").innerText();
     const preferBtn = page.locator(".stem-controls button", { hasText: /Better|👈|👉/i }).first();
     assert.ok((await preferBtn.count()) >= 1, "Ch.11 preference comparison button present");
@@ -833,8 +869,7 @@ async function clickControlMatching(page, regex, desc) {
     );
 
     // 5h. Ch.12 (curiosity-sim2real): Curiosity visits more unique states than ε-Greedy; Domain Randomization > Fixed Sim
-    await page.goto(`${base}/baby_rl/index.html?chapter=curiosity-sim2real`);
-    await page.waitForSelector(".stem-app");
+    await gotoRlChapter(page, "curiosity-sim2real");
     const epsBtn12 = page.locator(".stem-controls button", { hasText: /Greedy|ε/i }).first();
     const curBtn12 = page.locator(".stem-controls button", { hasText: /Curiosity/i }).first();
     const runBtn12 = page.locator(".stem-controls button", { hasText: /Sweep|\+80|\+100|Train|Explore/i }).first();

@@ -284,7 +284,7 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
       ["/baby_circuits/index.html", ".stem-chapter-pill", 12],
       ["/baby_calculus/index.html", ".stem-chapter-pill", 6],
       ["/baby_high_school_math/index.html", ".stem-chapter-pill", 6],
-      ["/baby_logic/index.html", ".lesson-pill-strip .lesson-pill", 7],
+      ["/baby_logic/index.html", ".stem-chapter-pill", 6],
     ]) {
       await page.goto(base + src);
       assert.ok((await page.locator(sel).count()) >= minCount, `inline pills visible on ${src} (${sel})`);
