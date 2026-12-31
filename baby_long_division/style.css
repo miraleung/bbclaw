@@ -1,15 +1,27 @@
 /* Long Division · Sharing Factory — GM3 Expressive division workbench styles */
 
+:root {
+  --ld-amber-ink: #78350f;
+  --ld-mint-ink: #0a4634;
+  --ld-blue-ink: #075985;
+  --ld-red-ink: #991b1b;
+}
+
+:root[data-theme="dark"] {
+  --ld-amber-ink: #fde047;
+  --ld-mint-ink: #6ee7b7;
+  --ld-blue-ink: #7dd3fc;
+  --ld-red-ink: #fda4af;
+}
+
 .stem-app[data-stem-id="long_division"] {
   --ld-stage-a: #fbf8f1;
   --ld-stage-b: #eef6f4;
   --ld-grid: rgba(15, 110, 86, 0.08);
   --ld-mint: #d4f3e5;
-  --ld-mint-ink: #0a4634;
   --ld-sky: #d9effd;
   --ld-sky-ink: #0b4166;
   --ld-amber: #fde9c6;
-  --ld-amber-ink: #662d04;
   --ld-violet: #ede6fe;
   --ld-violet-ink: #4c1d95;
   --ld-coral: #fee2e2;
@@ -43,11 +55,9 @@
   --ld-stage-b: #162630;
   --ld-grid: rgba(74, 217, 164, 0.08);
   --ld-mint: #10382b;
-  --ld-mint-ink: #a7f3d0;
   --ld-sky: #103046;
   --ld-sky-ink: #bae6fd;
   --ld-amber: #3d2b10;
-  --ld-amber-ink: #fde68a;
   --ld-violet: #2b214a;
   --ld-violet-ink: #ddd6fe;
   --ld-coral: #451a1a;

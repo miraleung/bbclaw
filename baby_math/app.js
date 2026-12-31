@@ -2380,7 +2380,7 @@
           "text-anchor": "middle",
           "font-size": 11.5,
           "font-weight": 800,
-          fill: "#0284c7",
+          fill: "var(--m-blue-ink)",
         },
         "m,n",
       );

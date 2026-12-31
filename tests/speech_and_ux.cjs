@@ -517,6 +517,13 @@ const base = process.env.BABY_APPS_URL || "http://localhost:8000";
     await page.evaluate(() => {
       document.dispatchEvent(new CustomEvent("babyspeechactive", { detail: { lang: "zh-CN", text: "鹅" } }));
     });
+    await page.waitForFunction(
+      () =>
+        getComputedStyle(document.querySelector('.lang-pill[data-lang-code="zh"]')).backgroundColor !==
+        getComputedStyle(document.querySelector('.lang-pill[data-lang-code="en"]')).backgroundColor,
+      null,
+      { timeout: 1000 },
+    );
     const zhHighlight = await page.evaluate(() => {
       const zh = document.querySelector('.lang-pill[data-lang-code="zh"]');
       const en = document.querySelector('.lang-pill[data-lang-code="en"]');

@@ -323,9 +323,9 @@
         allFairDealt ? "good" : "",
       );
       addReadout(ctx, [
-        ["Division", eqStr, "#0f6e56"],
+        ["Division", eqStr, "var(--ld-mint-ink)"],
         ["Quotient (q)", `${qMax} each`],
-        ["Remainder (r)", `${remAfterFair} left`, remAfterFair ? "#d97706" : "#0f6e56"],
+        ["Remainder (r)", `${remAfterFair} left`, remAfterFair ? "var(--ld-amber-ink)" : "var(--ld-mint-ink)"],
       ]);
     }
 
@@ -670,7 +670,7 @@
 
       ctx.status(statusMsg, step === 4 ? "good" : "");
       addReadout(ctx, [
-        ["Equation", eqText, "#0f6e56"],
+        ["Equation", eqText, "var(--ld-mint-ink)"],
         ["Tens Share", `${tens} ÷ ${d} = ${tq} R ${tr}`],
         ["Unpacked", `${tr}×10 + ${ones} = ${available}`],
         ["Check", `${d}×${qTotal} + ${r} = ${n}`],
@@ -838,7 +838,7 @@
           "text-anchor": "end",
           "font-size": 28,
           "font-weight": 800,
-          fill: "#0284c7",
+          fill: "var(--ld-blue-ink)",
         },
         String(d),
       );
@@ -878,7 +878,7 @@
             width: 32,
             height: 32,
             rx: 8,
-            fill: "#fef3c7",
+            fill: "var(--ld-amber)",
             stroke: "#d97706",
             "stroke-width": 2,
           });
@@ -892,7 +892,7 @@
             "text-anchor": "middle",
             "font-size": 26,
             "font-weight": 800,
-            fill: showQ ? "#0f6e56" : "#d97706",
+            fill: showQ ? "var(--ld-mint-ink)" : "var(--ld-amber-ink)",
           },
           showQ ? String(st.q) : isCurrentQ ? "?" : "",
         );
@@ -915,7 +915,7 @@
               "text-anchor": "end",
               "font-size": 22,
               "font-weight": 700,
-              fill: "#7c3aed",
+              fill: "var(--ld-violet-ink)",
             },
             `− ${st.prod}`,
           );
@@ -946,7 +946,7 @@
               "text-anchor": "end",
               "font-size": 22,
               "font-weight": 800,
-              fill: active ? "#d97706" : "var(--ink)",
+              fill: active ? "var(--ld-amber-ink)" : "var(--ink)",
             },
             label,
           );
@@ -1041,8 +1041,8 @@
       );
       addReadout(ctx, [
         ["Problem", `${n} ÷ ${d}`],
-        ["Working", done ? "Complete" : `${curSt.working} ÷ ${d}`, "#0284c7"],
-        ["Answer", done ? `${qWhole}${rFinal ? ` R ${rFinal}` : ""}` : "In progress…", "#0f6e56"],
+        ["Working", done ? "Complete" : `${curSt.working} ÷ ${d}`, "var(--ld-blue-ink)"],
+        ["Answer", done ? `${qWhole}${rFinal ? ` R ${rFinal}` : ""}` : "In progress…", "var(--ld-mint-ink)"],
       ]);
     }
 
@@ -1298,7 +1298,7 @@
         terminated || repeatStart >= 0 ? "good" : "",
       );
       addReadout(ctx, [
-        ["Decimal", formatDecimal(), "#0f6e56"],
+        ["Decimal", formatDecimal(), "var(--ld-mint-ink)"],
         ["Last Rem", `${remainders[remainders.length - 1]} (0..${den - 1})`],
         ["Type", terminated ? "Terminating" : repeatStart >= 0 ? `Repeating (${cycleLen})` : "Exploring…"],
       ]);
@@ -1987,8 +1987,8 @@
       );
       addReadout(ctx, [
         ["Divisor", divStr],
-        ["Quotient Q(x)", step >= 3 ? fmtPoly(sol.q) : "Stepping…", "#0f6e56"],
-        ["Remainder R", step >= 3 ? String(sol.rem) : `P(${item.c}) = ${sol.rem}`, sol.rem === 0 ? "#0f6e56" : "#d97706"],
+        ["Quotient Q(x)", step >= 3 ? fmtPoly(sol.q) : "Stepping…", "var(--ld-mint-ink)"],
+        ["Remainder R", step >= 3 ? String(sol.rem) : `P(${item.c}) = ${sol.rem}`, sol.rem === 0 ? "var(--ld-mint-ink)" : "var(--ld-amber-ink)"],
       ]);
     }
 
@@ -2233,7 +2233,7 @@
             "text-anchor": "middle",
             "font-size": 13,
             "font-weight": 800,
-            fill: i === 3 ? (isRoot ? "#0f6e56" : "#ef4444") : "#0284c7",
+            fill: i === 3 ? (isRoot ? "var(--ld-mint-ink)" : "var(--ld-red-ink)") : "var(--ld-blue-ink)",
           },
           botVal.toFixed(1),
         );
@@ -2275,7 +2275,7 @@
           "text-anchor": "middle",
           "font-size": 12.5,
           "font-weight": 800,
-          fill: isRoot ? "#0f6e56" : "var(--muted)",
+          fill: isRoot ? "var(--ld-mint-ink)" : "var(--muted)",
         },
         isRoot ? `✓ (x − ${r.toFixed(1)}) is a factor!` : "Drag r until |P(r)| = 0",
       );
@@ -2288,8 +2288,8 @@
       );
       addReadout(ctx, [
         ["Polynomial", poly.label],
-        ["Probe r", r.toFixed(2), "#d97706"],
-        ["Remainder P(r)", syn.rem.toFixed(2), isRoot ? "#0f6e56" : "#ef4444"],
+        ["Probe r", r.toFixed(2), "var(--ld-amber-ink)"],
+        ["Remainder P(r)", syn.rem.toFixed(2), isRoot ? "var(--ld-mint-ink)" : "var(--ld-red-ink)"],
       ]);
     }
 
@@ -2443,8 +2443,8 @@
           y: oy + remY * scale,
           width: remW * scale,
           height: remH * scale,
-          fill: "#fef3c7",
-          "fill-opacity": 0.8,
+          fill: "var(--ld-amber)",
+          "fill-opacity": 0.92,
           stroke: "#d97706",
           "stroke-width": 2.4,
           "stroke-dasharray": "6 4",
@@ -2460,7 +2460,7 @@
             "text-anchor": "middle",
             "font-size": 13.5,
             "font-weight": 800,
-            fill: "#92400e",
+            fill: "var(--ld-amber-ink)",
             "pointer-events": "none",
           },
           `${remW}×${remH} (tap!)`,
@@ -2476,8 +2476,8 @@
       );
       addReadout(ctx, [
         ["Rectangle", `${a} × ${b}`],
-        ["Remaining", done ? "Tiled!" : `${remW} × ${remH}`, done ? "#0f6e56" : "#d97706"],
-        ["gcd(a, b)", `${g}`, "#0f6e56"],
+        ["Remaining", done ? "Tiled!" : `${remW} × ${remH}`, done ? "var(--ld-mint-ink)" : "var(--ld-amber-ink)"],
+        ["gcd(a, b)", `${g}`, "var(--ld-mint-ink)"],
         ["Bézout", `${s}·${a} + (${t})·${b} = ${g}`],
       ]);
     }
@@ -2637,7 +2637,7 @@
           width: 188,
           height: 24,
           rx: 8,
-          fill: isInvRow ? "#d4f3e5" : k === steps ? "#fef3c7" : "var(--surface)",
+          fill: isInvRow ? "var(--ld-mint)" : k === steps ? "var(--ld-amber)" : "var(--surface)",
           stroke: isInvRow ? "#0f6e56" : "var(--line)",
           "stroke-width": isInvRow ? 1.8 : 1,
         });
@@ -2650,7 +2650,7 @@
             "text-anchor": "middle",
             "font-size": 13,
             "font-weight": 800,
-            fill: isInvRow ? "#0a4634" : "var(--ink)",
+            fill: isInvRow ? "var(--ld-mint-ink)" : k === steps ? "var(--ld-amber-ink)" : "var(--ink)",
           },
           `${k} · ${a} ≡ ${val}${isInvRow ? "  ★ inverse!" : ""}`,
         );
@@ -2666,8 +2666,8 @@
       );
       addReadout(ctx, [
         ["Modulus", `mod ${modN}`],
-        ["Element a", String(a), "#d97706"],
-        ["Inverse a⁻¹", inv === null ? "None (not coprime)" : String(inv), inv !== null ? "#0f6e56" : "#ef4444"],
+        ["Element a", String(a), "var(--ld-amber-ink)"],
+        ["Inverse a⁻¹", inv === null ? "None (not coprime)" : String(inv), inv !== null ? "var(--ld-mint-ink)" : "var(--ld-red-ink)"],
       ]);
     }
 
@@ -2874,8 +2874,8 @@
       addReadout(ctx, [
         ["Field", `𝔽_${p}[x]`],
         ["A(x)", fmtFp(A)],
-        ["Q(x)", done ? fmtFp(res.q) : "Stepping…", "#0f6e56"],
-        ["R(x)", done ? fmtFp(res.rem) : "…", "#d97706"],
+        ["Q(x)", done ? fmtFp(res.q) : "Stepping…", "var(--ld-mint-ink)"],
+        ["R(x)", done ? fmtFp(res.rem) : "…", "var(--ld-amber-ink)"],
       ]);
     }
 
@@ -3000,12 +3000,12 @@
             rx: 10,
             fill: both
               ? nums.length
-                ? "#10b981"
-                : "#fee2e2"
+                ? "var(--accent)"
+                : "var(--ld-coral)"
               : isCol
-                ? "#d9effd"
+                ? "var(--ld-sky)"
                 : isRow
-                  ? "#fde9c6"
+                  ? "var(--ld-amber)"
                   : "var(--surface-low)",
             stroke: both ? "#0f6e56" : "var(--line)",
             "stroke-width": both ? 2.6 : 1.2,
@@ -3019,7 +3019,7 @@
               "text-anchor": "middle",
               "font-size": nums.length > 1 ? 12 : 14.5,
               "font-weight": 800,
-              fill: both ? (nums.length ? "#ffffff" : "#991b1b") : isCol || isRow ? "#0f172a" : "var(--ink)",
+              fill: both ? (nums.length ? "var(--accent-on)" : "var(--ld-red-ink)") : isCol ? "var(--ld-sky-ink)" : isRow ? "var(--ld-amber-ink)" : "var(--ink)",
             },
             nums.length ? nums.join(", ") : "∅",
           );
@@ -3045,7 +3045,7 @@
       addReadout(ctx, [
         ["System", `x ≡ ${r1} (mod ${m1}); ${r2} (mod ${m2})`],
         ["gcd(m₁, m₂)", `${g} (${g === 1 ? "coprime" : "shared"})`],
-        ["Solution", matches.length ? `${matches.join(", ")} (mod ${N})` : "None (∅)", matches.length === 1 ? "#0f6e56" : "#ef4444"],
+        ["Solution", matches.length ? `${matches.join(", ")} (mod ${N})` : "None (∅)", matches.length === 1 ? "var(--ld-mint-ink)" : "var(--ld-red-ink)"],
       ]);
     }
 
@@ -3210,8 +3210,8 @@
       addReadout(ctx, [
         ["Target α", `${tgt.name} (${tgt.val.toFixed(6)})`],
         ["CF Terms", `[${tgt.cf.slice(0, depth).join("; ")}]`],
-        ["Convergent", `${last.p} / ${last.q}`, "#0f6e56"],
-        ["|α − p/q|", err.toExponential(2), "#d97706"],
+        ["Convergent", `${last.p} / ${last.q}`, "var(--ld-mint-ink)"],
+        ["|α − p/q|", err.toExponential(2), "var(--ld-amber-ink)"],
       ]);
     }
 
@@ -3445,9 +3445,9 @@
         normR === 0 ? "good" : "",
       );
       addReadout(ctx, [
-        ["Dividend α", fmtComplex(aRe, aIm), "#d97706"],
-        ["Divisor β", beta.label, "#0284c7"],
-        ["Nearest q", fmtComplex(qRe, qIm), "#0f6e56"],
+        ["Dividend α", fmtComplex(aRe, aIm), "var(--ld-amber-ink)"],
+        ["Divisor β", beta.label, "var(--ld-blue-ink)"],
+        ["Nearest q", fmtComplex(qRe, qIm), "var(--ld-mint-ink)"],
         ["Remainder r", `${fmtComplex(rRe, rIm)} (N=${normR})`],
       ]);
     }
