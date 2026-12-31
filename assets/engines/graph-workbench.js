@@ -373,6 +373,7 @@
     const plotLayer = C.svgEl(ctx, svg, "g", { "clip-path": `url(#${clipId})` });
     const overlayLayer = C.svgEl(ctx, svg, "g");
     const handleLayer = C.svgEl(ctx, svg, "g");
+    const handleCache = new Map();
 
     let activeMap = null;
 
@@ -388,7 +389,6 @@
       axesLayer.replaceChildren();
       plotLayer.replaceChildren();
       overlayLayer.replaceChildren();
-      handleLayer.replaceChildren();
 
       const dom = getDomains();
       activeMap = C.axes(ctx, axesLayer, rect, dom, config.axesOpts || {});
@@ -774,9 +774,12 @@
         config.onDraw({ ctx, svg, plotLayer, overlayLayer, map, state });
       }
 
-      // Interactive draggable handles (hitR >= 24)
+      // Interactive draggable handles (hitR >= 24, reused across renders so pointer capture never drops)
       const hDefs = typeof config.handles === "function" ? config.handles(state) : initHandles;
+      const activeHandleKeys = new Set();
       for (const hDef of hDefs) {
+        const key = String(hDef.id);
+        activeHandleKeys.add(key);
         const cur = state.handles[hDef.id] || { x: hDef.x || 0, y: hDef.y || 0 };
         const hx = C.clamp(cur.x, map.xDomain[0], map.xDomain[1]);
         const hyVal = hDef.snapY ? hDef.snapY(hx, state) : cur.y;
@@ -787,7 +790,7 @@
 
         const sx = map.toSvgX(hx);
         const sy = map.toSvgY(hy);
-        ctx.handle(handleLayer, sx, sy, {
+        C.syncHandle(ctx, handleLayer, handleCache, key, sx, sy, {
           color: hDef.color || "var(--accent)",
           r: hDef.r || 11,
           hitR: Math.max(24, hDef.hitR || 24),
@@ -806,6 +809,7 @@
           },
         });
       }
+      C.pruneHandles(handleCache, activeHandleKeys);
 
       // Telemetry evaluation
       if (typeof config.onEval === "function") {

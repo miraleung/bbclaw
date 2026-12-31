@@ -324,6 +324,8 @@
     const geomLayer = C.svgEl(ctx, svg, "g");
     const overlayLayer = C.svgEl(ctx, svg, "g");
     const handleLayer = C.svgEl(ctx, svg, "g");
+    const handleCache = new Map();
+    let activeHandleKeys = new Set();
 
     const diskCenter = { x: 320, y: 200 };
     const diskR = 166;
@@ -513,10 +515,12 @@
         }
       }
 
-      for (const p of pts) {
+      pts.forEach((p, idx) => {
         p.x = C.clamp(p.x, 26, 614);
         p.y = C.clamp(p.y, 26, 374);
-        ctx.handle(handleLayer, p.x, p.y, {
+        const key = "euclid-" + (p.id || idx);
+        activeHandleKeys.add(key);
+        C.syncHandle(ctx, handleLayer, handleCache, key, p.x, p.y, {
           color: p.color || "var(--accent)",
           r: 12,
           hitR: 24,
@@ -527,7 +531,7 @@
             render();
           },
         });
-      }
+      });
     }
 
     function drawPoincare() {
@@ -607,9 +611,11 @@
         ]);
       }
 
-      for (const p of dPts) {
+      dPts.forEach((p, idx) => {
         const sp = diskToSvg(p);
-        ctx.handle(handleLayer, sp.x, sp.y, {
+        const key = "poincare-" + (p.id || idx);
+        activeHandleKeys.add(key);
+        C.syncHandle(ctx, handleLayer, handleCache, key, sp.x, sp.y, {
           color: p.color || "var(--accent)",
           r: 11,
           hitR: 24,
@@ -620,7 +626,7 @@
             render();
           },
         });
-      }
+      });
     }
 
     function drawSpherical() {
@@ -718,11 +724,13 @@
         ]);
       }
 
-      for (const p of sPts) {
+      sPts.forEach((p, idx) => {
         const v = latLonTo3D(p.lat, p.lon);
         const sx = cx + v.x * R;
         const sy = cy - v.y * R;
-        ctx.handle(handleLayer, sx, sy, {
+        const key = "spherical-" + (p.id || idx);
+        activeHandleKeys.add(key);
+        C.syncHandle(ctx, handleLayer, handleCache, key, sx, sy, {
           color: p.color || "var(--accent)",
           r: 11,
           hitR: 24,
@@ -739,7 +747,7 @@
             render();
           },
         });
-      }
+      });
     }
 
     function drawTransform() {
@@ -808,7 +816,8 @@
         }
       }
 
-      ctx.handle(handleLayer, s1x, s1y, {
+      activeHandleKeys.add("mat-e1");
+      C.syncHandle(ctx, handleLayer, handleCache, "mat-e1", s1x, s1y, {
         color: "var(--sky, #0284C7)",
         r: 11,
         hitR: 24,
@@ -819,7 +828,8 @@
           render();
         },
       });
-      ctx.handle(handleLayer, s2x, s2y, {
+      activeHandleKeys.add("mat-e2");
+      C.syncHandle(ctx, handleLayer, handleCache, "mat-e2", s2x, s2y, {
         color: "var(--coral, #DC5434)",
         r: 11,
         hitR: 24,
@@ -853,12 +863,14 @@
       bgLayer.replaceChildren();
       geomLayer.replaceChildren();
       overlayLayer.replaceChildren();
-      handleLayer.replaceChildren();
+      activeHandleKeys = new Set();
 
       if (state.mode === "poincare") drawPoincare();
       else if (state.mode === "spherical") drawSpherical();
       else if (state.mode === "transform") drawTransform();
       else drawEuclidean();
+
+      C.pruneHandles(handleCache, activeHandleKeys);
 
       if (typeof config.onDraw === "function") {
         config.onDraw({ ctx, svg, bgLayer, geomLayer, overlayLayer, state });

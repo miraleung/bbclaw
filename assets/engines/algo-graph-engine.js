@@ -516,6 +516,7 @@
 
     const layer = C.svgEl(ctx, svg, "g");
     const handleLayer = C.svgEl(ctx, svg, "g");
+    const handleCache = new Map();
     let timerId = null;
 
     function rebuildFrames() {
@@ -555,7 +556,7 @@
 
     function render() {
       layer.replaceChildren();
-      handleLayer.replaceChildren();
+      const activeHandles = new Set();
       const frame = state.frames[state.stepIdx] || {};
 
       if (state.algo === "gridAstar") {
@@ -744,7 +745,9 @@
           const isActive = frame.active === n.id;
           const isVisited = visSet.has(n.id);
           const col = isActive ? "var(--coral, #DC5434)" : isVisited ? "var(--accent)" : "var(--sky, #0284C7)";
-          ctx.handle(handleLayer, n.x, n.y, {
+          const key = "node-" + n.id;
+          activeHandles.add(key);
+          C.syncHandle(ctx, handleLayer, handleCache, key, n.x, n.y, {
             color: col,
             r: 17,
             hitR: 25,
@@ -762,6 +765,8 @@
           }
         }
       }
+
+      C.pruneHandles(handleCache, activeHandles);
 
       if (typeof config.onDraw === "function") {
         config.onDraw({ ctx, svg, layer, state, frame });

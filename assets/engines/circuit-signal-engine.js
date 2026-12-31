@@ -645,10 +645,11 @@
 
     const layer = C.svgEl(ctx, svg, "g");
     const handleLayer = C.svgEl(ctx, svg, "g");
+    const handleCache = new Map();
 
     function render() {
       layer.replaceChildren();
-      handleLayer.replaceChildren();
+      const activeHandles = new Set();
 
       if (state.mode === "smith") {
         const cx = 320;
@@ -689,7 +690,8 @@
           "stroke-dasharray": "4 4",
         });
         C.svgEl(ctx, layer, "line", { x1: cx, y1: cy, x2: C.fmt(px, 1), y2: C.fmt(py, 1), stroke: "var(--accent)", "stroke-width": 2.4 });
-        ctx.handle(handleLayer, px, py, {
+        activeHandles.add("smith-z");
+        C.syncHandle(ctx, handleLayer, handleCache, "smith-z", px, py, {
           color: "var(--accent)",
           r: 11,
           hitR: 24,
@@ -710,6 +712,7 @@
             render();
           },
         });
+        C.pruneHandles(handleCache, activeHandles);
         ctx.status?.(`Smith Chart · |Γ|=${C.fmt(gamma.mag, 2)} · VSWR=${C.fmt(gamma.vswr, 2)}`);
         C.readout(ctx, [
           ["Load Z", `${C.fmt(state.zLoad.re, 1)} ${state.zLoad.im >= 0 ? "+" : "−"} j${C.fmt(Math.abs(state.zLoad.im), 1)} Ω`],
@@ -745,7 +748,8 @@
         const cur = pts[idx];
         const sx = map.clampSvgX(map.toSvgX(cur.re));
         const sy = map.clampSvgY(map.toSvgY(cur.im));
-        ctx.handle(handleLayer, sx, sy, {
+        activeHandles.add("nyquist-w");
+        C.syncHandle(ctx, handleLayer, handleCache, "nyquist-w", sx, sy, {
           color: "var(--coral, #DC5434)",
           r: 10,
           hitR: 24,
@@ -755,6 +759,7 @@
             render();
           },
         });
+        C.pruneHandles(handleCache, activeHandles);
         ctx.status?.(`Nyquist Locus · f=${C.fmt(cur.f, 0)} Hz`);
         C.readout(ctx, [
           ["Frequency", C.fmt(cur.f, 1) + " Hz"],
@@ -801,6 +806,7 @@
             opacity: 0.85,
           });
         }
+        C.pruneHandles(handleCache, activeHandles);
         ctx.status?.(`FFT Spectrum (${spec.N}-pt) · Peak Bin k=${Math.max(0, peakBin)}`);
         C.readout(ctx, [
           ["FFT Size", String(spec.N)],
@@ -842,7 +848,8 @@
       const pt = resp[idx];
       const sx = map.toSvgX(Math.log10(Math.max(1e-3, pt.f)));
       const sy = map.toSvgY(C.clamp(pt.magDb, yDom[0], yDom[1]));
-      ctx.handle(handleLayer, sx, sy, {
+      activeHandles.add("bode-f");
+      C.syncHandle(ctx, handleLayer, handleCache, "bode-f", sx, sy, {
         color: "var(--sky, #0284C7)",
         r: 11,
         hitR: 24,
@@ -852,6 +859,7 @@
           render();
         },
       });
+      C.pruneHandles(handleCache, activeHandles);
       ctx.status?.(`Bode · f=${C.fmt(pt.f, 0)} Hz · ${C.fmt(pt.magDb, 1)} dB (${C.fmt(pt.phaseDeg, 0)}°)`);
       C.readout(ctx, [
         ["Frequency", C.fmt(pt.f, 0) + " Hz"],

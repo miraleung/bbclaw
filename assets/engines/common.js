@@ -546,6 +546,80 @@
     };
   }
 
+  function updateHandle(g, x, y, opts = {}) {
+    if (!g) return g;
+    const fx = fmt(x, 1);
+    const fy = fmt(y, 1);
+    const fyText = fmt(y + 5, 1);
+    const circles = g.querySelectorAll("circle");
+    circles.forEach((c) => {
+      c.setAttribute("cx", fx);
+      c.setAttribute("cy", fy);
+    });
+    if (opts.color) {
+      const halo = g.querySelector(".stem-handle-halo");
+      const core = g.querySelector(".stem-handle-core");
+      if (halo) halo.setAttribute("fill", opts.color);
+      if (core) core.setAttribute("stroke", opts.color);
+    }
+    const labelEl = g.querySelector("text");
+    if (labelEl) {
+      labelEl.setAttribute("x", fx);
+      labelEl.setAttribute("y", fyText);
+      if (opts.label !== undefined && labelEl.textContent !== String(opts.label)) {
+        labelEl.textContent = String(opts.label);
+      }
+    }
+    return g;
+  }
+
+  function syncHandle(ctx, layer, cache, key, x, y, opts = {}) {
+    const id = String(key);
+    let entry = cache.get(id);
+    if (!entry || !entry.g || entry.g.parentNode !== layer) {
+      entry = { onDrag: opts.onDrag, g: null };
+      const dragProxy = {
+        onStart: (px, py, ev) => {
+          const h = entry.onDrag;
+          if (typeof h === "function") h(px, py, ev);
+          else if (h && typeof h.onStart === "function") h.onStart(px, py, ev);
+          else if (h && typeof h.onMove === "function") h.onMove(px, py, ev);
+        },
+        onMove: (px, py, ev) => {
+          const h = entry.onDrag;
+          if (typeof h === "function") h(px, py, ev);
+          else if (h && typeof h.onMove === "function") h.onMove(px, py, ev);
+        },
+        onEnd: (px, py, ev) => {
+          const h = entry.onDrag;
+          if (h && typeof h.onEnd === "function") h.onEnd(px, py, ev);
+        },
+      };
+      entry.g = ctx.handle(layer, x, y, {
+        ...opts,
+        hitR: Math.max(24, Number(opts.hitR) || 24),
+        onDrag: opts.onDrag ? dragProxy : null,
+      });
+      cache.set(id, entry);
+      return entry.g;
+    }
+    entry.onDrag = opts.onDrag;
+    updateHandle(entry.g, x, y, opts);
+    return entry.g;
+  }
+
+  function pruneHandles(cache, activeKeys) {
+    if (!cache) return;
+    for (const [key, entry] of cache.entries()) {
+      if (!activeKeys || !activeKeys.has(key)) {
+        try {
+          entry?.g?.remove?.();
+        } catch {}
+        cache.delete(key);
+      }
+    }
+  }
+
   root.common = {
     clamp,
     lerp,
@@ -559,5 +633,8 @@
     makeEl,
     niceStep,
     rafLoop,
+    updateHandle,
+    syncHandle,
+    pruneHandles,
   };
 })();

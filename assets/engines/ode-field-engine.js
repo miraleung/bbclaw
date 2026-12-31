@@ -239,12 +239,12 @@
     const fieldLayer = C.svgEl(ctx, svg, "g");
     const trajLayer = C.svgEl(ctx, svg, "g");
     const handleLayer = C.svgEl(ctx, svg, "g");
+    const handleCache = new Map();
 
     function render() {
       axesLayer.replaceChildren();
       fieldLayer.replaceChildren();
       trajLayer.replaceChildren();
-      handleLayer.replaceChildren();
 
       const map = C.axes(
         ctx,
@@ -315,7 +315,7 @@
       const eq = classifyJacobian(vf, 0, 0, state.params);
       const sx0 = map.toSvgX(C.clamp(state.x0, map.xDomain[0], map.xDomain[1]));
       const sy0 = map.toSvgY(C.clamp(state.y0, map.yDomain[0], map.yDomain[1]));
-      ctx.handle(handleLayer, sx0, sy0, {
+      C.syncHandle(ctx, handleLayer, handleCache, "x0", sx0, sy0, {
         color: "var(--coral, #DC5434)",
         r: 11,
         hitR: 24,

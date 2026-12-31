@@ -154,10 +154,10 @@
 
     const layer = C.svgEl(ctx, svg, "g");
     const handleLayer = C.svgEl(ctx, svg, "g");
+    const bayesHandleCache = new Map();
 
     function render() {
       layer.replaceChildren();
-      handleLayer.replaceChildren();
       const postA = state.alpha0 + state.heads;
       const postB = state.beta0 + state.tails;
       const mapTheta = postA > 1 && postB > 1 ? (postA - 1) / (postA + postB - 2) : postA / (postA + postB);
@@ -212,7 +212,7 @@
       const priorMean = state.alpha0 / (state.alpha0 + state.beta0);
       const sxPrior = map.toSvgX(priorMean);
       const syPrior = map.toSvgY(C.clamp(betaPdf(priorMean, state.alpha0, state.beta0), 0, yTop));
-      ctx.handle(handleLayer, sxPrior, syPrior, {
+      C.syncHandle(ctx, handleLayer, bayesHandleCache, "prior", sxPrior, syPrior, {
         color: "var(--violet, #6D28D9)",
         r: 11,
         hitR: 24,
@@ -462,10 +462,10 @@
 
     const layer = C.svgEl(ctx, svg, "g");
     const handleLayer = C.svgEl(ctx, svg, "g");
+    const rocHandleCache = new Map();
 
     function render() {
       layer.replaceChildren();
-      handleLayer.replaceChildren();
       const map = C.axes(
         ctx,
         layer,
@@ -520,7 +520,7 @@
         fill: "var(--coral, #DC5434)",
       });
 
-      ctx.handle(handleLayer, tx, map.rect.y + map.rect.h * 0.5, {
+      C.syncHandle(ctx, handleLayer, rocHandleCache, "threshold", tx, map.rect.y + map.rect.h * 0.5, {
         color: "var(--coral, #DC5434)",
         r: 11,
         hitR: 24,
