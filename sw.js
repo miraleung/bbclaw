@@ -620,6 +620,7 @@ const HANZI_PACKS = Array.from(
 
 const EMOJI_FONT = "./assets/vendor/emoji/noto-color-emoji.woff2";
 const MANDARIN_WORDS = "./assets/mandarin/words.json";
+const EXTENDED_VOCAB = "./assets/vocabulary-extended.json";
 const WORD_AUDIO = [
   "./assets/audio/zh-words.json",
   "./assets/audio/zh-words.mp3",
@@ -637,6 +638,7 @@ function isDataPathname(pathname) {
   return (
     /^assets\/dictionary\/(?:en|fr|zh)-(?:en|fr|zh)\.json$/i.test(rel) ||
     rel === "assets/mandarin/words.json" ||
+    rel === "assets/vocabulary-extended.json" ||
     rel === "assets/vendor/emoji/noto-color-emoji.woff2" ||
     /^assets\/audio\//i.test(rel) ||
     /^assets\/books\/(?:art|pooh)\//i.test(rel) ||
@@ -697,6 +699,7 @@ async function getDataPacks() {
     { key: "mandarin", urls: [MANDARIN_WORDS], batchSize: 1 },
     { key: "ocr", urls: [ocrCore, ...OCR_LANGS], batchSize: 2 },
     { key: "dictionary", urls: DICTIONARY_PAIRS, batchSize: 2 },
+    { key: "vocab", urls: [EXTENDED_VOCAB], batchSize: 1 },
   ];
 }
 

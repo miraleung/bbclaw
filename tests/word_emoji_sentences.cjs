@@ -108,12 +108,139 @@ function createMockSpeechInitScript() {
   };
 }
 
+const CHILD_SAFETY_BLOCKLIST = new Set([
+  "bomb",
+  "pistol",
+  "dagger",
+  "ricin",
+  "poison",
+  "prison",
+  "jail",
+  "menarche",
+  "ovary",
+  "fetus",
+  "bra",
+  "cholera",
+  "plague",
+  "rabies",
+  "fraud",
+  "murder",
+  "suicide",
+  "heroin",
+  "cocaine",
+  "porn",
+  "penis",
+  "vagina",
+  "anus",
+  "infanticide",
+  "seminal",
+  "mammary",
+  "testosterone",
+  "abattoir",
+  "slaughterhouse",
+]);
+const ZH_SAFETY_BLOCKLIST = [
+  "杀婴",
+  "屠刀",
+  "屠宰",
+  "精囊",
+  "乳腺",
+  "睾",
+  "圣战",
+  "开门杀",
+  "精神疾病",
+  "疯牛病",
+];
+const GRAMMATICAL_AFFIXES = new Set(["ify", "ing", "ize", "ish"]);
+
 async function checkStaticFiles() {
   for (const file of ["assets/picture-app.js", "assets/style.css", "assets/app.js"]) {
     const raw = fs.readFileSync(file, "utf8");
     for (const bad of BANNED_EMOJIS) {
       assert.ok(!raw.includes(bad), `${file} must not contain banned emoji ${bad}`);
     }
+  }
+
+  if (fs.existsSync("assets/vocabulary-extended.json")) {
+    const extJson = JSON.parse(fs.readFileSync("assets/vocabulary-extended.json", "utf8"));
+    const entries = extJson.entries || [];
+    assert.ok(entries.length >= 19285, `vocabulary-extended.json entries >= 19285 (got ${entries.length})`);
+
+    // 1 & 2: Pinyin non-empty with zero Hanzi, zero child-safety/affix leaks, zero known blind-pivot bugs
+    for (const [catIdx, emoji, en, fr, zh, pinyin] of entries) {
+      assert.ok(Number.isInteger(catIdx), `valid catIdx for ${en}`);
+      assert.ok(emoji && en && fr && zh, `complete fields for ${en}`);
+      assert.ok(
+        typeof pinyin === "string" && pinyin.trim().length > 0 && !/[\u4e00-\u9fff]/.test(pinyin),
+        `extended entry "${en}" (${zh}) must have non-empty pinyin without Hanzi (got "${pinyin}")`,
+      );
+      const lowEn = String(en).toLowerCase().trim();
+      const tokens = lowEn.split(/[^a-z]+/).filter(Boolean);
+      for (const tok of tokens) {
+        assert.ok(!CHILD_SAFETY_BLOCKLIST.has(tok), `child-safety blocklist term "${tok}" in extended entry "${en}"`);
+        assert.ok(!GRAMMATICAL_AFFIXES.has(tok), `grammatical affix "${tok}" in extended entry "${en}"`);
+      }
+      for (const badZh of ZH_SAFETY_BLOCKLIST) {
+        assert.ok(!String(zh).includes(badZh), `child-safety Chinese blocklist term "${badZh}" in extended entry "${en}" (${zh})`);
+      }
+      assert.ok(!/^-?(ify|ing|ize|ish)-?$/i.test(lowEn), `grammatical affix entry "${en}" must be excluded`);
+      assert.ok(!(lowEn === "drown" && zh === "核桃"), "must not contain blind-pivot mismatch drown -> 核桃");
+      assert.ok(!(lowEn === "perform" && zh === "处决"), "must not contain blind-pivot mismatch perform -> 处决");
+    }
+
+    // 3: Bidirectional / direct sense verification spot-check against repo dictionaries
+    const enZh = JSON.parse(fs.readFileSync("assets/dictionary/en-zh.json", "utf8"));
+    const zhEn = JSON.parse(fs.readFileSync("assets/dictionary/zh-en.json", "utf8"));
+    const enFr = JSON.parse(fs.readFileSync("assets/dictionary/en-fr.json", "utf8"));
+    const frEn = JSON.parse(fs.readFileSync("assets/dictionary/fr-en.json", "utf8"));
+    const cedict = JSON.parse(fs.readFileSync("assets/mandarin/words.json", "utf8"));
+
+    const cedictBySimp = new Map();
+    const simpToTrad = new Map();
+    for (const [simp, trad, , gloss] of cedict) {
+      if (!cedictBySimp.has(simp)) cedictBySimp.set(simp, []);
+      cedictBySimp.get(simp).push(String(gloss || "").toLowerCase());
+      if (!simpToTrad.has(simp)) simpToTrad.set(simp, new Set());
+      simpToTrad.get(simp).add(trad);
+    }
+
+    const normQuote = (s) => String(s || "").replace(/[’‘`]/g, "'").toLowerCase();
+    let spotChecked = 0;
+    let unverifiedEnZh = [];
+    for (let i = 0; i < entries.length; i += 20) {
+      const [, , en, fr, zh] = entries[i];
+      spotChecked++;
+      const lowEn = normQuote(en);
+      const lowFr = normQuote(fr);
+      const zVariants = simpToTrad.get(zh) ? [zh, ...simpToTrad.get(zh)] : [zh];
+
+      const enFrOk =
+        (enFr[lowEn] && normQuote(JSON.stringify(enFr[lowEn])).includes(lowFr)) ||
+        (frEn[lowFr] && normQuote(JSON.stringify(frEn[lowFr])).includes(lowEn));
+
+      const enZhRaw = enZh[lowEn] ? JSON.stringify(enZh[lowEn]) : "";
+      let enZhOk = Boolean(enZhRaw && zVariants.some((zv) => enZhRaw.includes(zv)));
+      if (!enZhOk) {
+        for (const zKey of zVariants) {
+          if (zhEn[zKey] && normQuote(JSON.stringify(zhEn[zKey])).includes(lowEn)) {
+            enZhOk = true;
+            break;
+          }
+        }
+      }
+      if (!enZhOk && cedictBySimp.has(zh)) {
+        enZhOk = cedictBySimp.get(zh).some((g) => normQuote(g).includes(lowEn));
+      }
+      if (!enFrOk || !enZhOk) {
+        unverifiedEnZh.push({ en, fr, zh, enFrOk, enZhOk });
+      }
+    }
+    assert.ok(spotChecked >= 900, `spot-checked >= 900 entries (checked ${spotChecked})`);
+    assert.deepEqual(
+      unverifiedEnZh.slice(0, 10),
+      [],
+      `all spot-checked extended entries must be sense-verified across EN<->FR and EN<->ZH (${unverifiedEnZh.length} mismatches)`,
+    );
   }
 }
 
@@ -500,7 +627,149 @@ async function verifyApp(context, page, appName) {
   assert.ok(statusText.length > 0 && !/\bNaN\b|\bundefined\b/.test(statusText), `${appName}: clean status offline: ${statusText}`);
   await context.setOffline(false);
 
-  // 5. Responsive zero-scroll & >= 44x44px touch targets across all viewports
+  // 5. M1b 30x Vocabulary Expansion (>= 19,950 words, core-first, fast EN/FR/ZH/Pinyin search, 4-lang speech)
+  await page.evaluate(() => {
+    window.testVoices = window.__defaultVoices.slice();
+    window.__speechMode = "auto";
+    window.__spoken.length = 0;
+    window.__activeSpeech.length = 0;
+  });
+  await page.evaluate(() => BabyVocabulary.loadExtended());
+  await page.waitForFunction(() => BabyVocabulary.words.length >= 19950, null, { timeout: 15000 });
+
+  const vocabAudit = await page.evaluate(
+    ({ banned, safetyTerms, zhSafetyTerms, affixTerms }) => {
+      const words = BabyVocabulary.words;
+      const extendedWords = words.slice(665);
+      const bannedHit = extendedWords.find((w) =>
+        banned.some((b) => (w.emoji || "").includes(b) || (w.en || "").includes(b)),
+      );
+      const badPinyin = extendedWords.find(
+        (w) => !w.pinyin || !String(w.pinyin).trim() || /[\u4e00-\u9fff]/.test(w.pinyin),
+      );
+      const safetyHit = extendedWords.find((w) => {
+        const low = String(w.en || "").toLowerCase().trim();
+        const toks = low.split(/[^a-z]+/).filter(Boolean);
+        return (
+          toks.some((t) => safetyTerms.includes(t) || affixTerms.includes(t)) ||
+          /^-?(ify|ing|ize|ish)-?$/i.test(low) ||
+          zhSafetyTerms.some((badZh) => String(w.zh || "").includes(badZh))
+        );
+      });
+      const blindPivotHit = extendedWords.find(
+        (w) =>
+          (w.en?.toLowerCase() === "drown" && w.zh === "核桃") ||
+          (w.en?.toLowerCase() === "perform" && w.zh === "处决"),
+      );
+      const malformed = words.find((w) => !w.en || !w.fr || !w.zh || !w.emoji || !w.category);
+      const ext = words.find(
+        (w, idx) =>
+          idx >= 665 &&
+          /^[a-z]{4,14}$/i.test(w.en) &&
+          /^[a-zÀ-ÖØ-öø-ÿ' -]{3,20}$/i.test(w.fr) &&
+          /^[\p{Script=Han}]{1,6}$/u.test(w.zh) &&
+          Boolean(w.pinyin || BabyVocabulary.pinyin(w.zh)),
+      );
+      const extPy = ext ? (ext.pinyin || BabyVocabulary.pinyin(ext.zh)) : "";
+      const tEn0 = performance.now();
+      const resEn = ext ? BabyVocabulary.lookup(ext.en) : [];
+      const dtEn = performance.now() - tEn0;
+
+      const tFr0 = performance.now();
+      const resFr = ext ? BabyVocabulary.lookup(ext.fr) : [];
+      const dtFr = performance.now() - tFr0;
+
+      const tZh0 = performance.now();
+      const resZh = ext ? BabyVocabulary.lookup(ext.zh) : [];
+      const dtZh = performance.now() - tZh0;
+
+      const tPy0 = performance.now();
+      const resPy = extPy ? BabyVocabulary.lookupPinyin(extPy) : [];
+      const dtPy = performance.now() - tPy0;
+
+      return {
+        total: words.length,
+        firstEn: words[0]?.en,
+        lionLookup: BabyVocabulary.lookup("lion")[0]?.en,
+        bannedHit: bannedHit ? bannedHit.en : null,
+        badPinyin: badPinyin ? `${badPinyin.en}:${badPinyin.pinyin}` : null,
+        safetyHit: safetyHit ? safetyHit.en : null,
+        blindPivotHit: blindPivotHit ? `${blindPivotHit.en}->${blindPivotHit.zh}` : null,
+        malformed: malformed ? malformed.en : null,
+        ext: ext ? { en: ext.en, fr: ext.fr, zh: ext.zh, pinyin: extPy } : null,
+        dtEn,
+        dtFr,
+        dtZh,
+        dtPy,
+        foundEn: resEn.some((w) => w.en === ext?.en),
+        foundFr: resFr.some((w) => w.fr === ext?.fr),
+        foundZh: resZh.some((w) => w.zh === ext?.zh),
+        foundPy: resPy.some((w) => w.zh === ext?.zh),
+      };
+    },
+    {
+      banned: BANNED_EMOJIS,
+      safetyTerms: [...CHILD_SAFETY_BLOCKLIST],
+      zhSafetyTerms: ZH_SAFETY_BLOCKLIST,
+      affixTerms: [...GRAMMATICAL_AFFIXES],
+    },
+  );
+
+  assert.ok(vocabAudit.total >= 19950, `${appName}: BabyVocabulary.words.length >= 19950 (got ${vocabAudit.total})`);
+  assert.equal(vocabAudit.firstEn, "beaver", `${appName}: core-first index 0 preserved ("beaver")`);
+  assert.equal(vocabAudit.lionLookup, "lion", `${appName}: core-first lookup("lion")[0] preserved`);
+  assert.equal(vocabAudit.bannedHit, null, `${appName}: zero banned Unicode 13+ emojis across extended vocabulary`);
+  assert.equal(vocabAudit.badPinyin, null, `${appName}: zero missing or Hanzi-containing pinyin in extended vocabulary`);
+  assert.equal(vocabAudit.safetyHit, null, `${appName}: zero child-safety/affix terms in extended vocabulary`);
+  assert.equal(vocabAudit.blindPivotHit, null, `${appName}: zero blind-pivot mismatches in extended vocabulary`);
+  assert.equal(vocabAudit.malformed, null, `${appName}: all ${vocabAudit.total} words have complete fields`);
+  assert.ok(vocabAudit.ext, `${appName}: found extended trilingual word at index >= 665`);
+  assert.ok(vocabAudit.foundEn && vocabAudit.foundFr && vocabAudit.foundZh && vocabAudit.foundPy, `${appName}: extended lookup matched across EN/FR/ZH/Pinyin: ${JSON.stringify(vocabAudit)}`);
+  for (const [k, ms] of [["EN", vocabAudit.dtEn], ["FR", vocabAudit.dtFr], ["ZH", vocabAudit.dtZh], ["Pinyin", vocabAudit.dtPy]]) {
+    assert.ok(ms < 50, `${appName}: ${k} lookup took ${ms.toFixed(2)}ms (< 50ms)`);
+  }
+
+  if (appName === "baby_emoji") {
+    await page.getByRole("button", { name: "Z", exact: true }).click();
+    assert.equal(await page.locator(".word-display").textContent(), "zebra", `${appName}: letter Z still picks core-first "zebra"`);
+  }
+
+  // Live UI search of extended word (< 50ms) + 4-language speech + data-own-reading check
+  const searchBox = page.getByRole("searchbox");
+  await searchBox.fill(vocabAudit.ext.en);
+  const uiSearchMs = await page.evaluate(() => {
+    const t0 = performance.now();
+    document.querySelector('form.picture-search button[type="submit"]')?.click();
+    return performance.now() - t0;
+  });
+  assert.ok(uiSearchMs < 50, `${appName}: UI extended search took ${uiSearchMs.toFixed(2)}ms (< 50ms)`);
+  await page.waitForSelector(".tile-grid > button");
+  const tileCount = await page.locator(".tile-grid > button").count();
+  assert.ok(tileCount >= 1 && tileCount <= 6, `${appName}: search renders 1..6 tiles (got ${tileCount})`);
+
+  await page.evaluate(() => {
+    window.__spoken.length = 0;
+    window.__activeSpeech.length = 0;
+  });
+  await page.locator(".tile-grid > button").first().click();
+  await page.waitForFunction(() => window.__activeSpeech.length === 4, null, { timeout: 5000 });
+  assert.deepEqual(
+    await page.evaluate(() => window.__activeSpeech.map((s) => s.lang)),
+    ["en-CA", "fr-CA", "zh-CN", "zh-HK"],
+    `${appName}: extended word speaks all 4 languages`,
+  );
+  for (const code of ["zh", "yue"]) {
+    const pill = page.locator(`.picture-hero .lang-pill[data-lang-code="${code}"]`);
+    assert.equal(await pill.evaluate((el) => el.hasAttribute("data-own-reading")), true, `${appName}: ${code} pill has data-own-reading`);
+    assert.equal(await pill.locator("ruby, [data-reading]").count(), 0, `${appName}: ${code} pill has no ruby injected`);
+  }
+
+  // Reset search so browse grid returns to default 6 tiles before responsive geometry checks
+  await searchBox.fill("");
+  await page.locator('form.picture-search button[type="submit"]').click();
+  await page.waitForFunction(() => document.querySelectorAll(".tile-grid > button").length === 6);
+
+  // 6. Responsive zero-scroll & >= 44x44px touch targets across all viewports (with 20,000+ vocab loaded)
   await checkLayoutAndTouchGeometry(page, appName);
 }
 

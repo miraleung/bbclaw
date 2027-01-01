@@ -445,43 +445,253 @@ window.BabyVocabulary = (() => {
   words
     .filter((w) => w.category === "Numbers")
     .forEach((w, i) => w.aliases.push(String(i)));
+  const CORE_COUNT = words.length;
+  const extendedUrl =
+    typeof document !== "undefined" && document.currentScript?.src
+      ? new URL("./vocabulary-extended.json", document.currentScript.src).href
+      : "../assets/vocabulary-extended.json";
   const normalize = (text) =>
-    text
+    String(text || "")
       .toLowerCase()
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[’]/g, "'")
       .trim();
-  const pinyin = (text) => (window.pinyinPro ? pinyinPro.pinyin(text) : "");
-  // Build indexes once; pinyin conversion is cached rather than repeated per keystroke.
+  const normalizeFast = (text) => {
+    const s = String(text || "");
+    if (!/[^\x00-\x7f]/.test(s)) return s.toLowerCase().trim();
+    return normalize(s);
+  };
+  const pinyinCache = new Map();
+  const pinyin = (text) => {
+    const key = String(text || "");
+    if (!key) return "";
+    const cached = pinyinCache.get(key);
+    if (cached !== undefined) return cached;
+    const val = window.pinyinPro ? pinyinPro.pinyin(key) : "";
+    if (val) pinyinCache.set(key, val);
+    return val;
+  };
+  const normMap = new WeakMap();
+  const favKeyMap = new WeakMap();
+  const getNorm = (w) => {
+    let entry = normMap.get(w);
+    if (!entry) {
+      const nEn = normalizeFast(w.en);
+      const nFr = normalizeFast(w.fr);
+      const nZh = String(w.zh || "").trim();
+      const nAliases = (w.aliases || [w.en]).map(normalizeFast);
+      const pyRaw = w.pinyin || "";
+      const nPy = pyRaw ? normalizeFast(pyRaw) : "";
+      entry = {
+        en: nEn,
+        fr: nFr,
+        zh: nZh,
+        py: nPy,
+        pyCompact: nPy ? nPy.replace(/\s+/g, "") : "",
+        aliases: nAliases,
+      };
+      normMap.set(w, entry);
+    }
+    return entry;
+  };
+  const getNormPy = (w) => {
+    const entry = getNorm(w);
+    if (!entry.py && w.zh) {
+      const pyRaw = w.pinyin || pinyin(w.zh);
+      entry.py = normalizeFast(pyRaw);
+      entry.pyCompact = entry.py.replace(/\s+/g, "");
+    }
+    return entry.py;
+  };
+  const favKey = (w) => {
+    if (!w) return "";
+    return favKeyMap.get(w) || (w.en + "|" + w.zh);
+  };
+  // Build indexes once; pinyin & normalized forms are cached rather than repeated per keystroke.
   const wordIndex = new Map();
   const pinyinIndex = new Map();
-  const add = (index, key, word) => {
-    const matches = index.get(key) || [];
-    if (!matches.includes(word)) matches.push(word);
-    index.set(key, matches);
+  const letterBuckets = {
+    en: new Map(),
+    fr: new Map(),
+    zh: new Map(),
   };
-  words.forEach((w) =>
-    [...w.aliases, w.fr, w.zh].forEach((value) =>
-      add(wordIndex, normalize(value), w),
-    ),
-  );
+  const add = (index, key, word) => {
+    if (!key) return;
+    let matches = index.get(key);
+    if (!matches) {
+      matches = [word];
+      index.set(key, matches);
+    } else if (!matches.includes(word)) {
+      matches.push(word);
+    }
+  };
+  const addLetter = (langKey, firstChar, word) => {
+    if (!firstChar) return;
+    const bucketMap = letterBuckets[langKey];
+    let list = bucketMap.get(firstChar);
+    if (!list) {
+      list = [word];
+      bucketMap.set(firstChar, list);
+    } else {
+      list.push(word);
+    }
+  };
+  for (let i = 0; i < CORE_COUNT; i++) {
+    const w = words[i];
+    favKeyMap.set(w, w.en);
+    const n = getNorm(w);
+    n.aliases.forEach((a) => add(wordIndex, a, w));
+    add(wordIndex, n.fr, w);
+    add(wordIndex, n.zh, w);
+  }
   let pinyinReady = false;
+  let lettersReady = false;
+  function ensureCorePinyinIndexed() {
+    if (pinyinReady) return;
+    pinyinReady = true;
+    for (let i = 0; i < CORE_COUNT; i++) {
+      const w = words[i];
+      add(pinyinIndex, getNormPy(w).replace(/\s+/g, ""), w);
+    }
+  }
+  function ensureCoreLettersIndexed() {
+    if (lettersReady) return;
+    lettersReady = true;
+    for (let i = 0; i < CORE_COUNT; i++) {
+      const w = words[i];
+      const n = getNorm(w);
+      if (n.en) addLetter("en", n.en[0], w);
+      if (n.fr) addLetter("fr", n.fr[0], w);
+      const py = getNormPy(w);
+      if (py) addLetter("zh", py[0], w);
+    }
+  }
   function lookup(text) {
     return wordIndex.get(normalize(text).replace(/[.!?。！？]+$/, "")) || [];
   }
   function lookupPinyin(text) {
-    if (!pinyinReady) {
-      words.forEach((w) =>
-        add(pinyinIndex, normalize(pinyin(w.zh)).replace(/\s/g, ""), w),
-      );
-      pinyinReady = true;
-    }
+    ensureCorePinyinIndexed();
     return (
       pinyinIndex.get(
         normalize(text).replace(/[1-5]/g, "").replace(/\s/g, ""),
       ) || []
     );
+  }
+  function byLetter(letterChar, langCode = "en") {
+    const n = normalizeFast(letterChar);
+    if (!n) return [];
+    const key = langCode === "fr" || langCode === "zh" ? langCode : "en";
+    if (n.length === 1) {
+      ensureCoreLettersIndexed();
+      return letterBuckets[key].get(n) || [];
+    }
+    return words.filter((w) => {
+      const str = key === "zh" ? getNormPy(w) : getNorm(w)[key];
+      return str.startsWith(n);
+    });
+  }
+  function search(query, filterFn) {
+    const n = normalizeFast(query);
+    if (!n) return filterFn ? words.filter(filterFn) : words.slice();
+    const isAscii = !/[^\x00-\x7f]/.test(n);
+    if (isAscii) ensureCorePinyinIndexed();
+    const nCompact = n.replace(/[1-5\s]+/g, "");
+    const out = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (filterFn && !filterFn(w)) continue;
+      const norm = getNorm(w);
+      let hit =
+        norm.fr.includes(n) ||
+        norm.zh.includes(n) ||
+        (isAscii &&
+          (norm.py.includes(n) ||
+            (nCompact.length >= 2 && norm.pyCompact.includes(nCompact))));
+      if (!hit) {
+        for (let j = 0; j < norm.aliases.length; j++) {
+          if (norm.aliases[j].includes(n)) {
+            hit = true;
+            break;
+          }
+        }
+      }
+      if (hit) out.push(w);
+    }
+    return out;
+  }
+  let extendedLoaded = false;
+  let extendedPromise = null;
+  function loadExtended() {
+    if (extendedLoaded) return Promise.resolve(words);
+    if (extendedPromise) return extendedPromise;
+    extendedPromise = fetch(extendedUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch extended vocabulary");
+        return res.json();
+      })
+      .then((payload) => {
+        if (extendedLoaded) return words;
+        const cats = Array.isArray(payload?.categories)
+          ? payload.categories
+          : Object.keys(groups);
+        const entries = Array.isArray(payload?.entries) ? payload.entries : [];
+        ensureCorePinyinIndexed();
+        ensureCoreLettersIndexed();
+        for (let i = 0; i < entries.length; i++) {
+          const row = entries[i];
+          const [catIdx, emoji, en, fr, zh, py] = row;
+          const category = cats[catIdx] || "More";
+          const w = {
+            emoji,
+            en,
+            aliases: [en],
+            fr,
+            zh,
+            category,
+            pinyin: py,
+          };
+          if (py && !pinyinCache.has(zh)) pinyinCache.set(zh, py);
+          const nEn = normalizeFast(en);
+          const nFr = normalizeFast(fr);
+          const nZh = String(zh || "").trim();
+          const nPy = normalizeFast(py);
+          const nPyCompact = nPy ? nPy.replace(/\s+/g, "") : "";
+          favKeyMap.set(w, en + "|" + zh);
+          normMap.set(w, {
+            en: nEn,
+            fr: nFr,
+            zh: nZh,
+            py: nPy,
+            pyCompact: nPyCompact,
+            aliases: [nEn],
+          });
+          words.push(w);
+          add(wordIndex, nEn, w);
+          add(wordIndex, nFr, w);
+          add(wordIndex, nZh, w);
+          if (nPy) {
+            add(pinyinIndex, nPyCompact, w);
+            addLetter("zh", nPy[0], w);
+          }
+          if (nEn) addLetter("en", nEn[0], w);
+          if (nFr) addLetter("fr", nFr[0], w);
+        }
+        extendedLoaded = true;
+        if (typeof document !== "undefined") {
+          document.dispatchEvent(
+            new CustomEvent("babyvocabularyextended", {
+              detail: { total: words.length, added: entries.length },
+            }),
+          );
+        }
+        return words;
+      })
+      .catch(() => {
+        extendedPromise = null;
+        return words;
+      });
+    return extendedPromise;
   }
   function detect(text, fallback = "en") {
     if (/\p{Script=Han}/u.test(text)) return "zh";
@@ -500,6 +710,13 @@ window.BabyVocabulary = (() => {
     categories: Object.keys(groups),
     lookup,
     lookupPinyin,
+    byLetter,
+    search,
+    favKey,
+    loadExtended,
+    get extendedLoaded() {
+      return extendedLoaded;
+    },
     normalize,
     pinyin,
     detect,

@@ -111,6 +111,7 @@
     grid = E("div", { class: "tile-grid" }),
     status = E("p", { id: "status", class: "status", role: "status" });
   const favorites = new Set(B.load("favoriteWords", []));
+  const favKey = (w) => (V.favKey ? V.favKey(w) : w.en);
   let favoritesOnly = false,
     visibleList = [],
     pageIndex = 0;
@@ -122,18 +123,18 @@
   const favorite = E("button", {
     "aria-label": "Save favorite word",
     onclick: () => {
-      if (favorites.has(selected.en)) favorites.delete(selected.en);
-      else favorites.add(selected.en);
+      const key = favKey(selected);
+      if (favorites.has(key)) favorites.delete(key);
+      else favorites.add(key);
       B.save("favoriteWords", [...favorites]);
       updateFavorite();
       if (favoritesOnly) render();
     },
   });
   function updateFavorite() {
-    favorite.textContent = favorites.has(selected.en)
-      ? "★ Saved"
-      : "☆ Save word";
-    favorite.setAttribute("aria-pressed", String(favorites.has(selected.en)));
+    const saved = favorites.has(favKey(selected));
+    favorite.textContent = saved ? "★ Saved" : "☆ Save word";
+    favorite.setAttribute("aria-pressed", String(saved));
   }
   let selected = V.lookup("lion")[0],
     lastLetter = "",
@@ -233,22 +234,36 @@
       }),
     ]),
   );
-  function entries() {
-    return V.words.filter(
-      (w) =>
-        (category.value === "All" || w.category === category.value) &&
-        (!favoritesOnly || favorites.has(w.en)),
+  function matchesFilters(w) {
+    return (
+      (category.value === "All" || w.category === category.value) &&
+      (!favoritesOnly || favorites.has(favKey(w)))
     );
   }
-  function render(list = entries()) {
+  function entries() {
+    return category.value === "All" && !favoritesOnly
+      ? V.words
+      : V.words.filter(matchesFilters);
+  }
+  function render(
+    list = entries(),
+    { preservePage = false, quietStatus = false } = {},
+  ) {
     visibleList = list;
-    pageIndex = 0;
+    if (preservePage) {
+      const maxPage = Math.max(0, Math.ceil(visibleList.length / pageSize) - 1);
+      if (pageIndex > maxPage) pageIndex = maxPage;
+    } else {
+      pageIndex = 0;
+    }
     renderPage();
-    B.status(
-      list.length
-        ? list.length + " pictures to explore."
-        : "No pictures here yet. Try another category or save some favorite words.",
-    );
+    if (!quietStatus) {
+      B.status(
+        list.length
+          ? list.length + " pictures to explore."
+          : "No pictures here yet. Try another category or save some favorite words.",
+      );
+    }
   }
   function renderPage() {
     const list = visibleList.slice(
@@ -299,48 +314,68 @@
       );
     }
   }
-  function letter(value) {
-    setPictureMode("browse");
+  function letter(
+    value,
+    { preservePage = false, autoSelect = true, switchMode = true } = {},
+  ) {
+    if (switchMode) setPictureMode("browse");
     const n = V.normalize(value);
-    const list = entries().filter((w) =>
-      V.normalize(
-        lang.value === "zh" ? V.pinyin(w.zh) : w[lang.value],
-      ).startsWith(n),
-    );
-    render(list);
-    if (list.length) {
-      cycle = n === lastLetter ? (cycle + 1) % list.length : 0;
-      show(list[cycle]);
-      lastLetter = n;
-    } else B.status("No match yet. Try a different letter or category.");
+    const baseList = V.byLetter
+      ? V.byLetter(n, lang.value)
+      : entries().filter((w) =>
+          V.normalize(
+            lang.value === "zh" ? V.pinyin(w.zh) : w[lang.value],
+          ).startsWith(n),
+        );
+    const list =
+      category.value === "All" && !favoritesOnly
+        ? baseList
+        : baseList.filter(matchesFilters);
+    render(list, { preservePage });
+    if (autoSelect) {
+      if (list.length) {
+        cycle = n === lastLetter ? (cycle + 1) % list.length : 0;
+        show(list[cycle]);
+        lastLetter = n;
+      } else B.status("No match yet. Try a different letter or category.");
+    }
   }
-  function find() {
-    setPictureMode("browse");
+  function find({
+    preservePage = false,
+    autoSelect = true,
+    switchMode = true,
+  } = {}) {
+    if (switchMode) setPictureMode("browse");
     const text = input.value.trim();
     result.replaceChildren();
     if (!text) {
-      render();
+      render(entries(), { preservePage });
       return;
     }
     if (isEmoji && [...text].length === 1) {
-      letter(text);
+      letter(text, { preservePage, autoSelect, switchMode });
       return;
     }
     const matches = V.lookup(text);
     const found = matches.length ? matches : V.lookupPinyin(text);
     if (found.length) {
-      render(found);
-      show(found[0]);
+      render(found, { preservePage });
+      if (autoSelect) show(found[0]);
       return;
     }
     if (isEmoji) {
-      const partial = entries().filter((w) =>
-        [...w.aliases, w.fr, w.zh].some((value) =>
-          V.normalize(value).includes(V.normalize(text)),
-        ),
-      );
+      const partial = V.search
+        ? V.search(
+            text,
+            category.value === "All" && !favoritesOnly ? null : matchesFilters,
+          )
+        : entries().filter((w) =>
+            [...w.aliases, w.fr, w.zh].some((value) =>
+              V.normalize(value).includes(V.normalize(text)),
+            ),
+          );
       if (partial.length) {
-        render(partial);
+        render(partial, { preservePage });
         return;
       }
     }
@@ -366,7 +401,7 @@
           ]),
         );
     }
-    render(known ? [] : entries());
+    render(known ? [] : entries(), { preservePage });
     B.status(
       known
         ? "Pictures for " +
@@ -1250,4 +1285,24 @@
   };
   show(selected, false);
   render();
+  function refreshAfterExtendedLoad() {
+    const isListenMode = listenBtn.getAttribute("aria-pressed") === "true";
+    if (isListenMode) {
+      if (!input.value.trim()) {
+        render(entries(), { preservePage: true, quietStatus: true });
+      }
+      return;
+    }
+    if (input.value.trim()) {
+      find({ preservePage: true, autoSelect: false, switchMode: false });
+    } else {
+      render(entries(), { preservePage: true });
+    }
+  }
+  if (typeof V.loadExtended === "function") {
+    const prevCount = V.words.length;
+    V.loadExtended().then(() => {
+      if (V.words.length > prevCount) refreshAfterExtendedLoad();
+    });
+  }
 })();

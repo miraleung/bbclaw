@@ -188,6 +188,7 @@ function checkStaticOfflineCoverage() {
   assert.ok(!installBlock.includes("HANZI_PACKS"), "SW install does not block on HANZI_PACKS");
   assert.ok(!installBlock.includes("DICTIONARY_PAIRS"), "SW install does not block on DICTIONARY_PAIRS");
   assert.ok(!installBlock.includes("MANDARIN_WORDS"), "SW install does not block on MANDARIN_WORDS");
+  assert.ok(!installBlock.includes("EXTENDED_VOCAB"), "SW install does not block on EXTENDED_VOCAB");
 }
 
 (async () => {
@@ -411,6 +412,7 @@ function checkStaticOfflineCoverage() {
       assert.equal(statusOnline.packs.audio.cached, 4);
       assert.equal(statusOnline.packs.ocr.cached, 4);
       assert.equal(statusOnline.packs.dictionary.cached, 6);
+      assert.equal(statusOnline.packs.vocab.cached, 1);
 
       const cacheNames = await page.evaluate(() => caches.keys());
       assert.ok(cacheNames.includes("baby-apps-v37-release"));
@@ -716,6 +718,62 @@ function checkStaticOfflineCoverage() {
           ["zh-HK", "sinji", true],
         ],
       );
+
+      // 2j. Offline 30x extended vocabulary in baby_emoji & baby_pictogram (0 server hits)
+      for (const picApp of ["baby_emoji", "baby_pictogram"]) {
+        await page.goto(`${fullSrv.url}/${picApp}/index.html`);
+        await page.evaluate(() => BabyVocabulary.loadExtended());
+        await page.waitForFunction(() => BabyVocabulary.words.length >= 19950, null, { timeout: 15000 });
+        const extWord = await page.evaluate(() =>
+          BabyVocabulary.words.find(
+            (w, idx) =>
+              idx >= 665 &&
+              /^[a-z]{4,14}$/i.test(w.en) &&
+              Boolean(w.fr && w.zh),
+          ),
+        );
+        assert.ok(extWord, `${picApp}: found extended word offline`);
+        await page.locator("#displayLanguage").selectOption("en");
+        await page.getByRole("searchbox").fill(extWord.en);
+        await page.getByRole("button", { name: "✨ Find", exact: true }).click();
+        await page.waitForSelector(".tile-grid > button");
+        await page.evaluate(() => {
+          window.__spoken.length = 0;
+          window.__activeEvents = [];
+          window.__onExtActive = (e) => {
+            if (e.detail) window.__activeEvents.push(e.detail);
+          };
+          document.addEventListener("babyspeechactive", window.__onExtActive);
+        });
+        await page.locator(".tile-grid > button").first().click();
+        await page.waitForFunction(
+          () =>
+            window.__spoken.length +
+              window.__activeEvents.filter((e) => e.source === "audio").length ===
+            4,
+          null,
+          { timeout: 10000 },
+        );
+        const extSpeech = await page.evaluate(() => {
+          document.removeEventListener("babyspeechactive", window.__onExtActive);
+          return {
+            audio: window.__activeEvents.filter((e) => e.source === "audio"),
+            spoken: window.__spoken.slice(),
+          };
+        });
+        const allLangs = new Set([
+          ...extSpeech.spoken.map((s) => s.lang),
+          ...extSpeech.audio.map((e) => e.lang),
+        ]);
+        assert.deepEqual(
+          [...allLangs].sort(),
+          ["en-CA", "fr-CA", "zh-CN", "zh-HK"],
+          `${picApp}: offline extended word speaks all 4 languages`,
+        );
+        for (const s of extSpeech.spoken) {
+          assert.equal(s.local, true, `${picApp}: offline synth uses local voice (${s.uri})`);
+        }
+      }
 
       // CRITICAL ASSERTION: ZERO app/asset/data requests reached the HTTP server while offline!
       // (Browser background SW update checks to /sw.js always bypass SW by spec.)
