@@ -74,7 +74,7 @@
           const spokenText =
             code === "yue" ? selected.yue || selected.zh : selected[code];
           if (!spokenText) return;
-          B.stop();
+          stopSentencePlayback();
           B.speak(spokenText, locale);
         },
       },
@@ -139,7 +139,7 @@
     lastLetter = "",
     cycle = 0;
   function say(w) {
-    B.stop();
+    stopSentencePlayback();
     return B.speakMultilingual(w, lang.value);
   }
   // Authentic Google Noto Color Emoji SVGs extracted from noto-color-emoji.woff2
@@ -497,7 +497,7 @@
     ],
   );
   function newRound() {
-    B.stop();
+    stopSentencePlayback();
     answered = false;
     const seen = new Set();
     const pool = entries().filter((w) => {
@@ -559,7 +559,618 @@
     lastLetter = "";
     render();
   };
+  const FEATURED_SENTENCES = [
+    {
+      id: "photosynthesis",
+      grade: "Grade 5",
+      icon: "🌱",
+      topic: "Ecosystems",
+      en: "Green leaves use sunlight, water, and carbon dioxide to make sugar and release oxygen.",
+      fr: "Les feuilles vertes utilisent la lumière du soleil, l'eau et le dioxyde de carbone pour produire du sucre et libérer de l'oxygène.",
+      zh: "绿叶利用阳光、水和二氧化碳制造糖分，并释放出氧气。",
+      yue: "綠葉利用陽光、水同二氧化碳製造糖分，仲會釋放出氧氣。",
+      pinyin:
+        "Lǜ yè lì yòng yáng guāng, shuǐ hé èr yǎng huà tàn zhì zào táng fèn, bìng shì fàng chū yǎng qì.",
+    },
+    {
+      id: "seasons-orbit",
+      grade: "Grade 6",
+      icon: "🌍",
+      topic: "Astronomy",
+      en: "Earth's tilted axis causes seasons as our planet orbits the bright Sun every year.",
+      fr: "L'axe incliné de la Terre crée les saisons pendant que notre planète tourne autour du Soleil chaque année.",
+      zh: "地球倾斜的自转轴让我们每年绕太阳公转时形成四季变化。",
+      yue: "地球傾斜嘅自轉軸令我哋每年圍住太陽公轉嗰陣出現四季變化。",
+      pinyin:
+        "Dì qiú qīng xié de zì zhuàn zhóu ràng wǒ men měi nián rào tài yáng gōng zhuàn shí xíng chéng sì jì biàn huà.",
+    },
+    {
+      id: "water-cycle",
+      grade: "Grade 7",
+      icon: "💧",
+      topic: "Earth Science",
+      en: "Warm ocean water evaporates into vapor, condenses into cool clouds, and falls back as rain.",
+      fr: "L'eau chaude des océans s'évapore, se condense en nuages frais, puis retombe sur la terre en pluie.",
+      zh: "温暖的海水蒸发成水汽，凝结成凉爽的云朵，再化作雨水落回大地。",
+      yue: "溫暖嘅海水蒸發成水汽，凝結成涼爽嘅雲朵，再變成雨水落返大地。",
+      pinyin:
+        "Wēn nuǎn de hǎi shuǐ zhēng fā chéng shuǐ qì, níng jié chéng liáng shuǎng de yún duǒ, zài huà zuò yǔ shuǐ luò huí dà dì.",
+    },
+    {
+      id: "electric-circuit",
+      grade: "Grade 8",
+      icon: "⚡",
+      topic: "Physics",
+      en: "A closed electric circuit carries tiny electrons from the battery through a glowing bulb.",
+      fr: "Un circuit électrique fermé transporte de minuscules électrons de la pile jusqu'à l'ampoule brillante.",
+      zh: "闭合电路把微小的电子从电池输送到发光的小灯泡。",
+      yue: "閉合電路將微小嘅電子由電池送到發光嘅燈膽度。",
+      pinyin:
+        "Bì hé diàn lù bǎ wēi xiǎo de diàn zǐ cóng diàn chí shū sòng dào fā guāng de xiǎo dēng pào.",
+    },
+    {
+      id: "algorithms-stars",
+      grade: "Grade 9",
+      icon: "🔭",
+      topic: "Algorithms & Space",
+      en: "Clever algorithms help space telescopes sort billions of distant stars and discover new worlds.",
+      fr: "Des algorithmes ingénieux aident les télescopes spatiaux à trier des milliards d'étoiles et découvrir de nouveaux mondes.",
+      zh: "巧妙的算法帮助太空望远镜整理数十亿颗遥远恒星，并发现新世界。",
+      yue: "巧妙嘅演算法幫太空望遠鏡整理數十億顆遙遠恆星，仲發現新世界。",
+      pinyin:
+        "Qiǎo miào de suàn fǎ bāng zhù tài kōng wàng yuǎn jìng zhěng lǐ shù shí yì kē yáo yuǎn héng xīng, bìng fā xiàn xīn shì jiè.",
+    },
+  ];
+
+  const SENTENCE_LANGS = [
+    ["en", "EN", "en-CA"],
+    ["fr", "FR", "fr-CA"],
+    ["zh", "普通话", "zh-CN"],
+    ["yue", "粵語", "zh-HK"],
+  ];
+  const localeForCode = (code) =>
+    code === "yue"
+      ? "zh-HK"
+      : code === "zh"
+        ? "zh-CN"
+        : code === "fr"
+          ? "fr-CA"
+          : "en-CA";
+
+  function tokenizeSentence(text, code) {
+    const str = String(text || "");
+    const parts = [];
+    if (code === "zh" || code === "yue") {
+      let buf = "";
+      let bufStart = 0;
+      for (let i = 0; i < str.length; ) {
+        const cp = str.codePointAt(i);
+        const ch = String.fromCodePoint(cp);
+        const nextI = i + ch.length;
+        if (/\p{Script=Han}/u.test(ch)) {
+          if (buf) {
+            parts.push({ text: buf, isToken: false, start: bufStart, end: i });
+            buf = "";
+          }
+          parts.push({ text: ch, isToken: true, start: i, end: nextI });
+        } else {
+          if (!buf) bufStart = i;
+          buf += ch;
+        }
+        i = nextI;
+      }
+      if (buf) {
+        parts.push({ text: buf, isToken: false, start: bufStart, end: str.length });
+      }
+      return parts;
+    }
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      const seg = new Intl.Segmenter(code === "fr" ? "fr" : "en", {
+        granularity: "word",
+      });
+      for (const s of seg.segment(str)) {
+        parts.push({
+          text: s.segment,
+          isToken: Boolean(s.isWordLike),
+          start: s.index,
+          end: s.index + s.segment.length,
+        });
+      }
+      return parts;
+    }
+    const re = /([A-Za-zÀ-ÖØ-öø-ÿ0-9'’-]+)|([^A-Za-zÀ-ÖØ-öø-ÿ0-9'’-]+)/g;
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      parts.push({
+        text: m[0],
+        isToken: Boolean(m[1]),
+        start: m.index,
+        end: m.index + m[0].length,
+      });
+    }
+    return parts;
+  }
+
+  let activeSentenceIdx = 0;
+  let preferredSentenceLang = lang.value || "en";
+  let displaySentenceLang = preferredSentenceLang;
+  let sentenceRunId = 0;
+  let activeFallbackTimer = null;
+  let carouselScrollTimer = null;
+  let programmaticScrollUntil = 0;
+
+  const sentenceMeta = E("span", { class: "sentence-meta" });
+  const sentencePillBtns = [];
+  const sentenceLangBtns = {};
+  const slideTokenEntries = FEATURED_SENTENCES.map(() => []);
+  const slideCards = [];
+  const slideTokenHolders = [];
+
+  const sentencePillsWrap = E("div", {
+    class: "sentence-pills",
+    role: "group",
+    "aria-label": "Choose featured sentence",
+  });
+  FEATURED_SENTENCES.forEach((s, idx) => {
+    const pill = E("button", {
+      type: "button",
+      class: "sentence-num-pill",
+      "data-sentence-idx": String(idx),
+      "aria-label": "Sentence " + (idx + 1),
+      "aria-pressed": idx === 0 ? "true" : "false",
+      text: String(idx + 1),
+      onclick: () => setActiveSentence(idx, { scroll: true }),
+    });
+    sentencePillBtns.push(pill);
+    sentencePillsWrap.append(pill);
+  });
+
+  const prevSentenceBtn = E("button", {
+    type: "button",
+    class: "sentence-nav-btn",
+    "aria-label": "Previous sentence",
+    text: "◀",
+    onclick: () =>
+      setActiveSentence(
+        (activeSentenceIdx - 1 + FEATURED_SENTENCES.length) %
+          FEATURED_SENTENCES.length,
+        { scroll: true },
+      ),
+  });
+  const nextSentenceBtn = E("button", {
+    type: "button",
+    class: "sentence-nav-btn",
+    "aria-label": "Next sentence",
+    text: "▶",
+    onclick: () =>
+      setActiveSentence(
+        (activeSentenceIdx + 1) % FEATURED_SENTENCES.length,
+        { scroll: true },
+      ),
+  });
+  const sentenceNav = E("div", { class: "sentence-nav" }, [
+    prevSentenceBtn,
+    sentencePillsWrap,
+    nextSentenceBtn,
+  ]);
+  const sentenceHead = E("div", { class: "sentence-spotlight-head" }, [
+    sentenceMeta,
+    sentenceNav,
+  ]);
+
+  const sentenceCarousel = E("div", {
+    class: "sentence-carousel",
+    tabindex: "0",
+    "aria-label": "Featured Grade 5 to 9 sentences",
+  });
+  FEATURED_SENTENCES.forEach((s, idx) => {
+    const holder = E("span", { class: "sentence-tokens" });
+    const cardBtn = E(
+      "button",
+      {
+        type: "button",
+        class: "sentence-card-btn",
+        "data-sentence-idx": String(idx),
+        onclick: () => {
+          if (idx !== activeSentenceIdx) {
+            setActiveSentence(idx, { scroll: true });
+          }
+          speakSentence();
+        },
+      },
+      [
+        E("span", { class: "sentence-speak-badge", "aria-hidden": "true", text: "🔊" }),
+        holder,
+      ],
+    );
+    const slide = E(
+      "div",
+      { class: "sentence-slide", "data-sentence-idx": String(idx) },
+      [cardBtn],
+    );
+    slideTokenHolders.push(holder);
+    slideCards.push(cardBtn);
+    sentenceCarousel.append(slide);
+  });
+
+  const sentenceLangsRow = E("div", {
+    class: "sentence-langs",
+    role: "group",
+    "aria-label": "Sentence voice",
+  });
+  for (const [code, label] of SENTENCE_LANGS) {
+    const isCjk = code === "zh" || code === "yue";
+    const chip = E("button", {
+      type: "button",
+      class: "sentence-lang-chip",
+      "data-lang-code": code,
+      "aria-pressed": code === displaySentenceLang ? "true" : "false",
+      ...(isCjk ? { "data-own-reading": "" } : {}),
+      text: label,
+      onclick: () => {
+        preferredSentenceLang = code;
+        setSentenceDisplayLang(code);
+        speakSentence([code]);
+      },
+    });
+    sentenceLangBtns[code] = chip;
+    sentenceLangsRow.append(chip);
+  }
+
+  const sentenceSpotlight = E(
+    "section",
+    {
+      class: "panel sentence-spotlight",
+      "aria-label": "Featured Grade 5 to 9 sentences",
+    },
+    [sentenceHead, sentenceCarousel, sentenceLangsRow],
+  );
+
+  function clearFallbackTimer() {
+    if (activeFallbackTimer != null) {
+      clearInterval(activeFallbackTimer);
+      activeFallbackTimer = null;
+    }
+  }
+
+  function clearTokenHighlights() {
+    for (const entries of slideTokenEntries) {
+      for (const tok of entries) {
+        tok.el.classList.remove("is-spoken", "is-spoken-past");
+        tok.el.removeAttribute("aria-current");
+      }
+    }
+  }
+
+  function highlightTokenIndex(entries, activeIdx) {
+    for (let i = 0; i < entries.length; i++) {
+      const el = entries[i].el;
+      el.classList.toggle("is-spoken", i === activeIdx);
+      el.classList.toggle("is-spoken-past", i < activeIdx);
+      if (i === activeIdx) el.setAttribute("aria-current", "true");
+      else el.removeAttribute("aria-current");
+    }
+  }
+
+  function highlightByCharIndex(entries, charIndex) {
+    if (!entries.length) return;
+    let found = entries.findIndex(
+      (tok) => tok.start <= charIndex && charIndex < tok.end,
+    );
+    if (found === -1) {
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (entries[i].start <= charIndex) {
+          found = i;
+          break;
+        }
+      }
+    }
+    if (found === -1) found = 0;
+    highlightTokenIndex(entries, found);
+  }
+
+  function markAllTokensPast(entries) {
+    for (const tok of entries) {
+      tok.el.classList.remove("is-spoken");
+      tok.el.classList.add("is-spoken-past");
+      tok.el.removeAttribute("aria-current");
+    }
+  }
+
+  function renderSlideTokens(idx, code) {
+    const s = FEATURED_SENTENCES[idx];
+    const holder = slideTokenHolders[idx];
+    const cardBtn = slideCards[idx];
+    const text = s[code] || s.en;
+    const isCjk = code === "zh" || code === "yue";
+    const locale = localeForCode(code);
+    holder.setAttribute("lang", locale);
+    holder.setAttribute("data-lang-code", code);
+    if (isCjk) holder.setAttribute("data-own-reading", "");
+    else holder.removeAttribute("data-own-reading");
+    cardBtn.setAttribute(
+      "aria-label",
+      "Read sentence aloud: " + text,
+    );
+    const parts = tokenizeSentence(text, code);
+    const tokens = [];
+    const nodes = [];
+    for (const part of parts) {
+      if (part.isToken) {
+        const span = E("span", {
+          class: "sentence-token",
+          "data-start": String(part.start),
+          "data-end": String(part.end),
+          ...(isCjk ? { "data-own-reading": "" } : {}),
+          text: part.text,
+        });
+        tokens.push({ el: span, start: part.start, end: part.end });
+        nodes.push(span);
+      } else {
+        nodes.push(document.createTextNode(part.text));
+      }
+    }
+    slideTokenEntries[idx] = tokens;
+    holder.replaceChildren(...nodes);
+  }
+
+  function setSentenceDisplayLang(code) {
+    displaySentenceLang = code;
+    for (let i = 0; i < FEATURED_SENTENCES.length; i++) {
+      renderSlideTokens(i, code);
+    }
+    for (const [k, btn] of Object.entries(sentenceLangBtns)) {
+      btn.setAttribute("aria-pressed", String(k === code));
+    }
+  }
+
+  function updateSentenceHeader() {
+    const s = FEATURED_SENTENCES[activeSentenceIdx];
+    sentenceMeta.textContent = `${s.icon} ${s.grade} · ${s.topic}`;
+    sentencePillBtns.forEach((btn, idx) => {
+      const active = idx === activeSentenceIdx;
+      btn.setAttribute("aria-pressed", String(active));
+      if (active) {
+        btn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
+    });
+    slideCards.forEach((btn, idx) => {
+      btn.setAttribute("aria-current", idx === activeSentenceIdx ? "true" : "false");
+    });
+  }
+
+  function stopSentencePlayback({ clearSpeech = true, restoreLang = true } = {}) {
+    sentenceRunId++;
+    clearFallbackTimer();
+    clearTokenHighlights();
+    for (const btn of Object.values(sentenceLangBtns)) {
+      btn.classList.remove("is-speaking");
+    }
+    for (const card of slideCards) {
+      card.classList.remove("is-speaking");
+    }
+    if (restoreLang && displaySentenceLang !== preferredSentenceLang) {
+      setSentenceDisplayLang(preferredSentenceLang);
+    }
+    if (clearSpeech) B.stop();
+  }
+
+  function setActiveSentence(idx, { scroll = true } = {}) {
+    const clamped = Math.max(
+      0,
+      Math.min(FEATURED_SENTENCES.length - 1, Number(idx) || 0),
+    );
+    if (clamped !== activeSentenceIdx) {
+      stopSentencePlayback();
+    }
+    activeSentenceIdx = clamped;
+    updateSentenceHeader();
+    if (scroll && sentenceCarousel.clientWidth > 0) {
+      programmaticScrollUntil = Date.now() + 450;
+      sentenceCarousel.scrollTo({
+        left: clamped * sentenceCarousel.clientWidth,
+        behavior: "smooth",
+      });
+    }
+  }
+
+  sentenceCarousel.addEventListener(
+    "wheel",
+    (e) => {
+      if (
+        Math.abs(e.deltaY) > Math.abs(e.deltaX) &&
+        sentenceCarousel.scrollWidth > sentenceCarousel.clientWidth
+      ) {
+        e.preventDefault();
+        sentenceCarousel.scrollBy({ left: e.deltaY, behavior: "auto" });
+      }
+    },
+    { passive: false },
+  );
+  sentenceCarousel.addEventListener("scroll", () => {
+    if (Date.now() < programmaticScrollUntil) return;
+    clearTimeout(carouselScrollTimer);
+    carouselScrollTimer = setTimeout(() => {
+      if (Date.now() < programmaticScrollUntil) return;
+      const w = sentenceCarousel.clientWidth;
+      if (w <= 0) return;
+      const idx = Math.max(
+        0,
+        Math.min(
+          FEATURED_SENTENCES.length - 1,
+          Math.round(sentenceCarousel.scrollLeft / w),
+        ),
+      );
+      if (idx !== activeSentenceIdx) {
+        setActiveSentence(idx, { scroll: false });
+      }
+    }, 80);
+  });
+  sentenceCarousel.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      setActiveSentence((activeSentenceIdx + 1) % FEATURED_SENTENCES.length, {
+        scroll: true,
+      });
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      setActiveSentence(
+        (activeSentenceIdx - 1 + FEATURED_SENTENCES.length) %
+          FEATURED_SENTENCES.length,
+        { scroll: true },
+      );
+    }
+  });
+
+  async function speakSentence(forcedCodes = null) {
+    stopSentencePlayback({ clearSpeech: true, restoreLang: false });
+    const myRun = ++sentenceRunId;
+    const s = FEATURED_SENTENCES[activeSentenceIdx];
+    const mode = B.speechMode ? B.speechMode() : "all";
+    let codes;
+    if (Array.isArray(forcedCodes) && forcedCodes.length) {
+      codes = forcedCodes;
+    } else if (mode !== "all") {
+      codes = [mode];
+    } else {
+      const order = ["en", "fr", "zh", "yue"];
+      const start = Math.max(0, order.indexOf(preferredSentenceLang));
+      codes = order.map((_, i) => order[(start + i) % order.length]);
+    }
+    const items = codes
+      .map((code) => ({
+        code,
+        text: s[code] || "",
+        lang: localeForCode(code),
+      }))
+      .filter((x) => x.text);
+    if (!items.length) return false;
+
+    const rate = Math.max(
+      0.5,
+      Math.min(1.2, Number(B.load("rate", 0.85)) || 0.85),
+    );
+    let gotBoundary = false;
+    const skippedItems = [];
+    const targetIdx = activeSentenceIdx;
+
+    const startRateFallback = (item, entries) => {
+      clearFallbackTimer();
+      if (!entries.length) return;
+      highlightTokenIndex(entries, 0);
+      const isCjk = item.code === "zh" || item.code === "yue";
+      const estMs = isCjk
+        ? Math.max(900, (entries.length * 240) / rate)
+        : Math.max(1000, (item.text.length * 60) / rate);
+      const t0 = performance.now();
+      activeFallbackTimer = setInterval(() => {
+        if (myRun !== sentenceRunId || gotBoundary) {
+          clearFallbackTimer();
+          return;
+        }
+        const frac = Math.min(0.99, (performance.now() - t0) / estMs);
+        const tokIdx = Math.min(
+          entries.length - 1,
+          Math.floor(frac * entries.length),
+        );
+        highlightTokenIndex(entries, tokIdx);
+      }, 65);
+    };
+
+    const ok = await B.speakSequence(items, {
+      itemStart: (item) => {
+        if (myRun !== sentenceRunId) return;
+        clearFallbackTimer();
+        gotBoundary = false;
+        setSentenceDisplayLang(item.code);
+        for (const [k, btn] of Object.entries(sentenceLangBtns)) {
+          btn.classList.toggle("is-speaking", k === item.code);
+        }
+        slideCards[targetIdx]?.classList.add("is-speaking");
+        startRateFallback(item, slideTokenEntries[targetIdx]);
+      },
+      boundary: (event) => {
+        if (myRun !== sentenceRunId) return;
+        if (Number.isInteger(event?.charIndex)) {
+          gotBoundary = true;
+          clearFallbackTimer();
+          highlightByCharIndex(slideTokenEntries[targetIdx], event.charIndex);
+        }
+      },
+      itemSkip: (item, _idx, reason) => {
+        if (myRun !== sentenceRunId) return;
+        clearFallbackTimer();
+        if (reason !== "canceled" && reason !== "empty") {
+          skippedItems.push({ item, reason });
+        }
+      },
+      itemEnd: () => {
+        clearFallbackTimer();
+        if (myRun !== sentenceRunId) return;
+        markAllTokensPast(slideTokenEntries[targetIdx]);
+      },
+    });
+
+    if (myRun !== sentenceRunId) return false;
+    clearFallbackTimer();
+    for (const btn of Object.values(sentenceLangBtns)) {
+      btn.classList.remove("is-speaking");
+    }
+
+    if (skippedItems.length) {
+      const noSynth = skippedItems.some((x) => x.reason === "no-synth");
+      const hasChineseSkip = skippedItems.some(
+        (x) => x.item.code === "zh" || x.item.code === "yue",
+      );
+      if (noSynth) {
+        B.status(
+          "Device speech synthesis is unavailable — showing paced visual read-along.",
+        );
+      } else if (hasChineseSkip) {
+        B.status(
+          "No natural local Chinese voice installed for full sentences — showing visual read-along.",
+        );
+      }
+      for (const { item } of skippedItems) {
+        if (myRun !== sentenceRunId) return false;
+        slideCards[targetIdx]?.classList.add("is-speaking");
+        setSentenceDisplayLang(item.code);
+        for (const [k, btn] of Object.entries(sentenceLangBtns)) {
+          btn.classList.toggle("is-speaking", k === item.code);
+        }
+        const entries = slideTokenEntries[targetIdx];
+        const stepMs = Math.min(
+          55,
+          Math.max(20, Math.floor(600 / Math.max(1, entries.length))),
+        );
+        for (let i = 0; i < entries.length; i++) {
+          if (myRun !== sentenceRunId) return false;
+          highlightTokenIndex(entries, i);
+          await new Promise((r) => setTimeout(r, stepMs));
+        }
+        if (myRun !== sentenceRunId) return false;
+        markAllTokensPast(entries);
+      }
+      for (const btn of Object.values(sentenceLangBtns)) {
+        btn.classList.remove("is-speaking");
+      }
+    }
+
+    if (myRun === sentenceRunId) {
+      slideCards[targetIdx]?.classList.remove("is-speaking");
+      clearTokenHighlights();
+      setSentenceDisplayLang(preferredSentenceLang);
+    }
+    return ok;
+  }
+
+  setSentenceDisplayLang(preferredSentenceLang);
+  updateSentenceHeader();
+
   lang.addEventListener("change", () => {
+    stopSentencePlayback();
+    preferredSentenceLang = lang.value || "en";
+    setSentenceDisplayLang(preferredSentenceLang);
     resetQuiz();
     lastLetter = "";
     cycle = 0;
@@ -605,7 +1216,7 @@
   const help = main.parentNode.querySelector("dialog");
   help.append(
     E("p", {
-      text: "Save words with the star and find them again in Favorites. Surprise me picks a word from your category. Listen & find gives you three different pictures; tap the word you hear. A retry costs nothing. New round starts another puzzle. Browse with Previous and Next pictures.",
+      text: "Save words with the star and find them again in Favorites. Surprise me picks a word from your category. Tap a featured Grade 5–9 sentence to hear it read word by word in all 4 languages, or switch between the 5 sentences with the arrows and numbered pills. Listen & find gives you three different pictures; tap the word you hear.",
     }),
   );
   main.querySelector(".section-heading").remove();
@@ -614,6 +1225,7 @@
     if (node !== result) node.remove();
   });
   const browser = E("div", { class: "picture-browser" }, [
+    sentenceSpotlight,
     modeStrip,
     quiz,
     grid,

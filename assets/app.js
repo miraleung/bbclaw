@@ -413,7 +413,7 @@ window.BabyApps = (() => {
       return "";
     return key;
   }
-  async function playBundledWordAudio(packKey, text, rate, job, token) {
+  async function playBundledWordAudio(packKey, text, rate, job, token, onStart) {
     const pack = wordAudioPacks[packKey];
     if (!pack) return { ok: false, error: "miss" };
     const key = bundledWordKey(text);
@@ -482,7 +482,8 @@ window.BabyApps = (() => {
                 },
               }),
             );
-            job.start?.();
+            if (onStart) onStart();
+            else job.start?.();
             source.start(0);
           });
         }
@@ -533,7 +534,8 @@ window.BabyApps = (() => {
             },
           }),
         );
-        job.start?.();
+        if (onStart) onStart();
+        else job.start?.();
         const p = audio.play();
         if (p && typeof p.catch === "function") {
           p.catch(() => finish(false, "audio-blocked"));
@@ -588,10 +590,23 @@ window.BabyApps = (() => {
         let lastSpokenFamily = "";
         let lastSpokenSource = "";
         let lastSpokenMs = 0;
-        for (const item of job.items) {
+        for (let index = 0; index < job.items.length; index++) {
+          const item = job.items[index];
           if (token !== generation) break;
-          const text = String(item.text || "").trim();
-          if (!text) continue;
+          const text = String(item?.text || "").trim();
+          if (!text) {
+            job.itemSkip?.(item, index, "empty");
+            continue;
+          }
+          let itemStarted = false;
+          let activeMeta = null;
+          const fireItemStart = (meta) => {
+            if (itemStarted) return;
+            itemStarted = true;
+            activeMeta = meta;
+            job.itemStart?.(item, index, meta);
+            job.start?.();
+          };
           const lang = (item.lang || "en-CA").replaceAll("_", "-");
           const tag = localeTag(lang);
           const isMandarin = isMandarinTag(tag);
@@ -620,7 +635,10 @@ window.BabyApps = (() => {
             );
           if (waitBeforeBundled) {
             await waitForVoices(lang);
-            if (token !== generation) break;
+            if (token !== generation) {
+              job.itemSkip?.(item, index, "canceled");
+              break;
+            }
           }
           const rate = Math.max(
             0.5,
@@ -641,6 +659,13 @@ window.BabyApps = (() => {
           );
           const t0 = Date.now();
           let bundledError = "";
+          const bundledMeta = {
+            source: "audio",
+            voiceURI: "__bundled__",
+            voiceName: "Built-in warm voice",
+            localService: true,
+            lowQuality: false,
+          };
           if (isChinese && packKey && !explicitVoice) {
             if (wordKey) {
               const bundled = await playBundledWordAudio(
@@ -649,21 +674,39 @@ window.BabyApps = (() => {
                 rate,
                 job,
                 token,
+                () => fireItemStart(bundledMeta),
               );
               if (token !== generation || bundled.error === "canceled") {
                 ok = false;
+                if (itemStarted) {
+                  job.itemEnd?.(item, index, {
+                    ok: false,
+                    error: "canceled",
+                    via: "audio",
+                  });
+                } else {
+                  job.itemSkip?.(item, index, "canceled");
+                }
                 break;
               }
               if (bundled.ok) {
                 lastSpokenFamily = fam;
                 lastSpokenSource = "audio";
                 lastSpokenMs = Date.now() - t0;
+                job.itemEnd?.(item, index, {
+                  ok: true,
+                  error: "",
+                  via: "audio",
+                });
                 continue;
               }
               bundledError = bundled.error || "";
               if (bundledError === "miss" && !waitBeforeBundled) {
                 await waitForVoices(lang);
-                if (token !== generation) break;
+                if (token !== generation) {
+                  job.itemSkip?.(item, index, "canceled");
+                  break;
+                }
                 chosen = chooseVoice(lang, item.voiceURI);
                 savedPref =
                   item.voiceURI == null ? voicePreference(lang) : "";
@@ -708,6 +751,15 @@ window.BabyApps = (() => {
                     `Built-in ${langLabel} word audio could not play (${bundledError}).`,
                   );
                 }
+                if (itemStarted) {
+                  job.itemEnd?.(item, index, {
+                    ok: false,
+                    error: bundledError,
+                    via: "audio",
+                  });
+                } else {
+                  job.itemSkip?.(item, index, bundledError);
+                }
                 continue;
               }
             }
@@ -740,11 +792,17 @@ window.BabyApps = (() => {
                   "No Cantonese voice installed on this device. Install a Cantonese voice in device settings for full sentences.",
                 );
               }
+              job.itemSkip?.(
+                item,
+                index,
+                isRoboticChinese ? "robotic-voice" : "no-voice",
+              );
               continue;
             }
           }
           if (!synth || !window.SpeechSynthesisUtterance) {
             ok = false;
+            job.itemSkip?.(item, index, "no-synth");
             continue;
           }
           if (
@@ -754,15 +812,28 @@ window.BabyApps = (() => {
             isRealSynth()
           ) {
             await sleep(110);
-            if (token !== generation) break;
+            if (token !== generation) {
+              job.itemSkip?.(item, index, "canceled");
+              break;
+            }
           }
+          const synthMetaFor = (voice) => ({
+            source: "synth",
+            voiceURI: voice?.voiceURI || "",
+            voiceName: voice?.name || "",
+            localService: voice?.localService ?? null,
+            lowQuality: Boolean(voice && isLowQualityVoice(voice)),
+          });
+          let lastTriedMeta = synthMetaFor(chosen);
           const speakOnce = async (voice) => {
+            const voiceMeta = synthMetaFor(voice);
+            lastTriedMeta = voiceMeta;
             if (lastCancelAt && isRealSynth()) {
               const sinceCancel = Date.now() - lastCancelAt;
               if (sinceCancel < 50) {
                 await sleep(50 - sinceCancel);
                 if (token !== generation)
-                  return { ok: false, error: "canceled" };
+                  return { ok: false, error: "canceled", via: "synth" };
               }
             }
             return new Promise((resolve) => {
@@ -796,7 +867,7 @@ window.BabyApps = (() => {
                     new CustomEvent("babyspeechactive", { detail: null }),
                   );
                 }
-                resolve({ ok: value, error });
+                resolve({ ok: value, error, via: "synth" });
               };
               armWatchdog(initialMs);
               try {
@@ -824,11 +895,12 @@ window.BabyApps = (() => {
                       },
                     }),
                   );
-                  job.start?.();
+                  fireItemStart(voiceMeta);
                 };
                 utterance.onboundary = (event) => {
                   if (started) armWatchdog(Math.max(12000, fullMs));
-                  job.boundary?.(event);
+                  if (!itemStarted) fireItemStart(voiceMeta);
+                  job.boundary?.(event, item, index);
                 };
                 utterance.onend = () => finish(true);
                 utterance.onerror = (event) =>
@@ -866,6 +938,7 @@ window.BabyApps = (() => {
                 rate,
                 job,
                 token,
+                () => fireItemStart(bundledMeta),
               );
               if (bundled.ok) result = bundled;
             } else if (!result.ok && bundledError && bundledError !== "miss") {
@@ -876,9 +949,27 @@ window.BabyApps = (() => {
             }
           }
           if (result.ok) {
+            if (!itemStarted) {
+              fireItemStart(
+                result.via === "audio" ? bundledMeta : lastTriedMeta,
+              );
+            }
             lastSpokenFamily = fam;
             lastSpokenSource = result.via === "audio" ? "audio" : "synth";
             lastSpokenMs = Date.now() - t0;
+            job.itemEnd?.(item, index, {
+              ok: true,
+              error: "",
+              via: result.via || "synth",
+            });
+          } else if (itemStarted) {
+            job.itemEnd?.(item, index, {
+              ok: false,
+              error: result.error || "",
+              via: result.via || activeMeta?.source || "synth",
+            });
+          } else {
+            job.itemSkip?.(item, index, result.error || "failed");
           }
           ok = ok && result.ok;
           if (
