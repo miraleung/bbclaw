@@ -1,0 +1,573 @@
+/* Vim Quest & Golf (baby_vim/) — Modal Editing & Vim-Golf Workbench */
+
+.stem-app[data-stem-id="vim"] {
+  --bv-stage-a: #fbf9f2;
+  --bv-stage-b: #e8f5ee;
+  --bv-panel: #f4efe4;
+  --bv-card: #ffffff;
+  --bv-line: #cfc4af;
+  --bv-ink: #19221f;
+  --bv-muted: #46544f;
+
+  --bv-normal: #0f6e56;
+  --bv-normal-soft: #d4f3e5;
+  --bv-normal-ink: #0a4634;
+
+  --bv-insert: #d97706;
+  --bv-insert-soft: #fde9c6;
+  --bv-insert-ink: #662d04;
+
+  --bv-visual: #7c3aed;
+  --bv-visual-soft: #ede6fe;
+  --bv-visual-ink: #4c1d95;
+
+  --bv-search: #0284c7;
+  --bv-search-soft: #d9effd;
+  --bv-search-ink: #0b4166;
+
+  --bv-coral: #dc2626;
+  --bv-coral-soft: #fee2e2;
+  --bv-coral-ink: #7f1d1d;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="vim"] {
+  --bv-stage-a: #101922;
+  --bv-stage-b: #16242b;
+  --bv-panel: #17222d;
+  --bv-card: #1b2836;
+  --bv-line: #33485c;
+  --bv-ink: #f1f5f7;
+  --bv-muted: #b0c2d3;
+
+  --bv-normal: #4ad9a4;
+  --bv-normal-soft: #10382b;
+  --bv-normal-ink: #a7f3d0;
+
+  --bv-insert: #fbbf24;
+  --bv-insert-soft: #3d2b10;
+  --bv-insert-ink: #fde68a;
+
+  --bv-visual: #c4b5fd;
+  --bv-visual-soft: #2b214a;
+  --bv-visual-ink: #ddd6fe;
+
+  --bv-search: #38bdf8;
+  --bv-search-soft: #103046;
+  --bv-search-ink: #bae6fd;
+
+  --bv-coral: #f87171;
+  --bv-coral-soft: #4c1818;
+  --bv-coral-ink: #fecaca;
+}
+
+.stem-app[data-stem-id="vim"] .stem-stage {
+  background: radial-gradient(circle at 18% 18%, var(--bv-stage-a), var(--bv-stage-b));
+  border-radius: 22px;
+  padding: 8px;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.bv-stage-shell {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  outline: none;
+}
+
+.bv-stage-shell:focus-visible .bv-buffer-card {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* HUD Top Row */
+.bv-hud-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--bv-card);
+  border: 1.5px solid var(--bv-line);
+  border-radius: 14px;
+  min-width: 0;
+}
+
+.bv-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  border: 1.5px solid transparent;
+  white-space: nowrap;
+}
+
+.bv-mode-pill[data-mode="NORMAL"] {
+  background: var(--bv-normal-soft);
+  color: var(--bv-normal-ink);
+  border-color: color-mix(in srgb, var(--bv-normal) 40%, transparent);
+}
+
+.bv-mode-pill[data-mode="INSERT"] {
+  background: var(--bv-insert-soft);
+  color: var(--bv-insert-ink);
+  border-color: color-mix(in srgb, var(--bv-insert) 40%, transparent);
+}
+
+.bv-mode-pill[data-mode="VISUAL"],
+.bv-mode-pill[data-mode="VISUAL_LINE"] {
+  background: var(--bv-visual-soft);
+  color: var(--bv-visual-ink);
+  border-color: color-mix(in srgb, var(--bv-visual) 40%, transparent);
+}
+
+.bv-mode-pill[data-mode="SEARCH"],
+.bv-mode-pill[data-mode="COMMAND"] {
+  background: var(--bv-search-soft);
+  color: var(--bv-search-ink);
+  border-color: color-mix(in srgb, var(--bv-search) 40%, transparent);
+}
+
+.bv-golf-svg {
+  width: 170px;
+  height: 36px;
+  flex: 0 1 170px;
+  display: block;
+}
+
+.bv-par-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--bv-panel);
+  color: var(--bv-ink);
+  border: 1px solid var(--bv-line);
+  white-space: nowrap;
+}
+
+.bv-par-badge.is-eagle,
+.bv-par-badge.is-birdie,
+.bv-par-badge.is-par {
+  background: var(--bv-normal-soft);
+  color: var(--bv-normal-ink);
+  border-color: var(--bv-normal);
+}
+
+.bv-par-badge.is-over {
+  background: var(--bv-insert-soft);
+  color: var(--bv-insert-ink);
+  border-color: var(--bv-insert);
+}
+
+/* Buffer + Target Workspace */
+.bv-panes {
+  flex: 1 1 auto;
+  min-height: 92px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  gap: 6px;
+}
+
+.bv-panes.is-cursor-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bv-buffer-card,
+.bv-target-card {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--bv-card);
+  border: 1.5px solid var(--bv-line);
+  border-radius: 14px;
+  padding: 6px 8px;
+  overflow: hidden;
+  cursor: text;
+}
+
+.bv-pane-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--bv-muted);
+}
+
+.bv-pending-chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bv-insert-soft);
+  color: var(--bv-insert-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.bv-diff-chip {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bv-search-soft);
+  color: var(--bv-search-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.bv-lines-scroll {
+  flex: 1 1 auto;
+  min-height: 54px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bv-panel);
+  border: 1px solid var(--bv-line);
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.bv-line-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 1px 4px;
+  border-radius: 7px;
+}
+
+.bv-line-row.is-active-line {
+  background: color-mix(in srgb, var(--bv-normal-soft) 45%, transparent);
+}
+
+.bv-line-row.is-diff-line {
+  background: color-mix(in srgb, var(--bv-insert-soft) 40%, transparent);
+}
+
+.bv-line-row.is-match-line {
+  background: color-mix(in srgb, var(--bv-normal-soft) 32%, transparent);
+}
+
+.bv-ln {
+  flex: 0 0 20px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--bv-muted);
+  user-select: none;
+}
+
+.bv-chars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.bv-ch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 23px;
+  padding: 0 2px;
+  border-radius: 5px;
+  font-weight: 700;
+  color: var(--bv-ink);
+  white-space: pre;
+}
+
+.bv-ch.is-visual {
+  background: var(--bv-visual-soft);
+  color: var(--bv-visual-ink);
+}
+
+.bv-ch.is-goal-cell {
+  background: var(--bv-insert-soft);
+  outline: 2px dashed var(--bv-insert);
+}
+
+.bv-ch.is-cursor {
+  background: var(--bv-normal);
+  color: #ffffff;
+  font-weight: 900;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bv-normal) 35%, transparent);
+  transform: scale(1.06);
+}
+
+.bv-ch.is-cursor[data-mode="INSERT"] {
+  background: var(--bv-insert);
+  color: #ffffff;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bv-insert) 40%, transparent);
+}
+
+.bv-ch.is-cursor[data-mode="VISUAL"],
+.bv-ch.is-cursor[data-mode="VISUAL_LINE"] {
+  background: var(--bv-visual);
+  color: #ffffff;
+}
+
+.bv-cursor-buddy {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 2px;
+  font-size: 13px;
+  line-height: 1;
+  animation: bv-hop 0.35s ease;
+}
+
+@keyframes bv-hop {
+  0% { transform: translateY(-3px) scale(1.1); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.bv-cmd-bar {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--bv-search-soft);
+  color: var(--bv-search-ink);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.bv-target-pre {
+  flex: 1 1 auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: var(--bv-panel);
+  border: 1px solid var(--bv-line);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--bv-ink);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Keystroke Tape */
+.bv-tape-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: var(--bv-card);
+  border: 1px solid var(--bv-line);
+  min-height: 28px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bv-tape-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.bv-tape-label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--bv-muted);
+}
+
+.bv-tape-token {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  background: var(--bv-panel);
+  color: var(--bv-ink);
+  border: 1px solid var(--bv-line);
+}
+
+/* On-Screen Tactile Key Deck (>= 44x44px!) */
+.bv-deck {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 4px;
+  background: var(--bv-card);
+  border: 1.5px solid var(--bv-line);
+  border-radius: 14px;
+}
+
+.bv-key-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 9px;
+  border-radius: 11px;
+  border: 1.5px solid var(--bv-line);
+  background: var(--bv-panel);
+  color: var(--bv-ink);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 900;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.bv-key-btn:active {
+  transform: translateY(1px);
+}
+
+.bv-key-sub {
+  font-family: var(--font-sans, sans-serif);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--bv-muted);
+}
+
+.bv-key-btn[data-kind="motion"] {
+  background: var(--bv-normal-soft);
+  color: var(--bv-normal-ink);
+  border-color: color-mix(in srgb, var(--bv-normal) 38%, transparent);
+}
+
+.bv-key-btn[data-kind="edit"] {
+  background: var(--bv-insert-soft);
+  color: var(--bv-insert-ink);
+  border-color: color-mix(in srgb, var(--bv-insert) 38%, transparent);
+}
+
+.bv-key-btn[data-kind="visual"] {
+  background: var(--bv-visual-soft);
+  color: var(--bv-visual-ink);
+  border-color: color-mix(in srgb, var(--bv-visual) 38%, transparent);
+}
+
+.bv-key-btn[data-kind="esc"] {
+  background: var(--bv-coral-soft);
+  color: var(--bv-coral-ink);
+  border-color: color-mix(in srgb, var(--bv-coral) 38%, transparent);
+}
+
+.bv-key-btn[data-kind="chip"] {
+  background: var(--bv-search-soft);
+  color: var(--bv-search-ink);
+  border-color: color-mix(in srgb, var(--bv-search) 38%, transparent);
+  padding: 4px 11px;
+}
+
+/* Side controls */
+.bv-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.bv-ctrl-row .stem-btn {
+  min-height: 44px;
+  min-width: 44px;
+  flex: 1 1 auto;
+}
+
+/* Compact 800x600 & Portrait 768x1024 & Mobile 390x844 tuning */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="vim"] .stem-side-panel {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .stem-app[data-stem-id="vim"] .stem-readout {
+    padding: 4px 8px;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  .stem-app[data-stem-id="vim"] .stem-bigger-idea {
+    padding: 2px 8px;
+  }
+  .stem-app[data-stem-id="vim"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="vim"] .stem-tier-footer {
+    font-size: 10.5px;
+  }
+  .bv-hud-row {
+    padding: 3px 6px;
+  }
+  .bv-golf-svg {
+    width: 140px;
+    height: 30px;
+  }
+  .bv-buffer-card,
+  .bv-target-card {
+    padding: 4px 6px;
+  }
+  .bv-lines-scroll {
+    font-size: 13px;
+  }
+  .bv-deck {
+    gap: 4px;
+    padding: 3px;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="vim"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.38fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 699px) {
+  .stem-app[data-stem-id="vim"] .stem-stage {
+    overflow: visible;
+  }
+  .bv-panes {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .bv-lines-scroll {
+    max-height: 180px;
+  }
+  .bv-target-pre {
+    max-height: 120px;
+  }
+  .bv-golf-svg {
+    width: 130px;
+    height: 30px;
+  }
+}

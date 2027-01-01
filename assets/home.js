@@ -312,6 +312,13 @@
       ["3-6", "7-12", "hs", "ug", "ms", "phd"],
       "coding scratch blocks python lisp racket programming parentheses ast lambda PhD",
     ],
+    vim: [
+      "Coding",
+      "Vim & Vim-Golf",
+      "🌱 3–6 → 🔬 PhD",
+      ["3-6", "7-12", "hs", "ug", "ms", "phd"],
+      "vim modal editor hjkl vim-golf shortcuts coding text editing PhD",
+    ],
     geometry: [
       "Numbers",
       "Geometry",

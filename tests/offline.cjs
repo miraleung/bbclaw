@@ -152,6 +152,7 @@ const ALL_BABY_APPS = [
   "baby_survival",
   "baby_translate",
   "baby_vectors",
+  "baby_vim",
 ];
 
 function checkStaticOfflineCoverage() {
@@ -290,7 +291,7 @@ function checkStaticOfflineCoverage() {
       await page.keyboard.type(testPass);
       assert.equal(await page.locator("#locked").count(), 0);
       assert.equal(await page.locator("#content").isVisible(), true);
-      assert.ok((await page.locator(".app-card:visible").count()) >= 36);
+      assert.ok((await page.locator(".app-card:visible").count()) >= 37);
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,

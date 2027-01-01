@@ -323,8 +323,11 @@ async function verifyCodingGame(page, context) {
     assert.match(st, /🎉|Solved|Goal|✓/i, `py-first-steps Ex ${exIdx + 1}: solves cleanly (${st})`);
   }
 
-  // 4d. Hook ExerciseKit.createBank across Unit 1 and sample Unit 2-8 chapters:
-  //     every bank must yield >= 50 distinct payloads even after stripping key, index, stageLabel, tierLabel.
+  // 4d. Hook ExerciseKit.createBank across Unit 1 and sample Unit 2-8 chapters
+  await auditCreateBankSweep(context, "baby_coding");
+}
+
+async function auditCreateBankSweep(context, appDir) {
   const bankPage = await context.newPage();
   const bankErrors = [];
   bankPage.on("pageerror", (e) => bankErrors.push(e.message));
@@ -354,7 +357,7 @@ async function verifyCodingGame(page, context) {
     });
   });
 
-  await bankPage.goto(`${base}/baby_coding/index.html`, { waitUntil: "domcontentloaded" });
+  await bankPage.goto(`${base}/${appDir}/index.html`, { waitUntil: "domcontentloaded" });
   await bankPage.waitForSelector(".stem-chapter-pill");
   const u1Count = await bankPage.locator(".stem-chapter-pill").count();
   for (let i = 1; i < u1Count; i++) {
@@ -397,15 +400,172 @@ async function verifyCodingGame(page, context) {
     });
   });
   await bankPage.close();
-  assert.deepEqual(bankErrors, [], `0 pageerrors during ExerciseKit.createBank sweep`);
-  assert.ok(bankReport.length >= 15, `captured >= 15 ExerciseKit.createBank calls across Units 1-8 (got ${bankReport.length})`);
+  assert.deepEqual(bankErrors, [], `${appDir}: 0 pageerrors during ExerciseKit.createBank sweep`);
+  assert.ok(
+    bankReport.length >= 15,
+    `${appDir}: captured >= 15 ExerciseKit.createBank calls across Units 1-8 (got ${bankReport.length})`,
+  );
   for (const r of bankReport) {
-    assert.ok(r.total >= 50, `${r.seed || r.activeChapter}: bank length >= 50 (got ${r.total})`);
+    assert.ok(r.total >= 50, `${appDir}/${r.seed || r.activeChapter}: bank length >= 50 (got ${r.total})`);
     assert.ok(
       r.uniqueStripped >= 50,
-      `${r.seed || r.activeChapter}: >= 50 distinct exercise payloads after stripping key/index/stageLabel/tierLabel (got ${r.uniqueStripped})`,
+      `${appDir}/${r.seed || r.activeChapter}: >= 50 distinct exercise payloads after stripping key/index/stageLabel/tierLabel (got ${r.uniqueStripped})`,
     );
   }
+}
+
+async function verifyVimGame(page, context) {
+  checkStaticAppCoverage("baby_vim", [
+    "baby_vim/index.html",
+    "baby_vim/style.css",
+    "baby_vim/app.js",
+    "baby_vim/vim-engine.js",
+  ]);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(`${base}/baby_vim/index.html`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector(".stem-app");
+  await page.waitForSelector(".stem-stage svg, .stem-stage canvas");
+
+  // 1. Unit 1 default: NORMAL mode + tactile key deck (>= 44x44px) & hjkl cursor movement (tactile + physical)
+  const stageText0 = await page.locator(".stem-stage").innerText();
+  const readout0 = await page.locator(".stem-readout").innerText();
+  assert.match(stageText0 + " " + readout0, /NORMAL/i, "baby_vim starts in NORMAL mode");
+
+  const keyDeckBtns = page.locator('.stem-controls button, .vim-key-deck button, [data-vim-key]');
+  assert.ok((await keyDeckBtns.count()) >= 4, "baby_vim exposes tactile Vim key deck");
+
+  const tactileL = page.locator('[data-vim-key="l"], .bv-key-btn:has-text("l")').first();
+  if ((await tactileL.count()) > 0) {
+    await tactileL.click();
+  } else {
+    await page.keyboard.press("l");
+  }
+  await page.waitForTimeout(40);
+  const readoutAfterTap = await page.locator(".stem-readout").innerText();
+  const stageAfterTap = await page.locator(".stem-stage").innerText();
+  assert.ok(
+    readoutAfterTap !== readout0 || stageAfterTap !== stageText0,
+    "baby_vim tactile key deck hjkl moves cursor / updates keystroke tape",
+  );
+
+  // Physical keyboard navigation (j / h / l)
+  const stageContainer = page.locator(".stem-stage, .vim-stage, [tabindex]").first();
+  await stageContainer.click().catch(() => {});
+  await page.keyboard.press("l");
+  await page.waitForTimeout(30);
+  const readoutAfterKey = await page.locator(".stem-readout").innerText();
+  assert.ok(readoutAfterKey.length > 0 && !/\bNaN\b|\bundefined\b/.test(readoutAfterKey), "physical hjkl clean");
+
+  await verifySharedPlatformChecks(page, context, "baby_vim");
+
+  // Light & dark theme zero-scroll check (closed & open)
+  const details = page.locator("details.stem-bigger-idea");
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((t) => BabyApps.setTheme(t), theme);
+    for (const openIdea of [false, true]) {
+      const isOpen = await details.evaluate((el) => el.open);
+      if (isOpen !== openIdea) await details.locator("> summary").click();
+      for (const vp of TABLET_VIEWPORTS) {
+        await page.setViewportSize(vp);
+        await assertZeroScroll(page, `baby_vim ${theme} open=${openIdea} @ ${vp.width}x${vp.height}`);
+      }
+    }
+  }
+  if (await details.evaluate((el) => el.open)) await details.locator("> summary").click();
+  await page.evaluate(() => BabyApps.setTheme("light"));
+  await page.setViewportSize({ width: 1024, height: 768 });
+
+  // 2. B1 (Keyboard Focus after clicking chapter pill) & Normal -> Insert -> Esc editing
+  await page.locator('.stem-chapter-pill[data-chapter-id="vim-word-leaps"]').click();
+  await page.waitForFunction(
+    () => document.querySelector(".stem-chapter-pill.is-active")?.getAttribute("data-chapter-id") === "vim-word-leaps",
+  );
+  const cursorBeforeW = await page.locator(".stem-readout").innerText();
+  await page.keyboard.press("w");
+  await page.waitForTimeout(40);
+  const cursorAfterW = await page.locator(".stem-readout").innerText();
+  assert.notEqual(cursorAfterW, cursorBeforeW, "B1: physical 'w' moves cursor immediately after chapter pill click");
+  assert.doesNotMatch(cursorAfterW, /Ln 1, Col 1\b/, `B1: Cursor moved past Col 1 (${cursorAfterW})`);
+
+  await openChapterBySearch(page, "Insert Mode");
+  const preInsertStage = await page.locator(".stem-stage").innerText();
+  const insertBtn = page.locator('[data-vim-key="i"]').first();
+  if ((await insertBtn.count()) > 0) {
+    await insertBtn.click();
+  } else {
+    await page.keyboard.press("i");
+  }
+  await page.waitForTimeout(40);
+  const duringInsertText = (await page.locator(".stem-stage").innerText()) + " " + (await page.locator(".stem-readout").innerText());
+  assert.match(duringInsertText, /INSERT/i, "baby_vim enters INSERT mode on i");
+
+  await page.keyboard.type("!");
+  await page.waitForTimeout(30);
+  const escBtn = page.locator('[data-vim-key="Escape"], [data-vim-key="Esc"]').first();
+  if ((await escBtn.count()) > 0) {
+    await escBtn.click();
+  } else {
+    await page.keyboard.press("Escape");
+  }
+  await page.waitForTimeout(40);
+  const afterEscText = (await page.locator(".stem-stage").innerText()) + " " + (await page.locator(".stem-readout").innerText());
+  assert.match(afterEscText, /NORMAL/i, "baby_vim returns to NORMAL mode on Esc");
+  assert.notEqual(await page.locator(".stem-stage").innerText(), preInsertStage, "Normal->Insert->Esc edits buffer");
+
+  // B2 (dw / cw EOL & multi-line engine regressions)
+  const dwCwChecks = await page.evaluate(() => ({
+    multiLineDw: VimEngine.runSequence({ lines: ["old fox", "next line"], startRow: 0, startCol: 4 }, ["d", "w"]).lines,
+    singleLineDw: VimEngine.runSequence({ lines: ["old fox"], startRow: 0, startCol: 4 }, ["d", "w"]).lines,
+    eolCw: VimEngine.runSequence({ lines: ["a b"], startRow: 0, startCol: 2 }, ["c", "w", "c", "Escape"]).lines,
+  }));
+  assert.deepEqual(dwCwChecks.multiLineDw, ["old ", "next line"], "B2: dw at EOL does not merge next line");
+  assert.deepEqual(dwCwChecks.singleLineDw, ["old "], "B2: dw deletes last word to EOL cleanly");
+  assert.deepEqual(dwCwChecks.eolCw, ["a c"], "B2: cw at EOL edits cleanly without eating wrong char");
+
+  // 3. dd / x / p / u / . & Vim-Golf par scoring + ⚡ Demo Par + ExplanationKit 3 modes
+  await openChapterBySearch(page, "Golf: Counted");
+  const golfReadout0 = await page.locator(".stem-readout").innerText();
+  assert.match(golfReadout0, /Strokes|Par/i, `baby_vim Vim-Golf displays Strokes / Par (${golfReadout0})`);
+
+  // Test x / u / . or dd on stage
+  await page.keyboard.press("x");
+  await page.waitForTimeout(30);
+  await page.keyboard.press("u");
+  await page.waitForTimeout(30);
+
+  // Verify ExplanationKit 3 modes on this beyond-Grade-3 Vim chapter
+  const vimDetails = page.locator("details.stem-bigger-idea");
+  assert.equal(await vimDetails.evaluate((el) => el.open), false, "baby_vim reading starts collapsed");
+  await vimDetails.locator("> summary").click();
+  assert.equal(await vimDetails.locator('[role="tab"]').count(), 3, "baby_vim has 3 ExplanationKit tabs");
+  await vimDetails.locator('[role="tab"]', { hasText: /Comic/i }).click();
+  assert.ok((await vimDetails.locator(".exp-comic-svg svg").count()) >= 1, "baby_vim Comic renders direct SVG");
+  await vimDetails.locator('[role="tab"]', { hasText: /Textbook/i }).click();
+  assert.ok((await vimDetails.locator(".exp-tb-section").count()) >= 3, "baby_vim Textbook renders sections");
+  await vimDetails.locator("> summary").click();
+
+  // Click ⚡ Demo Par (or Demo Par) and verify par/birdie/eagle completion
+  const demoParBtn = page.locator('.stem-controls button', { hasText: /Demo Par|Solution/i }).first();
+  assert.equal(await demoParBtn.count(), 1, "baby_vim Vim-Golf exposes ⚡ Demo Par button");
+  await demoParBtn.click();
+  await page.waitForFunction(
+    () =>
+      /Par|Birdie|Eagle|Solved|✓|🎉/i.test(
+        (document.querySelector(".stem-status-pill")?.innerText || "") +
+          " " +
+          (document.querySelector(".stem-readout")?.innerText || ""),
+      ),
+    null,
+    { timeout: 5000 },
+  );
+  const golfStatus = await page.locator(".stem-status-pill").innerText();
+  const golfReadout = await page.locator(".stem-readout").innerText();
+  assert.ok(!/\bNaN\b|\bundefined\b|Error/i.test(golfStatus + " " + golfReadout), `baby_vim Demo Par clean: ${golfStatus}`);
+  assert.match(golfStatus + " " + golfReadout, /Par|Birdie|Eagle|Solved|✓|🎉/i, `baby_vim Demo Par reaches target (${golfStatus})`);
+
+  // 4. ExerciseKit.createBank stripped-payload uniqueness across Unit 1 + Units 2-8
+  await auditCreateBankSweep(context, "baby_vim");
 }
 
 (async () => {
@@ -464,10 +624,11 @@ async function verifyCodingGame(page, context) {
     });
 
     await verifyCodingGame(page, context);
+    await verifyVimGame(page, context);
 
     assert.deepEqual(pageErrors, [], `Zero pageerror expected: ${JSON.stringify(pageErrors)}`);
     assert.deepEqual(consoleErrors, [], `Zero console.error expected: ${JSON.stringify(consoleErrors)}`);
-    console.log("PASS Coding Game (Scratch blocks, Python, Lisp/Racket, >=50 exercises, ExplanationKit, 4-lang speech, zero-scroll)");
+    console.log("PASS Coding & Vim Games (Scratch/Python/Lisp + Vim/Vim-Golf, >=50 exercises, ExplanationKit, 4-lang speech, zero-scroll)");
   } finally {
     await browser.close();
   }

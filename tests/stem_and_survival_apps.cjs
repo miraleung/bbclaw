@@ -223,13 +223,14 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
     });
 
     const totalCards = await page.locator(".app-card").count();
-    const expectedCards = 36 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
+    const expectedCards = 37 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
     assert.equal(totalCards, expectedCards, `home app-card count should equal ${expectedCards}`);
 
     for (const app of [
       ...NEW_APPS,
       { dir: "baby_programming", title: "Robot Workshop" },
       { dir: "baby_coding", title: "Code Studio" },
+      { dir: "baby_vim", title: "Vim Quest & Golf" },
     ]) {
       const card = page.locator(`.app-card[href="${app.dir}/index.html"]`);
       assert.equal(await card.count(), 1, `card present for ${app.dir}`);
@@ -259,6 +260,8 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       ["scratch", "baby_coding/index.html"],
       ["python", "baby_coding/index.html"],
       ["lisp", "baby_coding/index.html"],
+      ["vim", "baby_vim/index.html"],
+      ["vim-golf", "baby_vim/index.html"],
       ["high school", "baby_high_school_math/index.html"],
       ["precalc", "baby_high_school_math/index.html"],
       ["operating systems", "play/index.html?app=systems"],
@@ -282,7 +285,7 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       );
     }
     await page.getByRole("button", { name: /Coding/ }).click();
-    for (const dir of ["baby_self_driving", "baby_programming", "baby_rl", "baby_coding"]) {
+    for (const dir of ["baby_self_driving", "baby_programming", "baby_rl", "baby_coding", "baby_vim"]) {
       assert.ok(
         await page.locator(`.app-card[href="${dir}/index.html"]:visible`).isVisible(),
         `Coding filter shows ${dir}`,

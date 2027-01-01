@@ -35,6 +35,7 @@ const TARGET_APPS = [
   { id: "robotics", dir: "baby_programming", dragChapter: "sense-think-act", roboticsMode: true },
   { id: "logic", dir: "baby_logic", dragChapter: "demorgan-venn-toggles" },
   { id: "coding", dir: "baby_coding", dragChapter: "scratch-step-fox" },
+  { id: "vim", dir: "baby_vim", dragChapter: "vim-hjkl-pond" },
 ];
 
 const TIERS = ["3-6", "7-12", "hs", "ug", "ms", "phd"];
@@ -49,6 +50,7 @@ const HOME_TIER_FOOT_APPS = [
   "differential_equations",
   "logic",
   "coding",
+  "vim",
 ];
 
 function listFilesRecursive(dir) {
@@ -69,7 +71,7 @@ function parseSwStringArray(swRaw, constName) {
 }
 
 function runStaticAndSwCoverageChecks() {
-  assert.equal(TARGET_APPS.length, 28, "exactly 28 target apps configured");
+  assert.equal(TARGET_APPS.length, 29, "exactly 29 target apps configured");
 
   const swRaw = fs.readFileSync("sw.js", "utf8");
   const engineModules = parseSwStringArray(swRaw, "ENGINE_MODULES");
@@ -311,7 +313,7 @@ async function testVisualManipulation(page, label) {
   }
 
   const clickables = page.locator(
-    '.stem-stage [role="button"], .stem-stage [data-cell], .stem-stage [data-coord], .stem-stage [style*="cursor:pointer"], .stem-stage [class*="clickable"]',
+    '.stem-stage [role="button"], .stem-stage [data-cell], .stem-stage [data-coord], .stem-stage [style*="cursor:pointer"], .stem-stage [class*="clickable"], .stem-stage .bv-key-btn',
   );
   const clickCount = await clickables.count();
   if (clickCount > 0) {
