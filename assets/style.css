@@ -466,26 +466,209 @@ h3 {
   display: none !important;
 }
 .lock-page {
+  position: relative;
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: clamp(16px, 4vw, 32px);
+  overflow-x: hidden;
+  touch-action: manipulation;
+  background:
+    radial-gradient(circle at 12% 14%, rgba(253, 233, 198, 0.72), transparent 42%),
+    radial-gradient(circle at 88% 18%, rgba(217, 239, 253, 0.72), transparent 40%),
+    radial-gradient(circle at 80% 88%, rgba(212, 243, 229, 0.72), transparent 45%),
+    var(--bg);
+}
+:root[data-theme="dark"] .lock-page {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(245, 184, 46, 0.14), transparent 42%),
+    radial-gradient(circle at 88% 18%, rgba(56, 189, 248, 0.13), transparent 40%),
+    radial-gradient(circle at 80% 88%, rgba(74, 217, 164, 0.14), transparent 45%),
+    var(--bg);
+}
+.lock-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 28px 28px;
+  opacity: 0.32;
 }
 .lock-card {
-  width: min(440px, 100%);
+  position: relative;
+  z-index: 1;
+  width: min(480px, 100%);
   text-align: center;
-  padding: 38px;
+  padding: clamp(24px, 5vw, 38px);
+  border-radius: 32px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 20px 50px rgba(25, 34, 31, 0.1),
+    0 4px 14px rgba(25, 34, 31, 0.05);
 }
-.lock-card input {
-  width: 100%;
-  font-size: 20px;
-}
-.lock-card label {
-  text-align: left;
+@media (prefers-reduced-motion: no-preference) {
+  .lock-card {
+    animation: lockCardEnter 0.45s var(--ease-spring) both;
+  }
+  @keyframes lockCardEnter {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
 }
 .lock-art {
-  font-size: 72px;
-  margin-bottom: 15px;
+  margin: 0 auto 16px;
+  display: flex;
+  justify-content: center;
+}
+.lock-art-svg {
+  display: block;
+  width: min(320px, 100%);
+  height: auto;
+  filter: drop-shadow(0 6px 16px rgba(25, 34, 31, 0.08));
+}
+.lock-card .eyebrow {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--soft);
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.lock-card h1 {
+  font-size: clamp(34px, 7vw, 48px);
+  line-height: 1.08;
+  margin-bottom: 12px;
+}
+.lock-title-accent {
+  color: var(--accent);
+}
+.lock-subtitle {
+  font-size: 16px;
+  line-height: 1.5;
+  max-width: 39ch;
+  margin: 0 auto 22px;
+}
+.lock-form {
+  text-align: left;
+}
+.lock-label {
+  font-size: 14px;
+  color: var(--ink);
+  margin: 0 0 8px 4px;
+}
+.lock-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 14px;
+  min-height: 54px;
+  border-radius: 18px;
+  border: 2px solid var(--line-strong);
+  background: var(--surface-lowest);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.lock-input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.lock-input-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.lock-input-wrap:focus-within .lock-input-icon {
+  color: var(--accent);
+}
+.lock-card input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 18px;
+  box-shadow: none;
+}
+.lock-card input:focus,
+.lock-card input:focus-visible {
+  outline: none;
+}
+.lock-toggle-btn {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.lock-toggle-btn:hover {
+  background: var(--surface-low);
+  color: var(--ink);
+}
+.lock-toggle-btn[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--accent);
+}
+.lock-status {
+  text-align: center;
+  font-size: 14px;
+  margin: 12px 0 0;
+  min-height: 22px;
+}
+.lock-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+}
+.lock-pill-words {
+  background: var(--cat-words-bg);
+  color: var(--cat-words-ink);
+}
+.lock-pill-music {
+  background: var(--cat-music-bg);
+  color: var(--cat-music-ink);
+}
+.lock-pill-numbers {
+  background: var(--cat-numbers-bg);
+  color: var(--cat-numbers-ink);
+}
+.lock-pill-science {
+  background: var(--cat-science-bg);
+  color: var(--cat-science-ink);
+}
+.lock-pill-coding {
+  background: var(--cat-coding-bg);
+  color: var(--cat-coding-ink);
 }
 .home-hero {
   padding: 50px 0 10px;
@@ -953,13 +1136,7 @@ button:disabled {
 .home-hero h1 {
   font-size: clamp(40px, 6vw, 64px);
 }
-body:has(#locked) {background:#fff}
-#locked {background:#fff;color:#0f172a;min-height:100dvh;width:100%;padding:0;touch-action:manipulation}
-#locked .blank-unlock {position:fixed;inset:0;z-index:1;width:100%;height:100%;min-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:transparent;caret-color:transparent;-webkit-text-fill-color:transparent;font-size:16px;line-height:1;outline:none;box-shadow:none;appearance:none;-webkit-appearance:none;opacity:0.001;cursor:text}
-#locked .blank-unlock:focus,#locked .blank-unlock:focus-visible {outline:none;box-shadow:none}
-#locked .blank-unlock::selection {background:transparent;color:transparent}
-#locked .blank-unlock::-ms-reveal,#locked .blank-unlock::-ms-clear {display:none}
-#locked #status {position:relative;z-index:2;pointer-events:none}
+
 .home-link {width:auto;padding:0 14px;font-size:18px;font-weight:bold}
 .app-header {height:62px;padding:6px 18px}
 .app-header .eyebrow,.app-main>.intro,.home-footer {display:none}

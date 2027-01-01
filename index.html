@@ -15,40 +15,221 @@
   </head>
   <body>
     <div id="locked" class="lock-page">
-      <!-- Original welcome screen retained for reuse.
+      <div class="lock-backdrop" aria-hidden="true"></div>
       <main class="panel lock-card">
-        <div class="lock-art" aria-hidden="true">🌱</div>
+        <div class="lock-art" aria-hidden="true">
+          <svg
+            class="lock-art-svg"
+            viewBox="0 0 320 128"
+            width="320"
+            height="128"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <linearGradient
+                id="lockSky"
+                x1="0"
+                y1="0"
+                x2="320"
+                y2="128"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#FDE9C6" stop-opacity="0.95" />
+                <stop offset="52%" stop-color="#D9EFFD" stop-opacity="0.9" />
+                <stop offset="100%" stop-color="#D4F3E5" stop-opacity="0.95" />
+              </linearGradient>
+              <linearGradient
+                id="lockHillBack"
+                x1="96"
+                y1="62"
+                x2="310"
+                y2="118"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#58C99D" />
+                <stop offset="100%" stop-color="#1E9E72" />
+              </linearGradient>
+              <linearGradient
+                id="lockHillFront"
+                x1="12"
+                y1="72"
+                x2="196"
+                y2="118"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop offset="0%" stop-color="#9BE3C6" />
+                <stop offset="100%" stop-color="#43BA8F" />
+              </linearGradient>
+            </defs>
+            <rect
+              x="8"
+              y="8"
+              width="304"
+              height="112"
+              rx="30"
+              fill="url(#lockSky)"
+            />
+            <!-- Soft clouds -->
+            <path
+              d="M214 34c0-5 4-9 9-9 1 0 2.5.3 3.5.8 1.8-3.4 5.3-5.8 9.5-5.8 5.9 0 10.7 4.7 11 10.5 3.4.8 6 3.8 6 7.5 0 4.4-3.6 8-8 8h-23c-4.4 0-8-3.6-8-8 0-1.5.4-2.9 1-4z"
+              fill="#FFFFFF"
+              fill-opacity="0.72"
+            />
+            <!-- Warm sun & orbital ring -->
+            <circle cx="62" cy="48" r="20" fill="#F5B82E" />
+            <circle cx="62" cy="48" r="26" fill="#F5B82E" fill-opacity="0.2" />
+            <ellipse
+              cx="62"
+              cy="48"
+              rx="33"
+              ry="11"
+              transform="rotate(-18 62 48)"
+              stroke="#D97706"
+              stroke-width="2.2"
+              stroke-dasharray="5 4"
+            />
+            <!-- Layered rolling hills -->
+            <path
+              d="M110 112 C168 62, 240 64, 306 112 Z"
+              fill="url(#lockHillBack)"
+              opacity="0.9"
+            />
+            <path
+              d="M14 112 C66 70, 126 74, 182 112 Z"
+              fill="url(#lockHillFront)"
+              opacity="0.92"
+            />
+            <!-- Center sprout -->
+            <path
+              d="M160 112 V72"
+              stroke="#0F6E56"
+              stroke-width="4"
+              stroke-linecap="round"
+            />
+            <path
+              d="M160 84 C144 79, 137 66, 146 59 C155 61, 160 72, 160 84 Z"
+              fill="#16A34A"
+            />
+            <path
+              d="M160 77 C176 71, 184 57, 174 50 C165 52, 160 64, 160 77 Z"
+              fill="#22C55E"
+            />
+            <!-- Musical note & playful kite -->
+            <circle cx="112" cy="42" r="5.5" fill="#BE185D" />
+            <path
+              d="M117 42 V24 L129 21 V38"
+              stroke="#BE185D"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="124" cy="38" r="5" fill="#BE185D" />
+            <polygon points="256,42 273,58 256,75 239,58" fill="#4F46E5" />
+            <polygon points="256,42 273,58 256,58" fill="#818CF8" />
+            <path
+              d="M256 75 Q247 88 261 98"
+              stroke="#BE185D"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              fill="none"
+            />
+            <!-- Sparkles -->
+            <circle cx="204" cy="46" r="4.5" fill="#EA580C" />
+            <circle cx="290" cy="44" r="3.5" fill="#0284C7" />
+            <circle cx="144" cy="30" r="3" fill="#0F7657" />
+          </svg>
+        </div>
         <p class="eyebrow">WELCOME TO BABY APPS</p>
-        <h1>Let’s grow<br />and play.</h1>
-        <p class="muted">
-          A little learning world for curious little people. Grown-ups, enter
-          your password to begin.
+        <h1>
+          Let’s grow<br /><span class="lock-title-accent">and play.</span>
+        </h1>
+        <p class="muted lock-subtitle">
+          A little learning world for curious minds—from first words and
+          melodies to science and math. Grown-ups, enter your password to
+          begin.
         </p>
-        <label for="unlockInput">Password</label
-        ><input
-          id="unlockInput"
-          type="password"
-          autocomplete="off"
-          aria-describedby="status"
-        />
-        <p class="status" id="status" role="status">
-          Tap the box to open your keyboard.
-        </p>
+        <div class="lock-form">
+          <label for="unlockInput" class="lock-label">Password</label>
+          <div class="lock-input-wrap">
+            <svg
+              class="lock-input-icon"
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="4" y="11" width="16" height="9" rx="3" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <input
+              id="unlockInput"
+              type="password"
+              placeholder="Enter password…"
+              aria-describedby="status"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="go"
+              autofocus
+            />
+            <button
+              id="togglePasswordBtn"
+              type="button"
+              class="lock-toggle-btn"
+              aria-label="Show password"
+              aria-pressed="false"
+              title="Show password"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+          <p class="status lock-status" id="status" role="status">
+            Tap the box to open your keyboard.
+          </p>
+        </div>
+        <div class="lock-pill-row" aria-hidden="true">
+          <span class="lock-pill lock-pill-words">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            Words
+          </span>
+          <span class="lock-pill lock-pill-music">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            Music
+          </span>
+          <span class="lock-pill lock-pill-numbers">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            Math
+          </span>
+          <span class="lock-pill lock-pill-science">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/></svg>
+            Science
+          </span>
+          <span class="lock-pill lock-pill-coding">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Coding
+          </span>
+        </div>
       </main>
-      -->
-      <input
-        id="unlockInput"
-        type="password"
-        class="blank-unlock"
-        aria-label="Password"
-        autocomplete="off"
-        autocapitalize="none"
-        autocorrect="off"
-        spellcheck="false"
-        enterkeyhint="go"
-        autofocus
-      />
-      <span id="status" role="status"></span>
     </div>
     <div id="content" hidden>
       <header class="app-header">

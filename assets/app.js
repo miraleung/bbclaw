@@ -2077,11 +2077,36 @@ window.BabyApps = (() => {
         unlockInput.setSelectionRange(end, end);
       } catch {}
     };
+    const togglePasswordBtn = document.getElementById("togglePasswordBtn");
+    const statusEl = document.getElementById("status");
+    const defaultStatusText = statusEl ? statusEl.textContent : "";
+    const resetStatusHint = () => {
+      if (statusEl && statusEl.textContent !== defaultStatusText) {
+        statusEl.textContent = defaultStatusText;
+      }
+    };
+    const showRetryHint = () => {
+      if (statusEl && defaultStatusText) {
+        statusEl.textContent = "Hmm, that wasn’t it—try again.";
+      }
+    };
+    const onTogglePassword = () => {
+      const showing = unlockInput.type === "text";
+      unlockInput.type = showing ? "password" : "text";
+      togglePasswordBtn.setAttribute("aria-pressed", String(!showing));
+      togglePasswordBtn.setAttribute(
+        "aria-label",
+        showing ? "Show password" : "Hide password",
+      );
+      togglePasswordBtn.title = showing ? "Show password" : "Hide password";
+      focusUnlock(true);
+    };
     const cleanup = () => {
       document.removeEventListener("keydown", onDocKeyDown);
       document.removeEventListener("paste", onDocPaste);
       lockedEl?.removeEventListener("click", onLockedGesture);
       lockedEl?.removeEventListener("touchend", onLockedGesture);
+      togglePasswordBtn?.removeEventListener("click", onTogglePassword);
       unlockInput.removeEventListener("input", checkUnlock);
       unlockInput.removeEventListener("change", checkUnlock);
       unlockInput.removeEventListener("beforeinput", onBeforeInput);
@@ -2137,7 +2162,10 @@ window.BabyApps = (() => {
         } catch {}
       }
     };
-    const onLockedGesture = () => focusUnlock(true);
+    const onLockedGesture = (event) => {
+      if (event?.target?.closest?.("button")) return;
+      focusUnlock(true);
+    };
     const onCompositionStart = () => {
       composing = true;
     };
@@ -2155,7 +2183,12 @@ window.BabyApps = (() => {
         event.inputType === "insertParagraph"
       ) {
         event.preventDefault();
-        if (!checkUnlock()) unlockInput.value = "";
+        if (!checkUnlock()) {
+          unlockInput.value = "";
+          showRetryHint();
+        }
+      } else {
+        resetStatusHint();
       }
     };
     const onDocKeyDown = (event) => {
@@ -2170,10 +2203,16 @@ window.BabyApps = (() => {
       if (event.target === unlockInput) {
         if (isEnter) {
           event.preventDefault();
-          if (!checkUnlock()) unlockInput.value = "";
+          if (!checkUnlock()) {
+            unlockInput.value = "";
+            showRetryHint();
+          }
         } else if (key === "Escape") {
           event.preventDefault();
           unlockInput.value = "";
+          resetStatusHint();
+        } else {
+          resetStatusHint();
         }
         return;
       }
@@ -2191,14 +2230,19 @@ window.BabyApps = (() => {
       if (hasModifier && !isAltGrChar && !isMacOptionChar) return;
       if (isEnter) {
         event.preventDefault();
-        if (!checkUnlock()) unlockInput.value = "";
+        if (!checkUnlock()) {
+          unlockInput.value = "";
+          showRetryHint();
+        }
         return;
       }
       if (key === "Escape") {
         event.preventDefault();
         unlockInput.value = "";
+        resetStatusHint();
         return;
       }
+      resetStatusHint();
       if (key === "Backspace") {
         event.preventDefault();
         focusUnlock();
@@ -2233,6 +2277,7 @@ window.BabyApps = (() => {
     unlockInput.addEventListener("compositionend", onCompositionEnd);
     lockedEl?.addEventListener("click", onLockedGesture);
     lockedEl?.addEventListener("touchend", onLockedGesture);
+    togglePasswordBtn?.addEventListener("click", onTogglePassword);
     document.addEventListener("keydown", onDocKeyDown);
     document.addEventListener("paste", onDocPaste);
     focusUnlock();

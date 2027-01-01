@@ -59,26 +59,21 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       });
     });
 
-    // 1. Blank front screen retains commented-out welcome UI and unlocks cleanly
+    // 1. Pretty welcome landing screen renders visible password field and unlocks cleanly
     //    on desktop, mobile, and non-HTTPS insecure contexts (crypto.subtle === undefined).
     await page.goto(base + "/index.html");
-    const rawHtml = await page.evaluate(() => document.getElementById("locked").innerHTML);
-    assert.match(rawHtml, /<!--[\s\S]*lock-card[\s\S]*-->/);
-    assert.equal(await page.locator("#locked .lock-card").count(), 0);
-    const blankMetrics = await page.evaluate(() => {
-      const locked = document.getElementById("locked");
+    assert.equal(await page.locator("#locked .lock-card").count(), 1);
+    assert.equal(await page.locator("#locked .lock-art-svg").count(), 1);
+    const lockMetrics = await page.evaluate(() => {
       const inp = document.getElementById("unlockInput");
       const rect = inp.getBoundingClientRect();
       const cs = getComputedStyle(inp);
-      const lcs = getComputedStyle(locked);
       return {
-        bg: lcs.backgroundColor,
-        statusText: document.getElementById("status").textContent,
+        statusText: document.getElementById("status").textContent.trim(),
         width: rect.width,
         height: rect.height,
         opacity: parseFloat(cs.opacity),
         fontSize: parseFloat(cs.fontSize),
-        outlineStyle: cs.outlineStyle,
         autocomplete: inp.getAttribute("autocomplete"),
         autocapitalize: inp.getAttribute("autocapitalize"),
         autocorrect: inp.getAttribute("autocorrect"),
@@ -86,17 +81,21 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
         activeId: document.activeElement?.id,
       };
     });
-    assert.equal(blankMetrics.bg, "rgb(255, 255, 255)");
-    assert.equal(blankMetrics.statusText, "");
-    assert.ok(blankMetrics.width >= 1024 && blankMetrics.height >= 768);
-    assert.ok(blankMetrics.opacity > 0 && blankMetrics.opacity < 0.01);
-    assert.ok(blankMetrics.fontSize >= 16);
-    assert.equal(blankMetrics.outlineStyle, "none");
-    assert.equal(blankMetrics.autocomplete, "off");
-    assert.equal(blankMetrics.autocapitalize, "none");
-    assert.equal(blankMetrics.autocorrect, "off");
-    assert.equal(blankMetrics.spellcheck, "false");
-    assert.equal(blankMetrics.activeId, "unlockInput");
+    assert.match(lockMetrics.statusText, /Tap the box/i);
+    assert.ok(lockMetrics.width >= 180 && lockMetrics.height >= 40);
+    assert.equal(lockMetrics.opacity, 1);
+    assert.ok(lockMetrics.fontSize >= 16);
+    assert.equal(lockMetrics.autocomplete, "off");
+    assert.equal(lockMetrics.autocapitalize, "none");
+    assert.equal(lockMetrics.autocorrect, "off");
+    assert.equal(lockMetrics.spellcheck, "false");
+    assert.equal(lockMetrics.activeId, "unlockInput");
+
+    // Password visibility toggle works without losing focus.
+    await page.locator("#togglePasswordBtn").click();
+    assert.equal(await page.locator("#unlockInput").getAttribute("type"), "text");
+    await page.locator("#togglePasswordBtn").click();
+    assert.equal(await page.locator("#unlockInput").getAttribute("type"), "password");
 
     // Wrong password on the real unmodified page stays locked.
     await page.keyboard.type("definitely-wrong-password");
@@ -263,21 +262,19 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       assert.equal(
         await mp.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
-        "mobile blank unlock has no horizontal overflow",
+        "mobile lock landing page has no horizontal overflow",
       );
       const darkLockColors = await mp.evaluate(() => {
         const cs = getComputedStyle(document.getElementById("locked"));
         return {
-          bg: cs.backgroundColor,
           color: cs.color,
           bodyBg: getComputedStyle(document.body).backgroundColor,
         };
       });
-      assert.equal(darkLockColors.bg, "rgb(255, 255, 255)");
-      assert.equal(darkLockColors.color, "rgb(15, 23, 42)");
-      assert.equal(darkLockColors.bodyBg, "rgb(255, 255, 255)");
+      assert.equal(darkLockColors.bodyBg, "rgb(14, 20, 27)");
+      assert.equal(darkLockColors.color, "rgb(241, 245, 247)");
 
-      // Simulate mobile browser ignoring autofocus; tapping anywhere on blank screen focuses input.
+      // Simulate mobile browser ignoring autofocus; tapping anywhere on lock screen focuses input.
       await mp.evaluate(() => document.activeElement?.blur());
       await mp.touchscreen.tap(320, 720);
       assert.equal(await mp.evaluate(() => document.activeElement?.id), "unlockInput");
@@ -285,7 +282,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
       // Wrong password stays locked and shows no HTTPS error even without crypto.subtle.
       await mp.keyboard.type("wrong-mobile");
       assert.equal(await mp.locator("#content").isVisible(), false);
-      assert.equal(await mp.locator("#status").textContent(), "");
+      assert.doesNotMatch(await mp.locator("#status").textContent(), /https/i);
       // Mobile soft-keyboard Go/Return via beforeinput insertLineBreak clears wrong attempt.
       await mp.evaluate(() => {
         document.getElementById("unlockInput").dispatchEvent(
@@ -297,6 +294,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
         );
       });
       assert.equal(await mp.locator("#unlockInput").inputValue(), "");
+      assert.match(await mp.locator("#status").textContent(), /try again/i);
 
       // Mistyped text followed by tapping left edge of blank screen pins caret to end and unlocks!
       await mp.keyboard.type("typo-mobile");
