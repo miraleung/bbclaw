@@ -540,6 +540,7 @@
 }
 
 .stem-controls {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -600,6 +601,7 @@
 }
 
 .stem-readout {
+  flex: 0 0 auto;
   display: grid;
   gap: 6px;
   padding: 8px 10px;
@@ -653,6 +655,7 @@
 
 /* Optional reading: collapsed by default, internally bounded so page never scrolls */
 .stem-bigger-idea {
+  flex: 0 0 auto;
   margin-top: auto;
   background: var(--violet-soft);
   border: 1px solid color-mix(in srgb, var(--violet) 26%, transparent);
@@ -674,13 +677,33 @@
 }
 
 .stem-bigger-idea-body {
-  max-height: 18dvh;
+  max-height: clamp(92px, 16dvh, 172px);
   overflow-y: auto;
+  overflow-x: hidden;
   padding-top: 6px;
   display: grid;
   gap: 6px;
   font-size: 13px;
   line-height: 1.4;
+}
+
+.stem-app[data-stem-id] details.stem-bigger-idea .stem-bigger-idea-body:has(.exp-kit),
+.stem-bigger-idea-body:has(.exp-kit) {
+  max-height: none;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-height: 740px) {
+  .stem-bigger-idea-body {
+    max-height: clamp(78px, 13dvh, 132px);
+  }
+  .stem-app[data-stem-id] details.stem-bigger-idea .stem-bigger-idea-body:has(.exp-kit),
+  .stem-bigger-idea-body:has(.exp-kit) {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 .stem-idea-summary {
@@ -944,7 +967,12 @@
     padding: 4px 8px;
   }
   .stem-bigger-idea-body {
-    max-height: 15dvh;
+    max-height: clamp(78px, 13dvh, 132px);
+  }
+  .stem-app[data-stem-id] details.stem-bigger-idea .stem-bigger-idea-body:has(.exp-kit),
+  .stem-bigger-idea-body:has(.exp-kit) {
+    max-height: none;
+    overflow: visible;
   }
 }
 

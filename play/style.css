@@ -2,10 +2,10 @@
 .game-board,.answer-panel {padding:clamp(12px,2vw,22px);background:var(--surface-lowest);border:1.5px solid var(--line);border-radius:var(--radius-xl,26px);box-shadow:var(--shadow-sm)}
 .game-board {display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-height:min(44dvh,360px);gap:10px;text-align:center}
 .game-board h2,.game-board p {margin:0}
-.answer-panel {display:flex;flex-direction:column;justify-content:center;gap:10px;background:var(--surface-low,var(--soft))}
+.answer-panel {display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:0;min-width:0;background:var(--surface-low,var(--soft))}
 .play-tier-foot {margin:2px 0 0;font-size:11px;line-height:1.2;color:var(--muted);font-weight:600;text-align:center}
-@media(min-width:621px){.answer-card{margin-top:auto}.play-tier-foot{margin-top:auto}}
-.answer-card {display:grid;gap:12px;align-content:center;min-height:140px;max-height:56dvh;overflow:auto;background:var(--yellow-soft,#FDECC8);color:var(--yellow-ink,#5E3405);border:1.5px solid color-mix(in srgb,var(--yellow,#E5A018) 45%,transparent);border-radius:var(--radius-lg,22px)}
+@media(min-width:621px){.answer-card{margin-top:auto}.play-tier-foot{margin-top:auto}.answer-panel:has(.play-bigger-idea[open]){justify-content:flex-start;max-height:calc(100dvh - 330px);overflow-y:auto}.answer-panel:has(.play-bigger-idea[open])>*{flex-shrink:0}.answer-panel:has(.play-bigger-idea[open]) .answer-card{margin-top:0;min-height:76px;max-height:22dvh}}
+.answer-card {display:grid;gap:12px;align-content:center;min-height:120px;max-height:46dvh;overflow:auto;background:var(--yellow-soft,#FDECC8);color:var(--yellow-ink,#5E3405);border:1.5px solid color-mix(in srgb,var(--yellow,#E5A018) 45%,transparent);border-radius:var(--radius-lg,22px)}
 .answer-card[aria-expanded=false] {background:linear-gradient(135deg,#4f46e5,#6d28d9);color:#ffffff;border-color:transparent}
 .answer-card small,.concept {text-transform:uppercase;letter-spacing:.1em;font-weight:bold;font-size:.8rem}
 .choices,.path,.swatches {display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
@@ -142,14 +142,20 @@
   .game-board .machine-trip svg {height:min(16dvh,100px)}
   .app-main:has(.game-spread)>.controls {flex-wrap:nowrap;gap:6px;margin:2px 0 3px}
   .app-main:has(.game-spread)>.controls>select {min-width:0;max-width:40%;text-overflow:ellipsis}
-  .answer-card {min-height:80px;max-height:42dvh;padding:7px 10px;gap:4px;line-height:1.25;font-size:14px}
+  .answer-card {min-height:76px;max-height:36dvh;padding:7px 10px;gap:4px;line-height:1.25;font-size:14px}
+  .answer-panel:has(.play-bigger-idea[open]) {max-height:calc(100dvh - 270px);overflow-y:auto}
+  .answer-panel:has(.play-bigger-idea[open]) .answer-card {min-height:66px;max-height:18dvh}
   .game-spread button {padding:5px 10px;min-height:44px}
+  .game-spread .exp-tab,.game-spread .exp-swap-btn,.game-spread .exp-expand-btn,.game-spread .exp-page-btn,.game-spread .exp-ex-btn {padding:4px 4px}
   .game-board h2 {font-size:clamp(16px,2vw,20px);line-height:1.2}
   .lab-output {padding:7px 10px;font-size:clamp(15px,2vw,18px);line-height:1.25}
   .choices button,.path>span {padding:6px 6px}
   .game-board>.road-map{height:min(28dvh,175px)}
   .matrix-array select,.matrix-array button {padding:1px}
   .feedback {margin:2px 0;min-height:18px;font-size:14px}
+}
+@media(min-width:700px) and (max-height:680px) {
+  .answer-panel:has(.play-bigger-idea[open]) {max-height:calc(100dvh - 236px);overflow-y:auto}
 }
 .pixel-lab {display:grid;grid-template-columns:2fr 1fr 1fr;align-items:center;gap:7px}
 .pixel-lab figure {margin:0}.pixel-lab figcaption {font-size:14px;font-weight:bold}

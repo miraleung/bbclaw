@@ -84,12 +84,40 @@
     deep: "High School → PhD",
   };
   const tierFoot = E("p", { class: "play-tier-foot" });
-  side.append(card, toggle, tierFoot);
+  const playExSlot = E("div", { class: "play-ex-slot", hidden: true });
+  const playIdeaSummary = E("p", { class: "stem-idea-summary" });
+  const playIdeaFormula = E("div", { class: "stem-idea-formula" });
+  const playIdeaNote = E("p", { class: "stem-idea-note" });
+  const playIdeaBody = E("div", { class: "play-bigger-idea-body" }, [
+    playIdeaSummary,
+    playIdeaFormula,
+    playIdeaNote,
+  ]);
+  const playIdea = E(
+    "details",
+    { class: "play-bigger-idea", hidden: true },
+    [E("summary", { text: "💡 Open the bigger idea" }), playIdeaBody],
+  );
+  playIdea.addEventListener("toggle", () => {
+    if (playIdea.open) {
+      const sa = playIdea.querySelector(".exp-scroll-area") || playIdea;
+      sa.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      requestAnimationFrame(() => {
+        sa.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      });
+    }
+  });
+  side.append(playExSlot, card, toggle, playIdea, tierFoot);
   main.append(row, E("div", { class: "game-spread" }, [stage, side]), feedback);
+  let playExStepper = null;
+  let playExTotal = 0;
+  let playExOnSelect = null;
+  let playExChapterKey = "";
   const next = E("button", {
     text: "New game ↻",
     onclick: () => {
       round++;
+      if (playExTotal > 0) round = round % playExTotal;
       render();
     },
   });
@@ -260,6 +288,75 @@
     stage.append(prompt, tray);
     solution(correct + " · " + why);
   }
+  function resetPlayExercises(nextKey = "") {
+    if (playExChapterKey === nextKey) return;
+    playExChapterKey = nextKey;
+    playExTotal = 0;
+    playExOnSelect = null;
+    if (playExStepper) {
+      playExStepper.destroy();
+      playExStepper = null;
+    }
+    playExSlot.replaceChildren();
+    playExSlot.hidden = true;
+  }
+
+  function registerPlayExercises(specsOrGenerator, opts = {}) {
+    const cName = typeof currentChapterName === "function" ? currentChapterName() : "chapter";
+    const storageKey = `play_${id}_${cName}`;
+    const seed = opts.seed || storageKey;
+    let bank = null;
+    let total = 0;
+    let onSelectCb = typeof opts.onSelect === "function" ? opts.onSelect : null;
+
+    if (typeof specsOrGenerator === "function") {
+      bank = window.ExerciseKit
+        ? window.ExerciseKit.createBank({ seed, count: opts.count || 50, makeExercise: specsOrGenerator })
+        : [];
+      total = bank.length || opts.count || 50;
+    } else if (Array.isArray(specsOrGenerator)) {
+      bank = specsOrGenerator;
+      total = bank.length;
+    } else if (specsOrGenerator && typeof specsOrGenerator === "object") {
+      if (typeof specsOrGenerator.onSelect === "function") onSelectCb = specsOrGenerator.onSelect;
+      if (Array.isArray(specsOrGenerator.bank)) {
+        bank = specsOrGenerator.bank;
+        total = bank.length;
+      } else if (typeof specsOrGenerator.makeExercise === "function" && window.ExerciseKit) {
+        bank = window.ExerciseKit.createBank({
+          seed: specsOrGenerator.seed || seed,
+          count: specsOrGenerator.count || 50,
+          makeExercise: specsOrGenerator.makeExercise,
+        });
+        total = bank.length;
+      } else {
+        total = Math.max(1, Math.trunc(Number(specsOrGenerator.total ?? specsOrGenerator.count) || 50));
+      }
+    }
+
+    playExTotal = total;
+    playExOnSelect = onSelectCb;
+    const currentIdx = total > 0 ? ((Math.trunc(round) % total) + total) % total : 0;
+
+    if (window.ExerciseKit && total > 1) {
+      playExSlot.hidden = false;
+      if (playExStepper) {
+        playExStepper.setCurrent(currentIdx);
+      } else {
+        playExStepper = window.ExerciseKit.mountStepper(playExSlot, {
+          total,
+          current: currentIdx,
+          labelPrefix: opts.labelPrefix || specsOrGenerator?.labelPrefix || "Ex",
+          storageKey,
+          onSelect: (idx) => api.setExercise(idx),
+        });
+      }
+    }
+    return bank && bank.length ? bank[currentIdx] : currentIdx;
+  }
+
+  let currentChapterName = () => "chapter";
+
   const api = {
     B,
     E,
@@ -274,6 +371,26 @@
     shuffle,
     onCleanup,
     onListen,
+    get exerciseIndex() {
+      return round;
+    },
+    setExercise(idx) {
+      const total = playExTotal > 0 ? playExTotal : 50;
+      round = ((Math.trunc(Number(idx) || 0) % total) + total) % total;
+      playExStepper?.setCurrent(round);
+      if (typeof playExOnSelect === "function") {
+        playExOnSelect(round);
+        return;
+      }
+      if (typeof renderChapterView === "function") renderChapterView();
+    },
+    exercises: registerPlayExercises,
+    markSolved(idx = round) {
+      if (!window.ExerciseKit) return;
+      const storageKey = `play_${id}_${currentChapterName()}`;
+      window.ExerciseKit.markSolved(storageKey, idx);
+      playExStepper?.refresh();
+    },
   };
   if (window.Hands[id]) {
     tierFoot.textContent = "Ages 3–6 → 7–12";
@@ -300,6 +417,7 @@
     return;
   }
   let kind = 0;
+  let renderChapterView = null;
   function openChapter(n) {
     chapter = n;
     round = 0;
@@ -310,10 +428,20 @@
     } catch {}
     render();
   }
+  const reqChapter = query.get("chapter");
+  const reqSlug = (reqChapter || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   chapter = Math.max(
     0,
-    chapters.findIndex((c) => c.name === query.get("chapter")),
+    chapters.findIndex((c) => c.name === reqChapter) >= 0
+      ? chapters.findIndex((c) => c.name === reqChapter)
+      : reqSlug
+        ? chapters.findIndex((c) => {
+            const cSlug = c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+            return cSlug === reqSlug || reqSlug.split("-").every((tok) => tok.length >= 2 && cSlug.includes(tok));
+          })
+        : -1,
   );
+  currentChapterName = () => chapters[chapter]?.name || "chapter";
   const modes = select(
     "Game",
     ["Build the path", "Find the missing piece", "Find the start"],
@@ -586,6 +714,45 @@
       });
     }
   }
+  function syncPlayExplanation(c, cTier) {
+    playIdea.open = false;
+    if (cTier === "3-6" || !window.ExplanationKit) {
+      playIdea.hidden = true;
+      window.ExplanationKit?.unmount(playIdea);
+      playIdeaBody.replaceChildren(playIdeaSummary, playIdeaFormula, playIdeaNote);
+      return;
+    }
+    playIdea.hidden = false;
+    const expChapter = {
+      id: c.id || c.name,
+      name: c.name,
+      title: c.name,
+      tier: cTier,
+      steps: c.steps,
+      goal: c.goal,
+      why: c.why,
+      explanation: c.explanation,
+      diagramParams: c.diagramParams,
+      biggerIdea: c.biggerIdea || {
+        summary: c.why || answer || `Explore ${c.name} interactively on the stage.`,
+        formula: answer && answer.length <= 160 ? answer.split("\n")[0] : "",
+        note: Array.isArray(c.steps) ? c.steps.join(" → ") : "",
+      },
+    };
+    const spec = window.ExplanationKit.resolve(expChapter, {
+      appId: id,
+      title: c.name,
+    });
+    window.ExplanationKit.mount(playIdea, spec, {
+      bodyEl: playIdeaBody,
+      summaryEl: playIdeaSummary,
+      formulaEl: playIdeaFormula,
+      noteEl: playIdeaNote,
+      title: c.name,
+      tier: cTier,
+    });
+  }
+
   function render() {
     runCleanups();
     listenHandler = null;
@@ -595,10 +762,19 @@
     stage.replaceChildren();
     feedback.textContent = "";
     const c = chapters[chapter];
-    tierFoot.textContent = tierFootText[chapterTier(c)] || "";
+    const cTier = chapterTier(c);
+    resetPlayExercises(`${id}::${c.name}`);
+    tierFoot.textContent = tierFootText[cTier] || "";
     modes.hidden = !!c.play;
+    if (c.exercises && !playExStepper) {
+      api.exercises(c.exercises);
+    }
+    if (playExStepper) {
+      playExStepper.setCurrent(round);
+    }
     if (c.play) {
       c.play(api, round);
+      syncPlayExplanation(c, cTier);
       return;
     }
     const steps = c.steps.slice();
@@ -616,6 +792,7 @@
         pathRow.children[i].textContent = steps[i];
         pipe.update(steps.length, true);
       });
+      syncPlayExplanation(c, cTier);
       return;
     }
     let index = 0;
@@ -654,6 +831,8 @@
       ),
     );
     solution(steps.join(" → ") + " · " + c.why);
+    syncPlayExplanation(c, cTier);
   }
+  renderChapterView = render;
   render();
 })();

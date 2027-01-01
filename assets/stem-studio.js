@@ -194,6 +194,12 @@ window.StemStudio = (() => {
     let openRequestSeq = 0;
     let chapterCleanups = [];
     let globalCleanups = [];
+    let exerciseIndex = 0;
+    let exerciseTotal = 0;
+    let exerciseOnChange = null;
+    let exerciseStepper = null;
+    let exerciseStorageKey = "";
+    let exerciseBank = null;
 
     const params = new URLSearchParams(location.search);
     const requestedChapter = params.get("chapter");
@@ -306,6 +312,7 @@ window.StemStudio = (() => {
     ]);
 
     // Side panel (right/bottom)
+    const exSlot = E("div", { class: "stem-ex-slot", hidden: true });
     const controls = E("div", { class: "stem-controls" });
     const readout = E("div", { class: "stem-readout" });
 
@@ -321,6 +328,15 @@ window.StemStudio = (() => {
       E("summary", { text: "💡 Open the bigger idea" }),
       ideaBody,
     ]);
+    biggerIdea.addEventListener("toggle", () => {
+      if (biggerIdea.open) {
+        const sa = biggerIdea.querySelector(".exp-scroll-area") || biggerIdea;
+        sa.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        requestAnimationFrame(() => {
+          sa.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        });
+      }
+    });
 
     const companion = B.companionCourse?.(config.id);
     const companionChip = companion
@@ -334,6 +350,7 @@ window.StemStudio = (() => {
     const tierFooter = E("p", { class: "stem-tier-footer" });
 
     const sidePanel = E("aside", { class: "stem-side-panel", "aria-label": "Controls and telemetry" }, [
+      exSlot,
       controls,
       readout,
       biggerIdea,
@@ -935,6 +952,81 @@ window.StemStudio = (() => {
         return group;
       }
 
+      function registerExercises(specsOrGenerator, opts = {}) {
+        const entry = flatChapters[activeIndex];
+        const ch = entry?.chapter;
+        const seed = opts.seed || (appId ? `${appId}:${ch?.id || activeIndex}` : ch?.id || "stem");
+
+        let bank = null;
+        let total = 0;
+        let onSelectCb = typeof opts.onSelect === "function" ? opts.onSelect : null;
+
+        const getOrCreateBank = (bankSeed, bankCount, fn) => {
+          if (!window.ExerciseKit) return [];
+          const cacheKey = `${bankSeed}::${bankCount}`;
+          if (ch) {
+            if (!ch._exBankCache) ch._exBankCache = new Map();
+            if (ch._exBankCache.has(cacheKey)) return ch._exBankCache.get(cacheKey);
+          }
+          const created = window.ExerciseKit.createBank({ seed: bankSeed, count: bankCount, makeExercise: fn });
+          if (ch?._exBankCache) ch._exBankCache.set(cacheKey, created);
+          return created;
+        };
+
+        if (typeof specsOrGenerator === "function") {
+          bank = getOrCreateBank(seed, opts.count || 50, specsOrGenerator);
+          total = bank.length || opts.count || 50;
+        } else if (Array.isArray(specsOrGenerator)) {
+          bank = specsOrGenerator;
+          total = bank.length;
+        } else if (specsOrGenerator && typeof specsOrGenerator === "object") {
+          if (typeof specsOrGenerator.onSelect === "function") onSelectCb = specsOrGenerator.onSelect;
+          if (Array.isArray(specsOrGenerator.bank)) {
+            bank = specsOrGenerator.bank;
+            total = bank.length;
+          } else if (typeof specsOrGenerator.makeExercise === "function" && window.ExerciseKit) {
+            bank = getOrCreateBank(
+              specsOrGenerator.seed || seed,
+              specsOrGenerator.count || 50,
+              specsOrGenerator.makeExercise,
+            );
+            total = bank.length;
+          } else {
+            total = Math.max(1, Math.trunc(Number(specsOrGenerator.total ?? specsOrGenerator.count) || 50));
+          }
+        }
+
+        if (!onSelectCb && typeof ch?.onExercise === "function") {
+          onSelectCb = ch.onExercise;
+        }
+
+        exerciseBank = bank;
+        exerciseTotal = total;
+        exerciseOnChange = onSelectCb;
+        if (total > 0) {
+          exerciseIndex = ((Math.trunc(exerciseIndex) % total) + total) % total;
+        } else {
+          exerciseIndex = 0;
+        }
+
+        if (window.ExerciseKit && total > 1) {
+          exSlot.hidden = false;
+          if (exerciseStepper) {
+            exerciseStepper.setCurrent(exerciseIndex);
+          } else {
+            exerciseStepper = window.ExerciseKit.mountStepper(exSlot, {
+              total,
+              current: exerciseIndex,
+              labelPrefix: opts.labelPrefix || specsOrGenerator?.labelPrefix || "Ex",
+              storageKey: exerciseStorageKey,
+              onSelect: (idx) => setExercise(idx),
+            });
+          }
+        }
+
+        return bank && bank.length ? bank[exerciseIndex] : exerciseIndex;
+      }
+
       return {
         E,
         B,
@@ -953,7 +1045,57 @@ window.StemStudio = (() => {
         chipGroup,
         sfx: B.sfx,
         onCleanup,
+        get exerciseIndex() {
+          return exerciseIndex;
+        },
+        setExercise,
+        exercises: registerExercises,
+        markSolved,
       };
+    }
+
+    function resetExerciseState(storageKey = "") {
+      exerciseIndex = 0;
+      exerciseTotal = 0;
+      exerciseOnChange = null;
+      exerciseBank = null;
+      exerciseStorageKey = storageKey;
+      if (exerciseStepper) {
+        exerciseStepper.destroy();
+        exerciseStepper = null;
+      }
+      exSlot.replaceChildren();
+      exSlot.hidden = true;
+    }
+
+    function markSolved(idx = exerciseIndex) {
+      if (!window.ExerciseKit || !exerciseStorageKey) return;
+      window.ExerciseKit.markSolved(exerciseStorageKey, idx);
+      exerciseStepper?.refresh();
+    }
+
+    function setExercise(idx) {
+      const total = exerciseTotal > 0 ? exerciseTotal : 50;
+      const nextIdx = ((Math.trunc(Number(idx) || 0) % total) + total) % total;
+      exerciseIndex = nextIdx;
+      exerciseStepper?.setCurrent(nextIdx);
+      if (typeof exerciseOnChange === "function") {
+        exerciseOnChange(nextIdx, exerciseBank ? exerciseBank[nextIdx] : undefined);
+        return;
+      }
+      const entry = flatChapters[activeIndex];
+      if (!entry) return;
+      runChapterCleanups();
+      B.stop();
+      stage.replaceChildren();
+      controls.replaceChildren();
+      readout.replaceChildren();
+      setStatus(entry.chapter.title + " · " + tierInfo(entry.chapter.tier).name);
+      const ctx = createChapterContext();
+      if (typeof entry.chapter.mount === "function") {
+        const maybeCleanup = entry.chapter.mount(ctx);
+        if (typeof maybeCleanup === "function") ctx.onCleanup(maybeCleanup);
+      }
     }
 
     function mergeRegisteredUnit(unit, registeredChapters) {
@@ -1106,6 +1248,7 @@ window.StemStudio = (() => {
 
     function renderLoadingPlaceholder(entry) {
       runChapterCleanups();
+      resetExerciseState("");
       B.stop();
       const ch = entry.chapter;
       const unit = entry.unit;
@@ -1114,6 +1257,8 @@ window.StemStudio = (() => {
       promptText.textContent = ch.prompt || ch.title || unit.title;
       tierFooter.textContent = buildFooterText(entry);
       biggerIdea.open = false;
+      window.ExplanationKit?.unmount(biggerIdea);
+      ideaBody.replaceChildren(ideaSummary, ideaFormula, ideaNote);
       ideaSummary.textContent = "";
       ideaFormula.textContent = "";
       ideaFormula.hidden = true;
@@ -1137,6 +1282,7 @@ window.StemStudio = (() => {
 
     function renderLoadError(entry, targetIdx) {
       runChapterCleanups();
+      resetExerciseState("");
       B.stop();
       const ch = entry.chapter;
       const unit = entry.unit;
@@ -1145,6 +1291,8 @@ window.StemStudio = (() => {
       promptText.textContent = ch.title || unit.title || "Chapter unavailable";
       tierFooter.textContent = buildFooterText(entry);
       biggerIdea.open = false;
+      window.ExplanationKit?.unmount(biggerIdea);
+      ideaBody.replaceChildren(ideaSummary, ideaFormula, ideaNote);
       ideaSummary.textContent = "";
       ideaFormula.textContent = "";
       ideaFormula.hidden = true;
@@ -1195,6 +1343,7 @@ window.StemStudio = (() => {
       const entry = flatChapters[activeIndex];
       const ch = entry.chapter;
       const info = tierInfo(ch.tier);
+      resetExerciseState(`stem_${appId}_${ch.id}`);
 
       // Sync ?chapter=<id> via history.replaceState
       try {
@@ -1211,11 +1360,29 @@ window.StemStudio = (() => {
       tierFooter.textContent = buildFooterText(entry);
 
       biggerIdea.open = false;
-      ideaSummary.textContent = ch.biggerIdea?.summary || "";
-      ideaFormula.textContent = ch.biggerIdea?.formula || "";
-      ideaFormula.hidden = !ideaFormula.textContent;
-      ideaNote.textContent = ch.biggerIdea?.note || "";
-      ideaNote.hidden = !ideaNote.textContent;
+      if (ch.tier !== "3-6" && window.ExplanationKit) {
+        const spec = window.ExplanationKit.resolve(ch, {
+          appId,
+          unit: entry.unit,
+          title: ch.title,
+        });
+        window.ExplanationKit.mount(biggerIdea, spec, {
+          bodyEl: ideaBody,
+          summaryEl: ideaSummary,
+          formulaEl: ideaFormula,
+          noteEl: ideaNote,
+          title: ch.title,
+          tier: ch.tier,
+        });
+      } else {
+        window.ExplanationKit?.unmount(biggerIdea);
+        ideaBody.replaceChildren(ideaSummary, ideaFormula, ideaNote);
+        ideaSummary.textContent = ch.biggerIdea?.summary || "";
+        ideaFormula.textContent = ch.biggerIdea?.formula || "";
+        ideaFormula.hidden = !ideaFormula.textContent;
+        ideaNote.textContent = ch.biggerIdea?.note || "";
+        ideaNote.hidden = !ideaNote.textContent;
+      }
 
       // Clear stage, controls, readout, status
       stage.replaceChildren();
@@ -1224,6 +1391,9 @@ window.StemStudio = (() => {
       setStatus(ch.title + " · " + info.name);
 
       const ctx = createChapterContext();
+      if (ch.exercises && !exerciseStepper) {
+        ctx.exercises(ch.exercises);
+      }
       if (typeof ch.mount === "function") {
         const maybeCleanup = ch.mount(ctx);
         if (typeof maybeCleanup === "function") ctx.onCleanup(maybeCleanup);
@@ -1278,6 +1448,8 @@ window.StemStudio = (() => {
       unmounted = true;
       openRequestSeq++;
       runChapterCleanups();
+      resetExerciseState("");
+      window.ExplanationKit?.unmount(biggerIdea);
       const gList = globalCleanups.splice(0);
       for (let i = gList.length - 1; i >= 0; i--) {
         try {
