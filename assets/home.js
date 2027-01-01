@@ -305,6 +305,13 @@
       ["3-6", "7-12", "hs", "ug", "ms", "phd"],
       "robotics engineering pid control arm kinematics a* slam kalman navigation PhD",
     ],
+    coding: [
+      "Coding",
+      "Blocks, Python & Lisp",
+      "🌱 3–6 → 🔬 PhD",
+      ["3-6", "7-12", "hs", "ug", "ms", "phd"],
+      "coding scratch blocks python lisp racket programming parentheses ast lambda PhD",
+    ],
     geometry: [
       "Numbers",
       "Geometry",

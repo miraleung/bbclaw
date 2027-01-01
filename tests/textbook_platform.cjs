@@ -34,6 +34,7 @@ const TARGET_APPS = [
   { id: "quantum", dir: "baby_quantum", dragChapter: "bloch-sphere-explorer" },
   { id: "robotics", dir: "baby_programming", dragChapter: "sense-think-act", roboticsMode: true },
   { id: "logic", dir: "baby_logic", dragChapter: "demorgan-venn-toggles" },
+  { id: "coding", dir: "baby_coding", dragChapter: "scratch-step-fox" },
 ];
 
 const TIERS = ["3-6", "7-12", "hs", "ug", "ms", "phd"];
@@ -47,6 +48,7 @@ const HOME_TIER_FOOT_APPS = [
   "multivariable",
   "differential_equations",
   "logic",
+  "coding",
 ];
 
 function listFilesRecursive(dir) {
@@ -67,7 +69,7 @@ function parseSwStringArray(swRaw, constName) {
 }
 
 function runStaticAndSwCoverageChecks() {
-  assert.equal(TARGET_APPS.length, 27, "exactly 27 target apps configured");
+  assert.equal(TARGET_APPS.length, 28, "exactly 28 target apps configured");
 
   const swRaw = fs.readFileSync("sw.js", "utf8");
   const engineModules = parseSwStringArray(swRaw, "ENGINE_MODULES");
@@ -146,7 +148,9 @@ function runStaticAndSwCoverageChecks() {
     }
   }
 
-  console.log("PASS Static & SW Coverage Verification (27 apps, 8x27=216 units, 7+ engines, 0 banned emojis, 0 range sliders)");
+  console.log(
+    `PASS Static & SW Coverage Verification (${TARGET_APPS.length} apps, 8x${TARGET_APPS.length}=${8 * TARGET_APPS.length} units, 7+ engines, 0 banned emojis, 0 range sliders)`,
+  );
 }
 
 async function collectOverflowAndTouchMetrics(page) {
@@ -646,9 +650,9 @@ async function openTargetApp(page, app) {
     );
     await auditCtx.setOffline(false);
 
-    assert.deepEqual(pageErrors, [], `0 pageerrors in 27-app audit: ${JSON.stringify(pageErrors)}`);
-    assert.deepEqual(consoleErrors, [], `0 console.errors in 27-app audit: ${JSON.stringify(consoleErrors)}`);
-    console.log("PASS All-27-App Curriculum, Lazy Loading, Navigation & UX Audit");
+    assert.deepEqual(pageErrors, [], `0 pageerrors in ${TARGET_APPS.length}-app audit: ${JSON.stringify(pageErrors)}`);
+    assert.deepEqual(consoleErrors, [], `0 console.errors in ${TARGET_APPS.length}-app audit: ${JSON.stringify(consoleErrors)}`);
+    console.log(`PASS All-${TARGET_APPS.length}-App Curriculum, Lazy Loading, Navigation & UX Audit`);
 
     // =========================================================================
     // 4. Home (index.html) Tier Footers
@@ -668,7 +672,9 @@ async function openTargetApp(page, app) {
       const clutter = await card.locator(".stem-tier-badge, .badge, .tier-badge").count();
       assert.equal(clutter, 0, `baby_${slug}: zero badge clutter`);
     }
-    console.log("PASS Home Tier Footers (8/8 show '3–6 → PhD' with zero badge clutter)");
+    console.log(
+      `PASS Home Tier Footers (${HOME_TIER_FOOT_APPS.length}/${HOME_TIER_FOOT_APPS.length} show '3–6 → PhD' with zero badge clutter)`,
+    );
   } finally {
     await auditCtx.close();
   }

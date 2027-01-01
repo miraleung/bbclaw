@@ -1,0 +1,580 @@
+/* Code Studio (baby_coding/) — Scratch Blocks, Python & Lisp/Racket Workbench */
+
+.stem-app[data-stem-id="coding"] {
+  --bc-stage-a: #fbf8f1;
+  --bc-stage-b: #ebf5f1;
+  --bc-panel: #f4efe4;
+  --bc-card: #ffffff;
+  --bc-line: #cfc4af;
+  --bc-ink: #19221f;
+  --bc-muted: #46544f;
+
+  --bc-motion: #0284c7;
+  --bc-motion-soft: #d9effd;
+  --bc-motion-ink: #0b4166;
+
+  --bc-ctrl: #d97706;
+  --bc-ctrl-soft: #fde9c6;
+  --bc-ctrl-ink: #662d04;
+
+  --bc-look: #7c3aed;
+  --bc-look-soft: #ede6fe;
+  --bc-look-ink: #4c1d95;
+
+  --bc-sense: #0f6e56;
+  --bc-sense-soft: #d4f3e5;
+  --bc-sense-ink: #0a4634;
+
+  --bc-coral: #dc2626;
+  --bc-coral-soft: #fee2e2;
+  --bc-coral-ink: #7f1d1d;
+}
+
+:root[data-theme="dark"] .stem-app[data-stem-id="coding"] {
+  --bc-stage-a: #101922;
+  --bc-stage-b: #16232e;
+  --bc-panel: #17222d;
+  --bc-card: #1b2836;
+  --bc-line: #33485c;
+  --bc-ink: #f1f5f7;
+  --bc-muted: #b0c2d3;
+
+  --bc-motion: #38bdf8;
+  --bc-motion-soft: #103046;
+  --bc-motion-ink: #bae6fd;
+
+  --bc-ctrl: #fbbf24;
+  --bc-ctrl-soft: #3d2b10;
+  --bc-ctrl-ink: #fde68a;
+
+  --bc-look: #c4b5fd;
+  --bc-look-soft: #2b214a;
+  --bc-look-ink: #ddd6fe;
+
+  --bc-sense: #4ad9a4;
+  --bc-sense-soft: #10382b;
+  --bc-sense-ink: #a7f3d0;
+
+  --bc-coral: #f87171;
+  --bc-coral-soft: #4c1818;
+  --bc-coral-ink: #fecaca;
+}
+
+.stem-app[data-stem-id="coding"] .stem-stage {
+  background: radial-gradient(circle at 18% 18%, var(--bc-stage-a), var(--bc-stage-b));
+  border-radius: 22px;
+  padding: 8px;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.bc-stage-shell {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.bc-visual-pane,
+.bc-editor-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bc-card);
+  border: 1.5px solid var(--bc-line);
+  border-radius: 16px;
+  padding: 7px;
+  overflow: hidden;
+}
+
+.bc-pane-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bc-pane-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--bc-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.bc-goal-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bc-ctrl-soft);
+  color: var(--bc-ctrl-ink);
+  border: 1px solid color-mix(in srgb, var(--bc-ctrl) 32%, transparent);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bc-goal-pill.is-done {
+  background: var(--bc-sense-soft);
+  color: var(--bc-sense-ink);
+  border-color: color-mix(in srgb, var(--bc-sense) 38%, transparent);
+}
+
+.bc-svg-frame {
+  flex: 1 1 auto;
+  min-height: 120px;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bc-panel);
+  border: 1px solid var(--bc-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.bc-stage-svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+}
+
+.bc-clickable {
+  cursor: pointer;
+}
+
+.bc-clickable:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Scratch Snap Blocks */
+.bc-palette {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bc-palette-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 5px 10px;
+  border-radius: 14px 14px 14px 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  border: 1.5px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--bc-ink);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+  transition: transform 0.12s ease;
+}
+
+.bc-palette-btn:active {
+  transform: translateY(1px);
+}
+
+.bc-palette-btn[data-cat="motion"] {
+  background: var(--bc-motion-soft);
+  color: var(--bc-motion-ink);
+  border-color: color-mix(in srgb, var(--bc-motion) 38%, transparent);
+}
+
+.bc-palette-btn[data-cat="ctrl"] {
+  background: var(--bc-ctrl-soft);
+  color: var(--bc-ctrl-ink);
+  border-color: color-mix(in srgb, var(--bc-ctrl) 38%, transparent);
+}
+
+.bc-palette-btn[data-cat="look"] {
+  background: var(--bc-look-soft);
+  color: var(--bc-look-ink);
+  border-color: color-mix(in srgb, var(--bc-look) 38%, transparent);
+}
+
+.bc-palette-btn[data-cat="sense"] {
+  background: var(--bc-sense-soft);
+  color: var(--bc-sense-ink);
+  border-color: color-mix(in srgb, var(--bc-sense) 38%, transparent);
+}
+
+.bc-script-list {
+  flex: 1 1 auto;
+  min-height: 80px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bc-panel);
+  border: 1px dashed var(--bc-line);
+}
+
+.bc-snap-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  border: 1.5px solid var(--bc-line);
+  background: var(--bc-card);
+  transition: box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.bc-snap-block[data-cat="motion"] {
+  border-left: 6px solid var(--bc-motion);
+}
+.bc-snap-block[data-cat="ctrl"] {
+  border-left: 6px solid var(--bc-ctrl);
+}
+.bc-snap-block[data-cat="look"] {
+  border-left: 6px solid var(--bc-look);
+}
+.bc-snap-block[data-cat="sense"] {
+  border-left: 6px solid var(--bc-sense);
+}
+
+.bc-snap-block.is-executing {
+  border-color: var(--bc-ctrl);
+  background: var(--bc-ctrl-soft);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bc-ctrl) 35%, transparent);
+}
+
+.bc-snap-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bc-snap-label {
+  flex: 1 1 auto;
+  min-width: 60px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--bc-ink);
+}
+
+.bc-mini-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1.5px solid var(--bc-line);
+  background: var(--bc-panel);
+  color: var(--bc-ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.bc-mini-btn.is-active {
+  background: var(--bc-sense-soft);
+  color: var(--bc-sense-ink);
+  border-color: var(--bc-sense);
+}
+
+.bc-nested-list {
+  margin-left: 12px;
+  padding-left: 8px;
+  border-left: 3px solid var(--bc-ctrl);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bc-empty-hint {
+  margin: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--bc-muted);
+  text-align: center;
+}
+
+/* Python Simulator Pane */
+.bc-py-mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.bc-py-lines {
+  flex: 1 1 auto;
+  min-height: 80px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--bc-panel);
+  border: 1px solid var(--bc-line);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.bc-py-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  color: var(--bc-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bc-py-line.is-active {
+  background: var(--bc-ctrl-soft);
+  color: var(--bc-ctrl-ink);
+  font-weight: 800;
+  box-shadow: inset 3px 0 0 var(--bc-ctrl);
+}
+
+.bc-py-ln {
+  flex: 0 0 22px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--bc-muted);
+  user-select: none;
+}
+
+.bc-py-textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 96px;
+  resize: none;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--bc-line);
+  background: var(--bc-panel);
+  color: var(--bc-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.bc-vars-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.bc-var-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 800;
+  background: var(--bc-look-soft);
+  color: var(--bc-look-ink);
+  border: 1px solid color-mix(in srgb, var(--bc-look) 28%, transparent);
+}
+
+.bc-print-bubble {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: var(--bc-sense-soft);
+  color: var(--bc-sense-ink);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  max-height: 46px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+/* Lisp Rainbow Parenthesis Bubbles */
+.bc-lisp-stage-box {
+  flex: 1 1 auto;
+  min-height: 76px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--bc-panel);
+  border: 1px solid var(--bc-line);
+}
+
+.bc-lisp-expr-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.bc-lisp-bubble {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 16px;
+  border: 2px solid var(--bc-motion);
+  background: var(--bc-card);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--bc-ink);
+}
+
+.bc-lisp-bubble[data-depth="0"] {
+  border-color: var(--bc-sense);
+  background: color-mix(in srgb, var(--bc-sense-soft) 48%, var(--bc-card));
+}
+.bc-lisp-bubble[data-depth="1"] {
+  border-color: var(--bc-motion);
+  background: color-mix(in srgb, var(--bc-motion-soft) 52%, var(--bc-card));
+}
+.bc-lisp-bubble[data-depth="2"] {
+  border-color: var(--bc-ctrl);
+  background: color-mix(in srgb, var(--bc-ctrl-soft) 52%, var(--bc-card));
+}
+.bc-lisp-bubble[data-depth="3"] {
+  border-color: var(--bc-look);
+  background: color-mix(in srgb, var(--bc-look-soft) 52%, var(--bc-card));
+}
+
+.bc-lisp-bubble.is-redex {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bc-ctrl) 45%, transparent);
+  background: var(--bc-ctrl-soft);
+}
+
+.bc-lisp-op {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--bc-panel);
+  color: var(--bc-ink);
+  font-weight: 900;
+}
+
+.bc-lisp-atom {
+  padding: 2px 5px;
+  border-radius: 8px;
+  color: var(--bc-ink);
+}
+
+.bc-lisp-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--bc-line);
+  background: var(--bc-card);
+  color: var(--bc-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.bc-lisp-trail {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--bc-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bc-ctrl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+
+.bc-ctrl-row .stem-btn {
+  min-height: 44px;
+  min-width: 44px;
+  flex: 1 1 auto;
+}
+
+/* Compact 800x600 & Portrait 768x1024 & Mobile 390x844 tuning */
+@media (min-width: 700px) and (max-height: 650px) {
+  .stem-app[data-stem-id="coding"] .stem-side-panel {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .stem-app[data-stem-id="coding"] .stem-readout {
+    padding: 4px 8px;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  .stem-app[data-stem-id="coding"] .stem-bigger-idea {
+    padding: 2px 8px;
+  }
+  .stem-app[data-stem-id="coding"] .stem-bigger-idea summary {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+  .stem-app[data-stem-id="coding"] .stem-tier-footer {
+    font-size: 10.5px;
+  }
+  .bc-stage-shell {
+    gap: 6px;
+  }
+  .bc-visual-pane,
+  .bc-editor-pane {
+    padding: 5px;
+    gap: 4px;
+  }
+}
+
+@media (min-width: 700px) and (orientation: portrait) and (max-width: 919px) {
+  .stem-app[data-stem-id="coding"] .stem-workspace {
+    grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+  .bc-stage-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 699px) {
+  .stem-app[data-stem-id="coding"] .stem-stage {
+    overflow: visible;
+  }
+  .bc-stage-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .bc-svg-frame {
+    min-height: 200px;
+    max-height: 250px;
+  }
+  .bc-script-list,
+  .bc-py-lines,
+  .bc-lisp-stage-box {
+    max-height: 220px;
+  }
+}

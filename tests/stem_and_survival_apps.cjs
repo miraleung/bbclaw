@@ -223,12 +223,13 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
     });
 
     const totalCards = await page.locator(".app-card").count();
-    const expectedCards = 35 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
+    const expectedCards = 36 + (await page.evaluate(() => Object.keys(PlayCatalog).length));
     assert.equal(totalCards, expectedCards, `home app-card count should equal ${expectedCards}`);
 
     for (const app of [
       ...NEW_APPS,
       { dir: "baby_programming", title: "Robot Workshop" },
+      { dir: "baby_coding", title: "Code Studio" },
     ]) {
       const card = page.locator(`.app-card[href="${app.dir}/index.html"]`);
       assert.equal(await card.count(), 1, `card present for ${app.dir}`);
@@ -255,6 +256,9 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       ["survival", "baby_survival/index.html"],
       ["robot", "baby_programming/index.html"],
       ["robotics", "baby_programming/index.html?mode=robotics"],
+      ["scratch", "baby_coding/index.html"],
+      ["python", "baby_coding/index.html"],
+      ["lisp", "baby_coding/index.html"],
       ["high school", "baby_high_school_math/index.html"],
       ["precalc", "baby_high_school_math/index.html"],
       ["operating systems", "play/index.html?app=systems"],
@@ -278,7 +282,7 @@ async function dragHandle(page, handleLocator, dx = 42, dy = -22) {
       );
     }
     await page.getByRole("button", { name: /Coding/ }).click();
-    for (const dir of ["baby_self_driving", "baby_programming", "baby_rl"]) {
+    for (const dir of ["baby_self_driving", "baby_programming", "baby_rl", "baby_coding"]) {
       assert.ok(
         await page.locator(`.app-card[href="${dir}/index.html"]:visible`).isVisible(),
         `Coding filter shows ${dir}`,

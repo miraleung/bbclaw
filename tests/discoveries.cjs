@@ -298,7 +298,7 @@ const base = process.env.BABY_APPS_URL || "http://127.0.0.1:8000";
     document.getElementById("locked").remove();
     document.getElementById("content").hidden = false;
   });
-  assert.equal(await page.locator(".app-card").count(), 35 + await page.evaluate(()=>Object.keys(PlayCatalog).length));
+  assert.equal(await page.locator(".app-card").count(), 36 + await page.evaluate(()=>Object.keys(PlayCatalog).length));
   await page.getByRole("searchbox", { name: "Find an app" }).fill("quantum");
   assert.equal(await page.locator(".app-card:visible").count(), 1);
   await page.getByRole("searchbox", { name: "Find an app" }).fill("linear algebra");

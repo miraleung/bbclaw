@@ -123,6 +123,7 @@ const ALL_BABY_APPS = [
   "baby_cars",
   "baby_circuits",
   "baby_civil",
+  "baby_coding",
   "baby_combinatorics",
   "baby_complex_numbers",
   "baby_differential_equations",
@@ -289,7 +290,7 @@ function checkStaticOfflineCoverage() {
       await page.keyboard.type(testPass);
       assert.equal(await page.locator("#locked").count(), 0);
       assert.equal(await page.locator("#content").isVisible(), true);
-      assert.ok((await page.locator(".app-card:visible").count()) >= 34);
+      assert.ok((await page.locator(".app-card:visible").count()) >= 36);
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
