@@ -90,7 +90,84 @@ const PLAY_TARGETS = [
   },
 ];
 
-// M5-M8 milestones append app-specific >= 50 exercise targets here.
+// M5-A Standalone Custom Apps
+const M5A_STANDALONE_TARGETS = [
+  {
+    id: "baby_editor",
+    url: "/baby_editor/index.html",
+    coreSelector: "#editor",
+    hasExplanation: false,
+  },
+  {
+    id: "baby_music",
+    url: "/baby_music/index.html",
+    coreSelector: ".piano-key",
+    hasExplanation: true,
+  },
+  {
+    id: "baby_translate",
+    url: "/baby_translate/index.html",
+    coreSelector: "#translationInput",
+    hasExplanation: false,
+  },
+  {
+    id: "baby_camera",
+    url: "/baby_camera/index.html",
+    coreSelector: "#recognizedText",
+    hasExplanation: false,
+  },
+  {
+    id: "baby_reader",
+    url: "/baby_reader/index.html",
+    coreSelector: ".shelf, .reader-book, .book-card, article",
+    hasExplanation: false,
+  },
+  {
+    id: "baby_programming",
+    url: "/baby_programming/index.html",
+    coreSelector: ".code-block, #robotSpeed",
+    hasExplanation: true,
+  },
+];
+
+// M5-B /play/ 6 Hands + Core Engines (labs, mastery-labs, cs-engines, stem-humanities-engines)
+const M5B_PLAY_TARGETS = [
+  { id: "hands-drawing", url: "/play/index.html?app=drawing", beyondGrade3: false },
+  { id: "hands-clock", url: "/play/index.html?app=clock", beyondGrade3: false },
+  { id: "hands-alphabet", url: "/play/index.html?app=alphabet", beyondGrade3: false },
+  { id: "hands-hanzi", url: "/play/index.html?app=hanzi", beyondGrade3: false },
+  { id: "hands-mandarin", url: "/play/index.html?app=mandarin", beyondGrade3: false },
+  { id: "hands-bricks", url: "/play/index.html?app=bricks", beyondGrade3: false },
+  {
+    id: "m5b-biology-dna",
+    url: "/play/index.html?app=biology",
+    chapterText: "DNA to mRNA codon translator",
+    beyondGrade3: true,
+  },
+  {
+    id: "m5b-computers",
+    url: "/play/index.html?app=computers",
+    beyondGrade3: true,
+  },
+  {
+    id: "m5b-algorithms",
+    url: "/play/index.html?app=algorithms",
+    chapterText: "Huffman",
+    beyondGrade3: true,
+  },
+  {
+    id: "m5b-medicine",
+    url: "/play/index.html?app=medicine",
+    beyondGrade3: true,
+  },
+  {
+    id: "m5b-music-theory",
+    url: "/play/index.html?app=music_theory",
+    beyondGrade3: true,
+  },
+];
+
+// M6-M8 milestones append additional >= 50 exercise targets here.
 const EXERCISE_SWEEP_TARGETS = [];
 
 function checkStaticM2Coverage() {
@@ -485,11 +562,152 @@ async function verifyExerciseKitContract(page) {
   });
 }
 
+async function assertStepperFiftyDistinct(page, label, stateSelector) {
+  const stepper = page.locator(".exp-ex-bar:visible, .stem-ex-bar:visible").first();
+  assert.equal(await stepper.count(), 1, `${label}: ExerciseKit stepper visible`);
+  const initText = await stepper.innerText();
+  assert.match(initText, /\b1\s*\/\s*(5\d|[6-9]\d|\d{3,})\b/, `${label}: stepper starts at 1 / 50+ (got "${initText}")`);
+
+  const touchBad = await stepper.evaluate((el) => {
+    const out = [];
+    for (const b of el.querySelectorAll("button")) {
+      if (!b.offsetParent) continue;
+      const r = b.getBoundingClientRect();
+      if (r.width < 43.5 || r.height < 43.5) {
+        out.push({ text: b.innerText.trim(), w: r.width, h: r.height });
+      }
+    }
+    return out;
+  });
+  assert.deepEqual(touchBad, [], `${label}: stepper buttons >= 44x44px: ${JSON.stringify(touchBad)}`);
+
+  const readState = () =>
+    page.evaluate((sel) => {
+      const el = document.querySelector(sel);
+      return (el ? el.innerText : document.body.innerText).replace(/\s+/g, " ").trim();
+    }, stateSelector);
+
+  const s1 = await readState();
+  assert.ok(!/\bNaN\b|\bundefined\b/.test(s1), `${label} Ex 1 clean of NaN/undefined`);
+
+  await stepper.locator(".exp-ex-next, button:has-text('▶')").first().click();
+  await page.waitForTimeout(40);
+  const t2 = await stepper.innerText();
+  assert.match(t2, /\b2\s*\/\s*(5\d|[6-9]\d|\d{3,})\b/, `${label}: Next advances to 2 / 50+`);
+  const s2 = await readState();
+  assert.ok(!/\bNaN\b|\bundefined\b/.test(s2), `${label} Ex 2 clean of NaN/undefined`);
+
+  await stepper.locator(".exp-ex-picker-btn").first().click();
+  const dlg = page.locator("dialog.exp-ex-dialog[open]");
+  assert.equal(await dlg.count(), 1, `${label}: 50-exercise picker opens`);
+  const tileCount = await dlg.locator(".exp-ex-tile").count();
+  assert.ok(tileCount >= 50, `${label}: picker lists >= 50 exercises (got ${tileCount})`);
+  await dlg.locator(".exp-ex-tile").nth(49).click();
+  await page.waitForTimeout(40);
+  const t50 = await stepper.innerText();
+  assert.match(t50, /\b50\s*\/\s*(5\d|[6-9]\d|\d{3,})\b/, `${label}: picker selects 50 / 50+`);
+  const s50 = await readState();
+  assert.ok(!/\bNaN\b|\bundefined\b/.test(s50), `${label} Ex 50 clean of NaN/undefined`);
+  assert.ok(
+    new Set([s1, s2, s50]).size >= 2,
+    `${label}: sampled exercises (1, 2, 50) update exercise prompt/state`,
+  );
+
+  // Restore Ex 1
+  await stepper.locator(".exp-ex-picker-btn").first().click();
+  await page.locator("dialog.exp-ex-dialog[open] .exp-ex-tile").nth(0).click();
+  await page.waitForTimeout(30);
+}
+
+async function verifyM5StandaloneApps(page) {
+  for (const target of M5A_STANDALONE_TARGETS) {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(`${base}${target.url}`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(target.coreSelector);
+    await assertStepperFiftyDistinct(page, target.id, "main");
+
+    if (target.hasExplanation) {
+      const expDetails = page
+        .locator('details.exp-bigger-idea, details.stem-bigger-idea, details[class*="bigger-idea"]')
+        .first();
+      assert.equal(await expDetails.count(), 1, `${target.id}: ExplanationKit drawer exists`);
+      assert.equal(await expDetails.evaluate((el) => el.open), false, `${target.id}: drawer starts collapsed`);
+      await expDetails.locator("> summary").click();
+      assert.equal(await expDetails.locator('[role="tab"]').count(), 3, `${target.id}: 3 explanation tabs`);
+      await expDetails.locator('[role="tab"]', { hasText: /Comic/i }).click();
+      assert.ok((await expDetails.locator(".exp-comic-svg svg").count()) >= 1, `${target.id}: Comic SVG renders`);
+      await expDetails.locator('[role="tab"]', { hasText: /Textbook/i }).click();
+      assert.ok((await expDetails.locator(".exp-tb-section").count()) >= 3, `${target.id}: Textbook sections render`);
+      await expDetails.locator("> summary").click();
+    }
+
+    for (const vp of TABLET_VIEWPORTS) {
+      await page.setViewportSize(vp);
+      await assertZeroScroll(page, `${target.id} @ ${vp.width}x${vp.height}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mob = await page.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      iw: window.innerWidth,
+    }));
+    assert.ok(mob.sw <= mob.iw + 2, `${target.id} 390x844 horizontal overflow: ${mob.sw} > ${mob.iw}`);
+  }
+}
+
+async function verifyM5PlayTargets(page) {
+  for (const target of M5B_PLAY_TARGETS) {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto(`${base}${target.url}`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".game-board");
+    if (target.chapterText) {
+      await page
+        .locator('[role="tablist"][aria-label="Chapters"] [role="tab"]', { hasText: target.chapterText })
+        .first()
+        .click();
+    } else if (target.beyondGrade3) {
+      const beyondTab = page
+        .locator('[role="tablist"][aria-label="Chapters"] [role="tab"]:not([data-tier="3-6"])')
+        .first();
+      if ((await beyondTab.count()) > 0 && (await beyondTab.isVisible())) {
+        await beyondTab.click();
+      }
+    }
+
+    await assertStepperFiftyDistinct(page, target.id, ".game-spread");
+
+    if (target.beyondGrade3) {
+      const details = page.locator("details.play-bigger-idea");
+      assert.equal(await details.count(), 1, `${target.id}: details.play-bigger-idea exists`);
+      assert.equal(await details.evaluate((el) => el.open), false, `${target.id}: starts collapsed`);
+      await details.locator("> summary").click();
+      assert.equal(await details.locator('[role="tab"]').count(), 3, `${target.id}: 3 ExplanationKit tabs`);
+      await details.locator("button", { hasText: /Swap/i }).first().click();
+      assert.ok((await details.locator(".exp-comic-svg svg").count()) >= 1, `${target.id}: Swap -> Comic SVG`);
+      await details.locator('[role="tab"]', { hasText: /Textbook/i }).click();
+      assert.ok((await details.locator(".exp-tb-section").count()) >= 3, `${target.id}: Textbook sections`);
+      await details.locator("> summary").click();
+    }
+
+    for (const vp of TABLET_VIEWPORTS) {
+      await page.setViewportSize(vp);
+      await assertZeroScroll(page, `${target.id} @ ${vp.width}x${vp.height}`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mob = await page.evaluate(() => ({
+      sw: document.documentElement.scrollWidth,
+      iw: window.innerWidth,
+    }));
+    assert.ok(mob.sw <= mob.iw + 2, `${target.id} 390x844 horizontal overflow: ${mob.sw} > ${mob.iw}`);
+  }
+}
+
 async function verifyExerciseSweepTargets(page) {
+  await verifyM5StandaloneApps(page);
+  await verifyM5PlayTargets(page);
   for (const target of EXERCISE_SWEEP_TARGETS) {
     await page.goto(`${base}${target.url}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(target.readySelector || ".stem-app, .game-board");
-    const stepperText = await page.locator(".ex-stepper, .stem-ex-bar").first().innerText();
+    const stepperText = await page.locator(".exp-ex-bar, .stem-ex-bar").first().innerText();
     assert.match(stepperText, /1\s*\/\s*(5\d|[6-9]\d|\d{3,})/, `${target.id}: >= 50 exercises mounted`);
   }
 }

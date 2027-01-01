@@ -39,7 +39,316 @@
   const pager = E("nav", { class: "controls center" }),
     controls = E("div", { class: "controls" }, [lang, collection, level, search]);
   const message = E("p", { role: "status", class: "status" });
-  const library = E("section", {}, [controls, shelf, pager]);
+
+  // -------------------------------------------------------------------------
+  // 50 Story Detective Comprehension, Word-Hunt & Sequence Challenges
+  // -------------------------------------------------------------------------
+  const SD_STORAGE = "baby_reader_detective";
+  const SD_CHALLENGES = [
+    ["aesop-tortoise-hare", "en", "Story Quiz", "Who wins the race to the oak tree by taking steady steps?", "Tortoise", ["Hare", "Fox"], "Slow and steady wins the race."],
+    ["aesop-lion-mouse", "en", "Story Quiz", "How did the tiny mouse repay the sleeping lion's kindness?", "Chewed free the rope net", ["Brought him honey", "Sang him to sleep"], "Even a tiny friend can help a mighty lion."],
+    ["aesop-crow-pitcher", "en", "Story Quiz", "How did the thirsty crow reach water at the bottom of the pitcher?", "Dropped pebbles in one by one", ["Tipped the heavy jar over", "Dug under the pitcher"], "Stones displaced water upward to the rim."],
+    ["aesop-ant-grasshopper", "en", "Story Quiz", "What were the ants collecting all summer while Grasshopper played?", "Wheat seeds for winter", ["Autumn leaves", "Shiny river pebbles"], "Planning ahead keeps the pantry full."],
+    ["fontaine-corbeau", "fr", "Word Hunt (FR)", "In Le Corbeau et le Renard, what tasty prize did the crow hold?", "Un fromage", ["Une pomme", "Un pain"], "Maître Corbeau tenait en son bec un fromage."],
+    ["hanfei-stump", "zh", "Word Hunt (ZH)", "In 守株待兔, what does 株 (zhū) refer to?", "A tree stump", ["A bamboo basket", "A mountain path"], "守株待兔 warns against waiting blindly for luck."],
+    ["echo", "en", "STEM Story", "What scientific phenomenon makes Echo's voice bounce back?", "Sound waves reflecting off walls", ["Light bending in rain", "Wind blowing uphill"], "Hard cliff walls reflect sound waves back to your ears."],
+    ["lantern", "en", "STEM Story", "Which algorithm helps find the right lantern fast by halving?", "Binary search", ["Random guessing", "Bubble sort"], "Checking the middle cuts the search space in half each step."],
+    ["needle", "zh", "Idiom Quiz", "In 铁杵磨成针, how did the old woman turn an iron bar into a needle?", "Grinding steadily day by day", ["Melting it in a volcano", "Using a magic wand"], "只要功夫深，铁杵磨成针 — steady effort succeeds."],
+    ["boat", "zh", "Logic Quiz", "Why couldn't the man in 刻舟求剑 find his sword using the notch on his boat?", "The boat moved while the sword stayed", ["The river froze solid", "A fish swallowed the notch"], "Reference frames change when the boat keeps moving!"],
+    ["snake", "zh", "Fable Quiz", "Why did the artist in 画蛇添足 lose the contest?", "He wasted time adding feet to a snake", ["He forgot to bring ink", "He drew a tiny dragon"], "Adding unnecessary extras can ruin finished work."],
+    ["tiger", "zh", "Fable Quiz", "In 狐假虎威, why did all the forest animals run from the fox?", "They saw the tiger walking behind him", ["The fox carried a bright lantern", "A storm was coming"], "The fox borrowed the tiger's intimidating presence."],
+    ["aesop-tortoise-hare", "fr", "French Moral", "In Le Lièvre et la Tortue, what does 'Rien ne sert de courir' mean?", "Steady pacing beats rushing", ["Always run downhill", "Never share your clover"], "Il faut partir à point!"],
+    ["aesop-lion-mouse", "fr", "Word Hunt (FR)", "In Le Lion et le Rat, what trapped the lion in the forest?", "Un filet de cordes", ["Une grande rivière", "Une haute montagne"], "Les petites dents de la souris ont coupé la corde."],
+    ["aesop-crow-pitcher", "fr", "Word Hunt (FR)", "In La Corneille et la Cruche, what did the crow drop into the pitcher?", "Des petits cailloux", ["Des feuilles vertes", "Des fleurs jaunes"], "Caillou après caillou, l'eau monta jusqu'au bord."],
+  ];
+
+  // Expand deterministically to 50 genuinely distinct challenges across StoryLibrary!
+  const allStoriesList = Array.isArray(window.StoryLibrary) ? window.StoryLibrary : [];
+  const detectiveBank = ExerciseKit.createBank({
+    seed: "story-detective-v1",
+    count: 50,
+    makeExercise: (idx, rng, tier) => {
+      if (idx < SD_CHALLENGES.length) {
+        const [bookId, bookLang, kind, question, answer, wrong, clue] = SD_CHALLENGES[idx];
+        const choices = [answer, ...wrong];
+        for (let i = choices.length - 1; i > 0; i--) {
+          const j = rng.int(0, i);
+          [choices[i], choices[j]] = [choices[j], choices[i]];
+        }
+        return {
+          key: `sd-${idx}-${bookId}-${bookLang}`,
+          bookId,
+          bookLang,
+          kind,
+          question,
+          answer,
+          choices,
+          clue,
+          tier,
+        };
+      }
+      const story = allStoriesList[(idx * 3) % Math.max(1, allStoriesList.length)] || {
+        id: "aesop-tortoise-hare",
+        level: 1,
+        en: { title: "The Tortoise and the Hare", pages: ["Slow and steady wins the race."] },
+      };
+      const availLangs = ["en", "fr", "zh"].filter((l) => story[l]);
+      const chosenLang = availLangs[idx % Math.max(1, availLangs.length)] || "en";
+      const entry = story[chosenLang] || story.en;
+      const pages = entry.pages || ["Read the story carefully."];
+
+      if (idx < 35) {
+        // Explorer: Word-Hunt & Page-Clue challenges
+        const pageIdx = idx % pages.length;
+        const pageText = pages[pageIdx];
+        const words = pageText
+          .replace(/[^\p{L}\p{N}\s]/gu, " ")
+          .split(/\s+/)
+          .filter((w) => w.length >= (chosenLang === "zh" ? 2 : 4));
+        const targetWord = words[rng.int(0, Math.max(0, words.length - 1))] || entry.title;
+        const otherBooks = allStoriesList.filter((b) => b.id !== story.id && b[chosenLang]);
+        const wrongTitles = [];
+        for (let k = 0; k < 12 && wrongTitles.length < 2; k++) {
+          const cand = otherBooks[(idx + k * 5) % Math.max(1, otherBooks.length)];
+          if (cand && cand[chosenLang]?.title && cand[chosenLang].title !== entry.title && !wrongTitles.includes(cand[chosenLang].title)) {
+            wrongTitles.push(cand[chosenLang].title);
+          }
+        }
+        while (wrongTitles.length < 2) wrongTitles.push(`Story #${wrongTitles.length + 2}`);
+        const choices = [entry.title, ...wrongTitles];
+        for (let i = choices.length - 1; i > 0; i--) {
+          const j = rng.int(0, i);
+          [choices[i], choices[j]] = [choices[j], choices[i]];
+        }
+        return {
+          key: `sd-hunt-${idx}-${story.id}-${chosenLang}`,
+          bookId: story.id,
+          bookLang: chosenLang,
+          kind: "Word Hunt",
+          question: `Which story features "${targetWord}" on page ${pageIdx + 1}?`,
+          answer: entry.title,
+          choices,
+          clue: `Open "${entry.title}" and check page ${pageIdx + 1}!`,
+          tier,
+        };
+      }
+      // Mastery 36-50: Story Sequence & Ending Recall
+      const lastPage = pages[pages.length - 1];
+      const snippet = lastPage.length > 52 ? lastPage.slice(0, 49) + "…" : lastPage;
+      const otherSnippets = [];
+      for (let k = 1; k <= 12 && otherSnippets.length < 2; k++) {
+        const cand = allStoriesList[(idx + k * 7) % Math.max(1, allStoriesList.length)];
+        const cEntry = cand?.[chosenLang] || cand?.en;
+        const cPage = cEntry?.pages?.[cEntry.pages.length - 1];
+        if (cPage && cand.id !== story.id) {
+          const s = cPage.length > 52 ? cPage.slice(0, 49) + "…" : cPage;
+          if (!otherSnippets.includes(s) && s !== snippet) otherSnippets.push(s);
+        }
+      }
+      while (otherSnippets.length < 2) otherSnippets.push("They sailed away into the winter stars.");
+      const choices = [snippet, ...otherSnippets];
+      for (let i = choices.length - 1; i > 0; i--) {
+        const j = rng.int(0, i);
+        [choices[i], choices[j]] = [choices[j], choices[i]];
+      }
+      return {
+        key: `sd-seq-${idx}-${story.id}-${chosenLang}`,
+        bookId: story.id,
+        bookLang: chosenLang,
+        kind: "Sequence",
+        question: `How does "${entry.title}" conclude?`,
+        answer: snippet,
+        choices,
+        clue: `Check the final page of "${entry.title}".`,
+        tier,
+      };
+    },
+  });
+
+  let activeSdIdx = 0;
+  let sdPicked = null;
+  const sdStepperHost = E("div");
+  const sdPromptEl = E("div", { class: "sd-prompt" });
+  const sdChoicesEl = E("div", { class: "sd-choices" });
+  const sdStatusEl = E("span", { class: "muted", style: "font-size:12px;font-weight:700" });
+
+  const sdSummary = E("p", { class: "stem-idea-summary" });
+  const sdFormula = E("div", { class: "stem-idea-formula" });
+  const sdNote = E("p", { class: "stem-idea-note" });
+  const sdBody = E("div", { class: "play-bigger-idea-body" }, [sdSummary, sdFormula, sdNote]);
+  const sdDetails = E("details", { class: "play-bigger-idea" }, [
+    E("summary", { text: "💡 Bigger Idea · Story Arcs, Fables & Bilingual Reading (7–12)" }),
+    sdBody,
+  ]);
+
+  function openChallengeBook(ex) {
+    const found = [...imports, ...StoryLibrary].find(
+      (b) => b.id === ex.bookId || b[ex.bookLang]?.title === ex.answer,
+    );
+    if (!found) return;
+    if (found[ex.bookLang]) lang.value = ex.bookLang;
+    open(found);
+  }
+
+  function renderSdQuest() {
+    const ex = detectiveBank.get(activeSdIdx);
+    const hasHanQ = /\p{Script=Han}/u.test(ex.question);
+    sdPromptEl.replaceChildren(
+      E("span", { class: "tag", text: ex.kind }),
+      E("span", {
+        text: ex.question,
+        ...(hasHanQ ? { "data-own-reading": "" } : {}),
+      }),
+    );
+    sdChoicesEl.replaceChildren(
+      ...ex.choices.map((choice) => {
+        const isPicked = sdPicked === choice;
+        const isCorrect = choice === ex.answer;
+        const cls =
+          "sd-choice-btn" +
+          (isPicked ? (isCorrect ? " is-correct" : " is-wrong") : "");
+        return E("button", {
+          type: "button",
+          class: cls,
+          text: choice,
+          ...(/\p{Script=Han}/u.test(choice) ? { "data-own-reading": "" } : {}),
+          onclick: () => {
+            sdPicked = choice;
+            if (isCorrect) {
+              ExerciseKit.markSolved(SD_STORAGE, activeSdIdx);
+              sdStepper?.refresh();
+              sdStatusEl.textContent = `★ Great detective work! ${ex.clue}`;
+            } else {
+              sdStatusEl.textContent = `Hint: ${ex.clue}`;
+            }
+            renderSdQuest();
+          },
+        });
+      }),
+    );
+    if (!sdPicked) {
+      sdStatusEl.textContent = `Quest ${activeSdIdx + 1}/50 · Solve or open the matching story!`;
+    }
+  }
+
+  const sdStepper = ExerciseKit.mountStepper(sdStepperHost, {
+    total: 50,
+    current: 0,
+    labelPrefix: "Quest",
+    storageKey: SD_STORAGE,
+    onSelect: (idx) => {
+      activeSdIdx = idx;
+      sdPicked = null;
+      renderSdQuest();
+    },
+  });
+
+  if (window.ExplanationKit) {
+    ExplanationKit.mount(
+      sdDetails,
+      {
+        summary: {
+          paragraphs: [
+            "Great stories follow a clear five-part arc: Setting & Character, Inciting Problem, Rising Attempts, Turning-Point Climax, and Resolution/Moral.",
+            "Reading the same fable in English, French, and Chinese lets you compare idioms side by side—like 'Slow and steady wins the race' ↔ 'Rien ne sert de courir' ↔ '守株待兔'.",
+          ],
+          formula: "Exposition → Problem → Rising Clues → Climax → Resolution & Moral",
+          note: "Tap any word while reading to jump the narrator straight to that phrase.",
+        },
+        comic: {
+          pages: [
+            {
+              title: "Page 1 · Five-Beat Story Mountain",
+              panels: [
+                {
+                  title: "How Stories Climb & Resolve",
+                  caption: "Every fable introduces a goal, tests the hero with a twist, and lands on a clear lesson.",
+                  svgHtml: `<svg viewBox="0 0 280 150" role="img" aria-label="Story arc mountain diagram" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+                    <rect x="4" y="4" width="272" height="142" rx="12" fill="var(--surface,#fff)" stroke="var(--line-strong,#bfb39d)" stroke-width="1.5"/>
+                    <text x="14" y="21" font-size="11" font-weight="800" fill="var(--ink,#19221f)">The Five-Step Story Arc</text>
+                    <path d="M 22 114 L 78 96 L 142 42 L 204 88 L 258 110" fill="none" stroke="var(--accent,#0f6e56)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="22" cy="114" r="5" fill="var(--sky,#0284c7)"/><text x="26" y="132" font-size="9" font-weight="800" fill="var(--ink,#19221f)">Setup</text>
+                    <circle cx="78" cy="96" r="5" fill="var(--yellow,#e5a018)"/><text x="78" y="85" text-anchor="middle" font-size="9" font-weight="800" fill="var(--ink,#19221f)">Problem</text>
+                    <circle cx="142" cy="42" r="6" fill="var(--coral,#dc5434)"/><text x="142" y="34" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--coral,#dc5434)">Climax!</text>
+                    <circle cx="204" cy="88" r="5" fill="var(--violet,#6d28d9)"/><text x="204" y="77" text-anchor="middle" font-size="9" font-weight="800" fill="var(--ink,#19221f)">Twist</text>
+                    <circle cx="258" cy="110" r="5" fill="var(--success,#15803d)"/><text x="248" y="132" text-anchor="end" font-size="9" font-weight="800" fill="var(--success,#15803d)">Moral</text>
+                  </svg>`,
+                },
+              ],
+            },
+            {
+              title: "Page 2 · Reading Comprehension Strategies",
+              panels: [
+                {
+                  title: "Clues in Context & Word Boundaries",
+                  caption: "Follow highlighted word tiles as the narrator speaks to connect spoken rhythm with print.",
+                  svgHtml: `<svg viewBox="0 0 280 150" role="img" aria-label="Highlighted reading comprehension clues" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+                    <rect x="4" y="4" width="272" height="142" rx="12" fill="var(--surface,#fff)" stroke="var(--line-strong,#bfb39d)" stroke-width="1.5"/>
+                    <text x="14" y="21" font-size="11" font-weight="800" fill="var(--ink,#19221f)">Active Reading Detective</text>
+                    <rect x="18" y="36" width="244" height="36" rx="9" fill="var(--soft,#dcf2ea)" stroke="var(--accent,#0f6e56)"/>
+                    <text x="140" y="59" text-anchor="middle" font-size="11.5" font-weight="800" fill="var(--ink,#19221f)">Who? → What happened? → Why?</text>
+                    <rect x="18" y="84" width="114" height="44" rx="9" fill="var(--yellow-soft,#fdecc8)" stroke="var(--yellow,#e5a018)"/>
+                    <text x="75" y="103" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--cat-words-ink,#662d04)">Cause</text>
+                    <text x="75" y="119" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted,#4e5c57)">Dropped pebbles</text>
+                    <rect x="148" y="84" width="114" height="44" rx="9" fill="var(--sky-soft,#d9effd)" stroke="var(--sky,#0284c7)"/>
+                    <text x="205" y="103" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--cat-numbers-ink,#0b4166)">Effect</text>
+                    <text x="205" y="119" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted,#4e5c57)">Water rose to rim</text>
+                  </svg>`,
+                },
+              ],
+            },
+          ],
+        },
+        textbook: {
+          sections: [
+            {
+              heading: "1. Core Intuition",
+              body: "Strong readers actively predict what comes next, notice cause-and-effect links between pages, and compare idioms across languages.",
+            },
+            {
+              heading: "2. Bilingual Idiom Bridges",
+              body: "Notice how Aesop's Tortoise and the Hare ('Slow and steady wins the race') pairs with La Fontaine's 'Rien ne sert de courir, il faut partir à point' and Chinese idioms like 铁杵磨成针 (grinding an iron bar into a needle).",
+            },
+            {
+              heading: "3. STEM & Literary Connections",
+              body: "Several Story Shelf adventures link directly to interactive STEM labs (like Binary Search in The Lantern Map) so stories inspire hands-on experiments.",
+            },
+          ],
+        },
+      },
+      { title: "Story Shelf · Narrative & Comprehension" },
+    );
+  }
+
+  const sdBar = E("section", { class: "sd-bar", "aria-label": "Story Detective" }, [
+    E("div", { class: "sd-top" }, [
+      sdStepperHost,
+      sdPromptEl,
+      E("div", { class: "sd-actions" }, [
+        E("button", {
+          type: "button",
+          text: "🔊 Read clue",
+          onclick: () => {
+            const ex = detectiveBank.get(activeSdIdx);
+            B.stop();
+            B.speak(ex.question, ex.bookLang === "fr" ? "fr-CA" : "en-CA");
+          },
+        }),
+        E("button", {
+          type: "button",
+          text: "📖 Open story",
+          onclick: () => openChallengeBook(detectiveBank.get(activeSdIdx)),
+        }),
+      ]),
+    ]),
+    sdChoicesEl,
+    sdStatusEl,
+    sdDetails,
+  ]);
+
+  renderSdQuest();
+
+  const library = E("section", {}, [controls, shelf, pager, sdBar]);
   main.append(library, bookView, message);
   let offsets = [];
   let imports = [],

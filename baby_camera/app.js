@@ -86,6 +86,340 @@
     hidden: "",
     onclick: onlineTranslate,
   });
+
+  // -------------------------------------------------------------------------
+  // 50 Offline Character Detective & Tone Challenges via ExerciseKit
+  // -------------------------------------------------------------------------
+  const CAM_STORAGE = "baby_camera_detective";
+  const CAM_ITEMS = [
+    ["苹果", "píng guǒ", "apple (pomme)", "zh", "🍎", "Tone 2 + Tone 3"],
+    ["太阳", "tài yáng", "sun (soleil)", "zh", "☀️", "Tone 4 + Tone 2"],
+    ["月亮", "yuè liang", "moon (lune)", "zh", "🌙", "Tone 4 + neutral"],
+    ["蝴蝶", "hú dié", "butterfly (papillon)", "zh", "🦋", "Tone 2 + Tone 2"],
+    ["老虎", "lǎo hǔ", "tiger (tigre)", "zh", "🐯", "Tone 3 + Tone 3"],
+    ["大象", "dà xiàng", "elephant (éléphant)", "zh", "🐘", "Tone 4 + Tone 4"],
+    ["兔子", "tù zi", "rabbit (lapin)", "zh", "🐰", "Tone 4 + neutral"],
+    ["熊猫", "xióng māo", "panda (panda)", "zh", "🐼", "Tone 2 + Tone 1"],
+    ["水", "shuǐ", "water (eau) · Radical 氵", "zh", "💧", "Tone 3 dipping"],
+    ["火", "huǒ", "fire (feu) · Radical 火", "zh", "🔥", "Tone 3 dipping"],
+    ["木", "mù", "wood / tree · Radical 木", "zh", "🪵", "Tone 4 falling"],
+    ["山", "shān", "mountain (montagne)", "zh", "⛰️", "Tone 1 flat"],
+    ["花", "huā", "flower (fleur)", "zh", "🌸", "Tone 1 flat"],
+    ["树", "shù", "tree (arbre)", "zh", "🌳", "Tone 4 falling"],
+    ["鱼", "yú", "fish (poisson)", "zh", "🐟", "Tone 2 rising"],
+    ["鸟", "niǎo", "bird (oiseau)", "zh", "🐦", "Tone 3 dipping"],
+    ["书", "shū", "book (livre)", "zh", "📖", "Tone 1 flat"],
+    ["茶", "chá", "tea (thé)", "zh", "🍵", "Tone 2 rising"],
+    ["海", "hǎi", "ocean (mer) · Radical 氵", "zh", "🌊", "Tone 3 dipping"],
+    ["星", "xīng", "star (étoile) · Radical 日", "zh", "⭐", "Tone 1 flat"],
+    ["云", "yún", "cloud (nuage)", "zh", "☁️", "Tone 2 rising"],
+    ["雨", "yǔ", "rain (pluie)", "zh", "🌧️", "Tone 3 dipping"],
+    ["雪", "xuě", "snow (neige)", "zh", "❄️", "Tone 3 dipping"],
+    ["风", "fēng", "wind (vent)", "zh", "🍃", "Tone 1 flat"],
+    ["心", "xīn", "heart (cœur) · Radical 心", "zh", "❤️", "Tone 1 flat"],
+    ["手", "shǒu", "hand (main) · Radical 扌", "zh", "✋", "Tone 3 dipping"],
+    ["口", "kǒu", "mouth (bouche) · Radical 口", "zh", "👄", "Tone 3 dipping"],
+    ["目", "mù", "eye (œil) · Radical 目", "zh", "👁️", "Tone 4 falling"],
+    ["朋友", "péng you", "friend (ami)", "zh", "🤝", "Tone 2 + neutral"],
+    ["老师", "lǎo shī", "teacher (professeur)", "zh", "👩‍🏫", "Tone 3 + Tone 1"],
+    ["学校", "xué xiào", "school (école)", "zh", "🏫", "Tone 2 + Tone 4"],
+    ["图书馆", "tú shū guǎn", "library (bibliothèque)", "zh", "📚", "Tone 2 + 1 + 3"],
+    ["火车", "huǒ chē", "train (train)", "zh", "🚂", "Tone 3 + Tone 1"],
+    ["飞机", "fēi jī", "airplane (avion)", "zh", "✈️", "Tone 1 + Tone 1"],
+    ["自行车", "zì xíng chē", "bicycle (vélo)", "zh", "🚲", "Tone 4 + 2 + 1"],
+    ["bonjour", "bohn-zhoor", "hello (你好)", "fr", "👋", "French greeting"],
+    ["pomme", "pohm", "apple (苹果)", "fr", "🍎", "French noun"],
+    ["étoile", "ay-twahl", "star (星星)", "fr", "⭐", "French acute accent é"],
+    ["lumière", "loo-myehr", "light (光)", "fr", "💡", "French grave accent è"],
+    ["papillon", "pah-pee-yohn", "butterfly (蝴蝶)", "fr", "🦋", "French double-l sound"],
+    ["rivière", "ree-vyehr", "river (河流)", "fr", "🏞️", "French grave accent è"],
+    ["forêt", "foh-reh", "forest (森林)", "fr", "🌲", "French circumflex ê"],
+    ["chanson", "shahn-sohn", "song (歌)", "fr", "🎵", "French nasal -on"],
+    ["planet", "plan-it", "planet (行星 · planète)", "en", "🪐", "English science word"],
+    ["energy", "en-er-jee", "energy (能量 · énergie)", "en", "⚡", "English physics word"],
+    ["compass", "kum-pus", "compass (指南针 · boussole)", "en", "🧭", "Navigation word"],
+    ["bridge", "brij", "bridge (桥 · pont)", "en", "🌉", "Engineering word"],
+    ["lantern", "lan-tern", "lantern (灯笼 · lanterne)", "en", "🏮", "Festival word"],
+    ["rainbow", "rayn-boh", "rainbow (彩虹 · arc-en-ciel)", "en", "🌈", "Compound noun"],
+    ["science", "sy-uhns", "science (科学 · science)", "en", "🔬", "EN/FR cognate"],
+  ];
+
+  const camBank = ExerciseKit.createBank({
+    seed: "camera-detective-v1",
+    count: 50,
+    makeExercise: (idx, rng, tier) => {
+      const [word, reading, meaning, lang, emoji, toneNote] = CAM_ITEMS[idx];
+      const askTone = lang === "zh" && idx % 3 === 1;
+      const answer = askTone ? `${reading} (${toneNote})` : meaning;
+      const distractors = [];
+      const used = new Set([answer]);
+      for (let k = 0; k < 25 && distractors.length < 3; k++) {
+        const cand = CAM_ITEMS[(idx + k * 5 + rng.int(1, 11)) % CAM_ITEMS.length];
+        const val = askTone ? `${cand[1]} (${cand[5]})` : cand[2];
+        if (!used.has(val)) {
+          used.add(val);
+          distractors.push(val);
+        }
+      }
+      const choices = [answer, ...distractors];
+      for (let i = choices.length - 1; i > 0; i--) {
+        const j = rng.int(0, i);
+        [choices[i], choices[j]] = [choices[j], choices[i]];
+      }
+      return {
+        key: `cam-${idx}-${word}`,
+        word,
+        reading,
+        meaning,
+        lang,
+        emoji,
+        toneNote,
+        askTone,
+        answer,
+        choices,
+        tier,
+      };
+    },
+  });
+
+  let activeCamIdx = 0;
+  let camPicked = null;
+  const camStepperHost = E("div");
+  const camPromptEl = E("div", { class: "cam-quest-prompt" });
+  const camChoicesEl = E("div", { class: "cam-choices" });
+  const camStatusEl = E("span", { class: "muted", style: "font-size:12.5px;font-weight:700" });
+
+  const camSummary = E("p", { class: "stem-idea-summary" });
+  const camFormula = E("div", { class: "stem-idea-formula" });
+  const camNote = E("p", { class: "stem-idea-note" });
+  const camBody = E("div", { class: "play-bigger-idea-body" }, [
+    camSummary,
+    camFormula,
+    camNote,
+  ]);
+  const camDetails = E("details", { class: "play-bigger-idea" }, [
+    E("summary", { text: "💡 Bigger Idea · How OCR Reads Radicals & Letters (7–12 / HS)" }),
+    camBody,
+  ]);
+
+  function speakCamCard(ex) {
+    B.stop();
+    if (ex.lang === "zh") {
+      B.speakSequence([
+        { text: ex.word, lang: "zh-CN" },
+        { text: ex.word, lang: "zh-HK" },
+      ]);
+    } else if (ex.lang === "fr") {
+      B.speak(ex.word, "fr-CA");
+    } else {
+      B.speak(ex.word, "en-CA");
+    }
+  }
+
+  function loadSampleCardIntoPhoto(ex) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 760;
+    canvas.height = 240;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = "#0f6e56";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+    ctx.fillStyle = "#111827";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 92px sans-serif";
+    ctx.fillText(ex.word, canvas.width / 2, 112);
+    ctx.fillStyle = "#4b5563";
+    ctx.font = "600 26px sans-serif";
+    ctx.fillText(`${ex.reading} · ${ex.toneNote}`, canvas.width / 2, 194);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      setPhoto(blob);
+      text.value = ex.word;
+      mode.value = ex.lang === "zh" ? "chi_sim+chi_tra+eng" : "eng";
+      translate();
+      B.status(`Sample card "${ex.word}" loaded! Tap Read picture or inspect the translation.`);
+    }, "image/png");
+  }
+
+  function renderCamQuest() {
+    const ex = camBank.get(activeCamIdx);
+    const isHan = ex.lang === "zh";
+    camPromptEl.replaceChildren(
+      E("span", { text: ex.emoji }),
+      E("span", {
+        class: "tag",
+        text: ex.askTone ? "Tone Detective" : "Character Detective",
+      }),
+      E("strong", {
+        text: ex.word,
+        ...(isHan ? { "data-own-reading": "" } : {}),
+      }),
+      E("span", {
+        class: "muted",
+        style: "font-size:12px",
+        text: ex.askTone ? "Match pinyin & tone" : "Match meaning",
+      }),
+    );
+    camChoicesEl.replaceChildren(
+      ...ex.choices.map((choice) => {
+        const isPicked = camPicked === choice;
+        const isCorrect = choice === ex.answer;
+        const cls =
+          "cam-choice-btn" +
+          (isPicked ? (isCorrect ? " is-correct" : " is-wrong") : "");
+        return E("button", {
+          type: "button",
+          class: cls,
+          text: choice,
+          ...(/\p{Script=Han}/u.test(choice) ? { "data-own-reading": "" } : {}),
+          onclick: () => {
+            camPicked = choice;
+            if (isCorrect) {
+              ExerciseKit.markSolved(CAM_STORAGE, activeCamIdx);
+              camStepper?.refresh();
+              camStatusEl.textContent = `★ Correct! ${ex.word} (${ex.reading}) → ${ex.meaning}`;
+              speakCamCard(ex);
+            } else {
+              camStatusEl.textContent = `Not quite — tap 🔊 Speak or 🖼 Load card to explore "${ex.word}".`;
+            }
+            renderCamQuest();
+          },
+        });
+      }),
+    );
+    if (!camPicked) {
+      camStatusEl.textContent = `Card ${activeCamIdx + 1}/50 · ${ex.toneNote} · Solve offline or load into OCR!`;
+    }
+  }
+
+  const camStepper = ExerciseKit.mountStepper(camStepperHost, {
+    total: 50,
+    current: 0,
+    labelPrefix: "Card",
+    storageKey: CAM_STORAGE,
+    onSelect: (idx) => {
+      activeCamIdx = idx;
+      camPicked = null;
+      renderCamQuest();
+    },
+  });
+
+  if (window.ExplanationKit) {
+    ExplanationKit.mount(
+      camDetails,
+      {
+        summary: {
+          paragraphs: [
+            "On-device Optical Character Recognition (OCR) turns pixels of light and dark into crisp bounding boxes, compares stroke shapes against trained neural models, and predicts each character without sending photos to the cloud.",
+            "For Chinese characters, spotting semantic radicals—like 氵 (water) in 海, 木 (wood) in 树, or 日 (sun) in 星—gives instant clues to meaning before you even check the Pinyin tone!",
+          ],
+          formula: "Pixels → Threshold & Deskew → Line/Char Boxes → LSTM Recognition → Dictionary Lookup",
+          note: "High contrast, steady framing, and flat lighting sharply cut OCR character-error rate.",
+        },
+        comic: {
+          pages: [
+            {
+              title: "Page 1 · How On-Device OCR Reads a Photo",
+              panels: [
+                {
+                  title: "From Pixels to Recognized Text",
+                  caption: "1) Binarize light vs ink → 2) Segment character strokes → 3) Match dictionary & pinyin.",
+                  svgHtml: `<svg viewBox="0 0 280 150" role="img" aria-label="OCR pipeline from photo pixels to character recognition" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+                    <rect x="4" y="4" width="272" height="142" rx="12" fill="var(--surface,#fff)" stroke="var(--line-strong,#bfb39d)" stroke-width="1.5"/>
+                    <text x="14" y="21" font-size="11" font-weight="800" fill="var(--ink,#19221f)">Private On-Device OCR Pipeline</text>
+                    <rect x="16" y="40" width="72" height="54" rx="8" fill="var(--sky-soft,#d9effd)" stroke="var(--sky,#0284c7)"/>
+                    <text x="52" y="64" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink,#19221f)">苹果</text>
+                    <text x="52" y="84" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--muted,#4e5c57)">1. Threshold</text>
+                    <line x1="90" y1="67" x2="104" y2="67" stroke="var(--accent,#0f6e56)" stroke-width="2.5"/>
+                    <rect x="106" y="40" width="72" height="54" rx="8" fill="var(--yellow-soft,#fdecc8)" stroke="var(--yellow,#e5a018)"/>
+                    <rect x="116" y="48" width="22" height="24" fill="none" stroke="var(--coral,#dc5434)" stroke-width="1.5" stroke-dasharray="2 2"/>
+                    <rect x="144" y="48" width="22" height="24" fill="none" stroke="var(--coral,#dc5434)" stroke-width="1.5" stroke-dasharray="2 2"/>
+                    <text x="142" y="84" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--muted,#4e5c57)">2. Stroke Box</text>
+                    <line x1="180" y1="67" x2="194" y2="67" stroke="var(--accent,#0f6e56)" stroke-width="2.5"/>
+                    <rect x="196" y="40" width="68" height="54" rx="8" fill="var(--success-soft,#d4f3e0)" stroke="var(--success,#15803d)"/>
+                    <text x="230" y="63" text-anchor="middle" font-size="11" font-weight="800" fill="var(--success-ink,#0f4d27)">píng guǒ</text>
+                    <text x="230" y="80" text-anchor="middle" font-size="10" font-weight="800" fill="var(--ink,#19221f)">🍎 apple</text>
+                    <text x="140" y="126" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--accent,#0f6e56)">100% local WASM inference — photos never leave your device!</text>
+                  </svg>`,
+                },
+              ],
+            },
+            {
+              title: "Page 2 · Spotting Hanzi Meaning Radicals",
+              panels: [
+                {
+                  title: "Semantic Radicals Unlock Unfamiliar Words",
+                  caption: "Most characters pair a meaning radical (left/top) with a sound hint (right).",
+                  svgHtml: `<svg viewBox="0 0 280 150" role="img" aria-label="Hanzi semantic radicals water, wood, sun, heart" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+                    <rect x="4" y="4" width="272" height="142" rx="12" fill="var(--surface,#fff)" stroke="var(--line-strong,#bfb39d)" stroke-width="1.5"/>
+                    <text x="14" y="21" font-size="11" font-weight="800" fill="var(--ink,#19221f)">Hanzi Radical Clues</text>
+                    <rect x="18" y="34" width="116" height="42" rx="8" fill="var(--sky-soft,#d9effd)" stroke="var(--sky,#0284c7)"/>
+                    <text x="76" y="52" text-anchor="middle" font-size="12" font-weight="800" fill="var(--cat-numbers-ink,#0b4166)">氵 Water → 海 河</text>
+                    <text x="76" y="68" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted,#4e5c57)">sea · river</text>
+                    <rect x="146" y="34" width="116" height="42" rx="8" fill="var(--success-soft,#d4f3e0)" stroke="var(--success,#15803d)"/>
+                    <text x="204" y="52" text-anchor="middle" font-size="12" font-weight="800" fill="var(--success-ink,#0f4d27)">木 Tree → 树 林</text>
+                    <text x="204" y="68" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted,#4e5c57)">tree · woods</text>
+                    <rect x="18" y="86" width="116" height="42" rx="8" fill="var(--yellow-soft,#fdecc8)" stroke="var(--yellow,#e5a018)"/>
+                    <text x="76" y="104" text-anchor="middle" font-size="12" font-weight="800" fill="var(--cat-words-ink,#662d04)">日 Sun → 星 明</text>
+                    <text x="76" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted,#4e5c57)">star · bright</text>
+                    <rect x="146" y="86" width="116" height="42" rx="8" fill="var(--violet-soft,#ede6fe)" stroke="var(--violet,#6d28d9)"/>
+                    <text x="204" y="104" text-anchor="middle" font-size="12" font-weight="800" fill="var(--violet,#6d28d9)">口 Mouth → 吃 唱</text>
+                    <text x="204" y="120" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--muted,#4e5c57)">eat · sing</text>
+                  </svg>`,
+                },
+              ],
+            },
+          ],
+        },
+        textbook: {
+          sections: [
+            {
+              heading: "1. Core Intuition",
+              body: "OCR treats printed text like a puzzle of shapes: first separate dark ink from the paper background, slice lines into character boxes, then run a sequence classifier to turn glyphs into Unicode text.",
+            },
+            {
+              heading: "2. Worked Example (Pinyin Disambiguation)",
+              body: "When OCR outputs Pinyin like 'shi', dozens of characters share that sound (是, 十, 石, 狮). Combining tone marks or character radicals resolves ambiguity immediately.",
+              formula: "Confidence ↑ when text height ≥ 40px, contrast ≥ 7:1, and tilt < 5°",
+            },
+            {
+              heading: "3. Offline Privacy Architecture",
+              body: "Tesseract WASM cores and language traineddata live in the browser Service Worker cache, so recognition and CC-CEDICT / Big Dictionary lookup run with zero network traffic.",
+            },
+          ],
+        },
+      },
+      { title: "Camera Explorer · OCR & Radicals" },
+    );
+  }
+
+  const camQuestPanel = E("section", { class: "panel cam-quest-panel", "aria-label": "Character Detective" }, [
+    E("div", { class: "cam-quest-top" }, [
+      camStepperHost,
+      camPromptEl,
+      E("div", { class: "cam-quest-actions" }, [
+        E("button", {
+          type: "button",
+          text: "🔊 Speak",
+          onclick: () => speakCamCard(camBank.get(activeCamIdx)),
+        }),
+        E("button", {
+          type: "button",
+          text: "🖼 Load card",
+          onclick: () => loadSampleCardIntoPhoto(camBank.get(activeCamIdx)),
+        }),
+      ]),
+    ]),
+    camChoicesEl,
+    camStatusEl,
+    camDetails,
+  ]);
+
+  renderCamQuest();
+
   main.append(
     E("section", { class: "panel" }, [
       preview,
@@ -136,6 +470,7 @@
       suggestions,
       result,
     ]),
+    camQuestPanel,
   );
   let stream = null,
     url = null,

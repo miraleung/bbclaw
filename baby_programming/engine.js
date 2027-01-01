@@ -196,5 +196,21 @@ window.RobotEngine = (() => {
     }
     return { state, blocks, error, routineCalls };
   }
-  return { stateFor, run, check, repeatableRandom };
+
+  function summarize(world, event = "start") {
+    const res = check(world, event);
+    return {
+      steps: res.state.steps,
+      blocks: res.blocks,
+      score: res.state.vars.score,
+      counter: res.state.vars.counter,
+      bumps: res.state.bumps,
+      reachedGoal: res.state.robot === world.goal,
+      starsLeft: res.state.stars.size,
+      routineCalls: res.routineCalls,
+      error: res.error,
+    };
+  }
+
+  return { stateFor, run, check, summarize, repeatableRandom };
 })();

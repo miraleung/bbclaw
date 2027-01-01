@@ -16,15 +16,237 @@
     return g;
   }
 
+  const SUBJECT_STEPS = {};
+
+  function quantBuildBank(subject, name, cfg) {
+    const paramValues = cfg.params.map((p) => {
+      if (p.locked) return [p.init];
+      const arr = [];
+      for (let v = p.min; v <= p.max + 1e-9; v = +(v + p.step).toFixed(4)) arr.push(v);
+      return arr;
+    });
+    const combos = [];
+    function enumP(idx, cur) {
+      if (idx === paramValues.length) {
+        combos.push(cur);
+        return;
+      }
+      for (const v of paramValues[idx]) enumP(idx + 1, [...cur, v]);
+    }
+    enumP(0, []);
+
+    const makeDynamicVariant = (i, rng) => {
+      // Domain-specific target parameterization for crisp, distinct challenges
+      if (name.startsWith("Amdahl")) {
+        const targets = [2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 7.0];
+        const goalS = targets[i % targets.length];
+        const cands = combos.filter((v) => {
+          const p = v[0] / 100;
+          return 1 / (1 - p + p / v[1]) < goalS;
+        });
+        const initV = cands[i % Math.max(1, cands.length)] || [50, 1];
+        return {
+          initVals: initV,
+          prompt: `Tune parallel fraction P and CPU cores N to reach ≥ ${goalS.toFixed(1)}× speedup!`,
+          solution: `Reach S(N) = 1/((1−P)+P/N) ≥ ${goalS.toFixed(1)}× (try higher P and N).\n${cfg.solution}`,
+          compute: ([pPct, n]) => {
+            const p = pPct / 100;
+            const s = 1 / (1 - p + p / n);
+            return {
+              ok: s >= goalS,
+              display: `Speedup S = ${s.toFixed(2)}× (Goal ≥ ${goalS.toFixed(1)}× · Limit ${(1 / (1 - p)).toFixed(1)}×)`,
+              win: `S = ${s.toFixed(2)}× clears ${goalS.toFixed(1)}×! Cutting serial bottleneck (1−P) raises the limit.`,
+            };
+          },
+          key: `amdahl:${goalS}:${initV.join(",")}:${i}`,
+        };
+      }
+      if (name.startsWith("Two’s complement")) {
+        const targets = [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7];
+        const goalV = targets[i % targets.length];
+        const cands = combos.filter((v) => -8 * v[0] + 4 * v[1] + 2 * v[2] + v[3] !== goalV);
+        const initV = cands[(i * 5) % cands.length] || [0, 0, 0, 0];
+        const bitsStr = ((goalV + 16) % 16).toString(2).padStart(4, "0");
+        return {
+          initVals: initV,
+          prompt: `Build signed 4-bit two’s complement value ${goalV} (weights −8, +4, +2, +1)!`,
+          solution: `${bitsStr}₂ = ${goalV}\n${cfg.solution}`,
+          compute: ([b3, b2, b1, b0]) => {
+            const val = -8 * b3 + 4 * b2 + 2 * b1 + b0;
+            return {
+              ok: val === goalV,
+              display: `Bits ${b3}${b2}${b1}${b0}₂ = ${val} · Range [−8, +7] (Goal: ${goalV})`,
+              win: `${b3}${b2}${b1}${b0}₂ = ${goalV}! Two’s complement represents [${-8}, +7] cleanly.`,
+            };
+          },
+          key: `2c:${goalV}:${initV.join(",")}:${i}`,
+        };
+      }
+      if (name.startsWith("RC low-pass")) {
+        const valid = combos.map((v) => v[0] * v[1]).filter((t, idx, a) => a.indexOf(t) === idx && t >= 20 && t <= 300);
+        const goalTau = valid[i % valid.length] || 100;
+        const cands = combos.filter((v) => v[0] * v[1] !== goalTau);
+        const initV = cands[(i * 7) % Math.max(1, cands.length)] || [10, 4];
+        const solPair = combos.find((v) => v[0] * v[1] === goalTau) || [10, 10];
+        return {
+          initVals: initV,
+          prompt: `Pick R (kΩ) and C (µF) to tune RC time constant τ = R·C = ${goalTau} ms!`,
+          solution: `Set R=${solPair[0]} kΩ, C=${solPair[1]} µF (τ = ${goalTau} ms).\n${cfg.solution}`,
+          compute: ([r, c]) => {
+            const tau = r * c;
+            const fc = 1000 / (2 * Math.PI * tau);
+            return {
+              ok: tau === goalTau,
+              display: `τ = R·C = ${tau} ms · Cutoff f_c = ${fc.toFixed(1)} Hz (Goal: ${goalTau} ms)`,
+              win: `τ = ${goalTau} ms (f_c = ${fc.toFixed(1)} Hz)! V_c(t) = V₀(1 − e^(−t/τ)).`,
+            };
+          },
+          key: `rc:${goalTau}:${initV.join(",")}:${i}`,
+        };
+      }
+      if (name.startsWith("Pinhole camera")) {
+        const valid = [200, 240, 300, 400, 500, 600, 800].filter((h) => combos.some(([f, z]) => Math.round((f * 2) / z) === h));
+        const goalH = valid[i % valid.length] || 400;
+        const cands = combos.filter(([f, z]) => Math.round((f * 2) / z) !== goalH);
+        const initV = cands[(i * 3) % Math.max(1, cands.length)] || [600, 5];
+        const sol = combos.find(([f, z]) => Math.round((f * 2) / z) === goalH) || [600, 3];
+        return {
+          initVals: initV,
+          prompt: `Adjust focal length f and depth Z so a 2 m giraffe projects to ${goalH} px on the sensor!`,
+          solution: `Set f=${sol[0]}, Z=${sol[1]} → ${goalH} px.\n${cfg.solution}`,
+          compute: ([f, z]) => {
+            const h = Math.round((f * 2) / z);
+            return {
+              ok: h === goalH,
+              display: `Sensor height = f·Y/Z = ${f}×2/${z} = ${h} px (Goal: ${goalH} px)`,
+              win: `Exact pinhole match (${goalH} px)! y = f·Y/Z scales inversely with depth Z.`,
+            };
+          },
+          key: `pinhole:${goalH}:${initV.join(",")}:${i}`,
+        };
+      }
+      if (name.startsWith("Just intonation")) {
+        const targets = [
+          [1.25, "Just Major 3rd (5:4)"],
+          [1.35, "Fourth region (~4:3)"],
+          [1.5, "Pure Perfect 5th (3:2)"],
+          [1.6, "Minor 6th (8:5)"],
+          [1.75, "Harmonic 7th (7:4)"],
+          [2.0, "Octave (2:1)"],
+        ];
+        const [goalR, gName] = targets[i % targets.length];
+        const cands = combos.filter(([r]) => Math.abs(r - goalR) >= 0.02);
+        const initV = cands[i % Math.max(1, cands.length)] || [1.25];
+        return {
+          initVals: initV,
+          prompt: `Tune the upper note ratio (from C4 = 261.6 Hz) to ${gName} (${goalR.toFixed(2)}×) and listen!`,
+          solution: `Set Ratio = ${goalR.toFixed(2)}× (${gName}).\n${cfg.solution}`,
+          compute: ([r]) => {
+            const ok = Math.abs(r - goalR) < 0.02;
+            return {
+              ok,
+              display: `f₁ = 261.6 Hz, f₂ = ${(261.63 * r).toFixed(1)} Hz (${r.toFixed(2)}×) · Goal ${goalR.toFixed(2)}×`,
+              win: `${gName} (${goalR.toFixed(2)}×)! Small integer ratios yield smooth consonant harmonics.`,
+            };
+          },
+          key: `just:${goalR}:${initV.join(",")}:${i}`,
+        };
+      }
+      if (name.startsWith("Polygon interior")) {
+        const goals = [108, 120, 128, 135, 140, 144, 150, 156];
+        const goalA = goals[i % goals.length];
+        const cands = combos.filter(([n]) => 180 - 360 / n < goalA);
+        const initV = cands[i % Math.max(1, cands.length)] || [3];
+        return {
+          initVals: initV,
+          prompt: `Grow a regular polygon’s sides n until each interior angle reaches ≥ ${goalA}°!`,
+          solution: `Pick n where 180° − 360°/n ≥ ${goalA}°.\n${cfg.solution}`,
+          compute: ([n]) => {
+            const intAng = 180 - 360 / n;
+            const sum = (n - 2) * 180;
+            return {
+              ok: intAng >= goalA,
+              display: `${n}-gon · Interior = ${intAng.toFixed(1)}° · Sum = ${sum}° (Goal ≥ ${goalA}°)`,
+              win: `${n}-gon reaches ${intAng.toFixed(1)}°! Exterior turn shrinks to ${(360 / n).toFixed(1)}°.`,
+            };
+          },
+          key: `poly:${goalA}:${initV.join(",")}:${i}`,
+        };
+      }
+      if (name.startsWith("Carnot heat engine")) {
+        const goals = [35, 40, 45, 50, 55, 60, 65, 70];
+        const goalEff = goals[i % goals.length];
+        const cands = combos.filter(([th, tc]) => 100 * (1 - tc / th) < goalEff);
+        const initV = cands[(i * 3) % Math.max(1, cands.length)] || [400, 350];
+        return {
+          initVals: initV,
+          prompt: `Raise T_H or cool T_C until Carnot efficiency η = 1 − T_C/T_H reaches ≥ ${goalEff}%!`,
+          solution: `Set T_H and T_C so 1 − T_C/T_H ≥ ${goalEff / 100}.\n${cfg.solution}`,
+          compute: ([th, tc]) => {
+            const eff = Math.max(0, 100 * (1 - tc / th));
+            return {
+              ok: eff >= goalEff,
+              display: `η_max = 1 − ${tc}/${th} = ${eff.toFixed(1)}% (Goal ≥ ${goalEff}%)`,
+              win: `${eff.toFixed(1)}% Carnot efficiency clears ${goalEff}%!`,
+            };
+          },
+          key: `carnot:${goalEff}:${initV.join(",")}:${i}`,
+        };
+      }
+      // General deterministic starting-state + challenge variant for any quantLab
+      const nonWinning = combos.filter((v) => !cfg.compute(v).ok);
+      const pickList = nonWinning.length ? nonWinning : combos;
+      const initV = pickList[(i * 5 + rng.int(0, Math.max(0, pickList.length - 1))) % pickList.length] || cfg.params.map((p) => p.init);
+      const cycleNum = Math.floor(i / Math.max(1, pickList.length)) + 1;
+      const tag = cycleNum > 1 ? ` (Trial #${i + 1})` : "";
+      return {
+        initVals: initV,
+        prompt: cfg.prompt + tag,
+        solution: cfg.solution,
+        compute: cfg.compute,
+        key: `${name}:${initV.join(",")}:${i}`,
+      };
+    };
+
+    return { combos, makeDynamicVariant };
+  }
+
   // Engine 1: Quantitative Parameter & Formula Sandbox (direct tap-to-tune simulator)
   function quantLab(subject, name, tier, cfg) {
-    add(subject, name, tier, ({ B, E, stage, solution, feedback }) => {
-      const vals = cfg.params.map((p) => p.init);
+    const builder = quantBuildBank(subject, name, cfg);
+    add(subject, name, tier, (api, round = 0) => {
+      const { B, E, stage, solution, feedback, exercises, markSolved } = api;
+      const ex = exercises
+        ? exercises({
+            seed: `quant_${subject}_${name}`,
+            count: 50,
+            makeExercise: (i, rng) => {
+              if (i === 0) {
+                return {
+                  initVals: cfg.params.map((p) => p.init),
+                  prompt: cfg.prompt,
+                  solution: cfg.solution,
+                  compute: cfg.compute,
+                  key: "canonical:0",
+                };
+              }
+              return builder.makeDynamicVariant(i, rng);
+            },
+          })
+        : null;
+
+      const activeCfg = ex || {
+        initVals: cfg.params.map((p) => p.init),
+        prompt: cfg.prompt,
+        solution: cfg.solution,
+        compute: cfg.compute,
+      };
+      const vals = activeCfg.initVals.slice();
       const out = E("output", { class: "lab-output mastery-readout" });
       const vizSvg = cfg.viz ? makeSvg(name) : null;
       const grid = E("div", { class: "cs-nodes mastery-params" });
       function paint(silent) {
-        const res = cfg.compute(vals);
+        const res = activeCfg.compute(vals);
         out.textContent = res.display;
         out.classList.toggle("matched", !!res.ok);
         if (vizSvg) {
@@ -63,31 +285,180 @@
           ),
         );
         if (!silent) {
-          if (res.ok) B.sfx?.win();
-          else B.sfx?.pop();
+          if (res.ok) {
+            B.sfx?.win();
+            markSolved?.(round);
+          } else {
+            B.sfx?.pop();
+          }
         }
         feedback.textContent = res.ok ? "★ " + res.win : res.hint || cfg.hint;
       }
-      stage.append(E("h2", { text: cfg.prompt }), ...(vizSvg ? [vizSvg] : []), out, grid);
-      solution(cfg.solution);
+      stage.append(E("h2", { text: activeCfg.prompt }), ...(vizSvg ? [vizSvg] : []), out, grid);
+      solution(activeCfg.solution);
       paint(true);
     });
   }
 
   // Engine 2: Interactive State-Space / Invariant Toggle Board
   function toggleLab(subject, name, tier, cfg) {
-    add(subject, name, tier, ({ B, E, stage, solution, feedback }) => {
-      const state = cfg.items.map((it) => Boolean(it.init));
+    const nItems = cfg.items.length;
+    const allMasks = [];
+    for (let m = 0; m < (1 << nItems); m++) {
+      const s = Array.from({ length: nItems }, (_, k) => Boolean((m >> k) & 1));
+      if (!cfg.check(s).ok) allMasks.push(s);
+    }
+
+    const SAT_CLAUSES = [
+      { prompt: "Satisfy: (x₁ ∨ x₂) ∧ (¬x₁ ∨ x₃) ∧ (¬x₂ ∨ ¬x₃)!", c: [(a, b) => a || b, (a, _, c) => !a || c, (_, b, c) => !b || !c], labels: ["x₁ ∨ x₂", "¬x₁ ∨ x₃", "¬x₂ ∨ ¬x₃"] },
+      { prompt: "Satisfy: (¬x₁ ∨ x₂) ∧ (x₁ ∨ x₃) ∧ (¬x₂ ∨ x₃)!", c: [(a, b) => !a || b, (a, _, c) => a || c, (_, b, c) => !b || c], labels: ["¬x₁ ∨ x₂", "x₁ ∨ x₃", "¬x₂ ∨ x₃"] },
+      { prompt: "Satisfy: (x₁ ∨ ¬x₂) ∧ (x₂ ∨ x₃) ∧ (¬x₁ ∨ ¬x₃)!", c: [(a, b) => a || !b, (_, b, c) => b || c, (a, _, c) => !a || !c], labels: ["x₁ ∨ ¬x₂", "x₂ ∨ x₃", "¬x₁ ∨ ¬x₃"] },
+      { prompt: "Satisfy: (¬x₁ ∨ ¬x₂) ∧ (x₁ ∨ x₂) ∧ (x₂ ∨ ¬x₃)!", c: [(a, b) => !a || !b, (a, b) => a || b, (_, b, c) => b || !c], labels: ["¬x₁ ∨ ¬x₂", "x₁ ∨ x₂", "x₂ ∨ ¬x₃"] },
+      { prompt: "Satisfy: (x₁ ∨ x₃) ∧ (¬x₂ ∨ ¬x₃) ∧ (x₂ ∨ ¬x₁)!", c: [(a, _, c) => a || c, (_, b, c) => !b || !c, (a, b) => b || !a], labels: ["x₁ ∨ x₃", "¬x₂ ∨ ¬x₃", "x₂ ∨ ¬x₁"] },
+      { prompt: "Satisfy: (¬x₁ ∨ x₃) ∧ (¬x₃ ∨ x₂) ∧ (x₁ ∨ x₂)!", c: [(a, _, c) => !a || c, (_, b, c) => !c || b, (a, b) => a || b], labels: ["¬x₁ ∨ x₃", "¬x₃ ∨ x₂", "x₁ ∨ x₂"] },
+    ];
+    const CHORDS = [
+      { name: "C Major 7th (Cmaj7)", notes: [true, false, true, true, true], label: "C–E–G–B" },
+      { name: "C Major Triad (C)", notes: [true, false, true, true, false], label: "C–E–G" },
+      { name: "C6 Chord", notes: [true, false, false, true, false], label: "C–G (Power 5th)" },
+      { name: "C sus2 Triad", notes: [true, true, false, true, false], label: "C–D–G" },
+      { name: "E Minor Triad (Em)", notes: [false, false, true, true, true], label: "E–G–B" },
+      { name: "G6 / Cadd9 Color", notes: [true, true, true, true, false], label: "C–D–E–G" },
+      { name: "C Major 9th (Cmaj9)", notes: [true, true, true, true, true], label: "C–D–E–G–B" },
+    ];
+    const PUNCH_LETTERS = [
+      { ch: "A", mask: [true, false, true, false], sol: "Row 12 + Row 1" },
+      { ch: "B", mask: [true, false, false, true], sol: "Row 12 + Row 2" },
+      { ch: "J", mask: [false, true, true, false], sol: "Row 11 + Row 1" },
+      { ch: "K", mask: [false, true, false, true], sol: "Row 11 + Row 2" },
+    ];
+
+    add(subject, name, tier, (api, round = 0) => {
+      const { B, E, stage, solution, feedback, exercises, markSolved } = api;
+      const ex = exercises
+        ? exercises({
+            seed: `toggle_${subject}_${name}`,
+            count: 50,
+            makeExercise: (i, rng) => {
+              if (i === 0) {
+                return {
+                  initState: cfg.items.map((it) => Boolean(it.init)),
+                  prompt: cfg.prompt,
+                  check: cfg.check,
+                  viz: cfg.viz,
+                  solution: cfg.solution,
+                  key: "canonical:0",
+                };
+              }
+              if (name.startsWith("3-SAT")) {
+                const sat = SAT_CLAUSES[i % SAT_CLAUSES.length];
+                const nonSat = [];
+                for (let m = 0; m < 8; m++) {
+                  const s = [Boolean(m & 1), Boolean(m & 2), Boolean(m & 4)];
+                  if (!sat.c.every((fn) => fn(...s))) nonSat.push(s);
+                }
+                const initS = nonSat[i % Math.max(1, nonSat.length)] || [false, false, false];
+                const witness = [0, 1, 2, 3, 4, 5, 6, 7]
+                  .map((m) => [Boolean(m & 1), Boolean(m & 2), Boolean(m & 4)])
+                  .find((s) => sat.c.every((fn) => fn(...s)));
+                return {
+                  initState: initS,
+                  prompt: sat.prompt,
+                  solution: `Try (${witness.map(Number).join(", ")}).\n${cfg.solution}`,
+                  check: ([x1, x2, x3]) => {
+                    const r = sat.c.map((fn) => fn(x1, x2, x3));
+                    const ok = r.every(Boolean);
+                    return {
+                      ok,
+                      status: sat.labels.map((l, idx) => `C${idx + 1}(${l}):${r[idx] ? "✓" : "✗"}`).join(" · "),
+                      win: `Satisfying assignment (${Number(x1)}, ${Number(x2)}, ${Number(x3)})!`,
+                    };
+                  },
+                  viz: (g, [x1, x2, x3]) => {
+                    sat.labels.forEach((lbl, idx) => {
+                      const satOk = sat.c[idx](x1, x2, x3);
+                      const x = 35 + idx * 160;
+                      shape(g, "rect", { x, y: 22, width: 140, height: 50, rx: 12, fill: satOk ? "#bbf7d0" : "#fee2e2", stroke: satOk ? "#15803d" : "#dc2626", "stroke-width": 2 });
+                      shape(g, "text", { x: x + 70, y: 44, "text-anchor": "middle", "font-size": 12, "font-weight": "bold", fill: "#1e293b" }, `C${idx + 1}: ${lbl}`);
+                      shape(g, "text", { x: x + 70, y: 63, "text-anchor": "middle", "font-size": 11.5, fill: satOk ? "#15803d" : "#dc2626" }, satOk ? "TRUE ✓" : "FALSE ✗");
+                    });
+                  },
+                  key: `sat:${i}:${sat.labels.join(",")}:${initS.join(",")}`,
+                };
+              }
+              if (name.startsWith("Build a C Major 7th")) {
+                const ch = CHORDS[i % CHORDS.length];
+                const nonMatch = allMasks.filter((m) => !m.every((v, k) => v === ch.notes[k]));
+                const initS = nonMatch[(i * 3) % Math.max(1, nonMatch.length)] || [false, false, false, false, false];
+                return {
+                  initState: initS,
+                  prompt: `Light up the notes of ${ch.name} (${ch.label}) and hear the harmony!`,
+                  solution: `Select ${ch.label}.\n${cfg.solution}`,
+                  check: (s) => {
+                    const ok = s.every((v, k) => v === ch.notes[k]);
+                    return {
+                      ok,
+                      status: ok ? `🎵 ${ch.name} (${ch.label})!` : `Toggle exact chord tones for ${ch.name}`,
+                      win: `${ch.name} built! Listen to the interval spacing across ${ch.label}.`,
+                    };
+                  },
+                  viz: cfg.viz,
+                  key: `chord:${ch.name}:${initS.join(",")}:${i}`,
+                };
+              }
+              if (name.startsWith("Punchcard Hollerith")) {
+                const pl = PUNCH_LETTERS[i % PUNCH_LETTERS.length];
+                const initS = allMasks[(i * 3) % Math.max(1, allMasks.length)] || [false, false, false, false];
+                return {
+                  initState: initS,
+                  prompt: `Punch the Zone + Digit holes to encode letter '${pl.ch}' on an IBM 80-column punchcard!`,
+                  solution: `Punch ${pl.sol} for '${pl.ch}'.\n${cfg.solution}`,
+                  check: (s) => {
+                    const ok = s.every((v, k) => v === pl.mask[k]);
+                    return {
+                      ok,
+                      status: ok ? `Punched: '${pl.ch}'!` : `Punch 1 Zone hole + 1 Digit hole for '${pl.ch}'`,
+                      win: `IBM 029 keypunch verified for '${pl.ch}' (${pl.sol})!`,
+                    };
+                  },
+                  viz: cfg.viz,
+                  key: `punch:${pl.ch}:${initS.join(",")}:${i}`,
+                };
+              }
+              const mask = allMasks.length
+                ? allMasks[(i * 3 + rng.int(0, allMasks.length - 1)) % allMasks.length]
+                : cfg.items.map((it) => Boolean(it.init));
+              const cycle = Math.floor(i / Math.max(1, allMasks.length)) + 1;
+              return {
+                initState: mask.slice(),
+                prompt: cfg.prompt + (cycle > 1 ? ` (Case #${i + 1})` : ""),
+                check: cfg.check,
+                viz: cfg.viz,
+                solution: cfg.solution,
+                key: `${name}:${mask.map(Number).join("")}:${i}`,
+              };
+            },
+          })
+        : null;
+
+      const activeCfg = ex || {
+        initState: cfg.items.map((it) => Boolean(it.init)),
+        prompt: cfg.prompt,
+        check: cfg.check,
+        viz: cfg.viz,
+        solution: cfg.solution,
+      };
+      const state = activeCfg.initState.slice();
       const out = E("output", { class: "lab-output mastery-readout" });
-      const vizSvg = cfg.viz ? makeSvg(name) : null;
+      const vizSvg = activeCfg.viz ? makeSvg(name) : null;
       const grid = E("div", { class: "cs-nodes mastery-toggles" });
       function paint(silent) {
-        const res = cfg.check(state);
+        const res = activeCfg.check(state);
         out.textContent = res.status;
         out.classList.toggle("matched", !!res.ok);
         if (vizSvg) {
           vizSvg.replaceChildren();
-          cfg.viz(vizSvg, state, res);
+          activeCfg.viz(vizSvg, state, res);
         }
         grid.replaceChildren(
           ...cfg.items.map((it, i) =>
@@ -111,23 +482,180 @@
           ),
         );
         if (!silent) {
-          if (res.ok) B.sfx?.win();
-          else B.sfx?.pop();
+          if (res.ok) {
+            B.sfx?.win();
+            markSolved?.(round);
+          } else {
+            B.sfx?.pop();
+          }
         }
         feedback.textContent = res.ok ? "★ " + res.win : res.hint || cfg.hint;
       }
-      stage.append(E("h2", { text: cfg.prompt }), ...(vizSvg ? [vizSvg] : []), out, grid);
-      solution(cfg.solution);
+      stage.append(E("h2", { text: activeCfg.prompt }), ...(vizSvg ? [vizSvg] : []), out, grid);
+      solution(activeCfg.solution);
       paint(true);
     });
   }
 
   // Engine 3: Interactive Concept-Chain / Proof / Mechanism Builder (HS -> UG -> MS -> PhD)
   function chainLab(subject, name, tier, icon, prompt, steps, formal) {
-    add(subject, name, tier, ({ B, E, stage, solution, feedback, shuffle }) => {
-      let idx = 0;
+    (SUBJECT_STEPS[subject] ||= []).push(...steps);
+    add(subject, name, tier, (api, round = 0) => {
+      const { B, E, stage, solution, feedback, shuffle, exercises, markSolved } = api;
+      const ex = exercises
+        ? exercises({
+            seed: `chain_${subject}_${name}`,
+            count: 50,
+            makeExercise: (i, rng) => {
+              if (i === 0) return { mode: "build", prefilled: 0, missingIdx: -1, key: "build:0" };
+              const modes = ["missing", "next", "build"];
+              const mode = modes[i % modes.length];
+              if (mode === "missing") {
+                const missingIdx = i % steps.length;
+                return { mode: "missing", missingIdx, variant: i, key: `missing:${missingIdx}:${i}` };
+              }
+              if (mode === "next") {
+                const afterIdx = i % (steps.length - 1);
+                return { mode: "next", afterIdx, variant: i, key: `next:${afterIdx}:${i}` };
+              }
+              const prefilled = (i % 2) + 1;
+              return { mode: "build", prefilled, variant: i, key: `build:${prefilled}:${i}` };
+            },
+          })
+        : { mode: "build", prefilled: 0 };
+
       const pipe = makeSvg(name + " 4-stage pipeline", "0 0 540 78");
       pipe.style.cssText = "width:100%;height:min(11dvh,74px);display:block";
+
+      if (ex.mode === "missing") {
+        const mIdx = ex.missingIdx;
+        let solved = false;
+        function drawMissing() {
+          pipe.replaceChildren();
+          const xs = [68, 202, 336, 470];
+          for (let i = 0; i < 3; i++) {
+            shape(pipe, "line", { x1: xs[i] + 50, y1: 39, x2: xs[i + 1] - 56, y2: 39, stroke: solved ? "#16a34a" : "#94a3b8", "stroke-width": 3, "stroke-dasharray": solved ? "none" : "5 4" });
+            shape(pipe, "polygon", { points: `${xs[i + 1] - 50},39 ${xs[i + 1] - 59},33 ${xs[i + 1] - 59},45`, fill: solved ? "#16a34a" : "#94a3b8" });
+          }
+          steps.forEach((_, i) => {
+            const isGap = i === mIdx && !solved;
+            shape(pipe, "rect", { x: xs[i] - 48, y: 12, width: 96, height: 54, rx: 12, fill: isGap ? "#fde68a" : "#d4f3e0", stroke: isGap ? "#d97706" : "#15803d", "stroke-width": isGap ? 3 : 1.8 });
+            shape(pipe, "text", { x: xs[i], y: 36, "text-anchor": "middle", "font-size": 14, "font-weight": "bold", fill: "#1e293b" }, isGap ? "❓" : `${icon} ✓`);
+            shape(pipe, "text", { x: xs[i], y: 55, "text-anchor": "middle", "font-size": 10.5, fill: "#334155" }, isGap ? "Missing" : "Step " + (i + 1));
+          });
+        }
+        const slots = E(
+          "div",
+          { class: "path mastery-slots" },
+          steps.map((s, i) => E("span", { text: i === mIdx ? `${i + 1}. ❓` : `${i + 1}. ${s}` })),
+        );
+        const pool = [...new Set((SUBJECT_STEPS[subject] || []).filter((s) => !steps.includes(s)))];
+        const distractors = shuffle(pool).slice(0, 3);
+        const choices = shuffle([steps[mIdx], ...(distractors.length ? distractors : steps.filter((_, j) => j !== mIdx).slice(0, 3))]);
+        const tray = E("div", { class: "choices mastery-choices" });
+        for (const ch of choices) {
+          tray.append(
+            E("button", {
+              type: "button",
+              text: ch,
+              onclick: (e) => {
+                if (solved) return;
+                if (ch === steps[mIdx]) {
+                  solved = true;
+                  slots.children[mIdx].textContent = `${mIdx + 1}. ${ch}`;
+                  e.currentTarget.classList.add("won");
+                  drawMissing();
+                  B.sfx?.win();
+                  markSolved?.(round);
+                  feedback.textContent = "★ Missing step restored! " + formal.split("\n")[0];
+                } else {
+                  B.sfx?.boing();
+                  feedback.textContent = `Check what bridges between Step ${mIdx} and Step ${mIdx + 2}!`;
+                }
+              },
+            }),
+          );
+        }
+        drawMissing();
+        stage.append(
+          E("p", { class: "concept", text: `${icon} ${tier.toUpperCase()} · ${name}` }),
+          E("h2", { text: `Spot missing Step ${mIdx + 1} in: ${prompt}` }),
+          pipe,
+          slots,
+          tray,
+        );
+        solution(`${steps[mIdx]}\nFull chain: ${steps.join(" → ")}\n${formal}`);
+        return;
+      }
+
+      if (ex.mode === "next") {
+        const aIdx = ex.afterIdx;
+        let idx = aIdx + 1;
+        function drawNext() {
+          pipe.replaceChildren();
+          const xs = [68, 202, 336, 470];
+          for (let i = 0; i < 3; i++) {
+            const lit = idx > i + 1;
+            shape(pipe, "line", { x1: xs[i] + 50, y1: 39, x2: xs[i + 1] - 56, y2: 39, stroke: lit ? "#16a34a" : "#94a3b8", "stroke-width": 3, "stroke-dasharray": lit ? "none" : "5 4" });
+            shape(pipe, "polygon", { points: `${xs[i + 1] - 50},39 ${xs[i + 1] - 59},33 ${xs[i + 1] - 59},45`, fill: lit ? "#16a34a" : "#94a3b8" });
+          }
+          steps.forEach((_, i) => {
+            const done = i < idx, cur = i === idx;
+            shape(pipe, "rect", { x: xs[i] - 48, y: 12, width: 96, height: 54, rx: 12, fill: done ? "#d4f3e0" : cur ? "#fde68a" : "#f1f5f9", stroke: done ? "#15803d" : cur ? "#d97706" : "#94a3b8", "stroke-width": cur ? 3 : 1.8 });
+            shape(pipe, "text", { x: xs[i], y: 36, "text-anchor": "middle", "font-size": 14, "font-weight": "bold", fill: "#1e293b" }, done ? `${icon} ✓` : String(i + 1));
+            shape(pipe, "text", { x: xs[i], y: 55, "text-anchor": "middle", "font-size": 10.5, fill: "#334155" }, done ? "Locked" : cur ? "Next" : "Step " + (i + 1));
+          });
+        }
+        const slots = E(
+          "div",
+          { class: "path mastery-slots" },
+          steps.map((s, i) => E("span", { text: i <= aIdx ? `${i + 1}. ${s}` : `${i + 1}. ?` })),
+        );
+        const remaining = steps.slice(aIdx + 1);
+        const pool = [...new Set((SUBJECT_STEPS[subject] || []).filter((s) => !steps.includes(s)))];
+        const extraDist = remaining.length === 1 ? shuffle(pool).slice(0, 2) : [];
+        const tray = E("div", { class: "choices mastery-choices" });
+        for (const s of shuffle([...remaining, ...extraDist])) {
+          tray.append(
+            E("button", {
+              type: "button",
+              text: s,
+              onclick: (e) => {
+                if (s !== steps[idx]) {
+                  B.sfx?.boing();
+                  feedback.textContent = `What happens right after “${steps[idx - 1]}”?`;
+                  return;
+                }
+                slots.children[idx].textContent = `${idx + 1}. ${s}`;
+                e.currentTarget.disabled = true;
+                e.currentTarget.classList.add("won");
+                idx++;
+                drawNext();
+                if (idx === steps.length) {
+                  B.sfx?.win();
+                  markSolved?.(round);
+                  feedback.textContent = "★ Complete! " + formal.split("\n")[0];
+                } else {
+                  B.sfx?.pop();
+                  feedback.textContent = `Step ${idx}/${steps.length} locked! Finish the rest.`;
+                }
+              },
+            }),
+          );
+        }
+        drawNext();
+        stage.append(
+          E("p", { class: "concept", text: `${icon} ${tier.toUpperCase()} · ${name}` }),
+          E("h2", { text: `Continue after “${steps[aIdx]}”:` }),
+          pipe,
+          slots,
+          tray,
+        );
+        solution(steps.slice(aIdx + 1).join(" → ") + "\n" + formal);
+        return;
+      }
+
+      let idx = ex.prefilled || 0;
       function drawPipe() {
         pipe.replaceChildren();
         const xs = [68, 202, 336, 470];
@@ -146,10 +674,10 @@
       const slots = E(
         "div",
         { class: "path mastery-slots" },
-        steps.map((_, i) => E("span", { text: `${i + 1}. ?` })),
+        steps.map((s, i) => E("span", { text: i < idx ? `${i + 1}. ${s}` : `${i + 1}. ?` })),
       );
       const tray = E("div", { class: "choices mastery-choices" });
-      const order = shuffle(steps.map((s, i) => ({ s, i })));
+      const order = shuffle(steps.map((s, i) => ({ s, i })).filter((item) => item.i >= idx));
       for (const { s, i } of order) {
         tray.append(
           E("button", {
@@ -169,8 +697,10 @@
               e.currentTarget.classList.add("won");
               idx++;
               drawPipe();
-              if (idx === steps.length) B.sfx?.win();
-              else B.sfx?.pop();
+              if (idx === steps.length) {
+                B.sfx?.win();
+                markSolved?.(round);
+              } else B.sfx?.pop();
               feedback.textContent =
                 idx === steps.length
                   ? "★ Complete! " + formal.split("\n")[0]

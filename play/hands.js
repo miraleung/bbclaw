@@ -1,6 +1,6 @@
 window.Hands = {};
 
-Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
+Hands.drawing = ({ B, E, row, stage, solution, feedback, select, exercises, markSolved }) => {
   const canvas = LessonKit.svg("Drawing paper");
   canvas.setAttribute("viewBox", "0 0 800 450");
   canvas.classList.add("paper");
@@ -34,6 +34,8 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
     mirrorMode = false,
     stampMode = false,
     stampIdx = 0,
+    guideVisible = false,
+    activeExIdx = 0,
     strokes = B.load("paintStrokes", []).slice(-180),
     redo = [],
     current = null,
@@ -150,6 +152,52 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
     }
   };
 
+  const drawGuideOverlay = (guideSpec) => {
+    if (!guideVisible || !guideSpec) return;
+    const g = LessonKit.shape(canvas, "g", {
+      class: "draw-guide-layer",
+      opacity: "0.42",
+      style: "pointer-events:none",
+    });
+    const strokeCol = paperIdx === 3 ? "#7dd3fc" : "#64748b";
+    if (guideSpec.kind === "dots" && Array.isArray(guideSpec.pts)) {
+      guideSpec.pts.forEach(([x, y], i) => {
+        if (i > 0) {
+          const [px, py] = guideSpec.pts[i - 1];
+          LessonKit.shape(g, "line", {
+            x1: px, y1: py, x2: x, y2: y, stroke: strokeCol, "stroke-width": 3, "stroke-dasharray": "8 8",
+          });
+        }
+        LessonKit.shape(g, "circle", {
+          cx: x, cy: y, r: 9, fill: i === 0 ? "#22c55e" : "#f59e0b", stroke: strokeCol, "stroke-width": 2,
+        });
+      });
+      if (guideSpec.closed && guideSpec.pts.length > 2) {
+        const [x0, y0] = guideSpec.pts[0];
+        const [xl, yl] = guideSpec.pts.at(-1);
+        LessonKit.shape(g, "line", {
+          x1: xl, y1: yl, x2: x0, y2: y0, stroke: strokeCol, "stroke-width": 3, "stroke-dasharray": "8 8",
+        });
+      }
+    } else if (guideSpec.kind === "circle") {
+      LessonKit.shape(g, "circle", {
+        cx: guideSpec.cx || 400, cy: guideSpec.cy || 225, r: guideSpec.r || 120,
+        fill: "none", stroke: strokeCol, "stroke-width": 4, "stroke-dasharray": "10 8",
+      });
+    } else if (guideSpec.kind === "pattern") {
+      for (let i = 0; i < (guideSpec.count || 5); i++) {
+        LessonKit.shape(g, "rect", {
+          x: 110 + i * 125, y: 165, width: 80, height: 120, rx: 14,
+          fill: "none", stroke: strokeCol, "stroke-width": 3, "stroke-dasharray": "8 8",
+        });
+      }
+    } else if (guideSpec.kind === "path" && guideSpec.d) {
+      LessonKit.shape(g, "path", {
+        d: guideSpec.d, fill: "none", stroke: strokeCol, "stroke-width": 4, "stroke-dasharray": "10 8", "stroke-linecap": "round",
+      });
+    }
+  };
+
   const paint = () => {
     canvas.replaceChildren();
     const defs = LessonKit.shape(canvas, "defs", {});
@@ -161,6 +209,7 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
       fill: papers[paperIdx][1],
       class: "paper-bg",
     });
+    drawGuideOverlay(activeGuide);
     const art = LessonKit.shape(canvas, "g", {});
     const maskSeqRef = { n: 0, activeMask: null };
     strokes.forEach((s, idx) => drawStrokeItem(art, defs, s, idx, maskSeqRef));
@@ -255,6 +304,7 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
       redo = [];
       paint();
       save();
+      if (activeExIdx > 0) markSolved?.(activeExIdx);
       B.sfx?.pop();
       return;
     }
@@ -300,6 +350,7 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
     if (!current || (e && e.pointerId != null && current.id !== e.pointerId)) return;
     current = null;
     save();
+    if (activeExIdx > 0) markSolved?.(activeExIdx);
   };
   canvas.onpointerup = finishStroke;
   canvas.onpointercancel = finishStroke;
@@ -319,10 +370,84 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
     ["Show light and shadow", "☀️ 📦 · Put a sun on one side of a cube. Shade the face pointing away."],
     ["Draw a repeating pattern", "🍃 · Try the Stamp tool to stamp a repeating pattern across the sky."],
   ];
-  const pick = (i) => {
-    solution(prompts[i][1]);
-    feedback.textContent = prompts[i][0];
-  };
+
+  const EXTRA_DRAWING = [
+    ["Draw a cheerful sun circle", "☀️ · Trace the center circle guide, then add 8 sunny rays!", { kind: "circle", cx: 400, cy: 225, r: 105 }],
+    ["Connect 3 dots into a triangle", "🔺 · Start at the green dot and connect all 3 mountain corners.", { kind: "dots", pts: [[400, 90], [240, 350], [560, 350]], closed: true }],
+    ["Connect 4 dots into a square", "🟦 · Trace the 4 equal corners of a sturdy house frame.", { kind: "dots", pts: [[260, 100], [540, 100], [540, 350], [260, 350]], closed: true }],
+    ["Count & connect 5 star points", "⭐ · Trace from point to point across the 5-pointed star!", { kind: "dots", pts: [[400, 75], [485, 360], [245, 185], [555, 185], [315, 360]], closed: true }],
+    ["Connect 6 dots into a honeycomb hexagon", "🐝 · Trace all 6 equal sides around the hive.", { kind: "dots", pts: [[400, 85], [520, 155], [520, 295], [400, 365], [280, 295], [280, 155]], closed: true }],
+    ["Trace a spiral snail shell", "🐚 · Start inside and curve smoothly outward.", { kind: "path", d: "M 400 225 C 400 205 430 205 430 225 C 430 265 365 265 365 220 C 365 160 465 160 465 230 C 465 310 315 310 315 220" }],
+    ["Build a 3-circle snowman", "⛄ · Stack big, medium, and small circles carefully.", { kind: "path", d: "M 400 300 m -70 0 a 70 70 0 1 0 140 0 a 70 70 0 1 0 -140 0 M 400 185 m -50 0 a 50 50 0 1 0 100 0 a 50 50 0 1 0 -100 0 M 400 105 m -34 0 a 34 34 0 1 0 68 0 a 34 34 0 1 0 -68 0" }],
+    ["Trace a diamond kite", "🪁 · Connect top, right, bottom, left, then add a wavy tail!", { kind: "dots", pts: [[400, 75], [530, 195], [400, 365], [270, 195]], closed: true }],
+    ["Draw wavy ocean swells", "🌊 · Sweep smooth repeating wave crests left to right.", { kind: "path", d: "M 90 240 Q 170 160 250 240 T 410 240 T 570 240 T 720 240" }],
+    ["Draw a sailboat hull & triangle sail", "⛵ · Connect the deck, keel, and tall triangle sail.", { kind: "dots", pts: [[240, 290], [560, 290], [500, 360], [300, 360]], closed: true }],
+    ["Draw a crescent moon", "🌙 · Curve two arcs sharing top and bottom tips.", { kind: "path", d: "M 440 95 C 310 120 310 330 440 355 C 375 310 375 140 440 95 Z" }],
+    ["Copy an ABAB stamp pattern", "⭐❤️ · Stamp alternating Star and Heart tiles into the 5 slots!", { kind: "pattern", count: 5 }],
+    ["Mirror a butterfly wing", "🦋 · Symmetry mode ON: draw the left wing and watch the right wing mirror!", { kind: "path", d: "M 400 175 C 300 75 190 120 230 225 C 185 310 300 365 400 280" }, true],
+    ["Mirror a symmetrical castle gate", "🏰 · Symmetry mode ON: draw half an arch and tower on the left!", { kind: "dots", pts: [[220, 365], [220, 145], [310, 145], [310, 225], [400, 225]], closed: false }, true],
+    ["Mirror a rocket ship", "🚀 · Symmetry mode ON: sketch the nose cone, fin, and thruster flame!", { kind: "dots", pts: [[400, 75], [340, 180], [340, 320], [280, 370], [360, 340]], closed: false }, true],
+    ["Mirror a pine tree", "🌲 · Symmetry mode ON: draw zig-zag evergreen branches down one side!", { kind: "dots", pts: [[400, 70], [330, 165], [365, 165], [290, 260], [345, 260], [250, 355], [400, 355]], closed: false }, true],
+    ["Mirror a blooming tulip", "🌷 · Symmetry mode ON: trace one petal and stem leaf!", { kind: "path", d: "M 400 250 C 310 240 295 130 340 100 L 400 155" }, true],
+    ["Mirror a smiling cat face", "🐱 · Symmetry mode ON: draw one pointed ear, whisker, and cheek curve!", { kind: "dots", pts: [[400, 130], [310, 80], [275, 175], [305, 295], [400, 330]], closed: false }, true],
+    ["Count 8 octagon stop-sign corners", "🛑 · Trace all 8 equal sides around the octagon.", { kind: "dots", pts: [[340, 90], [460, 90], [545, 175], [545, 295], [460, 380], [340, 380], [255, 295], [255, 175]], closed: true }],
+    ["Pattern-copy ABC garden row", "🌸🦋☀️ · Stamp a repeating 3-step cycle across the 6 garden frames!", { kind: "pattern", count: 6 }],
+    ["Draw nested concentric target rings", "🎯 · Draw a small, medium, and wide circle around the same center.", { kind: "circle", cx: 400, cy: 225, r: 145 }],
+    ["Draw near and far mountains", "⛰️ · Big steep peak in front, smaller faded peak behind for depth!", { kind: "dots", pts: [[130, 360], [310, 135], [490, 360]], closed: false }],
+    ["Show overlapping fruit", "🍐🍊 · Draw a complete front circle first, then tuck the second fruit behind it.", { kind: "circle", cx: 345, cy: 240, r: 90 }],
+    ["Light and shadow on a cube", "☀️📦 · Draw the front square, slant 3 depth edges, and shade the far face!", { kind: "dots", pts: [[260, 175], [440, 175], [440, 355], [260, 355]], closed: true }],
+    ["Draw a rainbow arch of 4 bands", "🌈 · Layer Cherry, Orange, Sun, and Sky arcs over the cloud line!", { kind: "path", d: "M 170 330 A 230 210 0 0 1 630 330" }],
+  ];
+
+  let activeGuide = null;
+
+  const drawingBank = exercises
+    ? exercises({
+        seed: "hands-drawing",
+        count: 50,
+        makeExercise: (i) => {
+          if (i === 0) {
+            return {
+              title: prompts[0][0],
+              sol: prompts[0][1],
+              guide: null,
+              mirror: false,
+            };
+          }
+          if (i < prompts.length) {
+            const [t, s] = prompts[i];
+            return {
+              title: t,
+              sol: s,
+              guide: EXTRA_DRAWING[(i - 1) % EXTRA_DRAWING.length][2],
+              mirror: t.toLowerCase().includes("mirror"),
+            };
+          }
+          const extra = EXTRA_DRAWING[(i - prompts.length) % EXTRA_DRAWING.length];
+          const variantNum = Math.floor((i - prompts.length) / EXTRA_DRAWING.length) + 1;
+          const prefix = variantNum > 1 ? `Studio #${i + 1}: ` : "";
+          return {
+            title: prefix + extra[0],
+            sol: extra[1] + (variantNum > 1 ? ` (Challenge #${i + 1})` : ""),
+            guide: extra[2],
+            mirror: Boolean(extra[3]),
+          };
+        },
+        onSelect: (idx) => applyDrawingEx(idx),
+      })
+    : null;
+
+  const guideBtn = E("button", {
+    type: "button",
+    text: "👁️ Guide",
+    "aria-pressed": "false",
+    onclick: () => {
+      guideVisible = !guideVisible;
+      guideBtn.setAttribute("aria-pressed", String(guideVisible));
+      paint();
+      B.sfx?.pop();
+    },
+  });
 
   const mirrorBtn = E("button", {
     type: "button",
@@ -335,6 +460,35 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
       B.sfx?.pop();
     },
   });
+
+  function applyDrawingEx(idx) {
+    activeExIdx = idx;
+    const item = Array.isArray(drawingBank) ? drawingBank[idx] : null;
+    if (!item || idx === 0) {
+      activeGuide = null;
+      guideVisible = false;
+      guideBtn.setAttribute("aria-pressed", "false");
+      solution(prompts[0][1]);
+      feedback.textContent = prompts[0][0];
+      paint();
+      return;
+    }
+    activeGuide = item.guide || null;
+    guideVisible = Boolean(activeGuide);
+    guideBtn.setAttribute("aria-pressed", String(guideVisible));
+    if (item.mirror && !mirrorMode) {
+      mirrorMode = true;
+      mirrorBtn.setAttribute("aria-pressed", "true");
+    }
+    solution(item.sol);
+    feedback.textContent = item.title;
+    paint();
+  }
+
+  const pick = (i) => {
+    solution(prompts[i][1]);
+    feedback.textContent = prompts[i][0];
+  };
   const stampBtn = E("button", {
     type: "button",
     text: "⭐ Stamp",
@@ -362,6 +516,7 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
     select("Drawing idea", prompts.map((p) => p[0]), pick),
     select("Brush width", ["Medium", "Thin", "Wide"], (i) => (width = [12, 5, 26][i])),
     mirrorBtn,
+    guideBtn,
     stampBtn,
     paperBtn,
     E("button", {
@@ -396,6 +551,7 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
       onclick: () => {
         const paper = canvas.cloneNode(true);
         paper.querySelector(".mirror-guide")?.remove();
+        paper.querySelector(".draw-guide-layer")?.remove();
         paper.setAttribute("xmlns", "http://www.w3.org/2000/svg");
         const url = URL.createObjectURL(
           new Blob([new XMLSerializer().serializeToString(paper)], { type: "image/svg+xml" }),
@@ -411,7 +567,7 @@ Hands.drawing = ({ B, E, row, stage, solution, feedback, select }) => {
   pick(0);
 };
 
-Hands.clock = ({ B, E, row, stage, solution, select, feedback }) => {
+Hands.clock = ({ B, E, row, stage, solution, select, feedback, exercises, markSolved }) => {
   const clock = LessonKit.svg("Clock face. Tap a number to move the selected hand.");
   clock.setAttribute("viewBox", "0 0 320 320");
   const time = E("strong", { class: "clock-time" }),
@@ -425,7 +581,8 @@ Hands.clock = ({ B, E, row, stage, solution, select, feedback }) => {
     targetH,
     targetM,
     prevDragMin = null,
-    matched = false;
+    matched = false,
+    activeExIdx = 0;
 
   const format = (h, m) => {
     if (use24) {
@@ -561,12 +718,119 @@ Hands.clock = ({ B, E, row, stage, solution, select, feedback }) => {
     if (isMatch && !matched) {
       matched = true;
       B.sfx?.win();
+      markSolved?.(activeExIdx);
     } else if (!isMatch) {
       matched = false;
     }
     feedback.textContent = isMatch
       ? "★ The hands match! " + spokenTime(hours, minutes) + "!"
       : "Drag either hand around the clock — minute hand automatically turns the hour hand past 12!";
+  }
+
+  const clockBank = exercises
+    ? exercises({
+        seed: "hands-clock",
+        count: 50,
+        makeExercise: (i, rng) => {
+          if (i === 0) {
+            return { level: 0, startH: 3, startM: 0, targetH: 7, targetM: 0, change: 0, label: "o'clock" };
+          }
+          if (i < 10) {
+            const hrs = [1, 4, 9, 11, 2, 6, 8, 10, 12];
+            const th = hrs[i - 1];
+            return { level: 0, startH: (th % 12) + 1, startM: 0, targetH: th, targetM: 0, change: 0, label: "o'clock" };
+          }
+          if (i < 20) {
+            const mins = [30, 15, 45, 30, 15, 45, 30, 45, 15, 30];
+            const th = ((i - 7) % 12) + 1;
+            const tm = mins[i - 10];
+            return { level: 1, startH: (th % 12) + 1, startM: 0, targetH: th, targetM: tm, change: 0, label: "quarter-half" };
+          }
+          if (i < 30) {
+            const tm = 5 * (1 + ((i * 7) % 11));
+            const th = ((i * 5) % 12) + 1;
+            return { level: 2, startH: (th % 12) + 1, startM: 0, targetH: th, targetM: tm, change: 0, label: "five-min" };
+          }
+          if (i < 40) {
+            const startH = ((i * 3) % 12) + 1;
+            const startM = i < 34 ? 0 : 5 * ((i * 5) % 12);
+            const deltas = [60, 60, 25, -35, 95, 45, -20, 75, -50, 120];
+            const change = deltas[i - 30];
+            const sum = (startH * 60 + startM + change + 720) % 720;
+            const th = Math.floor(sum / 60) || 12;
+            const tm = sum % 60;
+            return {
+              level: change === 60 ? 3 : change === -35 ? 5 : change === 95 ? 6 : 4,
+              startH,
+              startM,
+              targetH: th,
+              targetM: tm,
+              change,
+              label: "elapsed",
+            };
+          }
+          const th = ((i * 7) % 12) + 1;
+          const tm = (i * 13 + rng.int(1, 4)) % 60;
+          return { level: 7, startH: (th % 12) + 1, startM: (tm + 15) % 60, targetH: th, targetM: tm, change: 0, label: "exact" };
+        },
+        onSelect: (idx) => applyClockEx(idx),
+      })
+    : null;
+
+  let levelMenu;
+  function applyClockEx(idx) {
+    activeExIdx = idx;
+    const item = Array.isArray(clockBank) ? clockBank[idx] : null;
+    if (!item) {
+      challenge();
+      return;
+    }
+    matched = false;
+    level = item.level;
+    if (levelMenu) levelMenu.value = String(level);
+    hours = item.startH;
+    minutes = item.startM;
+    targetH = item.targetH;
+    targetM = item.targetM;
+    if (item.change === 60) {
+      goal.textContent = "One hour after " + format(item.startH, item.startM);
+      solution(
+        format(targetH, targetM) +
+          " (" +
+          spokenTime(targetH, targetM) +
+          ") · Move short hand 1 hour forward from " +
+          format(item.startH, item.startM) +
+          ".",
+      );
+    } else if (item.change !== 0) {
+      goal.textContent =
+        format(item.startH, item.startM) +
+        " · " +
+        Math.abs(item.change) +
+        " minutes " +
+        (item.change < 0 ? "earlier" : "later");
+      solution(
+        format(targetH, targetM) +
+          " · Move " +
+          Math.abs(item.change) +
+          " minutes " +
+          (item.change < 0 ? "back" : "forward") +
+          ". Dragging past 12 automatically turns the short hour hand.",
+      );
+    } else {
+      goal.textContent = "Make " + format(targetH, targetM);
+      solution(
+        format(targetH, targetM) +
+          " (" +
+          spokenTime(targetH, targetM) +
+          ") · Short hand near " +
+          targetH +
+          ". Long hand at " +
+          targetM +
+          " min.",
+      );
+    }
+    draw();
   }
 
   function challenge() {
@@ -665,15 +929,16 @@ Hands.clock = ({ B, E, row, stage, solution, select, feedback }) => {
       draw();
     },
   });
+  levelMenu = select(
+    "Clock chapter",
+    ["Hours", "Quarter hours", "Five minutes", "One hour later", "Travel forward", "Count backward", "Cross an hour", "Exact minutes"],
+    (n) => {
+      level = n;
+      challenge();
+    },
+  );
   row.append(
-    select(
-      "Clock chapter",
-      ["Hours", "Quarter hours", "Five minutes", "One hour later", "Travel forward", "Count backward", "Cross an hour", "Exact minutes"],
-      (n) => {
-        level = n;
-        challenge();
-      },
-    ),
+    levelMenu,
     handMenu,
     ampmBtn,
     h24Btn,
@@ -681,10 +946,11 @@ Hands.clock = ({ B, E, row, stage, solution, select, feedback }) => {
     E("button", { text: "New time", onclick: challenge }),
   );
   stage.append(goal, clock, time);
-  challenge();
+  if (clockBank) applyClockEx(0);
+  else challenge();
 };
 
-Hands.bricks = ({ B, E, row, stage, solution, feedback, select }) => {
+Hands.bricks = ({ B, E, row, stage, solution, feedback, select, exercises, markSolved }) => {
   const COLS = 10,
     ROWS = 8;
   const palette = [
@@ -812,7 +1078,52 @@ Hands.bricks = ({ B, E, row, stage, solution, feedback, select }) => {
     "✨ Free Build": Array(ROWS).fill(".".repeat(COLS)),
   };
   const names = Object.keys(plans);
+  const EXTRA_BRICKS = [
+    ["❤️ Heart", ["..........", ".11....11.", "1111..1111", "1111111111", ".11111111.", "..111111..", "...1111...", "....11...."]],
+    ["👑 Crown", ["..........", ".3..33..3.", ".3..33..3.", ".33333333.", ".31333313.", ".33355333.", ".33333333.", ".........."]],
+    ["🦋 Butterfly", ["22......22", "232.88.232", "2332882332", ".22.88.22.", ".66.88.66.", "656.88.656", "66......66", ".........."]],
+    ["🌲 Pine Tree", ["....44....", "...4444...", "..444444..", "...4444...", "..444444..", ".44444444.", "....88....", "....88...."]],
+    ["🌷 Tulip", [".1..11..1.", ".11111111.", ".11211211.", "..111111..", "....44....", "..4.44.4..", "...4444...", "....44...."]],
+    ["🐋 Whale", ["..........", "...5555...", "..555555..", ".55755555.", "55555555.5", ".777777755", "..777777..", "5555555555"]],
+    ["🐙 Octopus", ["...6666...", "..666666..", "..676676..", "..666666..", "...6666...", ".6.6..6.6.", "6..6..6..6", ".........."]],
+    ["🗼 Lighthouse", ["....11....", "...3773...", "...1111...", "...7777...", "...1111...", "...7777...", "..111111..", ".55555555."]],
+    ["🚂 Train", ["......88..", "......8...", "..11..555.", ".11115575.", "1111155551", "1111111111", ".88..8..8.", ".........."]],
+    ["🍄 Mushroom", ["..111111..", ".17111171.", "1111771111", "1171111711", "...7777...", "...7777...", "...7777...", "..444444.."]],
+    ["🦉 Owl", [".8......8.", ".83333338.", ".83788738.", "..882288..", "..877778..", "..878878..", "...8888...", "..22..22.."]],
+    ["🦊 Fox", [".2......2.", ".22....22.", "2222222222", "2782222872", "2222882222", ".22222222.", "..777777..", ".........."]],
+    ["🎸 Guitar", ["......88..", "......8...", ".....88...", "....88....", "..228822..", ".22333322.", ".22333322.", "..222222.."]],
+    ["⚓ Anchor", ["....55....", "....55....", "..555555..", "....55....", ".5..55..5.", ".55.55.55.", "..555555..", "...5555..."]],
+    ["🏜️ Pyramid", ["....33....", "...3333...", "..332233..", ".33333333.", "3332222333", "2222222222", "..........", ".........."]],
+    ["🏯 Pagoda", ["....11....", "..111111..", "...7777...", ".11111111.", "...7777...", "1111111111", "..88..88..", "..88..88.."]],
+    ["🚁 Helicopter", [".77777777.", "....88....", "..55555...", ".577755555", ".55555..5.", "...8..8...", "..888888..", ".........."]],
+    ["🏆 Trophy", [".33333333.", "3.333333.3", "3.333333.3", ".3.3333.3.", "...3333...", "....33....", "...3333...", "..888888.."]],
+    ["❄️ Snowflake", ["7...55...7", ".7..55..7.", "..7.55.7..", "5555775555", "..7.55.7..", ".7..55..7.", "7...55...7", ".........."]],
+    ["☀️ Sunburst", ["3...33...3", ".3......3.", "..333333..", "..332233..", "..332233..", "..333333..", ".3......3.", "3...33...3"]],
+    ["🍎 Apple", ["....444...", "...4......", "..111111..", ".17111111.", ".11111111.", ".11111111.", "..111111..", "...1111..."]],
+    ["💎 Gem", ["..555555..", ".57755775.", "5575555555", "5555555555", ".55555555.", "..555555..", "...5555...", "....55...."]],
+    ["🌵 Cactus", ["....44....", ".4..44..4.", ".4..44..4.", ".44444444.", "....44....", "....44....", "....44....", "..222222.."]],
+    ["🐢 Turtle", ["..........", "...4444...", "..442244..", "4444444444", "4.444444.4", "..44..44..", "..44..44..", ".........."]],
+  ];
+  function symGrid(seed) {
+    const cols = [1, 2, 3, 4, 5, 6];
+    const c1 = cols[seed % cols.length];
+    const c2 = cols[(seed + 2) % cols.length];
+    const c3 = cols[(seed + 4) % cols.length];
+    const rows = [];
+    for (let r = 0; r < ROWS; r++) {
+      let half = "";
+      for (let c = 0; c < 5; c++) {
+        const bit = ((seed * 13 + r * 7 + c * 5) % 9) < 4 || (r >= 2 && r <= 5 && c >= 2);
+        half += bit ? String((r + c) % 3 === 0 ? c1 : (r % 2 ? c2 : c3)) : ".";
+      }
+      rows.push(half + [...half].reverse().join(""));
+    }
+    return rows;
+  }
+
   let planIdx = 0,
+    activeExIdx = 0,
+    planLabel = names[0],
     plan = plans[names[0]],
     board = Array(ROWS * COLS).fill(0),
     ink = 1,
@@ -877,6 +1188,7 @@ Hands.bricks = ({ B, E, row, stage, solution, feedback, select }) => {
     if (done && !celebrated) {
       celebrated = true;
       B.sfx?.win();
+      markSolved?.(activeExIdx);
     } else if (!done) {
       celebrated = false;
     }
@@ -889,11 +1201,11 @@ Hands.bricks = ({ B, E, row, stage, solution, feedback, select }) => {
     } else {
       progressBar.hidden = false;
       progressText.textContent = done
-        ? `★ ${names[planIdx]} Complete! (${total}/${total})`
+        ? `★ ${planLabel} Complete! (${total}/${total})`
         : `Step ${placed} / ${total}`;
       progressFill.style.width = total ? `${Math.round((placed / total) * 100)}%` : "0%";
       feedback.textContent = done
-        ? `★ Amazing! Your ${names[planIdx]} is complete!`
+        ? `★ Amazing! Your ${planLabel} is complete!`
         : "Tap the glowing stud (or any ghost brick) to snap it in!";
     }
 
@@ -937,16 +1249,16 @@ Hands.bricks = ({ B, E, row, stage, solution, feedback, select }) => {
     });
   }
 
-  function start(i) {
-    planIdx = i;
-    plan = plans[names[i]];
-    free = names[i].includes("Free Build");
+  function applyBlueprint(label, gridRows, isFree) {
+    planLabel = label;
+    plan = gridRows;
+    free = Boolean(isFree);
     board = Array(ROWS * COLS).fill(0);
     celebrated = false;
     solution(
       free
         ? "Build any Lego creation you imagine on the 10×8 studded baseplate!"
-        : names[i] +
+        : label +
             "\n" +
             plan
               .map((r) => [...r].map((x) => (x === "." ? "▫️" : palette[Number(x)][2])).join(""))
@@ -954,6 +1266,47 @@ Hands.bricks = ({ B, E, row, stage, solution, feedback, select }) => {
     );
     paint();
   }
+
+  function start(i) {
+    planIdx = i;
+    applyBlueprint(names[i], plans[names[i]], names[i].includes("Free Build"));
+  }
+
+  const bricksBank = exercises
+    ? exercises({
+        seed: "hands-bricks",
+        count: 50,
+        makeExercise: (i) => {
+          if (i < 11) {
+            return { label: names[i], grid: plans[names[i]], free: false, menuIdx: i };
+          }
+          if (i < 11 + EXTRA_BRICKS.length) {
+            const [lbl, gr] = EXTRA_BRICKS[i - 11];
+            return { label: lbl, grid: gr, free: false, menuIdx: -1 };
+          }
+          if (i === 49) {
+            return { label: "✨ Free Build", grid: plans["✨ Free Build"], free: true, menuIdx: 11 };
+          }
+          const symIdx = i - (11 + EXTRA_BRICKS.length) + 1;
+          return {
+            label: `💠 Symmetry Mosaic #${symIdx}`,
+            grid: symGrid(symIdx + 3),
+            free: false,
+            menuIdx: -1,
+          };
+        },
+        onSelect: (idx) => {
+          activeExIdx = idx;
+          const item = Array.isArray(bricksBank) ? bricksBank[idx] : null;
+          if (!item) return;
+          if (item.menuIdx >= 0) {
+            planIdx = item.menuIdx;
+            guideMenu.value = String(item.menuIdx);
+          }
+          applyBlueprint(item.label, item.grid, item.free);
+        },
+      })
+    : null;
 
   const guideMenu = select("Building guide", names, start);
   const nextPlanBtn = E("button", {
@@ -985,7 +1338,7 @@ Hands.bricks = ({ B, E, row, stage, solution, feedback, select }) => {
   start(0);
 };
 
-Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => {
+Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle, exercises, markSolved }) => {
   // Simple forgiving multi-stroke tracing guides in 200x200 space for A-Z and a-z
   const UPPER = {
     A: [[[100,28],[46,172]], [[100,28],[154,172]], [[64,124],[136,124]]],
@@ -1048,7 +1401,8 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
     letter = "A",
     puzzle = 0,
     hideModel = false,
-    traceLower = false;
+    traceLower = false,
+    activeExIdx = 0;
   const lang = select("Alphabet language", ["English", "Français"], (i) => {
       language = i ? "fr" : "en";
       render();
@@ -1189,6 +1543,7 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
         if (step === guides.length) {
           feedback.textContent = `★ Great tracing! ${glyph} · ${label}`;
           B.sfx?.win();
+          markSolved?.(activeExIdx);
           speak(label, word);
         } else {
           feedback.textContent = `Nice stroke! Now trace stroke ${step + 1} of ${guides.length}.`;
@@ -1282,6 +1637,7 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
                 heading.textContent = label;
                 feedback.textContent = "★ " + label;
                 B.sfx?.win();
+                markSolved?.(activeExIdx);
                 speak(label, word);
               } else {
                 B.sfx?.pop();
@@ -1305,6 +1661,7 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
                   heading.textContent = letter + " · " + label;
                   feedback.textContent = "★ " + letter + " · " + label;
                   B.sfx?.win();
+                  markSolved?.(activeExIdx);
                   speak(label, word);
                 } else {
                   feedback.textContent = "Try another letter.";
@@ -1323,6 +1680,7 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
     letters.append(
       E("button", {
         text: c,
+        style: "min-width:44px",
         onclick: () => {
           letter = c;
           render();
@@ -1338,12 +1696,72 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
       render();
     },
   });
+  const PHONICS = {
+    A: "/æ/ apple", B: "/b/ ball", C: "/k/ cat", D: "/d/ dog", E: "/ɛ/ egg", F: "/f/ fish",
+    G: "/g/ goat", H: "/h/ hat", I: "/ɪ/ igloo", J: "/dʒ/ jam", K: "/k/ kite", L: "/l/ lion",
+    M: "/m/ moon", N: "/n/ nest", O: "/ɒ/ owl", P: "/p/ pear", Q: "/kw/ queen", R: "/r/ rain",
+    S: "/s/ sun", T: "/t/ tree", U: "/ʌ/ umbrella", V: "/v/ violin", W: "/w/ whale",
+    X: "/ks/ fox", Y: "/j/ yarn", Z: "/z/ zebra",
+  };
+  let gameMenu;
+  const alphaBank = exercises
+    ? exercises({
+        seed: "hands-alphabet",
+        count: 50,
+        makeExercise: (i) => {
+          const lettersAZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+          if (i === 0) {
+            return { letter: "A", puzzle: 0, language: "en", traceLower: false, hideModel: false, cue: PHONICS.A };
+          }
+          if (i < 13) {
+            const ch = lettersAZ[i];
+            return { letter: ch, puzzle: i % 2 === 0 ? 0 : 1, language: "en", traceLower: false, hideModel: false, cue: PHONICS[ch] };
+          }
+          if (i < 26) {
+            const ch = lettersAZ[i];
+            return { letter: ch, puzzle: i % 3 === 0 ? 3 : 1, language: "en", traceLower: i % 2 === 1, hideModel: false, cue: PHONICS[ch] };
+          }
+          if (i < 38) {
+            const ch = lettersAZ[(i * 3) % 26];
+            return { letter: ch, puzzle: 2, language: i % 4 === 0 ? "fr" : "en", traceLower: false, hideModel: false, cue: PHONICS[ch] };
+          }
+          const ch = lettersAZ[(i * 5 + 3) % 26];
+          return {
+            letter: ch,
+            puzzle: i % 2 === 0 ? 2 : 3,
+            language: i % 3 === 0 ? "fr" : "en",
+            traceLower: true,
+            hideModel: i % 2 === 0,
+            cue: PHONICS[ch],
+          };
+        },
+        onSelect: (idx) => {
+          activeExIdx = idx;
+          const item = Array.isArray(alphaBank) ? alphaBank[idx] : null;
+          if (!item) return;
+          language = item.language;
+          letter = item.letter;
+          puzzle = item.puzzle;
+          traceLower = item.traceLower;
+          hideModel = item.hideModel;
+          lang.value = language === "fr" ? "1" : "0";
+          if (gameMenu) gameMenu.value = String(puzzle);
+          blindBtn.setAttribute("aria-pressed", String(hideModel));
+          render();
+          if (idx > 0 && item.cue && !feedback.textContent) {
+            feedback.textContent = `Phonics sound: ${item.cue}`;
+          }
+        },
+      })
+    : null;
+
+  gameMenu = select("Letter game", ["Meet letters", "Find the first letter", "Build the word", "✏️ Trace the letter"], (i) => {
+    puzzle = i;
+    render();
+  });
   row.append(
     lang,
-    select("Letter game", ["Meet letters", "Find the first letter", "Build the word", "✏️ Trace the letter"], (i) => {
-      puzzle = i;
-      render();
-    }),
+    gameMenu,
     blindBtn,
     E("button", { text: "Another word", onclick: render }),
   );
@@ -1351,7 +1769,7 @@ Hands.alphabet = ({ E, B, row, stage, solution, select, feedback, shuffle }) => 
   render();
 };
 
-Hands.hanzi = async ({ B, E, row, stage, solution, select, feedback, onCleanup }) => {
+Hands.hanzi = async ({ B, E, row, stage, solution, select, feedback, onCleanup, exercises, markSolved }) => {
   const groups = {
     起步汉字: [
       ["山", "⛰️", "高山"],
@@ -1448,6 +1866,25 @@ Hands.hanzi = async ({ B, E, row, stage, solution, select, feedback, onCleanup }
   };
   const topics = Object.keys(groups);
   let words = groups[topics[0]];
+  let activeHanziEx = 0;
+  let onSelectHanzi = null;
+  const hanziFlat = [];
+  topics.forEach((tName, tIdx) => {
+    groups[tName].forEach((item, cIdx) => {
+      hanziFlat.push({ tIdx, cIdx, ch: item[0], word: item[2] });
+    });
+  });
+  const hanziBank = exercises
+    ? exercises({
+        seed: "hands-hanzi",
+        count: 50,
+        makeExercise: (i) => hanziFlat[i % hanziFlat.length],
+        onSelect: (exIdx) => {
+          activeHanziEx = exIdx;
+          onSelectHanzi?.(exIdx);
+        },
+      })
+    : null;
   const svg = LessonKit.svg("Trace the highlighted stroke from the green dot");
   svg.setAttribute("viewBox", "0 0 1024 1024");
   const title = E("h2"),
@@ -1536,8 +1973,10 @@ Hands.hanzi = async ({ B, E, row, stage, solution, select, feedback, onCleanup }
     let hint = "";
     if (follows && startOk && endOk) {
       stroke++;
-      if (stroke === s.strokes.length) B.sfx?.win();
-      else B.sfx?.pop();
+      if (stroke === s.strokes.length) {
+        B.sfx?.win();
+        markSolved?.(activeHanziEx);
+      } else B.sfx?.pop();
     } else if (reversed) hint = "方向反啦！从绿点开始往另一端写。";
     else if (!startOk) hint = "先从绿点下笔哦！Start on the green dot.";
     else if (!endOk) hint = "再顺着金色笔画写到末端！Trace all the way to the end.";
@@ -1626,6 +2065,16 @@ Hands.hanzi = async ({ B, E, row, stage, solution, select, feedback, onCleanup }
       },
     }),
   );
+  onSelectHanzi = (exIdx) => {
+    const item = Array.isArray(hanziBank) ? hanziBank[exIdx] : null;
+    if (!item) return;
+    topicsMenu.value = String(item.tIdx);
+    topic(item.tIdx);
+    idx = item.cIdx;
+    characters.value = String(item.cIdx);
+    reset();
+  };
+
   topic(0);
   if (fromPicture) shelf.click();
   return clearDemo;

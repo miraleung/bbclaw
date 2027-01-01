@@ -196,6 +196,7 @@
     maze: "⭐ Star collector · playable game",
     count: "🔢 Counting robot · while + variables",
     choose: "🔀 Careful robot · if / else",
+    square: "🟦 Challenge · draw a square",
     challengeSteps: "🌱 Challenge · three steps",
     challengeTurn: "🌻 Challenge · turn a corner",
     challengeLoop: "🌟 Challenge · collect four stars",
@@ -227,11 +228,188 @@
       B.status("Program cleared.");
     },
   });
+  // 50 Graded Block-Coding Missions & Collapsed CS Explanation Drawer
+  const BP_STORAGE = "baby_programming_missions";
+  const missionBank =
+    window.ExerciseKit && RobotProjects.createMissionBank
+      ? RobotProjects.createMissionBank(ExerciseKit)
+      : null;
+  let activeMissionIdx = 0;
+  const missionStepperHost = E("div");
+  const missionPromptEl = E("p", { class: "bp-mission-prompt" });
+  const missionStatusEl = E("p", { class: "bp-mission-status" });
+  const loadMissionBtn = E("button", {
+    type: "button",
+    text: "🗺 Load map",
+    onclick: () => {
+      if (!missionBank) return;
+      const m = missionBank.get(activeMissionIdx);
+      testMap = null;
+      paint.disabled = false;
+      paint.value = "none";
+      project.start = m.map.start;
+      project.goal = m.map.goal;
+      project.walls = [...m.map.walls];
+      project.stars = [...m.map.stars];
+      persist();
+      reset();
+      missionStatusEl.className = "bp-mission-status";
+      missionStatusEl.textContent = `Map loaded: ${m.name}. Hint: ${m.hint}`;
+    },
+  });
+  const checkMissionBtn = E("button", {
+    type: "button",
+    class: "primary",
+    text: "✓ Check mission",
+    onclick: () => {
+      if (!missionBank) return;
+      const m = missionBank.get(activeMissionIdx);
+      const outcome = RobotProjects.evaluateMission(m, project.code);
+      missionStatusEl.className = "bp-mission-status" + (outcome.pass ? " is-pass" : "");
+      missionStatusEl.textContent = outcome.detail;
+      if (outcome.pass) {
+        ExerciseKit.markSolved(BP_STORAGE, activeMissionIdx);
+        missionStepper?.refresh();
+      }
+      B.status(outcome.detail);
+    },
+  });
+
+  function renderMissionBar() {
+    if (!missionBank) return;
+    const m = missionBank.get(activeMissionIdx);
+    missionPromptEl.textContent = `Mission ${activeMissionIdx + 1} (${m.category}): ${m.name} — ${m.prompt}`;
+    if (!missionStatusEl.textContent) {
+      missionStatusEl.textContent = `Hint: ${m.hint}`;
+    }
+  }
+
+  const missionStepper = missionBank
+    ? ExerciseKit.mountStepper(missionStepperHost, {
+        total: 50,
+        current: 0,
+        labelPrefix: "Mission",
+        storageKey: BP_STORAGE,
+        onSelect: (idx) => {
+          activeMissionIdx = idx;
+          missionStatusEl.className = "bp-mission-status";
+          missionStatusEl.textContent = `Hint: ${missionBank.get(idx).hint}`;
+          renderMissionBar();
+        },
+      })
+    : null;
+
+  const missionBar = E("div", { class: "bp-mission-bar", "aria-label": "Graded coding missions" }, [
+    E("div", { class: "bp-mission-top" }, [
+      missionStepperHost,
+      E("div", { class: "bp-mission-actions" }, [loadMissionBtn, checkMissionBtn]),
+    ]),
+    missionPromptEl,
+    missionStatusEl,
+  ]);
+  renderMissionBar();
+
+  const bpSummary = E("p", { class: "stem-idea-summary" });
+  const bpFormula = E("div", { class: "stem-idea-formula" });
+  const bpNote = E("p", { class: "stem-idea-note" });
+  const bpBody = E("div", { class: "play-bigger-idea-body" }, [bpSummary, bpFormula, bpNote]);
+  const bpDetails = E("details", { class: "play-bigger-idea" }, [
+    E("summary", { text: "💡 Bigger Idea · Loops, Conditionals & Functions (7–12 / HS)" }),
+    bpBody,
+  ]);
+
+  if (window.ExplanationKit) {
+    ExplanationKit.mount(
+      bpDetails,
+      {
+        summary: {
+          paragraphs: [
+            "Every block program combines three fundamental building blocks: Sequence (step after step), Selection (If/Else sensor checks), and Iteration (For/While loops that repeat without copying blocks).",
+            "Packaging repeated steps into a named Function (fn_step) lets a tiny program solve mazes of any size—one of the biggest ideas in computer science!",
+          ],
+          formula: "Program = Sequence + Selection (if/else) + Iteration (for/while) + Abstraction (fn)",
+          note: "Check sensors before moving: Path ahead is clear prevents wall bumps across unknown maps.",
+        },
+        comic: {
+          pages: [
+            {
+              title: "Page 1 · Loops & Sensor Branches",
+              panels: [
+                {
+                  title: "While + If/Else Maze Runner",
+                  caption: "One 4-block loop adapts to any hallway length without hardcoding step counts!",
+                  svgHtml: `<svg viewBox="0 0 280 150" role="img" aria-label="While loop and if-else sensor flowchart" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+                    <rect x="4" y="4" width="272" height="142" rx="12" fill="var(--surface,#fff)" stroke="var(--line-strong,#bfb39d)" stroke-width="1.5"/>
+                    <text x="14" y="21" font-size="11" font-weight="800" fill="var(--ink,#19221f)">Control Flow: While + If / Else</text>
+                    <rect x="76" y="30" width="128" height="24" rx="8" fill="var(--violet-soft,#ede6fe)" stroke="var(--violet,#6d28d9)"/>
+                    <text x="140" y="46" text-anchor="middle" font-size="10" font-weight="800" fill="var(--violet,#6d28d9)">while (!atGoal)</text>
+                    <line x1="140" y1="54" x2="140" y2="66" stroke="var(--ink,#19221f)" stroke-width="2"/>
+                    <polygon points="140,66 188,84 140,102 92,84" fill="var(--yellow-soft,#fdecc8)" stroke="var(--yellow,#e5a018)" stroke-width="1.5"/>
+                    <text x="140" y="87" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--cat-words-ink,#662d04)">clear?</text>
+                    <line x1="92" y1="84" x2="54" y2="84" stroke="var(--success,#15803d)" stroke-width="2"/>
+                    <rect x="14" y="106" width="84" height="26" rx="7" fill="var(--sky-soft,#d9effd)" stroke="var(--sky,#0284c7)"/>
+                    <text x="56" y="123" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--cat-numbers-ink,#0b4166)">True → Move</text>
+                    <line x1="188" y1="84" x2="226" y2="84" stroke="var(--coral,#dc5434)" stroke-width="2"/>
+                    <rect x="182" y="106" width="84" height="26" rx="7" fill="var(--warn-soft,#ffe4d6)" stroke="var(--coral,#dc5434)"/>
+                    <text x="224" y="123" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--warn-ink,#842b0b)">False → Turn</text>
+                  </svg>`,
+                },
+              ],
+            },
+            {
+              title: "Page 2 · Reusable Functions & Call Stacks",
+              panels: [
+                {
+                  title: "Call One Helper Many Times",
+                  caption: "Defining fn_step once keeps Start clean and shrinks bugs to one place.",
+                  svgHtml: `<svg viewBox="0 0 280 150" role="img" aria-label="Function abstraction and call reuse" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+                    <rect x="4" y="4" width="272" height="142" rx="12" fill="var(--surface,#fff)" stroke="var(--line-strong,#bfb39d)" stroke-width="1.5"/>
+                    <text x="14" y="21" font-size="11" font-weight="800" fill="var(--ink,#19221f)">Function Abstraction (fn_step)</text>
+                    <rect x="18" y="38" width="106" height="62" rx="9" fill="var(--soft,#dcf2ea)" stroke="var(--accent,#0f6e56)"/>
+                    <text x="71" y="56" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--ink,#19221f)">Start Plan</text>
+                    <text x="71" y="74" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--violet,#6d28d9)">repeat 4:</text>
+                    <text x="71" y="89" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--coral,#dc5434)">call fn_step()</text>
+                    <line x1="126" y1="69" x2="152" y2="69" stroke="var(--coral,#dc5434)" stroke-width="2.5"/>
+                    <polygon points="156,69 148,64 148,74" fill="var(--coral,#dc5434)"/>
+                    <rect x="158" y="38" width="104" height="62" rx="9" fill="var(--warn-soft,#ffe4d6)" stroke="var(--coral,#dc5434)"/>
+                    <text x="210" y="56" text-anchor="middle" font-size="10.5" font-weight="800" fill="var(--warn-ink,#842b0b)">🧩 fn_step</text>
+                    <text x="210" y="74" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ink,#19221f)">if clear → move</text>
+                    <text x="210" y="89" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--ink,#19221f)">else → turn right</text>
+                    <text x="140" y="126" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--muted,#4e5c57)">1 definition · ∞ reusable calls · 500-block safety guard</text>
+                  </svg>`,
+                },
+              ],
+            },
+          ],
+        },
+        textbook: {
+          sections: [
+            {
+              heading: "1. Core Intuition",
+              body: "A block program is a real Abstract Syntax Tree (AST): sequence nodes execute top-to-bottom, conditional nodes branch on live sensor predicates, and loop nodes repeat until a termination condition holds.",
+            },
+            {
+              heading: "2. State Variables & Termination",
+              body: "Always pair a While loop with a state change (such as moving forward or incrementing counter) so the loop makes progress toward termination. RobotEngine enforces a 500-block guard to catch infinite loops safely.",
+              formula: "Loop Invariant + Progress Variant ⇒ Guaranteed Termination",
+            },
+            {
+              heading: "3. Multi-Map Generalization",
+              body: "Hardcoding 3 moves works on only 1 map; using 'Path ahead is clear' with 'Flag not reached' generalizes across short corridors, long hallways, and multi-corner mazes.",
+            },
+          ],
+        },
+      },
+      { title: "Block Workshop · Loops, Branching & Functions" },
+    );
+  }
+
   const editorPanel = E("section", { class: "panel plan-panel" }, [
     E("div", { class: "section-heading" }, [
       E("h2", { text: "My robot plan" }),
       clearProgram,
     ]),
+    missionBar,
     tabs,
     targetCaption,
     palette,
@@ -241,6 +419,7 @@
       functionName,
       E("button", { text: "+ Function", onclick: addFunction }),
     ]),
+    bpDetails,
     E("details", { class: "program-files" }, [
       E("summary", { text: "Save, share, and start fresh" }),
       E("div", { class: "controls" }, [
@@ -354,11 +533,12 @@
   function persist() {
     B.save("robotProject", project);
   }
+  let blocksExecuted = 0;
   function draw() {
     const { robot, direction, stars, vars, steps } = simulation;
     const world = currentWorld();
     score.textContent = "⭐ " + vars.score + " · Counter " + vars.counter;
-    position.textContent = "Steps " + steps;
+    position.textContent = "Steps " + steps + " · Blocks " + blocksExecuted;
     grid.replaceChildren(
       ...Array.from({ length: 64 }, (_, i) => {
         const wall = world.walls.includes(i),
@@ -448,10 +628,29 @@
   }
   function reset() {
     stop();
+    blocksExecuted = 0;
     simulation = RobotEngine.stateFor(currentWorld());
     bubble.textContent = "Ready for an adventure!";
     draw();
   }
+  const categories = {
+    move: ["motion", "Motion"],
+    right: ["motion", "Motion"],
+    left: ["motion", "Motion"],
+    north: ["motion", "Motion"],
+    south: ["motion", "Motion"],
+    west: ["motion", "Motion"],
+    east: ["motion", "Motion"],
+    say: ["looks", "Looks"],
+    wait: ["looks", "Time"],
+    sound: ["looks", "Sound"],
+    repeat: ["control", "Loop"],
+    while: ["control", "Loop"],
+    if: ["control", "Logic"],
+    set: ["data", "Var"],
+    change: ["data", "Var"],
+    call: ["fn", "Func"],
+  };
   const types = {
     move: ["👣", "Move forward"],
     right: ["↪", "Turn right"],
@@ -482,11 +681,13 @@
     always: "Always true",
   };
   const flow = ["repeat", "while", "if"];
-  for (const [type, [icon, label]] of Object.entries(types))
+  for (const [type, [icon, label]] of Object.entries(types)) {
+    const [catKey] = categories[type] || ["motion", "Motion"];
     palette.append(
       E(
         "button",
         {
+          "data-cat": catKey,
           onclick: () => {
             if (countBlocks() >= 400) {
               B.status(
@@ -514,6 +715,7 @@
         [E("span", { text: icon }), document.createTextNode(label)],
       ),
     );
+  }
   function countBlocks() {
     let n = 0;
     function count(arr) {
@@ -592,13 +794,16 @@
         );
       list.forEach((block, index) => {
         const name = types[block.type] || ["❓", block.type];
+        const [catKey, catLabel] = categories[block.type] || ["motion", "Block"];
         const node = E("div", {
+          "data-cat": catKey,
           class:
             "code-block" +
             (flow.includes(block.type) ? " flow" : "") +
             (executing === block ? " executing" : ""),
         });
         const row = E("div", { class: "block-row" }, [
+          E("span", { class: "block-cat-badge", text: catLabel }),
           E("span", { class: "block-name", text: name.join(" ") }),
         ]);
         if (block.type === "repeat")
@@ -739,8 +944,10 @@
       )) {
         switch (action.kind) {
           case "block":
+            blocksExecuted++;
             executing = action.block;
             renderCode();
+            draw();
             await sleep(Number(speed.value));
             break;
           case "wait":
@@ -879,7 +1086,24 @@
           ],
         }),
       ];
-    if (template.value.startsWith("challenge")) {
+      if (template.value === "square") {
+        project = initial();
+        project.walls = [];
+        project.start = 42;
+        project.goal = 42;
+        project.stars = [45, 21, 18];
+        project.code.start = [
+          block("repeat", {
+            value: 4,
+            children: [
+              block("repeat", { value: 3, children: [block("move")] }),
+              block("left"),
+            ],
+          }),
+          block("say", { value: "Square complete!" }),
+        ];
+      }
+      if (template.value.startsWith("challenge")) {
       project = initial();
       project.walls = [];
       project.code.start = [];

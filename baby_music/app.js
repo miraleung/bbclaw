@@ -235,6 +235,9 @@
     if (learning && !opts.fromSong) {
       handleLearnNote(note);
     }
+    if (!opts.fromSong && typeof handleQuestNote === "function") {
+      handleQuestNote(note);
+    }
     const split = getSplitNote();
     const isLeft = opts.hand ? opts.hand === "left" : note < split;
     const gainScale = opts.gainScale ?? 1;
@@ -969,6 +972,332 @@
   refreshSong();
   updateHandRoles();
 
+  // -------------------------------------------------------------------------
+  // 50 Progressive Ear-Training, Chord-Builder & Rhythm-Match Quests
+  // -------------------------------------------------------------------------
+  const QUEST_STORAGE = "baby_music_quest";
+  const PC_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const EAR_POOL = [
+    [0, "C", "Find Middle C!"],
+    [4, "E", "Find bright E!"],
+    [7, "G", "Find ringing G!"],
+    [5, "F", "Find warm F!"],
+    [2, "D", "Find stepping D!"],
+    [9, "A", "Find tuning A!"],
+    [11, "B", "Find leading B!"],
+    [1, "C♯", "Find black key C♯!"],
+    [6, "F♯", "Find black key F♯!"],
+    [10, "A♯", "Find black key A♯!"],
+  ];
+  const INTERVAL_POOL = [
+    [[0, 7], "Perfect 5th (C → G)", "Tap C then G (7 semitones)"],
+    [[0, 4], "Major 3rd (C → E)", "Tap C then E (4 semitones)"],
+    [[0, 5], "Perfect 4th (C → F)", "Tap C then F (5 semitones)"],
+    [[2, 9], "Perfect 5th (D → A)", "Tap D then A (7 semitones)"],
+    [[4, 7], "Minor 3rd (E → G)", "Tap E then G (3 semitones)"],
+  ];
+  const CHORD_POOL = [
+    [[0, 4, 7], "C Major Triad", "Play C · E · G"],
+    [[5, 9, 0], "F Major Triad", "Play F · A · C"],
+    [[7, 11, 2], "G Major Triad", "Play G · B · D"],
+    [[9, 0, 4], "A Minor Triad", "Play A · C · E"],
+    [[2, 5, 9], "D Minor Triad", "Play D · F · A"],
+    [[4, 7, 11], "E Minor Triad", "Play E · G · B"],
+    [[2, 6, 9], "D Major Triad", "Play D · F♯ · A"],
+    [[4, 8, 11], "E Major Triad", "Play E · G♯ · B"],
+    [[9, 1, 4], "A Major Triad", "Play A · C♯ · E"],
+    [[10, 2, 5], "B♭ Major Triad", "Play A♯ · D · F"],
+    [[3, 7, 10], "E♭ Major Triad", "Play D♯ · G · A♯"],
+    [[7, 10, 2], "G Minor Triad", "Play G · A♯ · D"],
+    [[0, 3, 7], "C Minor Triad", "Play C · D♯ · G"],
+    [[11, 2, 5], "B Diminished", "Play B · D · F"],
+    [[0, 4, 7, 11], "C Major 7th", "Play C · E · G · B"],
+    [[7, 11, 2, 5], "G Dominant 7th", "Play G · B · D · F"],
+    [[5, 9, 0, 4], "F Major 7th", "Play F · A · C · E"],
+    [[9, 0, 4, 7], "A Minor 7th", "Play A · C · E · G"],
+    [[2, 5, 9, 0], "D Minor 7th", "Play D · F · A · C"],
+    [[0, 5, 7], "Csus4 Chord", "Play C · F · G"],
+  ];
+  const RHYTHM_POOL = [
+    [[0, 2, 4], [1, 1, 2], "Stepping Up (C-D-E)", "Echo 3-note climb"],
+    [[4, 2, 0], [1, 1, 2], "Walking Home (E-D-C)", "Echo 3-note descent"],
+    [[0, 4, 7], [1, 1, 2], "Triad Fanfare (C-E-G)", "Echo major arpeggio"],
+    [[7, 5, 4, 2, 0], [1, 1, 1, 1, 2], "Five-Finger Slide", "Echo G-F-E-D-C"],
+    [[0, 0, 7, 7], [1, 1, 1, 1], "Twinkle Start (C-C-G-G)", "Echo twin stars"],
+    [[4, 4, 5, 7], [1, 1, 1, 2], "Ode Opening (E-E-F-G)", "Echo Ode motif"],
+    [[0, 2, 4, 0], [1, 1, 1, 2], "Frère Motif (C-D-E-C)", "Echo round melody"],
+    [[7, 9, 7, 5, 4], [1.5, 0.5, 1, 1, 2], "Bridge Motif (G-A-G-F-E)", "Echo swinging bridge"],
+    [[4, 7, 9, 7], [1, 1, 1, 2], "Jasmine Pentatonic (E-G-A-G)", "Echo folk phrase"],
+    [[0, 4, 7, 0], [1, 1, 1, 2], "Octave Leap (C-E-G-C)", "Echo bright leap"],
+    [[9, 7, 4, 2, 0], [1, 1, 1, 1, 2], "Pentatonic Cascade", "Echo A-G-E-D-C"],
+    [[2, 4, 6, 9], [1, 1, 1, 2], "D Major Climb", "Echo D-E-F♯-A"],
+    [[5, 7, 9, 5], [1, 1, 1, 2], "F Warm Echo", "Echo F-G-A-F"],
+    [[0, 3, 7, 3, 0], [1, 1, 1, 1, 2], "Minor Wave", "Echo C-D♯-G-D♯-C"],
+    [[7, 4, 2, 4, 7], [1, 1, 1, 1, 2], "Valley Bounce", "Echo G-E-D-E-G"],
+  ];
+
+  const musicQuestBank = ExerciseKit.createBank({
+    seed: "little-piano-v1",
+    count: 50,
+    makeExercise: (idx, _rng, tier) => {
+      if (idx < 10) {
+        const [pc, label, clue] = EAR_POOL[idx];
+        return {
+          key: `ear-${idx}-${pc}`,
+          kind: "Ear",
+          mode: "sequence",
+          targets: [pc],
+          beats: [1],
+          title: `Ear Training · ${label}`,
+          clue,
+          tier,
+        };
+      }
+      if (idx < 15) {
+        const [pcs, title, clue] = INTERVAL_POOL[idx - 10];
+        return {
+          key: `int-${idx}-${pcs.join("-")}`,
+          kind: "Interval",
+          mode: "sequence",
+          targets: pcs,
+          beats: [1, 1],
+          title,
+          clue,
+          tier,
+        };
+      }
+      if (idx < 35) {
+        const [pcs, title, clue] = CHORD_POOL[idx - 15];
+        return {
+          key: `chord-${idx}-${pcs.join("-")}`,
+          kind: "Chord",
+          mode: "chord",
+          targets: pcs,
+          beats: pcs.map(() => 1),
+          title: `Chord Builder · ${title}`,
+          clue,
+          tier,
+        };
+      }
+      const [pcs, beats, title, clue] = RHYTHM_POOL[idx - 35];
+      return {
+        key: `rhy-${idx}-${pcs.join("-")}`,
+        kind: "Rhythm",
+        mode: "sequence",
+        targets: pcs,
+        beats,
+        title: `Rhythm Match · ${title}`,
+        clue,
+        tier,
+      };
+    },
+  });
+
+  let activeQuestIdx = 0;
+  let questMatchedSet = new Set();
+  let questSeqPos = 0;
+  let questSolvedCurrent = false;
+
+  const questStepperHost = E("div", { class: "music-quest-stepper" });
+  const questPromptEl = E("div", { class: "music-quest-prompt" });
+  const hearQuestBtn = E("button", {
+    type: "button",
+    class: "music-quest-hear",
+    text: "🔊 Hear",
+    onclick: () => playQuestPrompt(musicQuestBank.get(activeQuestIdx)),
+  });
+
+  const harmonySummary = E("p", { class: "stem-idea-summary" });
+  const harmonyFormula = E("div", { class: "stem-idea-formula" });
+  const harmonyNote = E("p", { class: "stem-idea-note" });
+  const harmonyBody = E("div", { class: "play-bigger-idea-body" }, [
+    harmonySummary,
+    harmonyFormula,
+    harmonyNote,
+  ]);
+  const harmonyDetails = E("details", { class: "play-bigger-idea" }, [
+    E("summary", { text: "💡 Bigger Idea · Intervals, Chords & Harmony (7–12 / HS)" }),
+    harmonyBody,
+  ]);
+
+  const questCard = E("section", { class: "music-quest-card", "aria-label": "Musical Quest" }, [
+    E("div", { class: "music-quest-row" }, [
+      questStepperHost,
+      questPromptEl,
+      hearQuestBtn,
+    ]),
+    harmonyDetails,
+  ]);
+
+  function playQuestPrompt(q) {
+    stopSong();
+    const baseNote = Number(span.value) === 4 ? 24 : 12;
+    if (q.mode === "chord") {
+      q.targets.forEach((pc, idx) => {
+        const note = baseNote + pc;
+        scheduleAutoNote(`quest-c-${idx}`, note, note < getSplitNote() ? "left" : "right", 0.75, idx * 90, 520);
+      });
+    } else {
+      let t = 0;
+      q.targets.forEach((pc, idx) => {
+        const note = baseNote + pc;
+        const dur = Math.round((q.beats?.[idx] || 1) * 320);
+        scheduleAutoNote(`quest-s-${idx}`, note, note < getSplitNote() ? "left" : "right", 0.85, t, dur);
+        t += dur + 70;
+      });
+    }
+    B.status(`Listening: ${q.title} — ${q.clue}`);
+  }
+
+  function renderQuest() {
+    const q = musicQuestBank.get(activeQuestIdx);
+    const tokens = q.targets.map((pc, idx) => {
+      const hit =
+        q.mode === "chord"
+          ? questMatchedSet.has(pc)
+          : idx < questSeqPos || questSolvedCurrent;
+      return E("span", {
+        class: "music-token-pill" + (hit ? " is-hit" : ""),
+        text: PC_NAMES[pc] + (hit ? " ✓" : ""),
+      });
+    });
+    questPromptEl.replaceChildren(
+      E("span", { class: "music-quest-kind", text: q.kind }),
+      E("span", { text: q.title }),
+      E("div", { class: "music-quest-tokens" }, tokens),
+    );
+  }
+
+  function handleQuestNote(note) {
+    const q = musicQuestBank.get(activeQuestIdx);
+    const pc = ((note % 12) + 12) % 12;
+    if (q.mode === "chord") {
+      if (q.targets.includes(pc)) {
+        questMatchedSet.add(pc);
+        if (q.targets.every((t) => questMatchedSet.has(t))) {
+          questSolvedCurrent = true;
+          ExerciseKit.markSolved(QUEST_STORAGE, activeQuestIdx);
+          questStepper?.refresh();
+          B.status(`★ ${q.title} built! Try the next quest!`);
+        }
+        renderQuest();
+      }
+      return;
+    }
+    const expectedPc = q.targets[questSeqPos];
+    if (pc === expectedPc) {
+      questSeqPos++;
+      if (questSeqPos >= q.targets.length) {
+        questSolvedCurrent = true;
+        ExerciseKit.markSolved(QUEST_STORAGE, activeQuestIdx);
+        questStepper?.refresh();
+        B.status(`★ ${q.title} matched!`);
+      }
+      renderQuest();
+    } else if (pc === q.targets[0]) {
+      questSeqPos = 1;
+      questSolvedCurrent = false;
+      renderQuest();
+    }
+  }
+
+  const questStepper = ExerciseKit.mountStepper(questStepperHost, {
+    total: 50,
+    current: 0,
+    labelPrefix: "Quest",
+    storageKey: QUEST_STORAGE,
+    onSelect: (idx) => {
+      activeQuestIdx = idx;
+      questMatchedSet = new Set();
+      questSeqPos = 0;
+      questSolvedCurrent = false;
+      renderQuest();
+      const q = musicQuestBank.get(idx);
+      B.status(`${q.title}: ${q.clue}`);
+    },
+  });
+
+  if (window.ExplanationKit) {
+    ExplanationKit.mount(
+      harmonyDetails,
+      {
+        summary: {
+          paragraphs: [
+            "Every musical interval is a step-count of semitones along the keyboard! From C to E is 4 semitones (a bright Major 3rd); from C to G is 7 semitones (a ringing Perfect 5th).",
+            "Stacking a root, a 3rd, and a 5th builds a triad chord. Flipping just the middle note by one semitone shifts a sunny Major triad (0–4–7) into a thoughtful Minor triad (0–3–7).",
+          ],
+          formula: "Major Triad = [0, 4, 7] semitones   |   Minor Triad = [0, 3, 7]   |   Dom7 = [0, 4, 7, 10]",
+          note: "Simple whole-number frequency ratios (2:1 octave, 3:2 fifth, 5:4 third) sound smooth because their sound waves lock in step.",
+        },
+        comic: {
+          pages: [
+            {
+              title: "Page 1 · Semitones, Intervals & Triads",
+              panels: [
+                {
+                  title: "Major vs Minor Thirds",
+                  caption: "Count semitones on the piano keys: 4 steps gives a bright Major triad, 3 steps gives Minor.",
+                  svgHtml: `<svg viewBox="0 0 280 150" role="img" aria-label="Piano triad intervals Major 0-4-7 vs Minor 0-3-7" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+                    <rect x="4" y="4" width="272" height="142" rx="12" fill="var(--surface,#fff)" stroke="var(--line-strong,#bfb39d)" stroke-width="1.5"/>
+                    <text x="14" y="21" font-size="11" font-weight="800" fill="var(--ink,#19221f)">Triad Building Blocks (Semitones)</text>
+                    <rect x="18" y="34" width="244" height="44" rx="10" fill="var(--yellow-soft,#fdecc8)" stroke="var(--yellow,#e5a018)"/>
+                    <text x="28" y="53" font-size="11.5" font-weight="800" fill="var(--cat-words-ink,#662d04)">C Major: C (+4) → E (+3) → G</text>
+                    <text x="28" y="69" font-size="9.5" font-weight="700" fill="var(--muted,#4e5c57)">Semitones [0, 4, 7] · Bright &amp; open sound</text>
+                    <rect x="18" y="88" width="244" height="44" rx="10" fill="var(--sky-soft,#d9effd)" stroke="var(--sky,#0284c7)"/>
+                    <text x="28" y="107" font-size="11.5" font-weight="800" fill="var(--cat-numbers-ink,#0b4166)">C Minor: C (+3) → E♭ (+4) → G</text>
+                    <text x="28" y="123" font-size="9.5" font-weight="700" fill="var(--muted,#4e5c57)">Semitones [0, 3, 7] · Lowering the 3rd shifts mood!</text>
+                  </svg>`,
+                },
+              ],
+            },
+            {
+              title: "Page 2 · Harmonic Ratios & Rhythm Subdivisions",
+              panels: [
+                {
+                  title: "Why Fifths Ring Together (3:2)",
+                  caption: "A Perfect 5th vibrates 3 times for every 2 cycles of the root—waves reinforce cleanly!",
+                  svgHtml: `<svg viewBox="0 0 280 150" role="img" aria-label="Harmonic wave ratios 2:1 and 3:2" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">
+                    <rect x="4" y="4" width="272" height="142" rx="12" fill="var(--surface,#fff)" stroke="var(--line-strong,#bfb39d)" stroke-width="1.5"/>
+                    <text x="14" y="21" font-size="11" font-weight="800" fill="var(--ink,#19221f)">Frequency Ratios &amp; Rhythm Beats</text>
+                    <path d="M 20 58 Q 50 32 80 58 T 140 58 T 200 58 T 260 58" fill="none" stroke="var(--sky,#0284c7)" stroke-width="2.5"/>
+                    <path d="M 20 58 Q 40 34 60 58 T 100 58 T 140 58 T 180 58 T 220 58 T 260 58" fill="none" stroke="var(--coral,#dc5434)" stroke-width="2" stroke-dasharray="4 3"/>
+                    <text x="140" y="84" text-anchor="middle" font-size="9.5" font-weight="800" fill="var(--ink,#19221f)">Octave 2:1 (×2 Hz) · Perfect 5th 3:2 (×1.5 Hz)</text>
+                    <rect x="24" y="98" width="110" height="28" rx="7" fill="var(--soft,#dcf2ea)" stroke="var(--accent,#0f6e56)"/>
+                    <text x="79" y="116" text-anchor="middle" font-size="10" font-weight="800" fill="var(--ink,#19221f)">♩ Quarter = 1 beat</text>
+                    <rect x="144" y="98" width="54" height="28" rx="7" fill="var(--violet-soft,#ede6fe)" stroke="var(--violet,#6d28d9)"/>
+                    <text x="171" y="116" text-anchor="middle" font-size="10" font-weight="800" fill="var(--violet,#6d28d9)">♪ ½</text>
+                    <rect x="202" y="98" width="54" height="28" rx="7" fill="var(--violet-soft,#ede6fe)" stroke="var(--violet,#6d28d9)"/>
+                    <text x="229" y="116" text-anchor="middle" font-size="10" font-weight="800" fill="var(--violet,#6d28d9)">♪ ½</text>
+                  </svg>`,
+                },
+              ],
+            },
+          ],
+        },
+        textbook: {
+          sections: [
+            {
+              heading: "1. Core Intuition",
+              body: "Pitch on a piano climbs logarithmically: each octave doubles frequency (f × 2) across 12 equal semitones. Chords work because notes separated by 4, 7, or 12 semitones share strong harmonic overtones.",
+            },
+            {
+              heading: "2. Step-by-Step Worked Example",
+              body: "Build a G Dominant 7th chord (G7):\n1) Start on G (pitch class 7).\n2) Add Major 3rd (+4 semitones → B).\n3) Add Perfect 5th (+7 semitones → D).\n4) Add Minor 7th (+10 semitones → F). Playing G-B-D-F pulls strongly back to C!",
+              formula: "f_n = 440 · 2^((midi − 69)/12) Hz   |   G7 = {G, B, D, F}",
+            },
+            {
+              heading: "3. Formal Rules & Inversions",
+              body: "Any chord can be inverted by shifting its lowest note up an octave (e.g., E–G–C is first inversion of C Major). Left-hand bass roots paired with right-hand triads create rich two-hand voicings.",
+            },
+          ],
+        },
+      },
+      { title: "Harmony, Intervals & Chords" },
+    );
+  }
+
+  renderQuest();
+
   main.append(
     E("div", { class: "controls center piano-toolbar" }, [
       handSwitcher,
@@ -988,6 +1317,7 @@
       E("button", { text: "■ Stop song", onclick: stopSong }),
     ]),
     steps,
+    questCard,
     E("p", {
       id: "status",
       role: "status",

@@ -611,3 +611,166 @@
     padding: 3px 7px;
   }
 }
+
+/* Musical Quest Bar & Collapsed Theory Drawer */
+.music-quest-card {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  box-shadow: var(--shadow-xs);
+}
+
+.music-quest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.music-quest-stepper {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.music-quest-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.music-quest-kind {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--violet-soft);
+  color: var(--violet);
+  white-space: nowrap;
+}
+
+.music-quest-tokens {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.music-token-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  color: var(--muted);
+}
+
+.music-token-pill.is-hit {
+  background: var(--success-soft);
+  border-color: var(--success);
+  color: var(--success-ink);
+}
+
+.music-quest-hear {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.music-quest-card .play-bigger-idea {
+  margin-top: 0;
+}
+
+.music-quest-card .exp-toolbar {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.music-quest-card .exp-tablist {
+  flex: 1 1 240px;
+}
+
+.music-quest-card .exp-scroll-area {
+  max-height: clamp(64px, 10dvh, 105px);
+}
+
+@media (min-width: 700px) {
+  .app-main:has(.music-quest-card) {
+    height: calc(100dvh - 62px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .app-main:has(.music-quest-card) .music-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .app-main:has(.music-quest-card) .piano-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .piano {
+    height: clamp(115px, 24dvh, 215px);
+  }
+  .app-main:has(.music-quest-card .play-bigger-idea[open]) .piano {
+    height: clamp(92px, 15dvh, 130px);
+  }
+  .app-main:has(.music-quest-card .play-bigger-idea[open]) .music-quest-card {
+    max-height: clamp(180px, 34dvh, 245px);
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 700px) and (max-height: 740px) {
+  .app-main:has(.music-quest-card) {
+    height: calc(100dvh - 54px);
+  }
+  .piano {
+    height: clamp(108px, 20dvh, 152px);
+  }
+  .app-main:has(.music-quest-card .play-bigger-idea[open]) .piano {
+    height: 92px;
+  }
+  .music-quest-card {
+    padding: 5px 8px;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .music-quest-card .play-bigger-idea > summary {
+    min-height: 44px;
+    padding: 0;
+  }
+  .music-quest-card .exp-scroll-area {
+    max-height: 68px;
+  }
+  .song-toolbar {
+    margin: 4px 0;
+  }
+  .piano-toolbar {
+    margin: 4px 0;
+  }
+  .status {
+    margin-top: 4px;
+    min-height: 0;
+  }
+}
+

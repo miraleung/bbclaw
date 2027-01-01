@@ -61,7 +61,7 @@
       const s1 = vals[1] === 1;
       const s2 = vals[2] === 1;
       shape(g, "rect", { x: 42, y: 34, width: 64, height: 52, rx: 10, fill: bat ? "#D4F3E0" : "var(--surface-low)", stroke: bat ? "#15803d" : "var(--line)", "stroke-width": 2 });
-      shape(g, "text", { x: 74, y: 66, "text-anchor": "middle", "font-size": 22 }, bat ? "🔋" : "🪫");
+      shape(g, "text", { x: 74, y: 66, "text-anchor": "middle", "font-size": 22, fill: "var(--ink)" }, bat ? "🔋" : "🪫");
       if (mode === "series") {
         const lit = bat && s1 && s2;
         shape(g, "line", { x1: 106, y1: 60, x2: 220, y2: 60, stroke: bat ? "#eab308" : "#94a3b8", "stroke-width": 5 });
@@ -75,7 +75,7 @@
           shape(g, "text", { x: cx, y: 65, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--ink)" }, lbl);
         });
         shape(g, "circle", { cx: 510, cy: 60, r: 24, fill: lit ? "#fef08a" : "#e2e8f0", stroke: lit ? "#eab308" : "#64748b", "stroke-width": 2.5 });
-        shape(g, "text", { x: 510, y: 67, "text-anchor": "middle", "font-size": 22 }, lit ? "💡" : "🌑");
+        shape(g, "text", { x: 510, y: 67, "text-anchor": "middle", "font-size": 22, fill: "var(--ink)" }, lit ? "💡" : "🌑");
       } else {
         for (const [by, on, lbl] of [
           [32, s1, "Top"],
@@ -86,7 +86,7 @@
           shape(g, "line", { x1: 240, y1: by, x2: 490, y2: by, stroke: lit ? "#eab308" : "#94a3b8", "stroke-width": 4 });
           shape(g, "rect", { x: 240, y: by - 14, width: 70, height: 28, rx: 8, fill: on ? "#FDE9C6" : "#e2e8f0", stroke: "#475569" });
           shape(g, "text", { x: 275, y: by + 4, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "var(--ink)" }, lbl);
-          shape(g, "text", { x: 516, y: by + 8, "text-anchor": "middle", "font-size": 22 }, lit ? "💡" : "🌑");
+          shape(g, "text", { x: 516, y: by + 8, "text-anchor": "middle", "font-size": 22, fill: "var(--ink)" }, lit ? "💡" : "🌑");
         }
       }
     } else {
@@ -107,7 +107,7 @@
         const hasShelf = i < shelves;
         const hasToy = i < toys;
         shape(g, "rect", { x, y: 24, width: 92, height: 76, rx: 12, fill: hasShelf ? "#D4F3E0" : "#fee2e2", stroke: hasShelf ? "#15803d" : "#dc2626", "stroke-width": 2, "stroke-dasharray": hasShelf ? "none" : "5 4" });
-        shape(g, "text", { x: x + 46, y: 68, "text-anchor": "middle", "font-size": 26 }, hasToy ? "🧸" : "·");
+        shape(g, "text", { x: x + 46, y: 68, "text-anchor": "middle", "font-size": 26, fill: "var(--ink)" }, hasToy ? "🧸" : "·");
         shape(g, "text", { x: x + 46, y: 92, "text-anchor": "middle", "font-size": 11, "font-weight": 700, fill: "var(--muted)" }, hasShelf ? "Shelf" : "No shelf!");
       }
     } else if (mode === "tank") {
@@ -125,7 +125,7 @@
       shape(g, "rect", { x: 70, y: 20, width: 180, height: 80, rx: 14, fill: "#FDE9C6", stroke: "#b45309", "stroke-width": 2 });
       shape(g, "text", { x: 160, y: 56, "text-anchor": "middle", "font-size": 16, "font-weight": 800, fill: "#662D04" }, `Jar 1: ${fail ? start : start - send} 🟡`);
       shape(g, "text", { x: 160, y: 80, "text-anchor": "middle", "font-size": 12, "font-weight": 700, fill: "#92400e" }, `Had ${start} · Try send ${send}`);
-      shape(g, "text", { x: 300, y: 66, "text-anchor": "middle", "font-size": 24 }, fail ? "⛔" : "➡️");
+      shape(g, "text", { x: 300, y: 66, "text-anchor": "middle", "font-size": 24, fill: "var(--ink)" }, fail ? "⛔" : "➡️");
       shape(g, "rect", { x: 350, y: 20, width: 180, height: 80, rx: 14, fill: fail ? "#fee2e2" : "#D4F3E0", stroke: fail ? "#dc2626" : "#15803d", "stroke-width": 2 });
       shape(g, "text", { x: 440, y: 66, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: fail ? "#991b1b" : "#0f4d27" }, fail ? "Rolled back! Not enough coins" : `Sent ${send} safely!`);
     } else if (mode === "grid") {
@@ -138,13 +138,19 @@
       }
       shape(g, "text", { x: 110, y: 64, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, `${tiles} tiles ÷ ${cols} cols`);
     } else {
-      // Generic bar gauge (packets, round-robin, page alloc, service queues, merge)
+      // Rich bar gauge with live result & target badge
+      const colors = ["#0284c7", "#7c3aed", "#15803d"];
+      const ox = vals.length === 2 ? 95 : 35;
+      const step = vals.length === 2 ? 155 : 135;
       vals.forEach((v, i) => {
-        const x = 60 + i * 175;
-        shape(g, "rect", { x, y: 24, width: 150, height: 70, rx: 12, fill: "var(--surface-low)", stroke: "var(--line)" });
-        shape(g, "rect", { x: x + 10, y: 68, width: Math.min(130, (v + 1) * 20), height: 14, rx: 7, fill: ["#0284c7", "#7c3aed", "#15803d"][i % 3] });
-        shape(g, "text", { x: x + 75, y: 50, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, `Dial ${i + 1}: ${v}`);
+        const x = ox + i * step;
+        shape(g, "rect", { x, y: 20, width: 120, height: 76, rx: 12, fill: "var(--surface-low)", stroke: "var(--line-strong)" });
+        shape(g, "rect", { x: x + 12, y: 68, width: Math.min(96, Math.max(12, (v + 1) * 16)), height: 14, rx: 7, fill: colors[i % 3] });
+        shape(g, "text", { x: x + 60, y: 48, "text-anchor": "middle", "font-size": 15, "font-weight": 800, fill: "var(--ink)" }, `Step ${i + 1}: ${v}`);
       });
+      shape(g, "rect", { x: 455, y: 20, width: 125, height: 76, rx: 12, fill: "#D4F3E0", stroke: "#15803d", "stroke-width": 2 });
+      shape(g, "text", { x: 517, y: 48, "text-anchor": "middle", "font-size": 12, "font-weight": 800, fill: "#0f4d27" }, "Model Output");
+      shape(g, "text", { x: 517, y: 74, "text-anchor": "middle", "font-size": 16, "font-weight": 900, fill: "#0f4d27" }, String(vals.reduce((a, b) => a + b, 0)));
     }
   };
 
@@ -165,14 +171,14 @@
       const order = foxD <= owlD ? [[owlD, "🦉", 325], [foxD, "🦊", 285]] : [[foxD, "🦊", 285], [owlD, "🦉", 325]];
       order.forEach(([d, icon, x]) => {
         shape(g, "circle", { cx: x, cy: 60, r: 28, fill: icon === "🦊" ? "#FDE9C6" : "#EDE6FE", stroke: "var(--ink)", "stroke-width": 2 });
-        shape(g, "text", { x, y: 69, "text-anchor": "middle", "font-size": 30 }, icon);
+        shape(g, "text", { x, y: 69, "text-anchor": "middle", "font-size": 30, fill: "var(--ink)" }, icon);
         shape(g, "text", { x: icon === "🦊" ? 135 : 465, y: 65, "text-anchor": "middle", "font-size": 14, "font-weight": 800, fill: "var(--ink)" }, `${icon} d = ${d}`);
       });
     } else if (mode === "collision") {
       const [r, l] = vals;
-      shape(g, "text", { x: 190, y: 68, "text-anchor": "end", "font-size": 22 }, "➡️".repeat(r) || "·");
-      shape(g, "text", { x: 300, y: 70, "text-anchor": "middle", "font-size": 30 }, "🛒");
-      shape(g, "text", { x: 410, y: 68, "font-size": 22 }, "⬅️".repeat(l) || "·");
+      shape(g, "text", { x: 190, y: 68, "text-anchor": "end", "font-size": 22, fill: "var(--ink)" }, "➡️".repeat(r) || "·");
+      shape(g, "text", { x: 300, y: 70, "text-anchor": "middle", "font-size": 30, fill: "var(--ink)" }, "🛒");
+      shape(g, "text", { x: 410, y: 68, "font-size": 22, fill: "var(--ink)" }, "⬅️".repeat(l) || "·");
     } else {
       // 3D solid / Euler
       const [w, d, h] = [vals[0] || 1, vals[1] || 1, vals[2] || 1];
@@ -245,7 +251,7 @@
       icons.forEach((txt, i) => {
         const x = 110 + i * 150;
         shape(g, "rect", { x, y: 24, width: 120, height: 70, rx: 14, fill: "var(--surface-low)", stroke: "var(--line)" });
-        shape(g, "text", { x: x + 60, y: 66, "text-anchor": "middle", "font-size": 20 }, txt || "○");
+        shape(g, "text", { x: x + 60, y: 66, "text-anchor": "middle", "font-size": 20, fill: "var(--ink)" }, txt || "○");
       });
     }
   };
@@ -257,8 +263,8 @@
     const chapter = {
       name,
       tier,
-      play: ({ B, E, stage, solution, feedback, shuffle }) => {
-        const values = objects.map(() => 0);
+      play: (api, round = 0) => {
+        const { B, E, stage, solution, feedback, exercises, markSolved } = api;
         const possible = [];
         function enumerate(i, state) {
           if (i === objects.length) {
@@ -268,8 +274,42 @@
           objects[i][1].forEach((_, v) => enumerate(i + 1, [...state, v]));
         }
         enumerate(0, []);
-        const start = observe(...values);
-        const goal = shuffle(possible.filter((p) => p.result !== start))[0];
+        const pairs = [];
+        for (const sEntry of possible) {
+          for (const gEntry of possible) {
+            if (gEntry.result !== sEntry.result) {
+              pairs.push({ startState: sEntry.state, goal: gEntry });
+            }
+          }
+        }
+        const ex = exercises
+          ? exercises({
+              seed: `lab_${id}_${name}`,
+              count: 50,
+              makeExercise: (i, rng) => {
+                if (i === 0) {
+                  const s0 = objects.map(() => 0);
+                  const startVal = observe(...s0);
+                  const cands = possible.filter((p) => p.result !== startVal);
+                  const g0 = cands[0] || possible[0];
+                  return { startState: s0, goal: g0, variant: 0, key: `0:${g0.result}` };
+                }
+                const pair = pairs[(i * 7 + rng.int(0, Math.max(0, pairs.length - 1))) % pairs.length] || {
+                  startState: objects.map(() => 0),
+                  goal: possible[0],
+                };
+                return {
+                  startState: pair.startState.slice(),
+                  goal: pair.goal,
+                  variant: i,
+                  key: `${i}:${pair.startState.join(",")}:${pair.goal.result}`,
+                };
+              },
+            })
+          : null;
+
+        const values = (ex && Array.isArray(ex.startState) ? ex.startState : objects.map(() => 0)).slice();
+        const goal = ex?.goal || possible.find((p) => p.result !== observe(...values)) || possible[0];
         const target = E("h2", { text: "Can you make " + goal.result + " " + unit + "?" });
         const ruleStrip = E("p", {
           text: ruleText,
@@ -281,7 +321,7 @@
         const output = E("output", { class: "lab-output", "aria-live": "polite" });
         let prevMatched = false;
 
-        function update() {
+        function update(silent = false) {
           const result = observe(...values);
           objects.forEach(([label, settings], i) => {
             const button = tray.children[i];
@@ -294,7 +334,10 @@
           vizFn(svgViz, values, result, goal.result);
           output.textContent = result + " " + unit;
           const matched = result === goal.result;
-          if (matched && !prevMatched) B.sfx?.win();
+          if (!silent && matched && !prevMatched) {
+            B.sfx?.win();
+            markSolved?.(round);
+          }
           prevMatched = matched;
           feedback.textContent = matched
             ? "★ " + idea
@@ -309,7 +352,7 @@
                 values[i] = (values[i] + 1) % settings.length;
                 B.sfx?.pop();
                 if (onTapExtra) onTapExtra(values);
-                update();
+                update(false);
               },
             }),
           ),
@@ -320,7 +363,7 @@
             "\n" +
             idea,
         );
-        update();
+        update(true);
       },
     };
     (Experiments[id] ||= []).push(chapter);

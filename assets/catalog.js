@@ -182,3 +182,141 @@ Resolution|Combine “it is raining” with “rain makes sidewalks wet.”|🌧
 for(const [id,title,icon,category] of [
  ["drawing","Paint Box","🎨","Arts"],["clock","Clock Garden","🕰️","Numbers"],["alphabet","Alphabet Friends","🔤","Words"],["hanzi","汉字画室","🖌️","Words"],["mandarin","中文词句","💬","Words"],["bricks","Brick Yard","🧱","Arts"],
 ]) PlayCatalog[id]={title,icon,category};
+
+// Attach concept-specific 2-page direct-illustration SVG comics, multi-paragraph summaries,
+// and 4-section textbooks onto PlayCatalog chapters without altering existing test keys.
+(() => {
+  const esc = (s) => String(s || "").replace(/[&<>"]/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[m]));
+  const clip = (s, n = 22) => {
+    const t = String(s || "").trim();
+    return t.length > n ? t.slice(0, n - 1) + "…" : t;
+  };
+  const svgWrap = (inner, label) =>
+    `<svg viewBox="0 0 280 150" role="img" aria-label="${esc(label)}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block">${inner}</svg>`;
+
+  const DOMAIN_PALETTE = {
+    Science: { bg: "#f0fdf4", fillA: "#dcfce7", strokeA: "#15803d", fillB: "#d9effd", strokeB: "#0284c7", inkA: "#14532d", inkB: "#0b4166" },
+    Computing: { bg: "#f8fafc", fillA: "#d9effd", strokeA: "#0284c7", fillB: "#ede6fe", strokeB: "#6d28d9", inkA: "#0b4166", inkB: "#4c1d95" },
+    Engineering: { bg: "#fffdf8", fillA: "#fde9c6", strokeA: "#d97706", fillB: "#d4f3e0", strokeB: "#15803d", inkA: "#78350f", inkB: "#14532d" },
+    Design: { bg: "#fffbf7", fillA: "#fee2e2", strokeA: "#dc2626", fillB: "#fef3c7", strokeB: "#d97706", inkA: "#991b1b", inkB: "#78350f" },
+    Humanities: { bg: "#fdfcf8", fillA: "#ede9fe", strokeA: "#6d28d9", fillB: "#fde9c6", strokeB: "#d97706", inkA: "#4c1d95", inkB: "#78350f" },
+    Arts: { bg: "#fffbf5", fillA: "#fef3c7", strokeA: "#d97706", fillB: "#d9effd", strokeB: "#0284c7", inkA: "#78350f", inkB: "#0b4166" },
+    Numbers: { bg: "#f8fafc", fillA: "#d9effd", strokeA: "#0284c7", fillB: "#dcfce7", strokeB: "#15803d", inkA: "#0b4166", inkB: "#14532d" },
+    Words: { bg: "#fffdf8", fillA: "#fde9c6", strokeA: "#d97706", fillB: "#dcfce7", strokeB: "#15803d", inkA: "#78350f", inkB: "#14532d" },
+  };
+
+  const FORMULA_HINTS = {
+    Relativity: "γ = 1 / √(1 − v²/c²)",
+    Curvature: "α + β + γ = 180° + Area/R²",
+    Osmosis: "Water moves: Low Solute → High Solute",
+    "Population sampling": "Sample Ratio ≈ Population Ratio (± margin)",
+    "Study design": "Randomize Groups ⇒ Isolate Cause",
+    Harmonics: "fₙ = n · f₁  (n nodes / antinodes)",
+    Triads: "Major = Root + 4st + 3st",
+    Inversion: "C-E-G → E-G-C (1st inv) → G-C-E (2nd inv)",
+    Resolution: "(A ∧ (A ⇒ B)) ⊢ B",
+    Unification: "Match Variable X to Concrete Value",
+    Pipeline: "Overlap Fetch | Decode | Execute",
+    "Branch prediction": "Speculate Likely Path · Flush on Miss",
+    Congestion: "Shrink Window on Drop · Ramp Up Slowly",
+    Anycast: "Same IP → Route to Nearest Healthy Pop",
+    "Dynamic programming": "Optimal(N) = Best Choice + Cached Optimal(Sub)",
+    "Causal order": "If A → B then Timestamp(A) < Timestamp(B)",
+    Idempotence: "Apply(Key, Apply(Key, State)) = Apply(Key, State)",
+    "Gradient descent": "θ_next = θ − η · ∇Loss(θ)",
+    Generalization: "Fit Signal on Train · Check on Unseen Test",
+    "Ray tracing": "Camera Ray → Surface Hit → Shadow / Bounce",
+    Transactions: "ALL Steps Commit or ALL Roll Back (ACID)",
+    Backpressure: "Consumer Busy ⇒ Signal Producer Slow Down",
+    Precedent: "Prior Holding + Materially Similar Facts",
+    Appeals: "Review Legal Error · Deference to Trial Facts",
+  };
+
+  for (const [courseId, courseObj] of Object.entries(PlayCatalog)) {
+    if (!courseObj || !Array.isArray(courseObj.chapters)) continue;
+    const pal = DOMAIN_PALETTE[courseObj.category] || DOMAIN_PALETTE.Science;
+    for (const ch of courseObj.chapters) {
+      if (ch.explanation) continue;
+      const steps = Array.isArray(ch.steps) ? ch.steps : [];
+      const s0 = clip(steps[0] || ch.goal || ch.name, 20);
+      const s1 = clip(steps[1] || "Test change", 20);
+      const s2 = clip(steps[2] || "Observe result", 20);
+      const formula = FORMULA_HINTS[ch.name] || `${clip(s0, 14)} → ${clip(s1, 14)} → ${clip(s2, 14)}`;
+
+      const p1Svg = svgWrap(
+        `<rect x="4" y="4" width="272" height="142" rx="12" fill="${pal.bg}" stroke="#cbd5e1" stroke-width="1.5"/>` +
+          `<rect x="14" y="38" width="76" height="52" rx="9" fill="${pal.fillA}" stroke="${pal.strokeA}" stroke-width="1.8"/>` +
+          `<text x="52" y="59" text-anchor="middle" font-size="9.5" font-weight="800" fill="${pal.inkA}">1. Setup</text>` +
+          `<text x="52" y="76" text-anchor="middle" font-size="8.5" font-weight="700" fill="${pal.inkA}">${esc(clip(s0, 13))}</text>` +
+          `<line x1="92" y1="64" x2="100" y2="64" stroke="${pal.strokeA}" stroke-width="2.5"/>` +
+          `<rect x="102" y="38" width="76" height="52" rx="9" fill="${pal.fillB}" stroke="${pal.strokeB}" stroke-width="1.8"/>` +
+          `<text x="140" y="59" text-anchor="middle" font-size="9.5" font-weight="800" fill="${pal.inkB}">2. Action</text>` +
+          `<text x="140" y="76" text-anchor="middle" font-size="8.5" font-weight="700" fill="${pal.inkB}">${esc(clip(s1, 13))}</text>` +
+          `<line x1="180" y1="64" x2="188" y2="64" stroke="${pal.strokeB}" stroke-width="2.5"/>` +
+          `<rect x="190" y="38" width="76" height="52" rx="9" fill="${pal.fillA}" stroke="${pal.strokeA}" stroke-width="1.8"/>` +
+          `<text x="228" y="59" text-anchor="middle" font-size="9.5" font-weight="800" fill="${pal.inkA}">3. Outcome</text>` +
+          `<text x="228" y="76" text-anchor="middle" font-size="8.5" font-weight="700" fill="${pal.inkA}">${esc(clip(s2, 13))}</text>` +
+          `<text x="140" y="120" text-anchor="middle" font-size="10" font-weight="800" fill="#334155">${esc(clip(ch.name + " — " + courseObj.title, 40))}</text>`,
+        `${ch.name} three-step causal diagram`,
+      );
+
+      const p2Svg = svgWrap(
+        `<rect x="4" y="4" width="272" height="142" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>` +
+          `<rect x="22" y="26" width="236" height="44" rx="10" fill="${pal.fillB}" stroke="${pal.strokeB}" stroke-width="1.8"/>` +
+          `<text x="140" y="52" text-anchor="middle" font-size="10.5" font-weight="800" fill="${pal.inkB}">${esc(clip(formula, 38))}</text>` +
+          `<rect x="22" y="84" width="236" height="44" rx="10" fill="${pal.fillA}" stroke="${pal.strokeA}" stroke-width="1.8"/>` +
+          `<text x="140" y="110" text-anchor="middle" font-size="9.5" font-weight="800" fill="${pal.inkA}">Result: ${esc(clip(ch.why || ch.goal, 34))}</text>`,
+        `${ch.name} underlying principle diagram`,
+      );
+
+      ch.explanation = {
+        summary: {
+          paragraphs: [
+            ch.goal,
+            ch.why,
+          ],
+          formula,
+          note: `Follow the three physical steps in order: ${steps.join(" → ")}.`,
+        },
+        comic: {
+          pages: [
+            {
+              title: `Page 1 · How ${ch.name} Works`,
+              panels: [{
+                title: "Cause → Action → Effect",
+                caption: `${ch.goal} Each stage changes the physical or logical state cleanly.`,
+                svgHtml: p1Svg,
+              }],
+            },
+            {
+              title: "Page 2 · Core Principle & Check",
+              panels: [{
+                title: "Why It Behaves This Way",
+                caption: ch.why,
+                svgHtml: p2Svg,
+              }],
+            },
+          ],
+        },
+        textbook: {
+          sections: [
+            { heading: "1. Core Intuition", body: `${ch.goal} ${ch.why}` },
+            {
+              heading: "2. Step-by-Step Worked Example",
+              body: `Step 1: ${steps[0] || ch.goal}\nStep 2: ${steps[1] || "Apply the rule"}\nStep 3: ${steps[2] || "Verify outcome"}`,
+              formula,
+            },
+            {
+              heading: "3. Formal Rule, Notation & Edge Cases",
+              body: `${ch.why} Skipping step 2 or applying steps out of sequence breaks the invariant (${formula}).`,
+            },
+            {
+              heading: "4. Real-World Application & Common Pitfalls",
+              body: `Appears across ${courseObj.title} (${courseObj.category}) systems. Pitfall: jumping straight to step 3 without establishing the precondition in step 1.`,
+            },
+          ],
+        },
+      };
+    }
+  }
+})();
